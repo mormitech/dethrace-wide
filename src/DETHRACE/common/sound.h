@@ -92,6 +92,8 @@ void MungeEngineNoise(void);
 
 void SetSoundVolumes(void);
 
+int VolumeForStep(int pStep);
+
 tS3_outlet_ptr GetOutletFromIndex(int pIndex);
 
 int GetIndexFromOutlet(tS3_outlet_ptr pOutlet);

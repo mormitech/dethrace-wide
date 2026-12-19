@@ -1,5 +1,6 @@
 #include "sound.h"
 
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -200,7 +201,7 @@ void InitSound(void) {
             gMusic_outlet = S3CreateOutlet(1, 1);
             gIndexed_outlets[2] = gMusic_outlet;
             gMusic_available = gIndexed_outlets[2] != 0;
-            DRS3SetOutletVolume(gMusic_outlet, 42 * gProgram_state.music_volume);
+            DRS3SetOutletVolume(gMusic_outlet, VolumeForStep(gProgram_state.music_volume));
         }
         if (gSound_detail_level != gOld_sound_detail_level) {
             if (gCar_outlet) {
@@ -222,7 +223,7 @@ void InitSound(void) {
                     gSound_available = 0;
                     return;
                 }
-                DRS3SetOutletVolume(gEngine_outlet, 42 * gProgram_state.effects_volume);
+                DRS3SetOutletVolume(gEngine_outlet, VolumeForStep(gProgram_state.effects_volume));
             }
             if (gCar_outlet == NULL) {
                 gCar_outlet = S3CreateOutlet(car_channel_count, car_channel_count);
@@ -231,7 +232,7 @@ void InitSound(void) {
                     gSound_available = 0;
                     return;
                 }
-                DRS3SetOutletVolume(gCar_outlet, 42 * gProgram_state.effects_volume);
+                DRS3SetOutletVolume(gCar_outlet, VolumeForStep(gProgram_state.effects_volume));
             }
             if (gPedestrians_outlet == NULL) {
                 gPedestrians_outlet = S3CreateOutlet(ped_channel_count, ped_channel_count);
@@ -240,7 +241,7 @@ void InitSound(void) {
                     gSound_available = 0;
                     return;
                 }
-                DRS3SetOutletVolume(gPedestrians_outlet, 42 * gProgram_state.effects_volume);
+                DRS3SetOutletVolume(gPedestrians_outlet, VolumeForStep(gProgram_state.effects_volume));
             }
         }
         if (gEffects_outlet == NULL) {
@@ -250,7 +251,7 @@ void InitSound(void) {
                 gSound_available = 0;
                 return;
             }
-            DRS3SetOutletVolume(gEffects_outlet, 42 * gProgram_state.effects_volume);
+            DRS3SetOutletVolume(gEffects_outlet, VolumeForStep(gProgram_state.effects_volume));
         }
         gOld_sound_detail_level = gSound_detail_level;
         SetSoundVolumes();
@@ -729,35 +730,31 @@ void MungeEngineNoise(void) {
 #ifdef DETHRACE_FIX_BUGS
 // Added by dethrace
 // The options screen has 7 volume steps (0..6). The original code made the
-// outlet volume rise in a straight line (42 * step), but loudness is not heard
-// that way: step 1 was already a loud 1/6 of the full amplitude, and the steps
-// bunched up at the top. Use a squared curve instead so that each step sounds
-// like an even step, and step 1 is properly quiet. Step 0 is silence, step 6
-// is the same full volume as before.
-static int VolumeForStep(int pStep) {
-    float f;
-
+// outlet volume rise in a straight line (42 * step), so step 1 was already a
+// loud sixth of full volume. Use a curve that is quieter at the low steps:
+// step 6 is the same full volume as before, step 1 is half of what it was,
+// and the steps in between rise evenly in between.
+// Every place that sets an outlet volume must use this, not 42 * step.
+int VolumeForStep(int pStep) {
     if (pStep <= 0) {
         return 0;
     }
     if (pStep > 6) {
         pStep = 6;
     }
-    f = pStep / 6.0f;
-    return (int)(42 * 6 * f * f + 0.5f);
+    return (int)(252.0 * pow(pStep / 6.0, 1.387) + 0.5);
+}
+#else
+int VolumeForStep(int pStep) {
+    return 42 * pStep;
 }
 #endif
 
 // IDA: void __cdecl SetSoundVolumes()
 // FUNCTION: CARM95 0x004655d8
 void SetSoundVolumes(void) {
-#ifdef DETHRACE_FIX_BUGS
     int effects = VolumeForStep(gProgram_state.effects_volume);
     int music = VolumeForStep(gProgram_state.music_volume);
-#else
-    int effects = 42 * gProgram_state.effects_volume;
-    int music = 42 * gProgram_state.music_volume;
-#endif
     if (gSound_enabled) {
         if (gEffects_outlet != NULL) {
             DRS3SetOutletVolume(gEffects_outlet, effects);
@@ -823,7 +820,7 @@ int DRS3StartCDA(tS3_sound_id pCDA_id) {
 #endif
 #if defined(DETHRACE_FIX_BUGS)
                     // Initial CD music volume was not set correctly
-                    DRS3SetOutletVolume(gMusic_outlet, 42 * gProgram_state.music_volume);
+                    DRS3SetOutletVolume(gMusic_outlet, VolumeForStep(gProgram_state.music_volume));
 #endif
                     gCDA_is_playing = gCDA_tag;
                     if (gCDA_is_playing == 0) {
