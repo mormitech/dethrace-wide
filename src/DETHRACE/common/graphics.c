@@ -891,6 +891,10 @@ void AdjustRenderScreenSize(void) {
     switched_res = SwitchToRealResolution();
     ReinitialiseRenderStuff();
     if (gMap_mode) {
+#ifdef DETHRACE_FIX_BUGS
+        // widescreen: the offset depends on the current spec, so refresh it
+        SetIntegerMapRenders();
+#endif
         gRender_screen->base_x = gMap_render_x_i;
         gRender_screen->base_y = gMap_render_y_i;
         gRender_screen->width = gMap_render_width_i;
@@ -1299,6 +1303,10 @@ void DrawMapBlip(tCar_spec* pCar, tU32 pTime, br_matrix34* pTrans, br_vector3* p
         map_pos.v[0] = map_pos.v[0] * 2.f;
         map_pos.v[1] = map_pos.v[1] * 2.f + HIRES_Y_OFFSET;
     }
+#ifdef DETHRACE_FIX_BUGS
+    // widescreen: the map picture sits in the middle of the wider screen
+    map_pos.v[0] += WsScreenOffsetX();
+#endif
     period = 256; // Must be power of 2
     colours[0] = pColour;
     colours[1] = OppositeColour(pColour);
