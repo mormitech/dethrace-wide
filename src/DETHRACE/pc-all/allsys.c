@@ -577,6 +577,27 @@ void ReallyCopyBackScreen(int pRendering_area_only, int pClear_top_and_bottom) {
     if (pRendering_area_only) {
         BrPixelmapRectangleCopy(gScreen, gX_offset, gY_offset, gRender_screen, 0, 0, gWidth, gHeight);
     } else if (gReal_graf_data_index != gGraf_data_index) {
+#ifdef DETHRACE_FIX_BUGS
+        // Widescreen: the real screen can be wider than the 640x400 doubled picture.
+        // Fill all of it with black bars and put the picture in the middle.
+        {
+            int ws_x = (gReal_back_screen->width - 640) / 2;
+            br_pixelmap dst_shifted = *gReal_back_screen;
+
+            BrPixelmapRectangleFill(gReal_back_screen, 0, 0, gReal_back_screen->width, 40, 0);
+            BrPixelmapRectangleFill(gReal_back_screen, 0, 440, gReal_back_screen->width, 40, 0);
+            if (ws_x > 0) {
+                BrPixelmapRectangleFill(gReal_back_screen, 0, 40, ws_x, 400, 0);
+                BrPixelmapRectangleFill(gReal_back_screen, ws_x + 640, 40, gReal_back_screen->width - ws_x - 640, 400, 0);
+                dst_shifted.pixels = (tU8*)gReal_back_screen->pixels + ws_x * (gReal_back_screen->type == BR_PMT_RGB_565 ? 2 : 1);
+            }
+            if (gReal_back_screen->type == BR_PMT_RGB_565) {
+                Double8BitTo16BitPixelmap(&dst_shifted, gBack_screen, gCurrent_palette, 40, 320, 200);
+            } else {
+                DRPixelmapDoubledCopy(&dst_shifted, gBack_screen, 320, 200, 0, 40);
+            }
+        }
+#else
         BrPixelmapRectangleFill(gReal_back_screen, 0, 0, 640, 40, 0);
         BrPixelmapRectangleFill(gReal_back_screen, 0, 440, 640, 40, 0);
         if (gReal_back_screen->type == BR_PMT_RGB_565) {
@@ -584,6 +605,7 @@ void ReallyCopyBackScreen(int pRendering_area_only, int pClear_top_and_bottom) {
         } else {
             DRPixelmapDoubledCopy(gReal_back_screen, gBack_screen, 320, 200, 0, 40);
         }
+#endif
     }
 }
 
@@ -743,6 +765,10 @@ void PDGetMousePosition(int* pX_coord, int* pY_coord) {
         // DOSMouseRead(&mouse_x, &mouse_y, &mouse_buttons);
         gHarness_platform.GetMousePosition(&mouse_x, &mouse_y);
 
+#ifdef DETHRACE_FIX_BUGS
+        // widescreen: the doubled picture sits in the middle of the wider real screen
+        mouse_x -= (gGraf_specs[gReal_graf_data_index].phys_width - gGraf_data[gReal_graf_data_index].width) / 2;
+#endif
         delta_x = gGraf_data[gGraf_data_index].width * mouse_x / gGraf_data[gReal_graf_data_index].width - gMouse_last_x_coord;
         delta_y = gGraf_data[gGraf_data_index].height * mouse_y / gGraf_data[gReal_graf_data_index].height - gMouse_last_y_coord;
 

@@ -384,9 +384,16 @@ void GetMousePosition(int* pX_coord, int* pY_coord) {
     PDGetMousePosition(pX_coord, pY_coord);
     if (*pX_coord < x_left_margin) {
         *pX_coord = x_left_margin;
+#ifdef DETHRACE_FIX_BUGS
+    // widescreen: the cursor may go anywhere on the wider screen
+    } else if (gGraf_specs[gGraf_spec_index].phys_width - x_right_margin < *pX_coord) {
+        *pX_coord = gGraf_specs[gGraf_spec_index].phys_width - x_right_margin;
+    }
+#else
     } else if (gGraf_specs[gGraf_spec_index].total_width - x_right_margin < *pX_coord) {
         *pX_coord = gGraf_specs[gGraf_spec_index].total_width - x_right_margin;
     }
+#endif
     if (y_top_margin > *pY_coord) {
         *pY_coord = 0;
     } else if (gGraf_specs[gGraf_spec_index].total_height - y_bottom_margin < *pY_coord) {

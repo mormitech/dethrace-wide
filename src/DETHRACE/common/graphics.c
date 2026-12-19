@@ -416,6 +416,11 @@ int gMap_render_x_i;
 // GLOBAL: CARM95 0x0054ff24
 int gX_offset;
 
+// Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
+// Set while an interface (menu) screen is up: its flics and panels, authored
+// for a 640x480 canvas, are shifted to the middle of a wider screen.
+int gWs_menu_mode;
+
 // GLOBAL: CARM95 0x0054ff10
 int gMap_render_y_i;
 

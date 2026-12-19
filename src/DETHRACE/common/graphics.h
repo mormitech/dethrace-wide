@@ -86,6 +86,7 @@ extern int gMouse_last_x_coord;
 extern br_scalar gAmbient_adjustment;
 extern int gMap_render_x_i;
 extern int gX_offset;
+extern int gWs_menu_mode;
 extern int gMap_render_y_i;
 extern int gMirror_on__graphics; // suffix added to avoid duplicate symbol
 extern br_scalar gYon_squared;
