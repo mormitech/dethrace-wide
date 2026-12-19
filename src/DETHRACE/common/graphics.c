@@ -2548,6 +2548,21 @@ void SplashScreenWith(char* pPixmap_name) {
         }
     }
     if (gCurrent_splash != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+        // widescreen: black on the whole screen, picture in the middle
+        if (WsScreenOffsetX() > 0) {
+            BrPixelmapFill(gBack_screen, gGraf_specs[gGraf_spec_index].black_value);
+        }
+        BrPixelmapRectangleCopy(
+            gBack_screen,
+            WsScreenOffsetX(),
+            0,
+            gCurrent_splash,
+            0,
+            0,
+            gCurrent_splash->width,
+            gCurrent_splash->height);
+#else
         BrPixelmapRectangleCopy(
             gBack_screen,
             0,
@@ -2557,6 +2572,7 @@ void SplashScreenWith(char* pPixmap_name) {
             0,
             gCurrent_splash->width,
             gCurrent_splash->height);
+#endif
     } else {
         return;
     }
