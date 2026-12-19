@@ -437,6 +437,10 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
                 harness_game_config.screen_width = (int)(720 * r + .5f);
             }
             consumed = 1;
+        } else if (strcasecmp(argv[i], "--lowres") == 0) {
+            // force the 320x200 mode, even if the ini file says Hires = 1
+            gGraf_spec_index = 0;
+            consumed = 1;
         } else if (strcasecmp(argv[i], "--window") == 0) {
             harness_game_config.start_full_screen = 0;
             consumed = 1;
