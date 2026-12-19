@@ -1863,6 +1863,9 @@ tSO_result DoSelectRace(int* pSecond_time_around) {
 void DrawGridCar(int pX, int pY, br_pixelmap* pImage) {
 
     if (gCurrent_graf_data->grid_left_clip <= pX && pX + pImage->width < gCurrent_graf_data->grid_right_clip) {
+#ifdef DETHRACE_FIX_BUGS
+        pX += WsScreenOffsetX(); // widescreen: menu pictures are placed on the centred 4:3 area
+#endif
         DRPixelmapRectangleMaskedCopy(gBack_screen, pX, pY, pImage, 0, 0, pImage->width, pImage->height);
     }
 }
@@ -1888,6 +1891,11 @@ void DrawGrid(int pOffset, int pDraw_it) {
     char numbers_str[4][100] = { "", "", "", "" };
     char total_str[256] = "";
     tU32 the_time;
+#ifdef DETHRACE_FIX_BUGS
+    int ws_x = WsScreenOffsetX(); // widescreen: menu pictures are placed on the centred 4:3 area
+#else
+    int ws_x = 0;
+#endif
 
 #ifdef DETHRACE_FIX_BUGS
     swap_1_x = 0;
@@ -1901,7 +1909,7 @@ void DrawGrid(int pOffset, int pDraw_it) {
     the_time = PDGetTotalTime();
     BrPixelmapRectangleFill(
         gBack_screen,
-        gCurrent_graf_data->grid_left_clip,
+        gCurrent_graf_data->grid_left_clip + ws_x,
         gCurrent_graf_data->grid_top_clip,
         gCurrent_graf_data->grid_right_clip - gCurrent_graf_data->grid_left_clip,
         gCurrent_graf_data->grid_bottom_clip - gCurrent_graf_data->grid_top_clip,
@@ -1937,23 +1945,23 @@ void DrawGrid(int pOffset, int pDraw_it) {
                 && x + the_image->width < gCurrent_graf_data->grid_right_clip) {
                 BrPixelmapLine(
                     gBack_screen,
-                    x - gCurrent_graf_data->grid_marker_margin,
+                    x + ws_x - gCurrent_graf_data->grid_marker_margin,
                     y - gCurrent_graf_data->grid_marker_margin,
-                    x - gCurrent_graf_data->grid_marker_margin,
+                    x + ws_x - gCurrent_graf_data->grid_marker_margin,
                     y + gCurrent_graf_data->grid_marker_margin + the_image->height,
                     45);
                 BrPixelmapLine(
                     gBack_screen,
-                    x - gCurrent_graf_data->grid_marker_margin,
+                    x + ws_x - gCurrent_graf_data->grid_marker_margin,
                     y - gCurrent_graf_data->grid_marker_margin,
-                    x + gCurrent_graf_data->grid_marker_x_len,
+                    x + ws_x + gCurrent_graf_data->grid_marker_x_len,
                     y - gCurrent_graf_data->grid_marker_margin,
                     45);
                 BrPixelmapLine(
                     gBack_screen,
-                    x - gCurrent_graf_data->grid_marker_margin,
+                    x + ws_x - gCurrent_graf_data->grid_marker_margin,
                     y + gCurrent_graf_data->grid_marker_margin + the_image->height,
-                    x + gCurrent_graf_data->grid_marker_x_len,
+                    x + ws_x + gCurrent_graf_data->grid_marker_x_len,
                     y + gCurrent_graf_data->grid_marker_margin + the_image->height,
                     45);
             }
@@ -2010,7 +2018,7 @@ void DrawGrid(int pOffset, int pDraw_it) {
             - width_job / 2;
         BrPixelmapRectangleFill(
             gBack_screen,
-            gCurrent_graf_data->grid_numbers_left,
+            gCurrent_graf_data->grid_numbers_left + ws_x,
             gCurrent_graf_data->grid_numbers_top,
             gCurrent_graf_data->grid_numbers_right - gCurrent_graf_data->grid_numbers_left,
             gBig_font->glyph_y,
@@ -2020,7 +2028,7 @@ void DrawGrid(int pOffset, int pDraw_it) {
             if (i != 2 || the_time % 900 / 300) {
                 TransBrPixelmapText(
                     gBack_screen,
-                    str_x,
+                    str_x + ws_x,
                     gCurrent_graf_data->grid_numbers_top,
                     gGrid_number_colour[i],
                     gBig_font,
