@@ -42,12 +42,14 @@ target_sources(harness PRIVATE
     include/harness/compiler.h
     include/harness/hooks.h
     include/harness/trace.h
+    include/harness/cockpit.h
     include/harness/config.h
     include/harness/os.h
     include/harness/audio.h
 
     ascii_tables.h
     harness_trace.c
+    cockpit.c
     harness.c
     harness.h
 

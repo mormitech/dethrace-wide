@@ -121,6 +121,8 @@ void CopyStripImage(br_pixelmap* pDest, br_int_16 pDest_x, br_int_16 pOffset_x, 
 
 int WsScreenOffsetX(void);
 
+int CockpitDestX(void);
+
 void SetBRenderScreenAndBuffers(int pX_offset, int pY_offset, int pWidth, int pHeight);
 
 void SetIntegerMapRenders(void);

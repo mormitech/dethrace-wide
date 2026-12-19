@@ -432,6 +432,33 @@ br_scalar gYon_squared;
 
 #define SHADOW_D_IGNORE_FLAG 10000.0
 
+// Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
+//
+// Where to draw the cockpit image horizontally.
+//
+// A widened (21:9) cockpit is not symmetric. Only the forward view has new art on
+// both sides; a side view has the original 4:3 artwork flush against one edge and
+// the invented rest of the cabin extending away from it. So each side view is
+// anchored against the edge its original artwork occupies, leaving the reserve the
+// original game left there (cock_margin_x). cockpit_pixel_width is 0 for a car
+// whose cockpit was not widened, which keeps the plain centred 4:3 placement.
+int CockpitDestX(void) {
+    int phys_width = gGraf_specs[gGraf_spec_index].phys_width;
+    int cock_width = gProgram_state.current_car.cockpit_pixel_width;
+
+    if (cock_width <= 0) {
+        return -gCurrent_graf_data->cock_margin_x + WsScreenOffsetX();
+    }
+    switch (gProgram_state.cockpit_image_index) {
+    case 1: // left view: original artwork is flush with the image's right edge
+        return phys_width - cock_width + gCurrent_graf_data->cock_margin_x;
+    case 2: // right view: flush left, which is the original game's own formula
+        return -gCurrent_graf_data->cock_margin_x;
+    default: // forward view: new art on both sides, so centre it
+        return (phys_width - cock_width) / 2;
+    }
+}
+
 // IDA: void __cdecl TurnOnPaletteConversion()
 // FUNCTION: CARM95 0x004b3020
 void TurnOnPaletteConversion(void) {
@@ -2116,7 +2143,7 @@ void RenderAFrame(int pDepth_mask_on) {
         PDLockRealBackScreen(1);
         CopyStripImage(
             gBack_screen,
-            -gCurrent_graf_data->cock_margin_x + WsScreenOffsetX(),
+            CockpitDestX(),
             gScreen_wobble_x,
             -gCurrent_graf_data->cock_margin_y,
             gScreen_wobble_y,
@@ -2188,7 +2215,7 @@ void RenderAFrame(int pDepth_mask_on) {
         if (cockpit_on) {
             CopyStripImage(
                 gBack_screen,
-                -gCurrent_graf_data->cock_margin_x + WsScreenOffsetX(),
+                CockpitDestX(),
                 gScreen_wobble_x,
                 -gCurrent_graf_data->cock_margin_y,
                 gScreen_wobble_y,

@@ -24,6 +24,7 @@
 #include "graphics.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
+#include "harness/cockpit.h"
 #include "harness/trace.h"
 #include "init.h"
 #include "input.h"
@@ -1876,6 +1877,11 @@ void SetModelFlags(br_model* pModel, int pOwner) {
 // IDA: void __usercall LoadCar(char *pCar_name@<EAX>, tDriver pDriver@<EDX>, tCar_spec *pCar_spec@<EBX>, int pOwner@<ECX>, char *pDriver_name, tBrender_storage *pStorage_space)
 // FUNCTION: CARM95 0x00420144
 void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner, char* pDriver_name, tBrender_storage* pStorage_space) {
+#ifdef DETHRACE_FIX_BUGS
+    // Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
+    // Forward cockpit image name, for the DATA/COCKPIT.TXT lookup below.
+    char cockpit_forward_name[32] = "";
+#endif
     FILE* f;
     FILE* g;
     FILE* h;
@@ -1992,11 +1998,42 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
     }
     GetALineAndDontArgue(f, s);
     if (pDriver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+        pCar_spec->cockpit_pixel_width = 0;
+#endif
         for (j = 0; j < COUNT_OF(pCar_spec->cockpit_images); j++) {
             GetALineAndDontArgue(h, s);
             str = strtok(s, "\t ,/");
+#ifdef DETHRACE_FIX_BUGS
+            // Remember the forward cockpit: the mirror rect read further down is declared per car,
+            // but for widened art it belongs to the cockpit image, which cars share.
+            if (j == 0 && str != NULL) {
+                strncpy(cockpit_forward_name, str, sizeof(cockpit_forward_name) - 1);
+                cockpit_forward_name[sizeof(cockpit_forward_name) - 1] = '\0';
+            }
+#endif
             if (!gAusterity_mode) {
-                the_image = LoadPixelmap(str);
+#ifdef DETHRACE_FIX_BUGS
+                // On a wider screen, use the widened 21:9 cockpit picture from
+                // DATA/11X48X8/PIXELMAP if there is one; otherwise the normal one.
+                the_image = NULL;
+                if (WsScreenOffsetX() > 0) {
+                    tPath_name uw_path;
+                    PathCat(uw_path, gApplication_path, "11X48X8");
+                    PathCat(uw_path, uw_path, "PIXELMAP");
+                    PathCat(uw_path, uw_path, str);
+                    AllowOpenToFail();
+                    the_image = DRPixelmapLoad(uw_path);
+                    DoNotAllowOpenToFail();
+                    if (the_image != NULL && j == 0) {
+                        pCar_spec->cockpit_pixel_width = the_image->width;
+                    }
+                }
+                if (the_image == NULL)
+#endif
+                {
+                    the_image = LoadPixelmap(str);
+                }
                 if (the_image == NULL) {
                     FatalError(kFatalError_LoadCockpitImage);
                 }
@@ -2096,6 +2133,20 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
         sscanf(str, "%d", &pCar_spec->mirror_right);
         str = strtok(NULL, "\t ,/");
         sscanf(str, "%d", &pCar_spec->mirror_bottom);
+#ifdef DETHRACE_FIX_BUGS
+        // A widened cockpit may have had its mirror continued past the edge the 4:3 frame
+        // cut it off at, so its mirror rect is declared once per cockpit in DATA/COCKPIT.TXT.
+        // Absent file or absent entry changes nothing.
+        if (pCar_spec->cockpit_pixel_width > 0) {
+            int ml, mt, mr, mb;
+            if (Cockpit_MirrorRect(gApplication_path, cockpit_forward_name, &ml, &mt, &mr, &mb)) {
+                pCar_spec->mirror_left = ml;
+                pCar_spec->mirror_top = mt;
+                pCar_spec->mirror_right = mr;
+                pCar_spec->mirror_bottom = mb;
+            }
+        }
+#endif
         GetALineAndDontArgue(h, s);
         str = strtok(s, "\t ,/");
         sscanf(str, "%d", &pCar_spec->prat_left);
