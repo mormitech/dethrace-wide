@@ -3523,6 +3523,10 @@ void DrawTellyImage(br_pixelmap* pImage, int pLeft, int pTop, int pPercentage) {
 void TellyInImage(br_pixelmap* pImage, int pLeft, int pTop) {
     tS32 start_time;
     tS32 the_time;
+#ifdef DETHRACE_FIX_BUGS
+    // widescreen: menu pictures are placed on the centred 4:3 area
+    pLeft += WsScreenOffsetX();
+#endif
 
     start_time = PDGetTotalTime();
     while (start_time + 100 > (the_time = PDGetTotalTime())) {
@@ -3540,6 +3544,10 @@ void TellyInImage(br_pixelmap* pImage, int pLeft, int pTop) {
 void TellyOutImage(br_pixelmap* pImage, int pLeft, int pTop) {
     tS32 start_time;
     tS32 the_time;
+#ifdef DETHRACE_FIX_BUGS
+    // widescreen: menu pictures are placed on the centred 4:3 area
+    pLeft += WsScreenOffsetX();
+#endif
     int drop_distance;
 
     start_time = PDGetTotalTime();
