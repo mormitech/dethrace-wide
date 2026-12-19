@@ -1948,9 +1948,9 @@ void InitialiseFlicPanel(int pIndex, int pLeft, int pTop, int pWidth, int pHeigh
 
     gPanel_flic[pIndex].data = NULL;
 #ifdef DETHRACE_FIX_BUGS
-    if (gWs_menu_mode) {
-        pLeft += WsScreenOffsetX();
-    }
+    // widescreen: flic panels only exist on menu screens, but many are set up before
+    // the interface screen itself starts (when gWs_menu_mode is not on yet)
+    pLeft += WsScreenOffsetX();
 #endif
     gPanel_flic_left[pIndex] = pLeft;
     gPanel_flic_top[pIndex] = pTop;
