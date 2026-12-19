@@ -877,6 +877,10 @@ void SetIntegerMapRenders(void) {
         gMap_render_width_i *= 2;
         gMap_render_height_i *= 2;
     }
+#ifdef DETHRACE_FIX_BUGS
+    // widescreen: the map picture sits in the middle of the wider screen
+    gMap_render_x_i += WsScreenOffsetX();
+#endif
 }
 
 // IDA: void __cdecl AdjustRenderScreenSize()
@@ -1981,6 +1985,30 @@ void RenderAFrame(int pDepth_mask_on) {
         gBack_screen->base_x = 0;
         gBack_screen->base_y = 0;
         if (gCurrent_race.map_image != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+            // widescreen: black behind the whole screen, and the map picture in the middle
+            int map_ws_x = WsScreenOffsetX();
+            br_pixelmap map_dst = *gBack_screen;
+
+            if (map_ws_x > 0) {
+                BrPixelmapRectangleFill(gBack_screen, 0, 0, gBack_screen->width, gBack_screen->height, 0);
+                map_dst.pixels = (tU8*)gBack_screen->pixels + map_ws_x * (gBack_screen->type == BR_PMT_RGB_565 ? 2 : 1);
+            }
+            if (gReal_graf_data_index) {
+                BrPixelmapRectangleFill(gBack_screen, 0, 0, gBack_screen->width, 40, 0);
+                BrPixelmapRectangleFill(gBack_screen, 0, 440, gBack_screen->width, 40, 0);
+
+                DRPixelmapDoubledCopy(
+                    &map_dst,
+                    gCurrent_race.map_image,
+                    gCurrent_race.map_image->width,
+                    gCurrent_race.map_image->height,
+                    0,
+                    40);
+            } else {
+                DRPixelmapCopy(&map_dst, gCurrent_race.map_image);
+            }
+#else
             if (gReal_graf_data_index) {
                 BrPixelmapRectangleFill(gBack_screen, 0, 0, 640, 40, 0);
                 BrPixelmapRectangleFill(gBack_screen, 0, 440, 640, 40, 0);
@@ -1999,6 +2027,7 @@ void RenderAFrame(int pDepth_mask_on) {
                 BrPixelmapCopy(gBack_screen, gCurrent_race.map_image);
 #endif
             }
+#endif
         }
 
 #ifdef DETHRACE_3DFX_PATCH

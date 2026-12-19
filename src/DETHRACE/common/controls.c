@@ -1415,6 +1415,11 @@ void CheckMapRenderMove(void) {
     int amount;
     float old_x;
     float old_y;
+#ifdef DETHRACE_FIX_BUGS
+    int ws_x = WsScreenOffsetX(); // widescreen: the map lives on the centred 4:3 area
+#else
+    int ws_x = 0;
+#endif
 
     old_x = gMap_render_x;
     old_y = gMap_render_y;
@@ -1435,7 +1440,7 @@ void CheckMapRenderMove(void) {
             return;
         }
         SetIntegerMapRenders();
-        if (gMap_render_x_i < gCurrent_graf_data->map_render_x_marg) {
+        if (gMap_render_x_i - ws_x < gCurrent_graf_data->map_render_x_marg) {
             if (gReal_graf_data_index != 0) {
                 gMap_render_x = ((gCurrent_graf_data->map_render_x_marg + 3) & ~3) / 2;
             } else {
@@ -1449,11 +1454,11 @@ void CheckMapRenderMove(void) {
                 gMap_render_y = (gCurrent_graf_data->map_render_y_marg + 1) & ~1;
             }
         }
-        if (gBack_screen->width - gCurrent_graf_data->map_render_x_marg - gMap_render_width_i < gMap_render_x_i) {
+        if (gBack_screen->width - 2 * ws_x - gCurrent_graf_data->map_render_x_marg - gMap_render_width_i < gMap_render_x_i - ws_x) {
             if (gReal_graf_data_index != 0) {
-                gMap_render_x = ((gBack_screen->width - gCurrent_graf_data->map_render_x_marg - gMap_render_width_i) & ~3) / 2;
+                gMap_render_x = ((gBack_screen->width - 2 * ws_x - gCurrent_graf_data->map_render_x_marg - gMap_render_width_i) & ~3) / 2;
             } else {
-                gMap_render_x = (gBack_screen->width - gCurrent_graf_data->map_render_x_marg - gMap_render_width_i) & ~3;
+                gMap_render_x = (gBack_screen->width - 2 * ws_x - gCurrent_graf_data->map_render_x_marg - gMap_render_width_i) & ~3;
             }
         }
         if (gBack_screen->height - gCurrent_graf_data->map_render_y_marg - gMap_render_height_i < gMap_render_y_i) {
