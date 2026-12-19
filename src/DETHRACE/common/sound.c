@@ -726,18 +726,47 @@ void MungeEngineNoise(void) {
 #endif
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// Added by dethrace
+// The options screen has 7 volume steps (0..6). The original code made the
+// outlet volume rise in a straight line (42 * step), but loudness is not heard
+// that way: step 1 was already a loud 1/6 of the full amplitude, and the steps
+// bunched up at the top. Use a squared curve instead so that each step sounds
+// like an even step, and step 1 is properly quiet. Step 0 is silence, step 6
+// is the same full volume as before.
+static int VolumeForStep(int pStep) {
+    float f;
+
+    if (pStep <= 0) {
+        return 0;
+    }
+    if (pStep > 6) {
+        pStep = 6;
+    }
+    f = pStep / 6.0f;
+    return (int)(42 * 6 * f * f + 0.5f);
+}
+#endif
+
 // IDA: void __cdecl SetSoundVolumes()
 // FUNCTION: CARM95 0x004655d8
 void SetSoundVolumes(void) {
+#ifdef DETHRACE_FIX_BUGS
+    int effects = VolumeForStep(gProgram_state.effects_volume);
+    int music = VolumeForStep(gProgram_state.music_volume);
+#else
+    int effects = 42 * gProgram_state.effects_volume;
+    int music = 42 * gProgram_state.music_volume;
+#endif
     if (gSound_enabled) {
         if (gEffects_outlet != NULL) {
-            DRS3SetOutletVolume(gEffects_outlet, 42 * gProgram_state.effects_volume);
+            DRS3SetOutletVolume(gEffects_outlet, effects);
         }
-        DRS3SetOutletVolume(gCar_outlet, 42 * gProgram_state.effects_volume);
-        DRS3SetOutletVolume(gEngine_outlet, 42 * gProgram_state.effects_volume);
-        DRS3SetOutletVolume(gDriver_outlet, 42 * gProgram_state.effects_volume);
-        DRS3SetOutletVolume(gPedestrians_outlet, 42 * gProgram_state.effects_volume);
-        DRS3SetOutletVolume(gMusic_outlet, 42 * gProgram_state.music_volume);
+        DRS3SetOutletVolume(gCar_outlet, effects);
+        DRS3SetOutletVolume(gEngine_outlet, effects);
+        DRS3SetOutletVolume(gDriver_outlet, effects);
+        DRS3SetOutletVolume(gPedestrians_outlet, effects);
+        DRS3SetOutletVolume(gMusic_outlet, music);
     }
 }
 
