@@ -2028,7 +2028,8 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
                 // On a wider screen, use the widened 21:9 cockpit picture from
                 // DATA/11X48X8/PIXELMAP if there is one; otherwise the normal one.
                 the_image = NULL;
-                if (WsScreenOffsetX() > 0) {
+                // (the widened pictures are hires-sized, so not in the 320x200 mode)
+                if (WsScreenOffsetX() > 0 && gGraf_specs[gGraf_spec_index].total_width == 640) {
                     tPath_name uw_path;
                     PathCat(uw_path, gApplication_path, "11X48X8");
                     PathCat(uw_path, uw_path, "PIXELMAP");
