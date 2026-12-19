@@ -150,7 +150,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
-          RELEASE_NAME: Dethrace ${{ steps.vars.outputs.ref_name_without_v }}
+          RELEASE_NAME: Dethrace Wide ${{ steps.vars.outputs.ref_name_without_v }}
         run: |
           mapfile -d '' files < <(find artifacts -type f -print0)
           test "${#files[@]}" -gt 0
