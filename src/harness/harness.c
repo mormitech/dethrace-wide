@@ -417,6 +417,26 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             // option left for backwards compatibility
             harness_game_config.start_full_screen = 1;
             consumed = 1;
+        } else if (strstr(argv[i], "--width=") == argv[i]) {
+            harness_game_config.screen_width = atoi(argv[i] + strlen("--width="));
+            consumed = 1;
+        } else if (strstr(argv[i], "--height=") == argv[i]) {
+            harness_game_config.screen_height = atoi(argv[i] + strlen("--height="));
+            consumed = 1;
+        } else if (strstr(argv[i], "--aspect=") == argv[i]) {
+            // --aspect=21:9 (or 2.33): sets the shape only, the window keeps its default height
+            int w = 0, h = 0;
+            float r = 0.f;
+            if (sscanf(argv[i] + strlen("--aspect="), "%d:%d", &w, &h) == 2 && w > 0 && h > 0) {
+                r = (float)w / h;
+            } else {
+                r = (float)atof(argv[i] + strlen("--aspect="));
+            }
+            if (r > 0.f) {
+                harness_game_config.screen_height = 720;
+                harness_game_config.screen_width = (int)(720 * r + .5f);
+            }
+            consumed = 1;
         } else if (strcasecmp(argv[i], "--window") == 0) {
             harness_game_config.start_full_screen = 0;
             consumed = 1;
@@ -496,6 +516,11 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         gGraf_spec_index = (value[0] == '1');
     } else if (MATCH("General", "PhysicsPerFrame")) {
         harness_game_config.physics_per_frame = (value[0] == '1');
+    } else if ((MATCH("General", "Width")) || (MATCH("Slop", "Width"))) {
+        // [Slop] is the section name TRPB's dethrace-slop-pack uses, so its ini files work here too
+        harness_game_config.screen_width = atoi(value);
+    } else if ((MATCH("General", "Height")) || (MATCH("Slop", "Height"))) {
+        harness_game_config.screen_height = atoi(value);
     }
 
     else if (MATCH("Cheats", "EditMode")) {
@@ -543,15 +568,21 @@ int Harness_ProcessIniFile(void) {
     int i;
     char path[1024];
 
-    if (OS_GetPrefPath(path, "dethrace")) {
-        strcpy(path, "./");
-    }
-    strcat(path, "dethrace.ini");
-    LOG_INFO2("Loading ini file %s", path);
+    // A dethrace.ini in the current folder wins over the one in the pref path
+    // (from TRPB's dethrace-slop-pack), so a launcher can keep per-game settings.
+    if (ini_parse("dethrace.ini", Harness_Ini_Callback, NULL) == 0) {
+        LOG_INFO("Loading ini file ./dethrace.ini");
+    } else {
+        if (OS_GetPrefPath(path, "dethrace")) {
+            strcpy(path, "./");
+        }
+        strcat(path, "dethrace.ini");
+        LOG_INFO2("Loading ini file %s", path);
 
-    if (ini_parse(path, Harness_Ini_Callback, NULL) < 0) {
-        LOG_DEBUG2("Failed to load config file %s", path);
-        return 1;
+        if (ini_parse(path, Harness_Ini_Callback, NULL) < 0) {
+            LOG_DEBUG2("Failed to load config file %s", path);
+            return 1;
+        }
     }
 
     // set default game dir

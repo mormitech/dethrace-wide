@@ -785,6 +785,12 @@ void CopyStripImage(br_pixelmap* pDest, br_int_16 pDest_x, br_int_16 pOffset_x, 
     }
 }
 
+// Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
+// How far right the game's 4:3 canvas sits on a wider screen. 0 at 4:3.
+int WsScreenOffsetX(void) {
+    return (gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width) / 2;
+}
+
 // IDA: void __usercall SetBRenderScreenAndBuffers(int pX_offset@<EAX>, int pY_offset@<EDX>, int pWidth@<EBX>, int pHeight@<ECX>)
 // FUNCTION: CARM95 0x004b35fb
 void SetBRenderScreenAndBuffers(int pX_offset, int pY_offset, int pWidth, int pHeight) {

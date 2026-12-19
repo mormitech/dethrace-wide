@@ -364,6 +364,26 @@ void PDRevertPalette(void) {
 int PDInitScreenVars(int pArgc, char** pArgv) {
     gGraf_specs[gGraf_spec_index].phys_width = gGraf_specs[gGraf_spec_index].total_width;
     gGraf_specs[gGraf_spec_index].phys_height = gGraf_specs[gGraf_spec_index].total_height;
+#ifdef DETHRACE_FIX_BUGS
+    // Widescreen (after TRPB's dethrace-slop-pack, which does this for the 3dfx
+    // renderer only): make the screen wider than the game's 4:3 canvas, keeping
+    // its height. 2D art stays 4:3 and is centred by WsScreenOffsetX(); the 3D
+    // view gets wider, so more is seen at the sides. Only in hires (640x480):
+    // the 320x200 mode stays 4:3.
+    if (harness_game_config.screen_width > 0
+        && harness_game_config.screen_height > 0
+        && gGraf_specs[gGraf_spec_index].total_width == 640) {
+        float target_ar = (float)harness_game_config.screen_width / harness_game_config.screen_height;
+        if (target_ar > 32.f / 9.f) {
+            target_ar = 32.f / 9.f;
+        }
+        if (target_ar > 4.0f / 3.0f + 0.01f) {
+            int new_w = (int)(gGraf_specs[gGraf_spec_index].phys_height * target_ar + 0.5f);
+            gGraf_specs[gGraf_spec_index].phys_width = (new_w + 3) & ~3;
+            LOG_INFO3("Widescreen: %dx%d", gGraf_specs[gGraf_spec_index].phys_width, gGraf_specs[gGraf_spec_index].phys_height);
+        }
+    }
+#endif
     return 1;
 }
 

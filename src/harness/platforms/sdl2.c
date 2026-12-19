@@ -103,6 +103,10 @@ static void calculate_viewport(int window_width, int window_height) {
 
 static int SDL2_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int nHeight) {
     // SDL_SetWindowPosition(hWnd, x, y);
+    if (harness_game_config.screen_width > 0 && harness_game_config.screen_height > 0) {
+        // keep the window size that was asked for
+        return 0;
+    }
     if (nWidth == 320 && nHeight == 200) {
         nWidth = 640;
         nHeight = 400;
@@ -251,8 +255,13 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
     window_width = width;
     window_height = height;
 
-    // special case lores and make a bigger window
-    if (width == 320 && height == 200) {
+    if (harness_game_config.screen_width > 0 && harness_game_config.screen_height > 0) {
+        // Widescreen / custom size: the window gets the size asked for, and the
+        // game's picture is scaled up to fill it
+        window_width = harness_game_config.screen_width;
+        window_height = harness_game_config.screen_height;
+    } else if (width == 320 && height == 200) {
+        // special case lores and make a bigger window
         window_width = 640;
         window_height = 480;
     }
