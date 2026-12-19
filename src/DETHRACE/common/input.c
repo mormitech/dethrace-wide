@@ -515,7 +515,12 @@ void RollLettersIn(void) {
 
     for (i = 0; i < NBR_ROLLING_LETTERS; i++, let++) {
         if (let->number_of_letters >= 0) {
+#ifdef DETHRACE_FIX_BUGS
+            // widescreen: the 4:3 menu picture sits in the middle of the wider screen
+            char_ptr = (tU8*)gBack_screen->pixels + let->y_coord * gBack_screen->row_bytes + let->x_coord + (gWs_menu_mode ? WsScreenOffsetX() : 0);
+#else
             char_ptr = (tU8*)gBack_screen->pixels + let->y_coord * gBack_screen->row_bytes + let->x_coord;
+#endif
             if (let->current_offset != 0.0f) {
                 let->current_offset -= period * 0.18;
                 if (let->current_offset <= 0.0f) {
