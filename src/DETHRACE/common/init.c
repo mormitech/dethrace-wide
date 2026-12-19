@@ -206,7 +206,7 @@ void AllocateRearviewPixelmap(void) {
     if (gProgram_state.mirror_on) {
         gRearview_screen = BrPixelmapAllocateSub(
             gBack_screen,
-            gProgram_state.current_car.mirror_left,
+            gProgram_state.current_car.mirror_left + WsScreenOffsetX(),
             gProgram_state.current_car.mirror_top,
             gProgram_state.current_car.mirror_right - gProgram_state.current_car.mirror_left,
             gProgram_state.current_car.mirror_bottom - gProgram_state.current_car.mirror_top);
@@ -270,6 +270,15 @@ void ReinitialiseRenderStuff(void) {
         gProgram_state.current_render_top = gProgram_state.current_car.render_top[gProgram_state.cockpit_image_index];
         gProgram_state.current_render_right = gProgram_state.current_car.render_right[gProgram_state.cockpit_image_index];
         gProgram_state.current_render_bottom = gProgram_state.current_car.render_bottom[gProgram_state.cockpit_image_index];
+#ifdef DETHRACE_FIX_BUGS
+        if (WsScreenOffsetX() > 0) {
+            // widescreen: the 3D view fills the whole screen behind the centred cockpit image
+            gProgram_state.current_render_left = 0;
+            gProgram_state.current_render_right = gGraf_specs[gGraf_spec_index].phys_width;
+            gProgram_state.current_render_top = 0;
+            gProgram_state.current_render_bottom = gGraf_specs[gGraf_spec_index].phys_height;
+        }
+#endif
     } else {
 #ifdef DETHRACE_3DFX_PATCH
         if (gSmall_frames_are_slow) {

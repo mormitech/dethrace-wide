@@ -2116,7 +2116,7 @@ void RenderAFrame(int pDepth_mask_on) {
         PDLockRealBackScreen(1);
         CopyStripImage(
             gBack_screen,
-            -gCurrent_graf_data->cock_margin_x,
+            -gCurrent_graf_data->cock_margin_x + WsScreenOffsetX(),
             gScreen_wobble_x,
             -gCurrent_graf_data->cock_margin_y,
             gScreen_wobble_y,
@@ -2135,7 +2135,8 @@ void RenderAFrame(int pDepth_mask_on) {
         }
 
 #ifdef DETHRACE_FIX_BUGS
-        gRearview_screen->base_x = MAX(0, gScreen_wobble_x + gProgram_state.current_car.mirror_left);
+        // widescreen: the mirror stays on the (centred) cockpit image
+        gRearview_screen->base_x = MAX(0, gScreen_wobble_x + gProgram_state.current_car.mirror_left + WsScreenOffsetX());
         gRearview_screen->base_y = MAX(0, gScreen_wobble_y + gProgram_state.current_car.mirror_top);
 #else
         gRearview_screen->base_x = gScreen_wobble_x + gProgram_state.current_car.mirror_left;
@@ -2187,7 +2188,7 @@ void RenderAFrame(int pDepth_mask_on) {
         if (cockpit_on) {
             CopyStripImage(
                 gBack_screen,
-                -gCurrent_graf_data->cock_margin_x,
+                -gCurrent_graf_data->cock_margin_x + WsScreenOffsetX(),
                 gScreen_wobble_x,
                 -gCurrent_graf_data->cock_margin_y,
                 gScreen_wobble_y,
@@ -2199,7 +2200,7 @@ void RenderAFrame(int pDepth_mask_on) {
             if (gMirror_on__graphics) {
                 BrPixelmapRectangleCopy(
                     gBack_screen,
-                    gScreen_wobble_x + gProgram_state.current_car.mirror_left,
+                    gScreen_wobble_x + gProgram_state.current_car.mirror_left + WsScreenOffsetX(),
                     gScreen_wobble_y + gProgram_state.current_car.mirror_top,
                     gRearview_screen,
                     -gRearview_screen->origin_x,
