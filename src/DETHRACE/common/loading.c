@@ -1001,7 +1001,13 @@ tS8* ConvertPixToStripMap(br_pixelmap* pThe_br_map) {
     tU8* the_strip_image;
     tU8* current_strip_pointer;
     tU8* temp_strip_image;
+#ifdef DETHRACE_FIX_BUGS
+    // Added by dethrace (widescreen): a widened 21:9 cockpit picture is 1180 pixels wide.
+    // Worst case a line takes two bytes per pixel (alternating blank and solid) plus its header.
+    tU8 new_line[4096];
+#else
     tU8 new_line[800];
+#endif
     tU8 the_byte;
 
 #ifdef DETHRACE_FIX_BUGS
@@ -1009,6 +1015,11 @@ tS8* ConvertPixToStripMap(br_pixelmap* pThe_br_map) {
     the_byte = 0;
 #endif
 
+#ifdef DETHRACE_FIX_BUGS
+    if (2 * pThe_br_map->width + 16 > (int)sizeof(new_line)) {
+        FatalError(kFatalError_LoadCockpitImage);
+    }
+#endif
     the_strip_image = BrMemAllocate(pThe_br_map->row_bytes * pThe_br_map->height, kMem_strip_image);
     current_strip_pointer = the_strip_image;
     current_size = 2;
