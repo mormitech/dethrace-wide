@@ -2005,6 +2005,17 @@ void RenderAFrame(int pDepth_mask_on) {
                     gCurrent_race.map_image->height,
                     0,
                     40);
+            } else if (gBack_screen->type == gCurrent_race.map_image->type) {
+                // (BrPixelmapCopy needs both pixelmaps the same size, and the screen is wider than the picture now)
+                BrPixelmapRectangleCopy(
+                    gBack_screen,
+                    map_ws_x,
+                    0,
+                    gCurrent_race.map_image,
+                    0,
+                    0,
+                    gCurrent_race.map_image->width,
+                    gCurrent_race.map_image->height);
             } else {
                 DRPixelmapCopy(&map_dst, gCurrent_race.map_image);
             }
