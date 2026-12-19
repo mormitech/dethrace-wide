@@ -280,12 +280,23 @@ void ReinitialiseRenderStuff(void) {
             return;
         }
 #endif
+#ifdef DETHRACE_FIX_BUGS
+        // widescreen: the 3D view covers the whole (wider) screen. phys_width
+        // is the same as total_width when the screen is not widened.
+        x_diff = gGraf_specs[gGraf_spec_index].phys_width / 18 & ~3;
+        y_diff = gGraf_specs[gGraf_spec_index].total_height / 18 & ~1;
+        gProgram_state.current_render_left = gRender_indent * x_diff;
+        gProgram_state.current_render_top = gRender_indent * y_diff;
+        gProgram_state.current_render_right = gGraf_specs[gGraf_spec_index].phys_width - gRender_indent * x_diff;
+        gProgram_state.current_render_bottom = gGraf_specs[gGraf_spec_index].total_height - gRender_indent * y_diff;
+#else
         x_diff = gGraf_specs[gGraf_spec_index].total_width / 18 & ~3;
         y_diff = gGraf_specs[gGraf_spec_index].total_height / 18 & ~1;
         gProgram_state.current_render_left = gRender_indent * x_diff;
         gProgram_state.current_render_top = gRender_indent * y_diff;
         gProgram_state.current_render_right = gGraf_specs[gGraf_spec_index].total_width - gRender_indent * x_diff;
         gProgram_state.current_render_bottom = gGraf_specs[gGraf_spec_index].total_height - gRender_indent * y_diff;
+#endif
     }
 }
 
