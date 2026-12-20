@@ -1,14 +1,76 @@
-# Dethrace
+# Dethrace Wide
 
-[![Workflow](https://github.com/dethrace-labs/dethrace/actions/workflows/workflow.yaml/badge.svg)](https://github.com/dethrace-labs/dethrace/actions/workflows/workflow.yml)
-[![Twitter](https://badgen.net/badge/icon/twitter?icon=twitter&label)](https://twitter.com/dethrace_labs)
-[![Discord Carmageddon server](https://badgen.net/badge/icon/discord?icon=discord&label)](https://discord.gg/f5StsuP)
+**Carmageddon (1997) on a modern PC: true widescreen, unlocked frame rate, and full game controller support. All in the original software renderer.**
+
+Dethrace Wide is a fork of [Dethrace](https://github.com/dethrace-labs/dethrace), the open source rebuild of the Carmageddon engine. It keeps the original look of the game (the pixel-art software renderer, no OpenGL needed) and adds the things you expect from a game today. It runs on Windows, macOS and Linux.
+
+You need your own copy of Carmageddon (for example from [GOG](https://www.gog.com/game/carmageddon_max_pack)). This project contains no game data.
+
+## The easy way: DOSlib
+
+[DOSlib](https://github.com/mormitech/dos-library) is a desktop app that finds your Carmageddon, installs Dethrace Wide with its widescreen art, sets up the resolution for your screen, and keeps both up to date. Download it, point it at your games folder, press Play.
+
+## Features
+
+### True widescreen
+- Any shape of screen, from 4:3 to 32:9. You get **more of the world at the sides**, not a stretched picture.
+- The whole game is widened: HUD, menus, map, wreck gallery, race summary, countdown, mirror and the cockpit.
+- 16:9 and 21:9 cockpit pictures (installed by DOSlib, or from the `dethrace-wide-art.zip` in the first release). 16:9 screens get the 21:9 cockpit cut down to fit.
+- Based on TRPB's [dethrace-slop-pack](https://github.com/TRPB/dethrace-slop-pack) widescreen work, ported to work in the software renderer.
+- Set it with `--width=3440 --height=1440` (or just `--aspect=21:9`), or in `dethrace.ini`: `[Slop]`, `Width`, `Height`.
+
+### Unlocked frame rate
+- No more 60 fps cap. The game follows your display: 120, 144, 240 Hz, whatever you have. Vsync keeps it smooth.
+- You can still set a limit with `--fps=N`.
+- The Options menu has working sound volume sliders on every system, on by default.
+
+### Game controller support
+Plug in an Xbox style controller and play, like in GTA. No button mapping needed. Everything is **analog**: a light touch gives a light result.
+
+| Control | Action |
+|---|---|
+| Right trigger | Accelerate (analog) |
+| Left trigger | Brake, and reverse when stopped (analog, holds at your pull) |
+| Left stick | Steer (analog, gentler at high speed) |
+| A | Handbrake (menus: select) |
+| X | Switch between outside view and cockpit |
+| B | Mirror (menus: back) |
+| Y | Recover the car |
+| Back (small left button) | Map |
+| Start (small right button) | Menu, same as Esc |
+| Right stick left / right | Swing the outside camera around the car; it drifts back behind the car on its own |
+| Right stick up / down | Raise or lower the outside camera, and it eases back |
+| D-pad up / down | Zoom the outside camera closer or further |
+| D-pad left / right | Steer with digital steps |
+| LB / RB | Look left / right (also the right stick in the cockpit) |
+| Any stick or D-pad | Navigate the menus, one direction at a time |
+
+In the cockpit, pushing the left stick hard also looks into the corner. Keyboard controls are unchanged and work together with the controller.
+
+### Frame time recorder
+Hitting a stutter? Press **I** to show the frame counter. While it is on, the game records every frame in memory, and when a frame is more than 10% slower than usual it keeps what was going on around it: files opened, disk reads, CPU use of the game and the whole computer, page faults, time waiting for the display, and what the game was doing. Nothing is written while you play. Turn the counter off (or quit) and a report is written to `dethrace-perf.txt` next to the program, with a summary of what the slow frames had in common.
+
+### Crash reports (Windows)
+If the game crashes it writes `dethrace-crash.log` and a minidump next to the program, with the version, command line, memory, Windows version, what the game was doing (screen, view, track) and the last lines of the log.
+
+### Fixes to the original engine
+- The analog joystick brake of the original game rounded every pull below full down to nothing. Fixed, so analog brakes now work.
+
+## Downloads
+
+Every release has builds for Windows (x64, x86), macOS (Apple silicon and Intel) and Linux (x64, arm64). See the [releases page](https://github.com/mormitech/dethrace-wide/releases). Put the program into your Carmageddon folder (the one with `CARMA.EXE`), or let DOSlib do it for you.
+
+## Credits
+
+- The [Dethrace](https://github.com/dethrace-labs/dethrace) team, who rebuilt the Carmageddon engine. Everything here stands on their work.
+- TRPB (Tom Butler) for the [dethrace-slop-pack](https://github.com/TRPB/dethrace-slop-pack) widescreen work this builds on.
+- Stainless Software, for Carmageddon.
+
+---
+
+# About Dethrace (original README)
 
 Dethrace is an attempt to learn how the 1997 driving/mayhem game [Carmageddon](https://en.wikipedia.org/wiki/Carmageddon) works behind the scenes and rebuild it to run natively on modern systems.
-
-## Status
-
-<img width="50%" src="https://raw.githubusercontent.com/dethrace-labs/reccmp-report/refs/heads/main/progress.svg">
 
 ## Building
 

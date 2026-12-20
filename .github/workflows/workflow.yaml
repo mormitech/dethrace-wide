@@ -138,6 +138,10 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: docs/RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
       - name: Fetch Build Artifacts
         uses: actions/download-artifact@v8
         with:
@@ -161,5 +165,6 @@ jobs:
             gh release create "$RELEASE_TAG" "${files[@]}" \
               --verify-tag \
               --title "$RELEASE_NAME" \
+              --notes-file docs/RELEASE_NOTES.md \
               --generate-notes
           fi
