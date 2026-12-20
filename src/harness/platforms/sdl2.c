@@ -3,6 +3,7 @@
 #include "harness.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
+#include "harness/perf.h"
 #include "harness/trace.h"
 #include "sdl2_scancode_map.h"
 #include "sdl2_syms.h"
@@ -406,6 +407,7 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
 }
 
 static void SDL2_Harness_Swap(br_pixelmap* back_buffer) {
+    Perf_SwapBegin();
     int dest_pitch;
     uint8_t* src_pixels;
     br_uint_32* dest_pixels;
@@ -437,6 +439,7 @@ static void SDL2_Harness_Swap(br_pixelmap* back_buffer) {
     if (harness_game_config.fps != 0) {
         limit_fps();
     }
+    Perf_SwapEnd();
 }
 
 static void SDL2_Harness_PaletteChanged(br_colour entries[256]) {

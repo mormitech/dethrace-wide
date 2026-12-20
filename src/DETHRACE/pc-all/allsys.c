@@ -9,6 +9,7 @@
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/os.h"
+#include "harness/perf.h"
 #include "harness/trace.h"
 #include "init.h"
 #include "input.h"
@@ -493,6 +494,14 @@ void PDRevertPalette(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
+// Added by dethrace-wide: what the game is doing, for the frame time report (see Perf_context_hook)
+static void PerfContext(char* buffer, int size) {
+    snprintf(buffer, (size_t)size, "racing %d, cockpit %d, view %d, map %d, speed %.0f, position %.1f %.1f, camera mode %d, replay %d",
+        gProgram_state.racing, gProgram_state.cockpit_on, (int)gProgram_state.which_view, gMap_mode,
+        gProgram_state.current_car.speedo_speed * 1000.0f, gProgram_state.current_car.pos.v[0], gProgram_state.current_car.pos.v[2],
+        gCamera_mode, gAction_replay_mode);
+}
+
 // Added by dethrace-wide: game state for the crash report (see OS_crash_context_hook)
 static void CrashContext(void (*print)(const char* fmt, ...)) {
     print("Screen asked for: %dx%d, full screen %d\n", harness_game_config.screen_width, harness_game_config.screen_height, harness_game_config.start_full_screen);
@@ -520,6 +529,7 @@ static void CrashContext(void (*print)(const char* fmt, ...)) {
 int PDInitScreenVars(int pArgc, char** pArgv) {
 #ifdef DETHRACE_FIX_BUGS
     OS_crash_context_hook = CrashContext;
+    Perf_context_hook = PerfContext;
 #endif
     gGraf_specs[gGraf_spec_index].phys_width = gGraf_specs[gGraf_spec_index].total_width;
     gGraf_specs[gGraf_spec_index].phys_height = gGraf_specs[gGraf_spec_index].total_height;

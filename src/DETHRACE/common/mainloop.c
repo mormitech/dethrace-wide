@@ -13,6 +13,7 @@
 #include "graphics.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
+#include "harness/perf.h"
 #include "harness/trace.h"
 #include "input.h"
 #include "main.h"
@@ -105,6 +106,10 @@ void ToggleInfo(void) {
         gAR_fudge_headups = !gAR_fudge_headups;
     } else {
         gInfo_on = !gInfo_on;
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide: record frame times while the info display is on, and write the report when it is turned off
+        Perf_SetEnabled(gInfo_on);
+#endif
         if (gInfo_on) {
 #ifdef DETHRACE_3DFX_PATCH
             if (PDKeyDown(KEY_SHIFT_ANY)) {

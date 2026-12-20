@@ -5,6 +5,7 @@
 #include "include/harness/hooks.h"
 #include "include/harness/os.h"
 #include "ini.h"
+#include "harness/perf.h"
 #include "version.h"
 
 #include <ctype.h>
@@ -336,6 +337,10 @@ int Harness_Init(int* argc, char* argv[]) {
 
 void Harness_Quit(void) {
 
+    if (Perf_IsEnabled()) {
+        Perf_SetEnabled(0);
+    }
+
     if (harness_game_config.install_signalhandler) {
         OS_RemoveSignalHandler();
     }
@@ -616,7 +621,15 @@ int Harness_ProcessIniFile(void) {
 
 // Filesystem hooks
 FILE* Harness_Hook_fopen(const char* pathname, const char* mode) {
-    return OS_fopen(pathname, mode);
+    FILE* result;
+    double start;
+    if (!Perf_IsEnabled()) {
+        return OS_fopen(pathname, mode);
+    }
+    start = Perf_NowMs();
+    result = OS_fopen(pathname, mode);
+    Perf_Event(pathname, Perf_NowMs() - start);
+    return result;
 }
 
 // Localization

@@ -49,6 +49,8 @@ target_sources(harness PRIVATE
 
     ascii_tables.h
     harness_trace.c
+    perf.c
+    include/harness/perf.h
     cockpit.c
     harness.c
     harness.h
