@@ -301,6 +301,9 @@ static void PollGamepad(int* pKeys, int pMark) {
             PressAction(pKeys, pMark, 53); // handbrake
         }
         if (b & eGamepad_x) {
+            PressAction(pKeys, pMark, KEYMAP_COCKPIT); // outside / cockpit view
+        }
+        if (b & eGamepad_b) {
             PressAction(pKeys, pMark, KEYMAP_MIRROR);
         }
         if (b & eGamepad_y) {
@@ -310,7 +313,7 @@ static void PollGamepad(int* pKeys, int pMark) {
             PressAction(pKeys, pMark, KEYMAP_MAP);
         }
         if (b & eGamepad_start) {
-            PressAction(pKeys, pMark, KEYMAP_COCKPIT);
+            PressAction(pKeys, pMark, KEYMAP_ESCAPE); // menu, like Esc
         }
         // in the cockpit, steering hard also turns the head into the corner
         if (!gProgram_state.cockpit_on) {
@@ -330,9 +333,6 @@ static void PollGamepad(int* pKeys, int pMark) {
         }
         if ((b & eGamepad_right_shoulder) || (gProgram_state.cockpit_on && pad.right_x > stick) || (gProgram_state.cockpit_on && pad.left_x > 0.75f)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
-        }
-        if (b & eGamepad_b) {
-            PressAction(pKeys, pMark, KEYMAP_ESCAPE); // pause menu
         }
     } else {
         // One direction at a time. Pushing the stick diagonally would press two arrow keys at once, and the
@@ -361,10 +361,10 @@ static void PollGamepad(int* pKeys, int pMark) {
                 PressKey(pKeys, pMark, KEY_RIGHT);
             }
         }
-        if ((b & eGamepad_a) || (b & eGamepad_start)) {
+        if (b & eGamepad_a) {
             PressKey(pKeys, pMark, KEY_RETURN);
         }
-        if (b & eGamepad_b) {
+        if ((b & eGamepad_b) || (b & eGamepad_start)) {
             PressKey(pKeys, pMark, KEY_ESCAPE);
         }
     }
