@@ -9,6 +9,9 @@ extern int harness_debug_level;
 void debug_printf(const char* fmt, const char* fn, const char* fmt2, ...);
 void panic_printf(const char* fmt, const char* fn, const char* fmt2, ...);
 
+// Recent log lines for crash reports (0 = oldest kept), NULL past the newest
+const char* Harness_RecentLogLine(int i);
+
 #define BLUE
 
 #if _MSC_VER == 1020

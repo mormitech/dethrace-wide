@@ -359,9 +359,35 @@ void PDRevertPalette(void) {
     // empty function
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// Added by dethrace-wide: game state for the crash report (see OS_crash_context_hook)
+static void CrashContext(void (*print)(const char* fmt, ...)) {
+    print("Screen asked for: %dx%d, full screen %d\n", harness_game_config.screen_width, harness_game_config.screen_height, harness_game_config.start_full_screen);
+    print("Graf spec %d: total %dx%d, phys %dx%d\n", gGraf_spec_index, gGraf_specs[gGraf_spec_index].total_width, gGraf_specs[gGraf_spec_index].total_height,
+        gGraf_specs[gGraf_spec_index].phys_width, gGraf_specs[gGraf_spec_index].phys_height);
+    print("View: cockpit_on %d, cockpit image %d, which_view %d, map %d, render indent %d, replay %d\n", gProgram_state.cockpit_on, gProgram_state.cockpit_image_index,
+        (int)gProgram_state.which_view, gMap_mode, gRender_indent, gAction_replay_mode);
+    print("Render area: left %d top %d right %d bottom %d, cockpit pixel width %d\n", gProgram_state.current_render_left, gProgram_state.current_render_top,
+        gProgram_state.current_render_right, gProgram_state.current_render_bottom, gProgram_state.current_car.cockpit_pixel_width);
+    if (gBack_screen != NULL) {
+        print("Back screen: %dx%d row_bytes %d, pixels %p\n", (int)gBack_screen->width, (int)gBack_screen->height, (int)gBack_screen->row_bytes, (void*)gBack_screen->pixels);
+    }
+    if (gRender_screen != NULL) {
+        print("Render screen: %dx%d row_bytes %d, pixels %p\n", (int)gRender_screen->width, (int)gRender_screen->height, (int)gRender_screen->row_bytes, (void*)gRender_screen->pixels);
+    }
+    if (gDepth_buffer != NULL) {
+        print("Depth buffer: %dx%d row_bytes %d\n", (int)gDepth_buffer->width, (int)gDepth_buffer->height, (int)gDepth_buffer->row_bytes);
+    }
+    print("Track file: %s\n", gProgram_state.track_file_name);
+}
+#endif
+
 // IDA: int __usercall PDInitScreenVars@<EAX>(int pArgc@<EAX>, char **pArgv@<EDX>)
 // FUNCTION: CARM95 0x004a70ad
 int PDInitScreenVars(int pArgc, char** pArgv) {
+#ifdef DETHRACE_FIX_BUGS
+    OS_crash_context_hook = CrashContext;
+#endif
     gGraf_specs[gGraf_spec_index].phys_width = gGraf_specs[gGraf_spec_index].total_width;
     gGraf_specs[gGraf_spec_index].phys_height = gGraf_specs[gGraf_spec_index].total_height;
 #ifdef DETHRACE_FIX_BUGS

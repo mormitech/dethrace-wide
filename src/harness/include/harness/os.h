@@ -25,6 +25,11 @@
 // Optional: install a handler to print stack trace during a crash
 extern void OS_InstallSignalHandler(char* program_name);
 
+// Crash reports: the game sets this to add its own state (screen, view, buffers) to the report,
+// and Harness_CrashVersion() is the build's version text
+extern void (*OS_crash_context_hook)(void (*print)(const char* fmt, ...));
+extern const char* Harness_CrashVersion(void);
+
 extern void OS_RemoveSignalHandler(void);
 
 char* OS_GetFirstFileInDirectory(char* path);

@@ -263,6 +263,27 @@ static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) 
     snprintf(log_path, sizeof(log_path), "%sdethrace-crash.log", s_exe_dir);
     s_crash_log = fopen(log_path, "w");
     crash_printf("dethrace crash report\n");
+    crash_printf("Version: %s\n", Harness_CrashVersion());
+    crash_printf("Command line: %s\n", GetCommandLineA());
+    {
+        MEMORYSTATUSEX mem;
+        memset(&mem, 0, sizeof(mem));
+        mem.dwLength = sizeof(mem);
+        if (GlobalMemoryStatusEx(&mem)) {
+            crash_printf("Memory: %llu MB free of %llu MB, %lu%% in use\n", (unsigned long long)(mem.ullAvailPhys >> 20), (unsigned long long)(mem.ullTotalPhys >> 20), (unsigned long)mem.dwMemoryLoad);
+        }
+    }
+    {
+        typedef LONG(WINAPI * rtl_get_version_fn)(OSVERSIONINFOW*);
+        HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+        rtl_get_version_fn rtl_get_version = ntdll != NULL ? (rtl_get_version_fn)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+        OSVERSIONINFOW os_version;
+        memset(&os_version, 0, sizeof(os_version));
+        os_version.dwOSVersionInfoSize = sizeof(os_version);
+        if (rtl_get_version != NULL && rtl_get_version(&os_version) == 0) {
+            crash_printf("Windows %lu.%lu build %lu\n", os_version.dwMajorVersion, os_version.dwMinorVersion, os_version.dwBuildNumber);
+        }
+    }
     crash_printf("Exception code 0x%08lx at 0x%llx\n", (unsigned long)ExceptionInfo->ExceptionRecord->ExceptionCode, (unsigned long long)(ULONG_PTR)ExceptionInfo->ExceptionRecord->ExceptionAddress);
     if (ExceptionInfo->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && ExceptionInfo->ExceptionRecord->NumberParameters >= 2) {
         crash_printf("Access violation: %s address 0x%llx\n",
@@ -344,6 +365,19 @@ static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) 
     default:
         crash_printf("Error: Unrecognized Exception\n");
         break;
+    }
+    if (OS_crash_context_hook != NULL) {
+        crash_printf("--- Game state ---\n");
+        OS_crash_context_hook(crash_printf);
+    }
+    {
+        const char* line;
+        int i;
+        crash_printf("--- Last log lines (oldest first) ---\n");
+        for (i = 0; (line = Harness_RecentLogLine(i)) != NULL; i++) {
+            crash_printf("%s\n", line);
+        }
+        crash_printf("--- Call stack ---\n");
     }
     fflush(stderr);
     hProcess = GetCurrentProcess();

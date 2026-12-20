@@ -260,6 +260,12 @@ void Harness_DetectAndSetWorkingDirectory(char* argv0) {
     }
 }
 
+void (*OS_crash_context_hook)(void (*print)(const char* fmt, ...)) = NULL;
+
+const char* Harness_CrashVersion(void) {
+    return DETHRACE_VERSION;
+}
+
 int Harness_Init(int* argc, char* argv[]) {
 
     printf("Dethrace version: %s\n", DETHRACE_VERSION);
