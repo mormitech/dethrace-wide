@@ -2045,6 +2045,10 @@ void PollCarControls(tU32 pTime_difference) {
         if (gGamepad_connected) {
             if (gGamepad_acc > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
                 joystick.acc = (tS32)(gGamepad_acc * 65535.0f);
+                if (keys.brake && gGamepad_acc >= WIDE_DRIFT_GAS_MIN) {
+                    // handbrake and gas together is a drift, like the handbrake key and the accelerate key: full power
+                    joystick.acc = 65535;
+                }
             }
             if (gGamepad_dec > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
                 joystick.dec = (tS32)(gGamepad_dec * 65535.0f);

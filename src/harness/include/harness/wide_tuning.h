@@ -21,6 +21,9 @@
 /* How fast the wheel may move towards the stick, in curvature per physics step */
 #define WIDE_STEER_MAX_STEP 0.015
 
+/* ---- Drifting: handbrake (A) and gas together, like the handbrake key and the accelerate key ---- */
+#define WIDE_DRIFT_GAS_MIN 0.15f              /* trigger pull (0..1) from which the gas counts as full power while the handbrake is held. Steering is also not softened at speed then */
+
 /* ---- Outside camera: right stick orbit and the way it drifts back (game controller only) ---- */
 #define WIDE_CAM_IDLE_MS 1200.0f              /* wait after the stick is released before the camera drifts back */
 #define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.03f  /* sideways drift back: 0.03 = 30 degrees a second */
