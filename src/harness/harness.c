@@ -278,8 +278,8 @@ int Harness_Init(int* argc, char* argv[]) {
     // this setting runs physics every frame, smoothing movement out.
     // disabled by default for now until we are happy it doesn't cause other issues
     harness_game_config.physics_per_frame = 0;
-    // limit to 60 fps by default
-    harness_game_config.fps = 60;
+    // dethrace-wide: no frame cap by default. The display's vsync paces the game (120 Hz, 144 Hz...)
+    harness_game_config.fps = 0;
     // do not freeze timer
     harness_game_config.freeze_timer = 0;
     // default demo time out is 240s
@@ -292,8 +292,8 @@ int Harness_Init(int* argc, char* argv[]) {
     harness_game_config.start_full_screen = 1;
     // Disable gore check emulation
     harness_game_config.gore_check = 0;
-    // Disable "Sound Options" menu
-    harness_game_config.sound_options = 0;
+    // dethrace-wide: the volume sliders in Options are available by default
+    harness_game_config.sound_options = 1;
     // Skip binding socket to allow local network testing
     harness_game_config.no_bind = 0;
     // Disable verbose logging
