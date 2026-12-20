@@ -260,9 +260,11 @@ static void PollGamepad(int* pKeys, int pMark) {
     const float stick = 0.35f;
     const float trigger = 0.2f;
 
+    gGamepad_connected = 0;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
         return;
     }
+    gGamepad_connected = 1;
     b = pad.buttons;
     if (gProgram_state.racing) {
         if (pad.left_x < -stick || (b & eGamepad_dpad_left)) {
@@ -293,10 +295,19 @@ static void PollGamepad(int* pKeys, int pMark) {
             PressAction(pKeys, pMark, KEYMAP_COCKPIT);
         }
         // in the cockpit, steering hard also turns the head into the corner
-        if ((b & eGamepad_left_shoulder) || pad.right_x < -stick || (gProgram_state.cockpit_on && pad.left_x < -0.75f)) {
+        if (!gProgram_state.cockpit_on) {
+            // outside view: the right stick swings the camera around the car (it eases back behind the car by itself)
+            if (pad.right_x < -stick) {
+                PressAction(pKeys, pMark, KEYMAP_MOVE_LEFT);
+            }
+            if (pad.right_x > stick) {
+                PressAction(pKeys, pMark, KEYMAP_MOVE_RIGHT);
+            }
+        }
+        if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick) || (gProgram_state.cockpit_on && pad.left_x < -0.75f)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
         }
-        if ((b & eGamepad_right_shoulder) || pad.right_x > stick || (gProgram_state.cockpit_on && pad.left_x > 0.75f)) {
+        if ((b & eGamepad_right_shoulder) || (gProgram_state.cockpit_on && pad.right_x > stick) || (gProgram_state.cockpit_on && pad.left_x > 0.75f)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
         }
         if (b & eGamepad_b) {

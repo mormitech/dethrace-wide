@@ -66,6 +66,7 @@ int gLast_key_down;
 
 // GLOBAL: CARM95 0x005507e0
 int gKey_mapping[67];
+int gGamepad_connected;
 
 // GLOBAL: CARM95 0x0053a450
 char gCurrent_typing[110];

@@ -29,6 +29,8 @@ extern int gThe_length;
 extern tU32 gLast_roll;
 extern int gLast_key_down;
 extern int gKey_mapping[67];
+// dethrace-wide: 1 while a game controller is connected
+extern int gGamepad_connected;
 extern char gCurrent_typing[110];
 
 void SetJoystickArrays(int* pKeys, int pMark);

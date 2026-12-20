@@ -2116,6 +2116,22 @@ void PollCameraControls(tU32 pTime_difference) {
         } else if (!flag) {
             gCamera_reset = 0;
         }
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
+        // it eases back to the view straight behind the car
+        if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0
+            && fabs(gProgram_state.current_car.speedo_speed) > (1 / WORLD_SCALE_D / 100.0)) {
+            br_angle step = BrDegreeToAngle(pTime_difference * 0.12f);
+            int offset = (short)gCamera_yaw;
+            if (offset > (int)step) {
+                gCamera_yaw -= step;
+            } else if (offset < -(int)step) {
+                gCamera_yaw += step;
+            } else {
+                gCamera_yaw = 0;
+            }
+        }
+#endif
     }
 }
 
