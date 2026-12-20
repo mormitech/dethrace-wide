@@ -334,17 +334,31 @@ static void PollGamepad(int* pKeys, int pMark) {
             PressAction(pKeys, pMark, KEYMAP_ESCAPE); // pause menu
         }
     } else {
-        if (pad.left_y < -stick || (b & eGamepad_dpad_up)) {
-            PressKey(pKeys, pMark, KEY_UP);
-        }
-        if (pad.left_y > stick || (b & eGamepad_dpad_down)) {
-            PressKey(pKeys, pMark, KEY_DOWN);
-        }
-        if (pad.left_x < -stick || (b & eGamepad_dpad_left)) {
-            PressKey(pKeys, pMark, KEY_LEFT);
-        }
-        if (pad.left_x > stick || (b & eGamepad_dpad_right)) {
-            PressKey(pKeys, pMark, KEY_RIGHT);
+        // One direction at a time. Pushing the stick diagonally would press two arrow keys at once, and the
+        // menus then repeat far too fast.
+        {
+            int up = (b & eGamepad_dpad_up) != 0, down = (b & eGamepad_dpad_down) != 0;
+            int left = (b & eGamepad_dpad_left) != 0, right = (b & eGamepad_dpad_right) != 0;
+            float ax = pad.left_x < 0.0f ? -pad.left_x : pad.left_x;
+            float ay = pad.left_y < 0.0f ? -pad.left_y : pad.left_y;
+            if (!(up || down || left || right)) {
+                if (ax >= ay) {
+                    left = pad.left_x < -stick;
+                    right = pad.left_x > stick;
+                } else {
+                    up = pad.left_y < -stick;
+                    down = pad.left_y > stick;
+                }
+            }
+            if (up) {
+                PressKey(pKeys, pMark, KEY_UP);
+            } else if (down) {
+                PressKey(pKeys, pMark, KEY_DOWN);
+            } else if (left) {
+                PressKey(pKeys, pMark, KEY_LEFT);
+            } else if (right) {
+                PressKey(pKeys, pMark, KEY_RIGHT);
+            }
         }
         if ((b & eGamepad_a) || (b & eGamepad_start)) {
             PressKey(pKeys, pMark, KEY_RETURN);
