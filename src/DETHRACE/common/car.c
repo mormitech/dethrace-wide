@@ -5741,6 +5741,32 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     if (!spin_hold) {
         BrVector3Copy(&hold_vn, vn);
     }
+    if (gGamepad_connected && omega != 0 && (gGamepad_camera_yaw != 0.0f || gGamepad_camera_tilt != 0.0f)) {
+        // The player grabbed the camera (right stick) during the automatic swing: stop the swing at once and keep the
+        // camera exactly where it is now, by turning how far it had got into the player's own offset. From here the stick
+        // moves it freely; the automatic drift back only starts once the stick is idle again.
+        br_vector3 cur, t;
+        br_angle cur_yaw = gCamera_sign ? -gCamera_yaw : gCamera_yaw;
+        br_angle da;
+        double d1, d2, cross, dotv;
+
+        BrVector3Copy(&cur, vn);
+        DrVector3RotateY(&cur, cur_yaw);
+        cross = cur.v[0] * gView_direction.v[2] - cur.v[2] * gView_direction.v[0];
+        dotv = cur.v[0] * gView_direction.v[0] + cur.v[2] * gView_direction.v[2];
+        da = BrRadianToAngle(atan2(fabs(cross), dotv));
+        BrVector3Copy(&t, &cur);
+        DrVector3RotateY(&t, da);
+        d1 = t.v[0] * gView_direction.v[0] + t.v[2] * gView_direction.v[2];
+        BrVector3Copy(&t, &cur);
+        DrVector3RotateY(&t, (br_angle)(-da));
+        d2 = t.v[0] * gView_direction.v[0] + t.v[2] * gView_direction.v[2];
+        cur_yaw = (br_angle)(cur_yaw + (d1 >= d2 ? da : (br_angle)(-da)));
+        gCamera_yaw = gCamera_sign ? (br_angle)(-cur_yaw) : cur_yaw;
+        omega = 0;
+        flip_swing = 0;
+        pad_flip_ms = 0;
+    }
 #endif
     if (gCamera_sign) {
         yaw = -gCamera_yaw;
