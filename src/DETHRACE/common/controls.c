@@ -2144,7 +2144,7 @@ void PollCameraControls(tU32 pTime_difference) {
         // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car
         if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0
-            && fabs(gProgram_state.current_car.speedo_speed) > (1 / WORLD_SCALE_D / 100.0)) {
+            && fabs(gProgram_state.current_car.speedo_speed) > 0.0003) {
             br_angle step = BrDegreeToAngle(pTime_difference * 0.12f);
             int offset = (short)gCamera_yaw;
             if (offset > (int)step) {
