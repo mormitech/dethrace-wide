@@ -348,10 +348,14 @@ static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
         int dest_pitch;
 
         SDL3_LockTexture(screen_texture, NULL, (void**)&dest_pixels, &dest_pitch);
-        for (int i = 0; i < back_buffer->height * back_buffer->width; i++) {
-            *dest_pixels = converted_palette[*src_pixels];
-            dest_pixels++;
-            src_pixels++;
+        // The texture's rows may be padded (Windows/Direct3D), and so may the back buffer's:
+        // copy row by row instead of assuming both are tightly packed
+        for (int y = 0; y < back_buffer->height; y++) {
+            uint8_t* src_row = src_pixels + (size_t)y * back_buffer->row_bytes;
+            br_uint_32* dest_row = (br_uint_32*)((uint8_t*)dest_pixels + (size_t)y * dest_pitch);
+            for (int x = 0; x < back_buffer->width; x++) {
+                dest_row[x] = converted_palette[src_row[x]];
+            }
         }
         SDL3_UnlockTexture(screen_texture);
         SDL3_RenderClear(renderer);
