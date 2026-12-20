@@ -2066,6 +2066,12 @@ void PollCarControls(tU32 pTime_difference) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: milliseconds since the controller last moved the camera
+static float gYaw_idle_ms;
+static float gPitch_idle_ms;
+#endif
+
 // IDA: void __usercall PollCameraControls(tU32 pTime_difference@<EAX>)
 // FUNCTION: CARM95 0x004a4214
 void PollCameraControls(tU32 pTime_difference) {
@@ -2154,6 +2160,7 @@ void PollCameraControls(tU32 pTime_difference) {
         // dethrace-wide, game controller: right stick up orbits the camera up, down orbits it down, and it eases back when released
         if (gGamepad_connected) {
             float dt = pTime_difference / 1000.0f;
+            gPitch_idle_ms = gGamepad_camera_tilt != 0.0f ? 0.0f : gPitch_idle_ms + pTime_difference;
             if (gGamepad_camera_tilt != 0.0f) {
                 gCamera_pitch -= gGamepad_camera_tilt * 1.0f * dt;
                 if (gCamera_pitch > 1.1f) {
@@ -2162,8 +2169,8 @@ void PollCameraControls(tU32 pTime_difference) {
                 if (gCamera_pitch < -0.4f) {
                     gCamera_pitch = -0.4f;
                 }
-            } else if (gCamera_pitch != 0.0f) {
-                float back = 1.2f * dt;
+            } else if (gCamera_pitch != 0.0f && gPitch_idle_ms >= 1200.0f) {
+                float back = 0.3f * dt;
                 if (gCamera_pitch > back) {
                     gCamera_pitch -= back;
                 } else if (gCamera_pitch < -back) {
@@ -2177,9 +2184,11 @@ void PollCameraControls(tU32 pTime_difference) {
         }
         // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car
-        if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0
+        gYaw_idle_ms = (flag || left || right) ? 0.0f : gYaw_idle_ms + pTime_difference;
+        if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= 1200.0f
             && fabs(gProgram_state.current_car.speedo_speed) > 0.0003) {
-            br_angle step = BrDegreeToAngle(pTime_difference * 0.12f);
+            // slow and gentle, like GTA: waits a moment after the stick is released, then drifts back
+            br_angle step = BrDegreeToAngle(pTime_difference * 0.03f);
             int offset = (short)gCamera_yaw;
             if (offset > (int)step) {
                 gCamera_yaw -= step;
