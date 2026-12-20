@@ -275,13 +275,53 @@ static void PollGamepad(int* pKeys, int pMark) {
     const float stick = 0.35f;
     const float trigger = 0.2f;
 
+    // The controller only acts while it is the device the player last used. Touching a stick, trigger or button
+    // makes it the active device; pressing a key hands control back to the keyboard, with all the original
+    // keyboard rules, even if the controller stays connected. gGamepad_connected means "the controller is active".
+    static unsigned int prev_buttons;
+    static float prev_axis[6];
+    static tU32 prev_keys;
+    static int pad_active;
+    float axis[6];
+    int pad_moved = 0;
+    int key_pressed;
+
     gGamepad_connected = 0;
     gGamepad_camera_tilt = 0.0f;
     gGamepad_steer = 0.0f;
     gGamepad_acc = 0.0f;
     gGamepad_dec = 0.0f;
     gGamepad_camera_yaw = 0.0f;
+    key_pressed = gKeys_pressed != 0 && (tU32)gKeys_pressed != prev_keys;
+    prev_keys = (tU32)gKeys_pressed;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
+        pad_active = 0;
+        return;
+    }
+    axis[0] = pad.left_x;
+    axis[1] = pad.left_y;
+    axis[2] = pad.right_x;
+    axis[3] = pad.right_y;
+    axis[4] = pad.left_trigger;
+    axis[5] = pad.right_trigger;
+    if (pad.buttons & ~prev_buttons) {
+        pad_moved = 1;
+    }
+    for (int i = 0; i < 6; i++) {
+        float d = axis[i] - prev_axis[i];
+        float a = axis[i] < 0.0f ? -axis[i] : axis[i];
+        if ((d > 0.05f || d < -0.05f) && a > 0.25f) {
+            pad_moved = 1;
+        }
+        prev_axis[i] = axis[i];
+    }
+    prev_buttons = pad.buttons;
+    if (key_pressed) {
+        pad_active = 0;
+    } else if (pad_moved) {
+        pad_active = 1;
+    }
+    if (!pad_active) {
         return;
     }
     gGamepad_connected = 1;
@@ -315,7 +355,6 @@ static void PollGamepad(int* pKeys, int pMark) {
         if (b & eGamepad_start) {
             PressAction(pKeys, pMark, KEYMAP_ESCAPE); // menu, like Esc
         }
-        // in the cockpit, steering hard also turns the head into the corner
         if (!gProgram_state.cockpit_on) {
             // outside view: the right stick swings the camera around the car (it eases back behind the car by itself)
             // D-pad up/down: camera closer to / further from the car
@@ -328,10 +367,10 @@ static void PollGamepad(int* pKeys, int pMark) {
             gGamepad_camera_tilt = PadDeadZone(pad.right_y, 0.15f);
             gGamepad_camera_yaw = PadDeadZone(pad.right_x, 0.15f);
         }
-        if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick) || (gProgram_state.cockpit_on && pad.left_x < -0.75f)) {
+        if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
         }
-        if ((b & eGamepad_right_shoulder) || (gProgram_state.cockpit_on && pad.right_x > stick) || (gProgram_state.cockpit_on && pad.left_x > 0.75f)) {
+        if ((b & eGamepad_right_shoulder) || (gProgram_state.cockpit_on && pad.right_x > stick)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
         }
     } else {

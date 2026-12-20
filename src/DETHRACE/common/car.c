@@ -10,6 +10,7 @@
 #include "displays.h"
 #include "finteray.h"
 #include "globvars.h"
+#include "input.h"
 #include "globvrkm.h"
 #include "globvrme.h"
 #include "globvrpb.h"
@@ -5558,6 +5559,13 @@ void MoveWithWheels(tCar_spec* c, br_vector3* vn, int manual_swing) {
     // GLOBAL: CARM95 0x514e84
     static int move_with_wheels = 1;
 
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: with the controller as the active device the camera stays put while the wheels turn at a standstill, like GTA.
+    // The keyboard keeps the original behaviour.
+    if (gGamepad_connected) {
+        return;
+    }
+#endif
     if (c->speed <= 0.0001f && !gCamera_mode) {
         if (manual_swing) {
             if (gCamera_yaw > BR_ANGLE_DEG(180)) {
