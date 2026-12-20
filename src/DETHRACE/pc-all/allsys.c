@@ -326,7 +326,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     }
     gGamepad_connected = 1;
     b = pad.buttons;
-    if (gProgram_state.racing) {
+    if (gProgram_state.racing && !gInterface_within_race_mode) {
         // D-pad steers like the keys; the left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
         if (b & eGamepad_dpad_left) {
             PressAction(pKeys, pMark, 46);
