@@ -16,13 +16,14 @@
 #include <sys/resource.h>
 #endif
 
-#define FRAME_RING 600
-#define EVENT_RING 256
-#define MAX_HITCHES 400
+#include "harness/wide_tuning.h"
+#define FRAME_RING WIDE_PERF_FRAME_RING
+#define EVENT_RING WIDE_PERF_EVENT_RING
+#define MAX_HITCHES WIDE_PERF_MAX_HITCHES
 #define HITCH_EVENTS 6
-#define WARMUP_FRAMES 90
-#define HITCH_FACTOR 1.11
-#define LOAD_FRAME_MS 400.0
+#define WARMUP_FRAMES WIDE_PERF_WARMUP_FRAMES
+#define HITCH_FACTOR WIDE_PERF_HITCH_FACTOR
+#define LOAD_FRAME_MS WIDE_PERF_LOAD_FRAME_MS
 
 typedef struct {
     double t_ms;

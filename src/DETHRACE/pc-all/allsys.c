@@ -11,6 +11,7 @@
 #include "harness/os.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
+#include "harness/wide_tuning.h"
 #include "init.h"
 #include "input.h"
 #include "loadsave.h"
@@ -310,7 +311,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     for (int i = 0; i < 6; i++) {
         float d = axis[i] - prev_axis[i];
         float a = axis[i] < 0.0f ? -axis[i] : axis[i];
-        if ((d > 0.05f || d < -0.05f) && a > 0.25f) {
+        if ((d > WIDE_PAD_ACTIVE_AXIS_DELTA || d < -WIDE_PAD_ACTIVE_AXIS_DELTA) && a > WIDE_PAD_ACTIVE_AXIS_MIN) {
             pad_moved = 1;
         }
         prev_axis[i] = axis[i];
@@ -334,9 +335,9 @@ static void PollGamepad(int* pKeys, int pMark) {
         if (b & eGamepad_dpad_right) {
             PressAction(pKeys, pMark, 47);
         }
-        gGamepad_steer = PadDeadZone(pad.left_x, 0.12f);
-        gGamepad_acc = PadDeadZone(pad.right_trigger, 0.05f);
-        gGamepad_dec = PadDeadZone(pad.left_trigger, 0.05f);
+        gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
+        gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);
+        gGamepad_dec = PadDeadZone(pad.left_trigger, WIDE_PAD_DEADZONE_TRIGGER);
         if (b & eGamepad_a) {
             PressAction(pKeys, pMark, 53); // handbrake
         }
@@ -364,8 +365,8 @@ static void PollGamepad(int* pKeys, int pMark) {
             if (b & eGamepad_dpad_down) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_DOWN);
             }
-            gGamepad_camera_tilt = PadDeadZone(pad.right_y, 0.15f);
-            gGamepad_camera_yaw = PadDeadZone(pad.right_x, 0.15f);
+            gGamepad_camera_tilt = PadDeadZone(pad.right_y, WIDE_PAD_DEADZONE_CAMERA);
+            gGamepad_camera_yaw = PadDeadZone(pad.right_x, WIDE_PAD_DEADZONE_CAMERA);
         }
         if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);

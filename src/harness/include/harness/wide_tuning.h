@@ -1,0 +1,53 @@
+#ifndef HARNESS_WIDE_TUNING_H
+#define HARNESS_WIDE_TUNING_H
+
+/*
+ * dethrace-wide: every number that was picked by feel, in one place, so it is easy to find and change.
+ * Times are in milliseconds, speeds in the units noted. These only affect the dethrace-wide additions
+ * (game controller, camera, recorder); the original game's own values are not here.
+ */
+
+/* ---- Game controller: stick and trigger dead zones (0..1 of full travel) ---- */
+#define WIDE_PAD_DEADZONE_STEER 0.12f   /* left stick, steering */
+#define WIDE_PAD_DEADZONE_TRIGGER 0.05f /* accelerator and brake triggers */
+#define WIDE_PAD_DEADZONE_CAMERA 0.15f  /* right stick, camera */
+/* Which device is "in use": a stick must move more than this and be past the second value to count as the player using the pad */
+#define WIDE_PAD_ACTIVE_AXIS_DELTA 0.05f
+#define WIDE_PAD_ACTIVE_AXIS_MIN 0.25f
+
+/* ---- Analog steering (game controller only) ---- */
+/* The stick's range is spread over a smaller turn as the car gets faster: 1 / (1 + (mph / this)^2). 50 = half the turn at 50 mph */
+#define WIDE_STEER_HALF_MPH 50.0
+/* How fast the wheel may move towards the stick, in curvature per physics step */
+#define WIDE_STEER_MAX_STEP 0.015
+
+/* ---- Outside camera: right stick orbit and the way it drifts back (game controller only) ---- */
+#define WIDE_CAM_IDLE_MS 1200.0f              /* wait after the stick is released before the camera drifts back */
+#define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.03f  /* sideways drift back: 0.03 = 30 degrees a second */
+#define WIDE_CAM_YAW_RETURN_MIN_SPEED 0.0003  /* only drifts back while the car is moving (speedo units) */
+#define WIDE_CAM_PITCH_SPEED 1.0f             /* up/down orbit speed, radians a second at full stick */
+#define WIDE_CAM_PITCH_MAX 1.1f               /* highest the camera goes (radians) */
+#define WIDE_CAM_PITCH_MIN -0.4f              /* lowest (radians) */
+#define WIDE_CAM_PITCH_RETURN_SPEED 0.3f      /* up/down drift back, radians a second */
+
+/* ---- Reverse and forward camera (GTA style, game controller only) ---- */
+#define WIDE_CAM_FLIP_DELAY_REVERSE_MS 1300   /* going backwards this long before the camera swings round */
+#define WIDE_CAM_FLIP_DELAY_FORWARD_MS 700    /* going forward again this long before it swings back */
+#define WIDE_CAM_FLIP_MIN_SPEED 0.0006        /* slower than this does not count as going anywhere (speedo units) */
+#define WIDE_CAM_FLIP_SWING_SCALE 0.4         /* speed of that swing compared to the original (1.0) */
+
+/* ---- Spinning car: the camera must not flip and chase while the car is out of control (game controller only) ---- */
+#define WIDE_SPIN_MIN_ALIGN 0.7               /* car moving along its own axis less than this (cosine of the slip angle, 0.7 = 45 degrees) counts as sliding */
+#define WIDE_SPIN_MIN_SPEED 0.0006            /* the slide test only applies above this speed (speedo units) */
+#define WIDE_SPIN_YAW_RATE 2.5                /* turning faster than this counts as a spin (radians a second; 2.5 = 143 degrees a second) */
+#define WIDE_SPIN_CALM_MS 400                 /* the car must be calm this long before the camera follows it again */
+
+/* ---- Frame time recorder (I key) ---- */
+#define WIDE_PERF_FRAME_RING 600              /* frames kept in memory */
+#define WIDE_PERF_EVENT_RING 256              /* file and loading events kept */
+#define WIDE_PERF_MAX_HITCHES 400
+#define WIDE_PERF_WARMUP_FRAMES 90            /* frames ignored after turning it on */
+#define WIDE_PERF_HITCH_FACTOR 1.11           /* a frame this much longer than typical is a hitch (1.11 = 10% fps drop) */
+#define WIDE_PERF_LOAD_FRAME_MS 400.0         /* a frame longer than this is loading, not a hitch */
+
+#endif

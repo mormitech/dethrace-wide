@@ -18,6 +18,7 @@
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/trace.h"
+#include "harness/wide_tuning.h"
 #include "netgame.h"
 #include "network.h"
 #include "oil.h"
@@ -1809,10 +1810,10 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
         // which at speed turns the car far too hard for even a light touch. Now the stick's range is spread over a
         // smaller turn at speed (about 50% at 50 mph, 20% at 100 mph), and the wheel moves towards the target at a limited rate, like the keys do.
         double mph = fabs(c->speedo_speed) * 15525.0;
-        double speed_factor = 1.0 / (1.0 + (mph / 50.0) * (mph / 50.0));
+        double speed_factor = 1.0 / (1.0 + (mph / WIDE_STEER_HALF_MPH) * (mph / WIDE_STEER_HALF_MPH));
         double amount = c->joystick.left > 0 ? (double)c->joystick.left : (c->joystick.right > 0 ? -(double)c->joystick.right : 0.0);
         double target = (amount < 0 ? -1.0 : 1.0) * (amount / 65536.0) * (amount / 65536.0) * c->maxcurve * speed_factor;
-        double max_step = 0.015 * (dt / (PHYSICS_STEP_TIME / 1000.0f));
+        double max_step = WIDE_STEER_MAX_STEP * (dt / (PHYSICS_STEP_TIME / 1000.0f));
         if (c->curvature < target - max_step) {
             c->curvature += max_step;
         } else if (c->curvature > target + max_step) {
@@ -5614,7 +5615,12 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     // dethrace-wide, controller: how long the car has been going the other way, and whether a slow turn round is under way
     static int pad_flip_ms;
     static int flip_swing;
-    double swing_scale = flip_swing ? 0.4 : 1.0;
+    // dethrace-wide, spinning car: the camera keeps its last heading instead of chasing it
+    static int spinning;
+    static int spin_calm_ms;
+    static br_vector3 hold_vn;
+    int spin_hold;
+    double swing_scale = flip_swing ? WIDE_CAM_FLIP_SWING_SCALE : 1.0;
 #endif
 
     manual_swing = gOld_yaw__car != gCamera_yaw;
@@ -5628,6 +5634,29 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     sign = BrVector3Dot(vn, &old_vn);
 
     BrVector3Copy(&old_vn, vn);
+#ifdef DETHRACE_FIX_BUGS
+    // A car sliding sideways or turning very fast is out of control, not reversing: don't let the camera swing round and chase it
+    if (gGamepad_connected) {
+        int wild = (fabs(c->speedo_speed) > WIDE_SPIN_MIN_SPEED && fabs(ts) < WIDE_SPIN_MIN_ALIGN)
+            || BrVector3Length(&c->omega) > WIDE_SPIN_YAW_RATE;
+        if (wild) {
+            spinning = 1;
+            spin_calm_ms = 0;
+        } else if (spinning) {
+            spin_calm_ms += (int)pTime;
+            if (spin_calm_ms >= WIDE_SPIN_CALM_MS) {
+                spinning = 0;
+            }
+        }
+    } else {
+        spinning = 0;
+    }
+    spin_hold = spinning && !gCar_flying;
+    if (spin_hold) {
+        BrVector3Copy(vn, &hold_vn);
+        pad_flip_ms = 0;
+    } else
+#endif
     if ((ts < 0.0f) != gCamera_sign) {
 #ifdef DETHRACE_FIX_BUGS
         if (gGamepad_connected) {
@@ -5635,8 +5664,8 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
             // Only after going the other way steadily for a while does it swing round, slowly. Any camera movement by the
             // player (right stick or the camera keys) cancels the wait.
             int hold = manual_swing || gGamepad_camera_yaw != 0.0f || gGamepad_camera_tilt != 0.0f;
-            int delay = gCamera_sign ? 700 : 1300;
-            if (hold || gCar_flying || fabs(c->speedo_speed) <= 0.0006) {
+            int delay = gCamera_sign ? WIDE_CAM_FLIP_DELAY_FORWARD_MS : WIDE_CAM_FLIP_DELAY_REVERSE_MS;
+            if (hold || gCar_flying || fabs(c->speedo_speed) <= WIDE_CAM_FLIP_MIN_SPEED) {
                 pad_flip_ms = 0;
             } else {
                 pad_flip_ms += (int)pTime;
@@ -5708,6 +5737,11 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
         pad_flip_ms = 0;
 #endif
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (!spin_hold) {
+        BrVector3Copy(&hold_vn, vn);
+    }
+#endif
     if (gCamera_sign) {
         yaw = -gCamera_yaw;
     } else {

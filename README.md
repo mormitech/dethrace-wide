@@ -47,6 +47,9 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 
 In the cockpit, pushing the left stick hard also looks into the corner. Keyboard controls are unchanged and work together with the controller.
 
+### Tuning
+- Every number picked by feel (dead zones, steering, camera timings, spin detection, recorder thresholds) is in [`src/harness/include/harness/wide_tuning.h`](src/harness/include/harness/wide_tuning.h).
+
 ### Remembers its window
 - Position, size, maximized and full screen are saved when you quit and restored on the next start (`window.ini` next to `dethrace.ini`). `--window` or `--full-screen` on the command line override it.
 
