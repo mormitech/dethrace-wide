@@ -1798,6 +1798,25 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
         c->turn_speed = -(c->curvature * (dt * 2.f));
     }
     c->curvature += c->turn_speed;
+#ifdef DETHRACE_FIX_BUGS
+    if (c->joystick.left >= 0 || c->joystick.right >= 0) {
+        // dethrace-wide, analog steering (game controller): the original sets the wheel straight to the stick's position,
+        // which at speed turns the car far too hard for even a light touch. Now the stick's range is spread over a
+        // smaller turn at speed (about 50% at 50 mph, 20% at 100 mph), and the wheel moves towards the target at a limited rate, like the keys do.
+        double mph = fabs(c->speedo_speed) * 15525.0;
+        double speed_factor = 1.0 / (1.0 + (mph / 50.0) * (mph / 50.0));
+        double amount = c->joystick.left > 0 ? (double)c->joystick.left : (c->joystick.right > 0 ? -(double)c->joystick.right : 0.0);
+        double target = (amount < 0 ? -1.0 : 1.0) * (amount / 65536.0) * (amount / 65536.0) * c->maxcurve * speed_factor;
+        double max_step = 0.015 * (dt / (PHYSICS_STEP_TIME / 1000.0f));
+        if (c->curvature < target - max_step) {
+            c->curvature += max_step;
+        } else if (c->curvature > target + max_step) {
+            c->curvature -= max_step;
+        } else {
+            c->curvature = target;
+        }
+    }
+#else
     if (c->joystick.left > 0) {
         ts = (float)c->joystick.left * (float)c->joystick.left / 4294967296.f;
         c->curvature = ts * c->maxcurve;
@@ -1805,6 +1824,7 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
         ts = (float)c->joystick.right * (float)c->joystick.right / 4294967296.f;
         c->curvature = c->maxcurve * (double)-ts;
     }
+#endif
     if (c->curvature > c->maxcurve) {
         c->curvature = c->maxcurve;
     }
