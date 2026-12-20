@@ -10,6 +10,28 @@ typedef enum tHarness_window_type {
 } tHarness_window_type;
 
 // Platform implementation functions
+// Game controller state (added by dethrace-wide). Sticks -1..1 (up and left are negative),
+// triggers 0..1, buttons as the bits below.
+enum {
+    eGamepad_a = 1 << 0,
+    eGamepad_b = 1 << 1,
+    eGamepad_x = 1 << 2,
+    eGamepad_y = 1 << 3,
+    eGamepad_back = 1 << 4,
+    eGamepad_start = 1 << 5,
+    eGamepad_left_shoulder = 1 << 6,
+    eGamepad_right_shoulder = 1 << 7,
+    eGamepad_dpad_up = 1 << 8,
+    eGamepad_dpad_down = 1 << 9,
+    eGamepad_dpad_left = 1 << 10,
+    eGamepad_dpad_right = 1 << 11,
+};
+typedef struct tHarness_gamepad {
+    float left_x, left_y, right_x, right_y;
+    float left_trigger, right_trigger;
+    unsigned int buttons;
+} tHarness_gamepad;
+
 typedef struct tHarness_platform {
     // Render a fullscreen quad using the specified pixel data
     void (*Renderer_Present)(br_pixelmap* src);
@@ -46,6 +68,8 @@ typedef struct tHarness_platform {
     // If this platform supports OpenGL
     void* (*GL_GetProcAddress)(const char* name);
     void (*GetViewport)(int* x, int* y, float* width_multiplier, float* height_multiplier);
+    // Fills in the state of the first connected controller and returns 1, or returns 0 when there is none. May be NULL.
+    int (*GetGamepadState)(tHarness_gamepad* state);
 
 } tHarness_platform;
 

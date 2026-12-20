@@ -240,6 +240,90 @@ int KeyDown22(int pKey_index) {
     return KeyDown(gScan_code[pKey_index][0]) || KeyDown(gScan_code[pKey_index][1]);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// Added by dethrace-wide: game controller, used like in GTA. Sticks and triggers are turned
+// into the game's own key actions, so it follows the player's key mapping and works in menus too.
+static void PressAction(int* pKeys, int pMark, int pKeymap_index) {
+    int key = gKey_mapping[pKeymap_index];
+    if (key >= 0 && key < 115) {
+        pKeys[key] = pMark;
+    }
+}
+
+static void PressKey(int* pKeys, int pMark, int pKey) {
+    pKeys[pKey] = pMark;
+}
+
+static void PollGamepad(int* pKeys, int pMark) {
+    tHarness_gamepad pad;
+    unsigned int b;
+    const float stick = 0.35f;
+    const float trigger = 0.2f;
+
+    if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
+        return;
+    }
+    b = pad.buttons;
+    if (gProgram_state.racing) {
+        if (pad.left_x < -stick || (b & eGamepad_dpad_left)) {
+            PressAction(pKeys, pMark, 46);
+        }
+        if (pad.left_x > stick || (b & eGamepad_dpad_right)) {
+            PressAction(pKeys, pMark, 47);
+        }
+        if (pad.right_trigger > trigger) {
+            PressAction(pKeys, pMark, 48); // accelerate
+        }
+        if (pad.left_trigger > trigger) {
+            PressAction(pKeys, pMark, 49); // brake / reverse
+        }
+        if (b & eGamepad_a) {
+            PressAction(pKeys, pMark, 53); // handbrake
+        }
+        if (b & eGamepad_x) {
+            PressAction(pKeys, pMark, KEYMAP_MIRROR);
+        }
+        if (b & eGamepad_y) {
+            PressAction(pKeys, pMark, KEYMAP_RECOVERY);
+        }
+        if (b & eGamepad_back) {
+            PressAction(pKeys, pMark, KEYMAP_MAP);
+        }
+        if (b & eGamepad_start) {
+            PressAction(pKeys, pMark, KEYMAP_COCKPIT);
+        }
+        if ((b & eGamepad_left_shoulder) || pad.right_x < -stick) {
+            PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
+        }
+        if ((b & eGamepad_right_shoulder) || pad.right_x > stick) {
+            PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
+        }
+        if (b & eGamepad_b) {
+            PressAction(pKeys, pMark, KEYMAP_ESCAPE); // pause menu
+        }
+    } else {
+        if (pad.left_y < -stick || (b & eGamepad_dpad_up)) {
+            PressKey(pKeys, pMark, KEY_UP);
+        }
+        if (pad.left_y > stick || (b & eGamepad_dpad_down)) {
+            PressKey(pKeys, pMark, KEY_DOWN);
+        }
+        if (pad.left_x < -stick || (b & eGamepad_dpad_left)) {
+            PressKey(pKeys, pMark, KEY_LEFT);
+        }
+        if (pad.left_x > stick || (b & eGamepad_dpad_right)) {
+            PressKey(pKeys, pMark, KEY_RIGHT);
+        }
+        if ((b & eGamepad_a) || (b & eGamepad_start)) {
+            PressKey(pKeys, pMark, KEY_RETURN);
+        }
+        if (b & eGamepad_b) {
+            PressKey(pKeys, pMark, KEY_ESCAPE);
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall PDSetKeyArray(int *pKeys@<EAX>, int pMark@<EDX>)
 // FUNCTION: CARM95 0x004a7d4c
 void PDSetKeyArray(int* pKeys, int pMark) {
@@ -259,6 +343,9 @@ void PDSetKeyArray(int* pKeys, int pMark) {
             pKeys[i] = 0;
         }
     }
+#ifdef DETHRACE_FIX_BUGS
+    PollGamepad(pKeys, pMark);
+#endif
 }
 
 // FUNCTION: CARM95 0x004a7a49

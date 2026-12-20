@@ -22,6 +22,7 @@ static int render_width, render_height;
 static Uint32 last_frame_time;
 
 static void (*gKeyHandler_func)(void);
+static SDL_Gamepad* gamepad;
 
 // 32 bytes, 1 bit per key. Matches dos executable behavior
 static br_uint_32 key_state[8];
@@ -126,6 +127,67 @@ static int is_only_key_modifier(SDL_Keymod modifier_flags, SDL_Keymod flag_check
     return (modifier_flags & flag_check) && (modifier_flags & (SDL_KMOD_CTRL | SDL_KMOD_SHIFT | SDL_KMOD_ALT | SDL_KMOD_GUI)) == (modifier_flags & flag_check);
 }
 
+
+static float pad_axis(Sint16 v) {
+    float f = v / 32767.0f;
+    if (f > 1.0f) f = 1.0f;
+    if (f < -1.0f) f = -1.0f;
+    return f;
+}
+
+static void open_first_gamepad(void) {
+    int n = 0, i;
+    SDL_JoystickID* ids;
+    if (gamepad != NULL && SDL3_GamepadConnected(gamepad)) {
+        return;
+    }
+    if (gamepad != NULL) {
+        SDL3_CloseGamepad(gamepad);
+        gamepad = NULL;
+    }
+    ids = SDL3_GetGamepads(&n);
+    if (ids == NULL) {
+        return;
+    }
+    for (i = 0; i < n && gamepad == NULL; i++) {
+        gamepad = SDL3_OpenGamepad(ids[i]);
+    }
+    SDL3_free(ids);
+    if (gamepad != NULL) {
+        LOG_INFO("Game controller connected");
+    }
+}
+
+static int SDL3_Harness_GetGamepadState(tHarness_gamepad* out) {
+    unsigned int b = 0;
+    if (gamepad == NULL || !SDL3_GamepadConnected(gamepad)) {
+        return 0;
+    }
+#define PAD_BTN(sdl, bit) \
+    if (SDL3_GetGamepadButton(gamepad, sdl)) b |= bit
+    PAD_BTN(SDL_GAMEPAD_BUTTON_SOUTH, eGamepad_a);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_EAST, eGamepad_b);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_WEST, eGamepad_x);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_NORTH, eGamepad_y);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_BACK, eGamepad_back);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_START, eGamepad_start);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, eGamepad_left_shoulder);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, eGamepad_right_shoulder);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_DPAD_UP, eGamepad_dpad_up);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_DPAD_DOWN, eGamepad_dpad_down);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_DPAD_LEFT, eGamepad_dpad_left);
+    PAD_BTN(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, eGamepad_dpad_right);
+#undef PAD_BTN
+    out->buttons = b;
+    out->left_x = pad_axis(SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX));
+    out->left_y = pad_axis(SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY));
+    out->right_x = pad_axis(SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTX));
+    out->right_y = pad_axis(SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHTY));
+    out->left_trigger = pad_axis(SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+    out->right_trigger = pad_axis(SDL3_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    return 1;
+}
+
 static void SDL3_Harness_ProcessWindowMessages(void) {
     SDL_Event event;
 
@@ -166,6 +228,11 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
 
         case SDL_EVENT_WINDOW_RESIZED:
             calculate_viewport(event.window.data1, event.window.data2);
+            break;
+
+        case SDL_EVENT_GAMEPAD_ADDED:
+        case SDL_EVENT_GAMEPAD_REMOVED:
+            open_first_gamepad();
             break;
 
         case SDL_EVENT_QUIT:
@@ -256,7 +323,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         window_height = 480;
     }
 
-    if (!SDL3_Init(SDL_INIT_VIDEO)) {
+    if (!SDL3_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL3_GetError());
     }
 
@@ -414,6 +481,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
     platform->DestroyWindow = SDL3_Harness_DestroyWindow;
     platform->SetKeyHandler = SDL3_Harness_SetKeyHandler;
     platform->GetKeyboardState = SDL3_Harness_GetKeyboardState;
+    platform->GetGamepadState = SDL3_Harness_GetGamepadState;
     platform->GetMousePosition = SDL3_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL3_Harness_GetMouseButtons;
     platform->ShowErrorMessage = SDL3_Harness_ShowErrorMessage;

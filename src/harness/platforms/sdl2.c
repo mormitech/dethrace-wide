@@ -22,6 +22,7 @@ static int render_width, render_height;
 static Uint32 last_frame_time;
 
 static void (*gKeyHandler_func)(void);
+static SDL_GameController* gamepad;
 
 // 32 bytes, 1 bit per key. Matches dos executable behavior
 static br_uint_32 key_state[8];
@@ -130,6 +131,65 @@ static int is_only_key_modifier(int modifier_flags, int flag_check) {
     return (modifier_flags & flag_check) && (modifier_flags & (KMOD_CTRL | KMOD_SHIFT | KMOD_ALT | KMOD_GUI)) == (modifier_flags & flag_check);
 }
 
+
+static float pad_axis(Sint16 v) {
+    float f = v / 32767.0f;
+    if (f > 1.0f) f = 1.0f;
+    if (f < -1.0f) f = -1.0f;
+    return f;
+}
+
+static void open_first_gamepad(void) {
+    int i, n;
+    if (gamepad != NULL && SDL2_GameControllerGetAttached(gamepad)) {
+        return;
+    }
+    if (gamepad != NULL) {
+        SDL2_GameControllerClose(gamepad);
+        gamepad = NULL;
+    }
+    n = SDL2_NumJoysticks();
+    for (i = 0; i < n; i++) {
+        if (SDL2_IsGameController(i)) {
+            gamepad = SDL2_GameControllerOpen(i);
+            if (gamepad != NULL) {
+                LOG_INFO("Game controller connected");
+                return;
+            }
+        }
+    }
+}
+
+static int SDL2_Harness_GetGamepadState(tHarness_gamepad* out) {
+    unsigned int b = 0;
+    if (gamepad == NULL || !SDL2_GameControllerGetAttached(gamepad)) {
+        return 0;
+    }
+#define PAD_BTN(sdl, bit) \
+    if (SDL2_GameControllerGetButton(gamepad, sdl)) b |= bit
+    PAD_BTN(SDL_CONTROLLER_BUTTON_A, eGamepad_a);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_B, eGamepad_b);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_X, eGamepad_x);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_Y, eGamepad_y);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_BACK, eGamepad_back);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_START, eGamepad_start);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, eGamepad_left_shoulder);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, eGamepad_right_shoulder);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_UP, eGamepad_dpad_up);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_DOWN, eGamepad_dpad_down);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_LEFT, eGamepad_dpad_left);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, eGamepad_dpad_right);
+#undef PAD_BTN
+    out->buttons = b;
+    out->left_x = pad_axis(SDL2_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_LEFTX));
+    out->left_y = pad_axis(SDL2_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_LEFTY));
+    out->right_x = pad_axis(SDL2_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTX));
+    out->right_y = pad_axis(SDL2_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_RIGHTY));
+    out->left_trigger = pad_axis(SDL2_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERLEFT));
+    out->right_trigger = pad_axis(SDL2_GameControllerGetAxis(gamepad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+    return 1;
+}
+
 static void SDL2_Harness_ProcessWindowMessages(void) {
     SDL_Event event;
 
@@ -172,6 +232,11 @@ static void SDL2_Harness_ProcessWindowMessages(void) {
             if (event.window.event == SDL_WINDOWEVENT_RESIZED) {
                 calculate_viewport(event.window.data1, event.window.data2);
             }
+            break;
+
+        case SDL_CONTROLLERDEVICEADDED:
+        case SDL_CONTROLLERDEVICEREMOVED:
+            open_first_gamepad();
             break;
 
         case SDL_QUIT:
@@ -266,7 +331,7 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
         window_height = 480;
     }
 
-    if (SDL2_Init(SDL_INIT_VIDEO) != 0) {
+    if (SDL2_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
         LOG_PANIC2("SDL_INIT_VIDEO error: %s", SDL2_GetError());
     }
 
@@ -405,6 +470,7 @@ static int SDL2_Harness_Platform_Init(tHarness_platform* platform) {
     platform->GetKeyboardState = SDL2_Harness_GetKeyboardState;
     platform->GetMousePosition = SDL2_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL2_Harness_GetMouseButtons;
+    platform->GetGamepadState = SDL2_Harness_GetGamepadState;
     platform->ShowErrorMessage = SDL2_Harness_ShowErrorMessage;
 
     platform->CreateWindow_ = SDL2_Harness_CreateWindow;
