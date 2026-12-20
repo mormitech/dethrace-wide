@@ -5610,6 +5610,12 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     static int elapsed_time = -1;
     // GLOBAL: CARM95 0x514e90
     static br_vector3 old_vn;
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide, controller: how long the car has been going the other way, and whether a slow turn round is under way
+    static int pad_flip_ms;
+    static int flip_swing;
+    double swing_scale = flip_swing ? 0.4 : 1.0;
+#endif
 
     manual_swing = gOld_yaw__car != gCamera_yaw;
     if (elapsed_time > 500) {
@@ -5623,6 +5629,39 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
 
     BrVector3Copy(&old_vn, vn);
     if ((ts < 0.0f) != gCamera_sign) {
+#ifdef DETHRACE_FIX_BUGS
+        if (gGamepad_connected) {
+            // Like GTA: when the car starts to reverse (or go forward again) the camera stays where it is, behind the car.
+            // Only after going the other way steadily for a while does it swing round, slowly. Any camera movement by the
+            // player (right stick or the camera keys) cancels the wait.
+            int hold = manual_swing || gGamepad_camera_yaw != 0.0f || gGamepad_camera_tilt != 0.0f;
+            int delay = gCamera_sign ? 700 : 1300;
+            if (hold || gCar_flying || fabs(c->speedo_speed) <= 0.0006) {
+                pad_flip_ms = 0;
+            } else {
+                pad_flip_ms += (int)pTime;
+            }
+            if (pad_flip_ms >= delay) {
+                pad_flip_ms = 0;
+                gCamera_sign = gCamera_sign == 0;
+                omega = BrDegreeToAngle((int)pTime * 0.03);
+                flip_swing = 1;
+                if (gCamera_yaw > BR_ANGLE_DEG(180)) {
+                    yaw = gCamera_yaw - BR_ANGLE_DEG(180);
+                } else {
+                    yaw = gCamera_yaw;
+                }
+                theta = gCamera_yaw + BR_ANGLE_DEG(90);
+                if (theta > BR_ANGLE_DEG(180)) {
+                    gCamera_yaw = BR_ANGLE_DEG(180) - gCamera_yaw;
+                } else if (yaw > BR_ANGLE_DEG(45) && yaw < BR_ANGLE_DEG(135)) {
+                    gCamera_yaw = BR_ANGLE_DEG(180) - gCamera_yaw;
+                }
+            } else {
+                BrVector3Negate(vn, vn);
+            }
+        } else {
+#endif
         if (sign > 0.0f && elapsed_time < 0) {
             gCamera_sign = gCamera_sign == 0;
             if (gCamera_yaw > BR_ANGLE_DEG(180)) {
@@ -5660,8 +5699,14 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 BrVector3Negate(vn, vn);
             }
         }
+#ifdef DETHRACE_FIX_BUGS
+        }
+#endif
     } else {
         elapsed_time = -1;
+#ifdef DETHRACE_FIX_BUGS
+        pad_flip_ms = 0;
+#endif
     }
     if (gCamera_sign) {
         yaw = -gCamera_yaw;
@@ -5695,10 +5740,17 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                     vn->v[0] = cos(BrAngleToRadian(omega)) * gView_direction.v[0] - sin(BrAngleToRadian(omega)) * gView_direction.v[2];
                     vn->v[2] = (br_scalar)(sin(BrAngleToRadian(omega)) * gView_direction.v[0]) + cos(BrAngleToRadian(omega)) * gView_direction.v[2];
                 }
+#ifdef DETHRACE_FIX_BUGS
+                omega += BrDegreeToAngle((int)pTime * 0.03 * swing_scale);
+                if (BrDegreeToAngle((int)pTime * 0.1 * swing_scale) < omega) {
+                    omega = BrDegreeToAngle((int)pTime * 0.1 * swing_scale);
+                }
+#else
                 omega += BrDegreeToAngle((int)pTime * 0.03);
                 if (BrDegreeToAngle((int)pTime * 0.1) < omega) {
                     omega = BrDegreeToAngle((int)pTime * 0.1);
                 }
+#endif
                 if (omega < alpha) {
                     omega = alpha;
                 }
@@ -5706,6 +5758,9 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
             }
             omega = 0;
             gCamera_mode = 0;
+#ifdef DETHRACE_FIX_BUGS
+            flip_swing = 0;
+#endif
         }
     }
 }
