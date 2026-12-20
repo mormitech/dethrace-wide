@@ -31,6 +31,11 @@ extern int gLast_key_down;
 extern int gKey_mapping[67];
 // dethrace-wide: 1 while a game controller is connected
 extern int gGamepad_connected;
+// dethrace-wide: analog controller values for driving, after dead zones. steer -1 (left)..1 (right), the rest 0..1
+extern float gGamepad_steer;
+extern float gGamepad_acc;
+extern float gGamepad_dec;
+extern float gGamepad_camera_yaw;
 extern char gCurrent_typing[110];
 
 void SetJoystickArrays(int* pKeys, int pMark);

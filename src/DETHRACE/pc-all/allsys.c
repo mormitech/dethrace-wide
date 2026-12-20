@@ -2,6 +2,7 @@
 #include "car.h"
 #include "errors.h"
 #include "globvars.h"
+#include "globvrkm.h"
 #include "globvrbm.h"
 #include "grafdata.h"
 #include "graphics.h"
@@ -254,6 +255,19 @@ static void PressKey(int* pKeys, int pMark, int pKey) {
     pKeys[pKey] = pMark;
 }
 
+// Dead zone: ignore small movements, then spread the rest over 0..1 so the control stays smooth
+static float PadDeadZone(float v, float dead) {
+    float a = v < 0.0f ? -v : v;
+    if (a <= dead) {
+        return 0.0f;
+    }
+    a = (a - dead) / (1.0f - dead);
+    if (a > 1.0f) {
+        a = 1.0f;
+    }
+    return v < 0.0f ? -a : a;
+}
+
 static void PollGamepad(int* pKeys, int pMark) {
     tHarness_gamepad pad;
     unsigned int b;
@@ -262,24 +276,26 @@ static void PollGamepad(int* pKeys, int pMark) {
 
     gGamepad_connected = 0;
     gGamepad_camera_tilt = 0.0f;
+    gGamepad_steer = 0.0f;
+    gGamepad_acc = 0.0f;
+    gGamepad_dec = 0.0f;
+    gGamepad_camera_yaw = 0.0f;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
         return;
     }
     gGamepad_connected = 1;
     b = pad.buttons;
     if (gProgram_state.racing) {
-        if (pad.left_x < -stick || (b & eGamepad_dpad_left)) {
+        // D-pad steers like the keys; the left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
+        if (b & eGamepad_dpad_left) {
             PressAction(pKeys, pMark, 46);
         }
-        if (pad.left_x > stick || (b & eGamepad_dpad_right)) {
+        if (b & eGamepad_dpad_right) {
             PressAction(pKeys, pMark, 47);
         }
-        if (pad.right_trigger > trigger) {
-            PressAction(pKeys, pMark, 48); // accelerate
-        }
-        if (pad.left_trigger > trigger) {
-            PressAction(pKeys, pMark, 49); // brake / reverse
-        }
+        gGamepad_steer = PadDeadZone(pad.left_x, 0.12f);
+        gGamepad_acc = PadDeadZone(pad.right_trigger, 0.05f);
+        gGamepad_dec = PadDeadZone(pad.left_trigger, 0.05f);
         if (b & eGamepad_a) {
             PressAction(pKeys, pMark, 53); // handbrake
         }
@@ -305,13 +321,8 @@ static void PollGamepad(int* pKeys, int pMark) {
             if (b & eGamepad_dpad_down) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_DOWN);
             }
-            gGamepad_camera_tilt = pad.right_y;
-            if (pad.right_x < -stick) {
-                PressAction(pKeys, pMark, KEYMAP_MOVE_RIGHT);
-            }
-            if (pad.right_x > stick) {
-                PressAction(pKeys, pMark, KEYMAP_MOVE_LEFT);
-            }
+            gGamepad_camera_tilt = PadDeadZone(pad.right_y, 0.15f);
+            gGamepad_camera_yaw = PadDeadZone(pad.right_x, 0.15f);
         }
         if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick) || (gProgram_state.cockpit_on && pad.left_x < -0.75f)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);

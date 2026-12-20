@@ -67,6 +67,10 @@ int gLast_key_down;
 // GLOBAL: CARM95 0x005507e0
 int gKey_mapping[67];
 int gGamepad_connected;
+float gGamepad_steer;
+float gGamepad_acc;
+float gGamepad_dec;
+float gGamepad_camera_yaw;
 
 // GLOBAL: CARM95 0x0053a450
 char gCurrent_typing[110];

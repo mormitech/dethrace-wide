@@ -2039,6 +2039,28 @@ void PollCarControls(tU32 pTime_difference) {
                 keys.horn = 1;
             }
         }
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide, game controller: the left stick and triggers are analog, using the game's joystick inputs (0..65535)
+        if (gGamepad_connected) {
+            if (gGamepad_acc > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
+                joystick.acc = (tS32)(gGamepad_acc * 65535.0f);
+            }
+            if (gGamepad_dec > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
+                joystick.dec = (tS32)(gGamepad_dec * 65535.0f);
+            }
+            if (gGamepad_steer < 0.0f) {
+                joystick.left = (tS32)(-gGamepad_steer * 65535.0f);
+                joystick.right = 0;
+            } else if (gGamepad_steer > 0.0f) {
+                joystick.left = 0;
+                joystick.right = (tS32)(gGamepad_steer * 65535.0f);
+            } else if (!keys.left && !keys.right) {
+                // stick centred and no steering keys: straighten the wheels
+                joystick.left = 0;
+                joystick.right = 0;
+            }
+        }
+#endif
         c->keys = keys;
         c->joystick = joystick;
     }
@@ -2099,15 +2121,27 @@ void PollCameraControls(tU32 pTime_difference) {
             right = KeyIsDown(33);
         }
 
+        float yaw_scale = 1.0f;
+#ifdef DETHRACE_FIX_BUGS
+        if (gGamepad_connected && gGamepad_camera_yaw != 0.0f) {
+            // right stick, analog: further over means a faster swing. Right swings the camera the way the right key does.
+            yaw_scale = gGamepad_camera_yaw < 0.0f ? -gGamepad_camera_yaw : gGamepad_camera_yaw;
+            if (gGamepad_camera_yaw < 0.0f) {
+                right = 1;
+            } else {
+                left = 1;
+            }
+        }
+#endif
         if ((gCamera_sign ? left : right)) {
             if (!gCamera_reset) {
-                gCamera_yaw += BrDegreeToAngle(pTime_difference * 0.05f);
+                gCamera_yaw += BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
             }
             flag = 1;
         }
         if ((gCamera_sign ? right : left)) {
             if (!gCamera_reset) {
-                gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f);
+                gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
             }
             if (flag) {
                 gCamera_yaw = 0;
@@ -2120,7 +2154,7 @@ void PollCameraControls(tU32 pTime_difference) {
         // dethrace-wide, game controller: right stick up orbits the camera down, down orbits it up, and it eases back when released
         if (gGamepad_connected) {
             float dt = pTime_difference / 1000.0f;
-            if (gGamepad_camera_tilt > 0.35f || gGamepad_camera_tilt < -0.35f) {
+            if (gGamepad_camera_tilt != 0.0f) {
                 gCamera_pitch += gGamepad_camera_tilt * 1.0f * dt;
                 if (gCamera_pitch > 1.1f) {
                     gCamera_pitch = 1.1f;

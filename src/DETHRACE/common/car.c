@@ -1021,7 +1021,11 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     }
     if (c->keys.dec || (c->keys.acc && !c->gear) || c->joystick.dec > 0 || (c->joystick.acc > 0 && !c->gear)) {
         if (c->joystick.dec > 0) {
+            #ifdef DETHRACE_FIX_BUGS
+            brake_temp = ((double)c->joystick.dec / 65536.0) * c->brake_increase;
+#else
             brake_temp = (double)(c->joystick.dec / 0x10000) * c->brake_increase;
+#endif
             c->brake_force = brake_temp + c->initial_brake;
         }
         if (c->brake_force == 0.0f) {
