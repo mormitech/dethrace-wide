@@ -5,12 +5,15 @@
 #include "harness/hooks.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
+#include "harness/winstate.h"
 #include "sdl2_scancode_map.h"
 #include "sdl2_syms.h"
 
 SDL_COMPILE_TIME_ASSERT(sdl2_platform_requires_SDL2, SDL_MAJOR_VERSION == 2);
 
 static SDL_Window* window;
+// What we remember about the window for the next start
+static tWinState win_state;
 static SDL_Renderer* renderer;
 static SDL_Texture* screen_texture;
 static br_uint_32 converted_palette[256];
@@ -117,9 +120,28 @@ static int SDL2_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int n
     return 0;
 }
 
+// Keep the remembered window state up to date. The size and place are only taken from a
+// normal window, so a maximized or full screen one remembers the normal window under it.
+static void track_window_state(void) {
+    Uint32 flags;
+
+    if (window == NULL) {
+        return;
+    }
+    flags = SDL2_GetWindowFlags(window);
+    win_state.fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
+    win_state.maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+    if (!win_state.fullscreen && !win_state.maximized) {
+        SDL2_GetWindowPosition(window, &win_state.x, &win_state.y);
+        SDL2_GetWindowSize(window, &win_state.w, &win_state.h);
+    }
+}
+
 static void SDL2_Harness_DestroyWindow(void) {
     // SDL2_GL_DeleteContext(context);
     if (window != NULL) {
+        track_window_state();
+        WinState_Save(&win_state);
         SDL2_DestroyWindow(window);
     }
     SDL2_Quit();
@@ -233,6 +255,7 @@ static void SDL2_Harness_ProcessWindowMessages(void) {
             if (event.window.event == SDL_WINDOWEVENT_RESIZED) {
                 calculate_viewport(event.window.data1, event.window.data2);
             }
+            track_window_state();
             break;
 
         case SDL_CONTROLLERDEVICEADDED:
@@ -312,7 +335,7 @@ static int SDL2_Harness_ShowErrorMessage(char* title, char* message) {
 }
 
 static void SDL2_Harness_CreateWindow(const char* title, int width, int height, tHarness_window_type window_type) {
-    int window_width, window_height;
+    int window_width, window_height, window_x, window_y;
     Uint32 extra_window_flags;
 
     render_width = width;
@@ -341,11 +364,31 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
         extra_window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
     }
 
+    // dethrace-wide: come back the way the window was left (--window / --full-screen win)
+    window_x = SDL_WINDOWPOS_CENTERED;
+    window_y = SDL_WINDOWPOS_CENTERED;
+    if (!harness_game_config.window_mode_forced && WinState_Load(&win_state)) {
+        SDL_Point title_bar = { win_state.x + win_state.w / 2, win_state.y + 20 };
+
+        window_width = win_state.w;
+        window_height = win_state.h;
+        if (SDL2_GetPointDisplayIndex(&title_bar) >= 0) {
+            window_x = win_state.x;
+            window_y = win_state.y;
+        }
+        extra_window_flags &= ~SDL_WINDOW_FULLSCREEN_DESKTOP;
+        if (win_state.fullscreen) {
+            extra_window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+        } else if (win_state.maximized) {
+            extra_window_flags |= SDL_WINDOW_MAXIMIZED;
+        }
+    }
+
     if (window_type == eWindow_type_opengl) {
 
         window = SDL2_CreateWindow(title,
-            SDL_WINDOWPOS_CENTERED,
-            SDL_WINDOWPOS_CENTERED,
+            window_x,
+            window_y,
             window_width, window_height,
             extra_window_flags | SDL_WINDOW_OPENGL);
 
@@ -372,8 +415,8 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
 
     } else {
         window = SDL2_CreateWindow(title,
-            SDL_WINDOWPOS_CENTERED,
-            SDL_WINDOWPOS_CENTERED,
+            window_x,
+            window_y,
             window_width, window_height,
             extra_window_flags);
         if (window == NULL) {
@@ -399,6 +442,7 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
     }
 
     SDL2_ShowCursor(SDL_DISABLE);
+    track_window_state();
 
     viewport.x = 0;
     viewport.y = 0;

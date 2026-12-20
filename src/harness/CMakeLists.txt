@@ -50,6 +50,8 @@ target_sources(harness PRIVATE
     ascii_tables.h
     harness_trace.c
     perf.c
+    winstate.c
+    include/harness/winstate.h
     include/harness/perf.h
     cockpit.c
     harness.c

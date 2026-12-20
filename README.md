@@ -47,6 +47,9 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 
 In the cockpit, pushing the left stick hard also looks into the corner. Keyboard controls are unchanged and work together with the controller.
 
+### Remembers its window
+- Position, size, maximized and full screen are saved when you quit and restored on the next start (`window.ini` next to `dethrace.ini`). `--window` or `--full-screen` on the command line override it.
+
 ### Frame time recorder
 Hitting a stutter? Press **I** to show the frame counter. While it is on, the game records every frame in memory, and when a frame is more than 10% slower than usual it keeps what was going on around it: files opened, disk reads, CPU use of the game and the whole computer, page faults, time waiting for the display, and what the game was doing. Nothing is written while you play. Turn the counter off (or quit) and a report is written to `dethrace-perf.txt` next to the program, with a summary of what the slow frames had in common.
 

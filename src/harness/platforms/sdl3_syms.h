@@ -20,6 +20,10 @@
     X(GetWindowID, SDL_WindowID, (SDL_Window*))                                                         \
     X(GetWindowSize, bool, (SDL_Window*, int*, int*))                                                   \
     X(HideCursor, bool, (void))                                                                         \
+    X(GetWindowPosition, bool, (SDL_Window*, int*, int*))                                               \
+    X(SetWindowPosition, bool, (SDL_Window*, int, int))                                                 \
+    X(MaximizeWindow, bool, (SDL_Window*))                                                              \
+    X(GetDisplayForPoint, SDL_DisplayID, (const SDL_Point*))                                            \
     X(SetWindowFullscreen, bool, (SDL_Window*, bool))                                                   \
     X(SetWindowSize, bool, (SDL_Window*, int, int))                                                     \
     X(CreateRenderer, SDL_Renderer*, (SDL_Window*, const char*))                                        \

@@ -427,6 +427,7 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
         } else if (strcasecmp(argv[i], "--full-screen") == 0) {
             // option left for backwards compatibility
             harness_game_config.start_full_screen = 1;
+            harness_game_config.window_mode_forced = 1;
             consumed = 1;
         } else if (strstr(argv[i], "--width=") == argv[i]) {
             harness_game_config.screen_width = atoi(argv[i] + strlen("--width="));
@@ -454,6 +455,7 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             consumed = 1;
         } else if (strcasecmp(argv[i], "--window") == 0) {
             harness_game_config.start_full_screen = 0;
+            harness_game_config.window_mode_forced = 1;
             consumed = 1;
         } else if (strcasecmp(argv[i], "--gore-check") == 0) {
             harness_game_config.gore_check = 1;

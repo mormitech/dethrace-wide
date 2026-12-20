@@ -4,6 +4,7 @@
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/perf.h"
+#include "harness/winstate.h"
 #include "harness/trace.h"
 #include "sdl3_scancode_map.h"
 #include "sdl3_syms.h"
@@ -11,6 +12,8 @@
 SDL_COMPILE_TIME_ASSERT(sdl3_platform_requires_SDL3, SDL_MAJOR_VERSION == 3);
 
 static SDL_Window* window;
+// What we remember about the window for the next start
+static tWinState win_state;
 static SDL_Renderer* renderer;
 static SDL_Texture* screen_texture;
 static uint32_t converted_palette[256];
@@ -113,9 +116,28 @@ static int SDL3_Harness_SetWindowPos(void* hWnd, int x, int y, int nWidth, int n
     return 0;
 }
 
+// Keep the remembered window state up to date. The size and place are only taken from a
+// normal window, so a maximized or full screen one remembers the normal window under it.
+static void track_window_state(void) {
+    SDL_WindowFlags flags;
+
+    if (window == NULL) {
+        return;
+    }
+    flags = SDL3_GetWindowFlags(window);
+    win_state.fullscreen = (flags & SDL_WINDOW_FULLSCREEN) != 0;
+    win_state.maximized = (flags & SDL_WINDOW_MAXIMIZED) != 0;
+    if (!win_state.fullscreen && !win_state.maximized) {
+        SDL3_GetWindowPosition(window, &win_state.x, &win_state.y);
+        SDL3_GetWindowSize(window, &win_state.w, &win_state.h);
+    }
+}
+
 static void SDL3_Harness_DestroyWindow(void) {
     // SDL3_GL_DeleteContext(context);
     if (window != NULL) {
+        track_window_state();
+        WinState_Save(&win_state);
         SDL3_DestroyWindow(window);
     }
     SDL3_Quit();
@@ -229,6 +251,15 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
 
         case SDL_EVENT_WINDOW_RESIZED:
             calculate_viewport(event.window.data1, event.window.data2);
+            track_window_state();
+            break;
+
+        case SDL_EVENT_WINDOW_MOVED:
+        case SDL_EVENT_WINDOW_MAXIMIZED:
+        case SDL_EVENT_WINDOW_RESTORED:
+        case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+        case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+            track_window_state();
             break;
 
         case SDL_EVENT_GAMEPAD_ADDED:
@@ -310,6 +341,7 @@ static int SDL3_Harness_ShowErrorMessage(char* title, char* message) {
 
 static void SDL3_Harness_CreateWindow(const char* title, int width, int height, tHarness_window_type window_type) {
     int window_width, window_height;
+    int restore_position = 0;
     SDL_WindowFlags extra_window_flags;
 
     render_width = width;
@@ -332,6 +364,19 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
 
     if (harness_game_config.start_full_screen) {
         extra_window_flags |= SDL_WINDOW_FULLSCREEN;
+    }
+
+    // dethrace-wide: come back the way the window was left (--window / --full-screen win)
+    if (!harness_game_config.window_mode_forced && WinState_Load(&win_state)) {
+        window_width = win_state.w;
+        window_height = win_state.h;
+        extra_window_flags &= ~SDL_WINDOW_FULLSCREEN;
+        if (win_state.fullscreen) {
+            extra_window_flags |= SDL_WINDOW_FULLSCREEN;
+        } else if (win_state.maximized) {
+            extra_window_flags |= SDL_WINDOW_MAXIMIZED;
+        }
+        restore_position = 1;
     }
 
     if (window_type == eWindow_type_opengl) {
@@ -396,6 +441,15 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         }
     }
 
+    if (restore_position && !win_state.fullscreen && !win_state.maximized) {
+        SDL_Point title_bar = { win_state.x + win_state.w / 2, win_state.y + 20 };
+
+        // Only if that place is still on a screen (a monitor may be gone since)
+        if (SDL3_GetDisplayForPoint(&title_bar) != 0) {
+            SDL3_SetWindowPosition(window, win_state.x, win_state.y);
+        }
+    }
+    track_window_state();
     SDL3_HideCursor();
 
     viewport.x = 0;

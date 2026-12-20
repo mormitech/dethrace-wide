@@ -7,6 +7,7 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - **Unlocked frame rate**: follows your display (120, 144, 240 Hz...) with vsync. `--fps=N` sets a limit.
 - **Game controller support**, GTA style and fully analog: right trigger accelerates, left trigger brakes and reverses, left stick steers, A handbrake, X cockpit/outside view, B mirror, Y recover, Back map, Start menu. Right stick swings the outside camera (it drifts back behind the car on its own) and raises or lowers it. D-pad zooms. Menus work with the stick or D-pad.
 - **Sound volume sliders** work in Options on every system.
+- **Remembers its window**: position, size, maximized and full screen come back on the next start.
 - **Frame time recorder**: press I, and slow frames are recorded in memory with CPU, disk and file activity. Turn it off to write `dethrace-perf.txt`.
 - **Crash reports** on Windows: `dethrace-crash.log` and a minidump next to the program.
 

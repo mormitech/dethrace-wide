@@ -51,6 +51,8 @@ typedef struct tHarness_game_config {
     int enable_diagnostics;
     float volume_multiplier;
     int start_full_screen;
+    // --window or --full-screen on the command line beats the remembered window state
+    int window_mode_forced;
     int gore_check;
     int sound_options;
 

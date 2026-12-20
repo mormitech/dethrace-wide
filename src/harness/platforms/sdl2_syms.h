@@ -16,6 +16,10 @@
     X(GetWindowFlags, Uint32, (SDL_Window*))                                            \
     X(GetWindowID, Uint32, (SDL_Window*))                                               \
     X(GetWindowSize, void, (SDL_Window*, int*, int*))                                   \
+    X(GetWindowPosition, void, (SDL_Window*, int*, int*))                               \
+    X(SetWindowPosition, void, (SDL_Window*, int, int))                                 \
+    X(MaximizeWindow, void, (SDL_Window*))                                              \
+    X(GetPointDisplayIndex, int, (const SDL_Point*))                                    \
     X(SetWindowFullscreen, int, (SDL_Window*, Uint32))                                  \
     X(SetWindowSize, void, (SDL_Window*, int, int))                                     \
     X(CreateRenderer, SDL_Renderer*, (SDL_Window*, int, Uint32))                        \
