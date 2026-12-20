@@ -1030,6 +1030,10 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
         }
         if (c->brake_force == 0.0f) {
             c->brake_force = c->initial_brake;
+#ifdef DETHRACE_FIX_BUGS
+        } else if (c->joystick.dec > 0) {
+            // dethrace-wide, analog brake: hold the force at the trigger's level, no extra ramp
+#endif
         } else {
             c->brake_force += c->brake_increase * dt;
             if (c->initial_brake + c->brake_increase < c->brake_force) {
