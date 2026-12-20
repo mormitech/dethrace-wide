@@ -5490,7 +5490,11 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             }
         }
 
+#ifdef DETHRACE_FIX_BUGS
+        m2->m[3][1] = height_inc + gCamera_height + gCamera_height_offset;
+#else
         m2->m[3][1] = height_inc + gCamera_height;
+#endif
         BrVector3Copy(&gCamera_pos_before_collide, (br_vector3*)m2->m[3]);
         CollideCameraWithOtherCars(&c->pos, (br_vector3*)m2->m[3]);
         CollideCamera2(&c->pos, (br_vector3*)m2->m[3], &old_camera_pos, manual_swing || manual_zoom);

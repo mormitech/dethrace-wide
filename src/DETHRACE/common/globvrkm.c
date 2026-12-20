@@ -7,6 +7,8 @@ br_scalar gCamera_zoom = 0.2f;
 
 // GLOBAL: CARM95 0x0050d384
 br_angle gCamera_yaw;
+float gGamepad_camera_tilt;
+float gCamera_height_offset;
 
 // GLOBAL: CARM95 0x0050d388
 br_vector3 gView_direction = { { 0.0, 0.0, -1.0 } };

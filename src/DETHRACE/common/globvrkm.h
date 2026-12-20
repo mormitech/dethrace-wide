@@ -5,6 +5,9 @@
 
 extern br_scalar gCamera_zoom;
 extern br_angle gCamera_yaw;
+// dethrace-wide: game controller camera tilt. Stick position -1..1 (up is negative), and the height added to the outside camera
+extern float gGamepad_camera_tilt;
+extern float gCamera_height_offset;
 extern br_vector3 gView_direction;
 extern int gCamera_sign;
 extern int gCar_flying;

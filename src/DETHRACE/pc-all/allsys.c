@@ -261,6 +261,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     const float trigger = 0.2f;
 
     gGamepad_connected = 0;
+    gGamepad_camera_tilt = 0.0f;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
         return;
     }
@@ -304,6 +305,7 @@ static void PollGamepad(int* pKeys, int pMark) {
             if (b & eGamepad_dpad_down) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_DOWN);
             }
+            gGamepad_camera_tilt = pad.right_y;
             if (pad.right_x < -stick) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_RIGHT);
             }
