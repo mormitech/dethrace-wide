@@ -5410,6 +5410,32 @@ void RestoreCameraPosition(int i) {
     gSave_camera[i].saved = 0;
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide, game controller: the camera heading may only turn so fast. The original follows the car's velocity
+// direction straight away, so when a sliding car's velocity swings suddenly the camera jumped with it.
+static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double max_rad) {
+    double cross = from->v[0] * heading->v[2] - from->v[2] * heading->v[0];
+    double dotv = from->v[0] * heading->v[0] + from->v[2] * heading->v[2];
+    double ang = atan2(fabs(cross), dotv);
+    br_vector3 t1, t2;
+    br_angle step;
+    double d1, d2;
+
+    if (ang <= max_rad) {
+        return;
+    }
+    step = BrRadianToAngle(max_rad);
+    BrVector3Copy(&t1, from);
+    DrVector3RotateY(&t1, step);
+    BrVector3Copy(&t2, from);
+    DrVector3RotateY(&t2, (br_angle)(-step));
+    d1 = t1.v[0] * heading->v[0] + t1.v[2] * heading->v[2];
+    d2 = t2.v[0] * heading->v[0] + t2.v[2] * heading->v[2];
+    BrVector3Copy(heading, d1 >= d2 ? &t1 : &t2);
+    heading->v[1] = 0.0f;
+}
+#endif
+
 // IDA: void __usercall NormalPositionExternalCamera(tCar_spec *c@<EAX>, tU32 pTime@<EDX>)
 // FUNCTION: CARM95 0x00489553
 void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
@@ -5468,6 +5494,12 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
                 gCamera_sign = 0;
             }
             SwingCamera(c, m1, m2, &vn, pTime);
+#ifdef DETHRACE_FIX_BUGS
+            if (gGamepad_connected && !swoop && !gCamera_reset && !gCar_flying && pTime < 1000
+                && BrVector3Length(&gView_direction) > 0.5f) {
+                LimitCameraTurn(&vn, &gView_direction, WIDE_CAM_MAX_TURN_RAD_PER_S * pTime / 1000.0);
+            }
+#endif
             BrVector3Scale(&tv, &vn, dist);
             BrVector3Sub((br_vector3*)m2->m[3], &c->pos, &tv);
             BrVector3Copy(&gView_direction, &vn);

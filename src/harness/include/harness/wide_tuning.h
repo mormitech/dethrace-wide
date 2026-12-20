@@ -36,6 +36,10 @@
 #define WIDE_CAM_FLIP_MIN_SPEED 0.0006        /* slower than this does not count as going anywhere (speedo units) */
 #define WIDE_CAM_FLIP_SWING_SCALE 0.4         /* speed of that swing compared to the original (1.0) */
 
+/* ---- Camera heading speed limit (game controller only) ---- */
+/* The camera heading never turns faster than this, so a sudden change of the car's direction (a slide) is a quick turn, not a jump */
+#define WIDE_CAM_MAX_TURN_RAD_PER_S 2.8       /* radians a second; 2.8 = 160 degrees a second */
+
 /* ---- Spinning car: the camera must not flip and chase while the car is out of control (game controller only) ---- */
 #define WIDE_SPIN_MIN_ALIGN 0.7               /* car moving along its own axis less than this (cosine of the slip angle, 0.7 = 45 degrees) counts as sliding */
 #define WIDE_SPIN_MIN_SPEED 0.0006            /* the slide test only applies above this speed (speedo units) */
