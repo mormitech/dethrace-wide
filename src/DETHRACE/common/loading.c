@@ -1892,6 +1892,8 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
     // Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
     // Forward cockpit image name, for the DATA/COCKPIT.TXT lookup below.
     char cockpit_forward_name[32] = "";
+    int wide_width = 0;
+    int wide_crop_left = 0;
 #endif
     FILE* f;
     FILE* g;
@@ -2028,6 +2030,8 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
                 // On a wider screen, use the widened 21:9 cockpit picture from
                 // DATA/11X48X8/PIXELMAP if there is one; otherwise the normal one.
                 the_image = NULL;
+                wide_width = 0;
+                wide_crop_left = 0;
                 // (the widened pictures are hires-sized, so not in the 320x200 mode)
                 if (WsScreenOffsetX() > 0 && gGraf_specs[gGraf_spec_index].total_width == 640) {
                     tPath_name uw_path;
@@ -2037,8 +2041,20 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
                     AllowOpenToFail();
                     the_image = DRPixelmapLoad(uw_path);
                     DoNotAllowOpenToFail();
+                    // The picture is made for 21:9. On a narrower screen (16:9) it is cut down to
+                    // the screen width, keeping the original 4:3 artwork where it belongs: the
+                    // forward view is cut equally on both sides, the left view keeps its right
+                    // edge and the right view its left edge.
+                    if (the_image != NULL && the_image->width > gGraf_specs[gGraf_spec_index].phys_width) {
+                        wide_width = gGraf_specs[gGraf_spec_index].phys_width;
+                        if (j == 1) {
+                            wide_crop_left = the_image->width - wide_width;
+                        } else if (j == 0) {
+                            wide_crop_left = (the_image->width - wide_width) / 2;
+                        }
+                    }
                     if (the_image != NULL && j == 0) {
-                        pCar_spec->cockpit_pixel_width = the_image->width;
+                        pCar_spec->cockpit_pixel_width = wide_width > 0 ? wide_width : the_image->width;
                     }
                 }
                 if (the_image == NULL)
@@ -2055,7 +2071,22 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
                 } else
 #endif
                 {
-                    pCar_spec->cockpit_images[j] = ConvertPixToStripMap(the_image);
+#ifdef DETHRACE_FIX_BUGS
+                    // Cut a 21:9 picture down for a narrower screen (see above): look at only the
+                    // columns that are kept, then put the picture back as it was to free it.
+                    if (wide_width > 0) {
+                        void* full_pixels = the_image->pixels;
+                        int full_width = the_image->width;
+                        the_image->pixels = (tU8*)full_pixels + wide_crop_left;
+                        the_image->width = wide_width;
+                        pCar_spec->cockpit_images[j] = ConvertPixToStripMap(the_image);
+                        the_image->pixels = full_pixels;
+                        the_image->width = full_width;
+                    } else
+#endif
+                    {
+                        pCar_spec->cockpit_images[j] = ConvertPixToStripMap(the_image);
+                    }
                 }
                 BrPixelmapFree(the_image);
             } else {
@@ -2156,6 +2187,14 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
                 pCar_spec->mirror_top = mt;
                 pCar_spec->mirror_right = mr;
                 pCar_spec->mirror_bottom = mb;
+                // On a screen narrower than the 21:9 picture the glass would run past the edge
+                int ws = WsScreenOffsetX();
+                if (pCar_spec->mirror_left < -ws) {
+                    pCar_spec->mirror_left = -ws;
+                }
+                if (pCar_spec->mirror_right > 640 + ws) {
+                    pCar_spec->mirror_right = 640 + ws;
+                }
             }
         }
 #endif
