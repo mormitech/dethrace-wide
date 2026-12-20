@@ -5773,8 +5773,10 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     if (!spin_hold) {
         BrVector3Copy(&hold_vn, vn);
     }
-    if (gGamepad_connected && omega != 0 && (gGamepad_camera_yaw != 0.0f || gGamepad_camera_tilt != 0.0f)) {
-        // The player grabbed the camera (right stick) during the automatic swing: stop the swing at once and keep the
+    if (gGamepad_connected && omega != 0
+        && (gGamepad_camera_yaw != 0.0f || gGamepad_camera_tilt != 0.0f
+            || (flip_swing && fabs(c->speedo_speed) <= WIDE_CAM_SWING_STOP_SPEED))) {
+        // The player grabbed the camera (right stick) during the automatic swing, or the car stopped: stop the swing at once and keep the
         // camera exactly where it is now, by turning how far it had got into the player's own offset. From here the stick
         // moves it freely; the automatic drift back only starts once the stick is idle again.
         br_vector3 cur, t;

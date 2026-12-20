@@ -35,6 +35,7 @@
 #define WIDE_CAM_FLIP_DELAY_FORWARD_MS 700    /* going forward again this long before it swings back */
 #define WIDE_CAM_FLIP_MIN_SPEED 0.0006        /* slower than this does not count as going anywhere (speedo units) */
 #define WIDE_CAM_FLIP_SWING_SCALE 0.4         /* speed of that swing compared to the original (1.0) */
+#define WIDE_CAM_SWING_STOP_SPEED 0.0004      /* the car slower than this (speedo units) stops a swing in progress where it is */
 
 /* ---- Camera heading speed limit (game controller only) ---- */
 /* The camera heading never turns faster than this, so a sudden change of the car's direction (a slide) is a quick turn, not a jump */
