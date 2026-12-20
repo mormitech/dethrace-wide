@@ -2100,6 +2100,31 @@ void RenderAFrame(int pDepth_mask_on) {
     gRender_screen->pixels = (char*)gRender_screen->pixels + x_shift + y_shift * gRender_screen->row_bytes;
     CalculateConcussion(the_time);
     BrPixelmapRectangleFill(gDepth_buffer, 0, 0, gRender_screen->width, gRender_screen->height, 0xFFFFFFFF);
+#ifdef DETHRACE_FIX_BUGS
+    // Added by dethrace-wide: clear the strips around the 3D view across the whole (wider) screen,
+    // and skip any strip with no size. A strip of negative size is not rejected by BRender's
+    // clipping, and its fill loop then runs off the end of the screen buffer.
+    if (gRender_indent && !gMap_mode) {
+        int screen_w = gGraf_specs[gGraf_spec_index].phys_width;
+        int screen_h = gGraf_specs[gGraf_spec_index].phys_height;
+        int top = gProgram_state.current_render_top;
+        int bottom = gProgram_state.current_render_bottom;
+        int left = gProgram_state.current_render_left;
+        int right = gProgram_state.current_render_right;
+        if (top > 0) {
+            BrPixelmapRectangleFill(gBack_screen, 0, 0, screen_w, top, 0);
+        }
+        if (bottom < screen_h) {
+            BrPixelmapRectangleFill(gBack_screen, 0, bottom, screen_w, screen_h - bottom, 0);
+        }
+        if (left > 0 && bottom > top) {
+            BrPixelmapRectangleFill(gBack_screen, 0, top, left, bottom - top, 0);
+        }
+        if (right < screen_w && bottom > top) {
+            BrPixelmapRectangleFill(gBack_screen, right, top, screen_w - right, bottom - top, 0);
+        }
+    }
+#else
     if (gRender_indent && !gMap_mode) {
         BrPixelmapRectangleFill(
             gBack_screen,
@@ -2130,6 +2155,7 @@ void RenderAFrame(int pDepth_mask_on) {
             gProgram_state.current_render_bottom - gProgram_state.current_render_top,
             0);
     }
+#endif
     gRendering_mirror = 0;
     DoSpecialCameraEffect(gCamera, &gCamera_to_world);
 
