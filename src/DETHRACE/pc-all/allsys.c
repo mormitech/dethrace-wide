@@ -297,18 +297,18 @@ static void PollGamepad(int* pKeys, int pMark) {
         // in the cockpit, steering hard also turns the head into the corner
         if (!gProgram_state.cockpit_on) {
             // outside view: the right stick swings the camera around the car (it eases back behind the car by itself)
-            // left stick up/down: camera closer to / further from the car
-            if (pad.left_y < -0.5f) {
+            // D-pad up/down: camera closer to / further from the car
+            if (b & eGamepad_dpad_up) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_UP);
             }
-            if (pad.left_y > 0.5f) {
+            if (b & eGamepad_dpad_down) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_DOWN);
             }
             if (pad.right_x < -stick) {
-                PressAction(pKeys, pMark, KEYMAP_MOVE_LEFT);
+                PressAction(pKeys, pMark, KEYMAP_MOVE_RIGHT);
             }
             if (pad.right_x > stick) {
-                PressAction(pKeys, pMark, KEYMAP_MOVE_RIGHT);
+                PressAction(pKeys, pMark, KEYMAP_MOVE_LEFT);
             }
         }
         if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick) || (gProgram_state.cockpit_on && pad.left_x < -0.75f)) {
