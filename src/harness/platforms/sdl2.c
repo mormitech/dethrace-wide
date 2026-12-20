@@ -341,7 +341,6 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
 }
 
 static void SDL2_Harness_Swap(br_pixelmap* back_buffer) {
-    int i;
     int dest_pitch;
     uint8_t* src_pixels;
     br_uint_32* dest_pixels;
