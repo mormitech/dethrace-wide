@@ -2117,29 +2117,29 @@ void PollCameraControls(tU32 pTime_difference) {
             gCamera_reset = 0;
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide, game controller: right stick up lowers the camera, down raises it, and it eases back when released
+        // dethrace-wide, game controller: right stick up orbits the camera down, down orbits it up, and it eases back when released
         if (gGamepad_connected) {
             float dt = pTime_difference / 1000.0f;
             if (gGamepad_camera_tilt > 0.35f || gGamepad_camera_tilt < -0.35f) {
-                gCamera_height_offset += gGamepad_camera_tilt * 1.5f * dt;
-                if (gCamera_height_offset > 2.0f) {
-                    gCamera_height_offset = 2.0f;
+                gCamera_pitch += gGamepad_camera_tilt * 1.0f * dt;
+                if (gCamera_pitch > 1.1f) {
+                    gCamera_pitch = 1.1f;
                 }
-                if (gCamera_height_offset < -0.7f) {
-                    gCamera_height_offset = -0.7f;
+                if (gCamera_pitch < -0.4f) {
+                    gCamera_pitch = -0.4f;
                 }
-            } else if (gCamera_height_offset != 0.0f) {
-                float back = 1.0f * dt;
-                if (gCamera_height_offset > back) {
-                    gCamera_height_offset -= back;
-                } else if (gCamera_height_offset < -back) {
-                    gCamera_height_offset += back;
+            } else if (gCamera_pitch != 0.0f) {
+                float back = 1.2f * dt;
+                if (gCamera_pitch > back) {
+                    gCamera_pitch -= back;
+                } else if (gCamera_pitch < -back) {
+                    gCamera_pitch += back;
                 } else {
-                    gCamera_height_offset = 0.0f;
+                    gCamera_pitch = 0.0f;
                 }
             }
         } else {
-            gCamera_height_offset = 0.0f;
+            gCamera_pitch = 0.0f;
         }
         // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car

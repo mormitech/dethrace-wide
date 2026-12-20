@@ -5490,10 +5490,25 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             }
         }
 
-#ifdef DETHRACE_FIX_BUGS
-        m2->m[3][1] = height_inc + gCamera_height + gCamera_height_offset;
-#else
         m2->m[3][1] = height_inc + gCamera_height;
+#ifdef DETHRACE_FIX_BUGS
+        if (gCamera_pitch != 0.0f) {
+            // dethrace-wide: orbit the camera up or down around the car at the same distance, like GTA
+            float dx = m2->m[3][0] - c->pos.v[0];
+            float dz = m2->m[3][2] - c->pos.v[2];
+            float h = m2->m[3][1] - c->pos.v[1];
+            float d = sqrtf(dx * dx + dz * dz);
+            if (d > 0.0001f) {
+                float nd = d * cosf(gCamera_pitch) - h * sinf(gCamera_pitch);
+                float nh = h * cosf(gCamera_pitch) + d * sinf(gCamera_pitch);
+                if (nd < 0.05f) {
+                    nd = 0.05f;
+                }
+                m2->m[3][0] = c->pos.v[0] + dx * nd / d;
+                m2->m[3][2] = c->pos.v[2] + dz * nd / d;
+                m2->m[3][1] = c->pos.v[1] + nh;
+            }
+        }
 #endif
         BrVector3Copy(&gCamera_pos_before_collide, (br_vector3*)m2->m[3]);
         CollideCameraWithOtherCars(&c->pos, (br_vector3*)m2->m[3]);
