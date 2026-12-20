@@ -292,10 +292,11 @@ static void PollGamepad(int* pKeys, int pMark) {
         if (b & eGamepad_start) {
             PressAction(pKeys, pMark, KEYMAP_COCKPIT);
         }
-        if ((b & eGamepad_left_shoulder) || pad.right_x < -stick) {
+        // in the cockpit, steering hard also turns the head into the corner
+        if ((b & eGamepad_left_shoulder) || pad.right_x < -stick || (gProgram_state.cockpit_on && pad.left_x < -0.75f)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
         }
-        if ((b & eGamepad_right_shoulder) || pad.right_x > stick) {
+        if ((b & eGamepad_right_shoulder) || pad.right_x > stick || (gProgram_state.cockpit_on && pad.left_x > 0.75f)) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
         }
         if (b & eGamepad_b) {
