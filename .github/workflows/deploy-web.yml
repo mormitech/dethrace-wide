@@ -89,11 +89,11 @@ jobs:
           set -euo pipefail
           test -d "$SITE" || { echo "site folder $SITE does not exist"; exit 1; }
           # the game data (game/) and its file list stay; everything else is replaced. readme.txt is refreshed.
-          rsync -a --delete --exclude '/game/' --exclude '/game-manifest.json' artifact/web/dist/ "$SITE"/
+          rsync -a --delete --exclude '/game/' --exclude '/game-manifest.json' artifact/dist/ "$SITE"/
           mkdir -p "$SITE/game"
-          cp artifact/web/dist/game/readme.txt "$SITE/game/readme.txt"
+          cp artifact/dist/game/readme.txt "$SITE/game/readme.txt"
           if [ -d "$SITE/game/DATA" ]; then
-            node artifact/web/tools/manifest.mjs "$SITE"
+            node artifact/tools/manifest.mjs "$SITE"
           else
             echo "no game data yet: see $SITE/game/readme.txt"
           fi
