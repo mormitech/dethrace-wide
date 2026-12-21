@@ -34,7 +34,7 @@ async function main() {
   // the engine is a plain script that defines createDethrace()
   await new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = 'engine/dethrace.js';
+    s.src = `engine/dethrace.js?v=${__BUILD_ID__}`;
     s.onload = resolve;
     s.onerror = () => reject(new Error('engine not found: run "npm run wasm" first'));
     document.head.appendChild(s);
@@ -43,7 +43,7 @@ async function main() {
   const canvas = $('canvas');
   const mod = await window.createDethrace({
     canvas,
-    locateFile: (f) => `engine/${f}`,
+    locateFile: (f) => `engine/${f}?v=${__BUILD_ID__}`,
     print: log,
     printErr: log,
   });

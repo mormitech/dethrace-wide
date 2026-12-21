@@ -1,0 +1,97 @@
+name: Deploy web
+
+# The web build is compiled on a GitHub-hosted runner. Only the last step, copying the finished
+# files into the web folder, runs on our own server (label carma-web).
+# This repository is public: never add pull_request / pull_request_target triggers here,
+# they would let strangers run code on the self-hosted runner.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'src/**'
+      - 'lib/**'
+      - 'CMakeLists.txt'
+      - 'build-wasm.sh'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: false
+
+env:
+  EMSDK_VERSION: '7.0.5'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Cache the Emscripten SDK
+        id: emsdk-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-${{ env.EMSDK_VERSION }}
+
+      - name: Install the Emscripten SDK
+        if: steps.emsdk-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk
+          ~/emsdk/emsdk install "$EMSDK_VERSION"
+          ~/emsdk/emsdk activate "$EMSDK_VERSION"
+
+      - name: Build the engine (WebAssembly)
+        run: EMSDK="$HOME/emsdk" ./build-wasm.sh
+
+      - name: Build the site
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-site
+          path: |
+            web/dist
+            web/tools/manifest.mjs
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: [self-hosted, carma-web]
+    environment: carma-production
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-site
+          path: artifact
+
+      - name: Copy to the web folder
+        env:
+          SITE: ${{ vars.CARMA_SITE_DIR || '/var/www/carma.logsearch.net' }}
+        run: |
+          set -euo pipefail
+          test -d "$SITE" || { echo "site folder $SITE does not exist"; exit 1; }
+          # the game data (game/) and its file list stay; everything else is replaced. readme.txt is refreshed.
+          rsync -a --delete --exclude '/game/' --exclude '/game-manifest.json' artifact/web/dist/ "$SITE"/
+          mkdir -p "$SITE/game"
+          cp artifact/web/dist/game/readme.txt "$SITE/game/readme.txt"
+          if [ -d "$SITE/game/DATA" ]; then
+            node artifact/web/tools/manifest.mjs "$SITE"
+          else
+            echo "no game data yet: see $SITE/game/readme.txt"
+          fi

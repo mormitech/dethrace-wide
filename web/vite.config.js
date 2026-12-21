@@ -63,7 +63,11 @@ const devAssets = {
   },
 };
 
+// the engine files are not hashed, so they are fetched as engine/dethrace.wasm?v=<build id>: a new build is a new URL
+const buildId = (process.env.GITHUB_SHA ?? String(Date.now())).slice(0, 12);
+
 export default defineConfig({
+  define: { __BUILD_ID__: JSON.stringify(buildId) },
   base: './', // relative paths: the site can live in any folder
   plugins: [devAssets],
   server: { port: 5173, fs: { strict: false } },
