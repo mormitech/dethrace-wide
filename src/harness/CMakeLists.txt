@@ -70,6 +70,8 @@ endif()
 if(MSVC_42_FOR_RECCMP)
     # we don't currently care about running it, just get it compiled!
     target_sources(harness PRIVATE os/null.c)
+elseif(EMSCRIPTEN)
+    target_sources(harness PRIVATE os/emscripten.c)
 elseif(WIN32)
     target_sources(harness PRIVATE os/windows.c)
     target_link_libraries(harness PRIVATE dbghelp ws2_32 iphlpapi)

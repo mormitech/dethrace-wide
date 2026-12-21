@@ -36,7 +36,7 @@ Smack* SMACK_CALL SmackOpen(const char* name, unsigned int flags, unsigned int e
     }
     smk_handle = smk_open_filepointer(f, SMK_MODE_MEMORY);
     if (smk_handle == NULL) {
-        fclose(f);
+        // libsmacker has already closed the file on failure; closing it again is a double free
         return NULL;
     }
 

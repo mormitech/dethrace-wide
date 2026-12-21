@@ -76,6 +76,28 @@ endif()
 
 target_compile_definitions(dethrace PRIVATE INSIDE_DETHRACE)
 
+if(EMSCRIPTEN)
+    # Web build, see web/. The game's own loops (menus, loading, the race) never return to the caller, so
+    # Asyncify lets them hand the control back to the browser once a frame (emscripten_sleep in the SDL2 backend).
+    set_target_properties(dethrace PROPERTIES SUFFIX ".js")
+    target_link_options(dethrace PRIVATE
+        "-sASYNCIFY=1"
+        "-sEMULATE_FUNCTION_POINTER_CASTS=1"
+        "-sASYNCIFY_STACK_SIZE=262144"
+        "-sINITIAL_MEMORY=268435456"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sSTACK_SIZE=4194304"
+        "-sMODULARIZE=1"
+        "-sEXPORT_NAME=createDethrace"
+        "-sEXIT_RUNTIME=0"
+        "-sFORCE_FILESYSTEM=1"
+        "-sEXPORTED_RUNTIME_METHODS=FS,callMain,HEAPU8,IDBFS"
+        "--profiling-funcs"
+        "-sINVOKE_RUN=0"
+        "-lidbfs.js"
+    )
+endif()
+
 if(DETHRACE_FIX_BUGS)
     target_compile_definitions(dethrace PRIVATE DETHRACE_FIX_BUGS)
 endif()

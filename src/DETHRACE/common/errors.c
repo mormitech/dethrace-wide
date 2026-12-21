@@ -256,6 +256,13 @@ void dr_dprintf(char* fmt_string, ...) {
     va_end(args);
     fputs("\n", gDiagnostic_file);
     fflush(gDiagnostic_file);
+#ifdef __EMSCRIPTEN__
+    // web build: also show the diagnostics in the browser log
+    va_start(args, fmt_string);
+    vfprintf(stderr, fmt_string, args);
+    va_end(args);
+    fputs("\n", stderr);
+#endif
 
     // Added by dethrace for debugging
     va_start(args, fmt_string);

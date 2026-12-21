@@ -1,4 +1,7 @@
 #include <SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #include "harness.h"
 #include "harness/config.h"
@@ -215,6 +218,19 @@ static int SDL2_Harness_GetGamepadState(tHarness_gamepad* out) {
 
 static void SDL2_Harness_ProcessWindowMessages(void) {
     SDL_Event event;
+
+#ifdef __EMSCRIPTEN__
+    // Some game loops (e.g. "wait until no key is pressed") poll the input without ever drawing a frame.
+    // The browser delivers key events only when it gets control back, so give it control now and then.
+    {
+        static double last_yield;
+        double now = emscripten_get_now();
+        if (now - last_yield > 8.0) {
+            emscripten_sleep(0);
+            last_yield = emscripten_get_now();
+        }
+    }
+#endif
 
     while (SDL2_PollEvent(&event)) {
         switch (event.type) {
@@ -483,6 +499,10 @@ static void SDL2_Harness_Swap(br_pixelmap* back_buffer) {
     if (harness_game_config.fps != 0) {
         limit_fps();
     }
+#ifdef __EMSCRIPTEN__
+    // web build: give the control back to the browser once a frame, so it can show the picture and deliver input
+    emscripten_sleep(0);
+#endif
     Perf_SwapEnd();
 }
 

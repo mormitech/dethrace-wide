@@ -6,3 +6,6 @@ reccmp-build.yml
 reccmp-report*
 /.cache
 CMakeUserPresets.json
+
+build-web/
+!/build-wasm.sh

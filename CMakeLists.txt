@@ -109,12 +109,24 @@ if(DETHRACE_PLATFORM_SDL1)
     math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
 endif()
 
-if(DETHRACE_PLATFORM_SDL2)
+if(EMSCRIPTEN)
+    # Web build: SDL2 comes from Emscripten's own port, there is nothing to find
+    set(DETHRACE_NET_ENABLED OFF)
+    add_library(SDL2::SDL2 INTERFACE IMPORTED)
+    target_compile_options(SDL2::SDL2 INTERFACE "-sUSE_SDL=2")
+    target_link_options(SDL2::SDL2 INTERFACE "-sUSE_SDL=2")
+endif()
+
+if(DETHRACE_PLATFORM_SDL2 AND NOT EMSCRIPTEN)
     find_package(SDL2 CONFIG)
 
     if(NOT SDL2_FOUND)
         find_package(SDL2 MODULE REQUIRED)
     endif()
+
+    list(APPEND DETHRACE_PLATFORMS SDL2)
+    math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
+elseif(DETHRACE_PLATFORM_SDL2)
 
     list(APPEND DETHRACE_PLATFORMS SDL2)
     math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
