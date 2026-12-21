@@ -76,8 +76,9 @@ async function main() {
     canvas.focus();
     const q = new URLSearchParams(location.search);
     const args = ['--enable-diagnostics'];
-    if (q.has('hires') && q.get('hires') !== '0') args.push('--hires');
-    if (q.has('lowres')) args.push('--lowres');
+    // high resolution is the default; ?lowres (or ?hires=0) gives 320x200
+    const lowres = q.has('lowres') || q.get('hires') === '0';
+    args.push(lowres ? '--lowres' : '--hires');
     // the game always renders at this shape; the page letterboxes it, in a window and in full screen alike
     const aspect = q.get('aspect') || '16:9';
     const [aw, ah] = aspect.includes(':') ? aspect.split(':').map(Number) : [Number(aspect), 1];

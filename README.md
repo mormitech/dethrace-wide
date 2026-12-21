@@ -76,12 +76,12 @@ URL parameters:
 
 | Parameter | Effect |
 |---|---|
-| `?hires` | start in the 640x480 high-resolution mode (`?lowres` forces 320x200) |
+| `?lowres` | start in the original 320x200 mode. High resolution (640x480) is the default (`?hires` still works) |
 | `?aspect=21:9` | shape of the picture, `W:H` or a number like `2.33`. Default `16:9`. The picture is always letterboxed to this shape, in a window and in full screen |
 | `?log` | show the engine's log in the bottom left corner. Hidden on a built site by default, shown by `npm run dev`; it is always in the browser console |
 | `?window` | accepted, but the web build is always windowed (full screen is done by the page) |
 
-They can be combined, for example `index.html?hires&aspect=21:9`.
+They can be combined, for example `index.html?lowres&aspect=21:9`.
 
 ### Building and running it locally
 
