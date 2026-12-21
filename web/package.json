@@ -6,8 +6,9 @@
   "scripts": {
     "wasm": "../build-wasm.sh",
     "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "build": "vite build && node tools/postbuild.mjs",
+    "preview": "vite preview",
+    "manifest": "node tools/manifest.mjs"
   },
   "devDependencies": {
     "vite": "^7.0.0"

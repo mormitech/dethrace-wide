@@ -64,6 +64,7 @@ const devAssets = {
 };
 
 export default defineConfig({
+  base: './', // relative paths: the site can live in any folder
   plugins: [devAssets],
   server: { port: 5173, fs: { strict: false } },
 });

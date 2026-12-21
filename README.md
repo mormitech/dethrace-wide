@@ -66,6 +66,71 @@ If the game crashes it writes `dethrace-crash.log` and a minidump next to the pr
 
 Every release has builds for Windows (x64, x86), macOS (Apple silicon and Intel) and Linux (x64, arm64). See the [releases page](https://github.com/mormitech/dethrace-wide/releases). Put the program into your Carmageddon folder (the one with `CARMA.EXE`), or let DOSlib do it for you.
 
+## In the browser (WebAssembly, work in progress)
+
+The engine also builds to WebAssembly and runs in a browser tab, with the same software renderer as the desktop game. You need your own copy of Carmageddon: the page downloads the game's `DATA` folder (about 210 MB) and keeps it in memory. Saved games and settings stay in the browser (IndexedDB). Network play is not in the web build.
+
+Chrome or Edge is recommended (Esc during full screen needs Chrome's keyboard lock). Click **Start** (the browser needs a click before it plays sound), double-click the game for full screen.
+
+URL parameters:
+
+| Parameter | Effect |
+|---|---|
+| `?hires` | start in the 640x480 high-resolution mode (`?lowres` forces 320x200) |
+| `?aspect=21:9` | shape of the picture, `W:H` or a number like `2.33`. Default `16:9`. The picture is always letterboxed to this shape, in a window and in full screen |
+| `?log` | show the engine's log in the bottom left corner. Hidden on a built site by default, shown by `npm run dev`; it is always in the browser console |
+| `?window` | accepted, but the web build is always windowed (full screen is done by the page) |
+
+They can be combined, for example `index.html?hires&aspect=21:9`.
+
+### Building and running it locally
+
+You need the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) (the build looks in `$EMSDK`, then `~/Code/emsdk`) and Node.js.
+
+```
+cd web
+npm install
+npm run wasm      # builds the engine to ../build-web/dethrace.js + .wasm
+ln -s /path/to/Carmageddon data      # the folder that contains DATA (development only)
+npm run dev       # http://127.0.0.1:5173
+```
+
+### Hosting it on your own web server
+
+The result is a plain static site, no server code. Everything the page needs is below one folder:
+
+```
+npm run build     # in web/: creates web/dist with the page and engine/ (dethrace.js, dethrace.wasm)
+```
+
+Then put your game data into that site folder:
+
+```
+<site folder>/
+  index.html
+  assets/...
+  engine/dethrace.js
+  engine/dethrace.wasm
+  game/DATA/...          <- copy the DATA folder of your Carmageddon install here
+  game-manifest.json     <- list of the game files, created by the next command
+```
+
+Copy `DATA` from the game (the folder with `CARMA.EXE` and `DATA`) to `game/DATA`. Only `DATA` is needed. Keep the file and folder names exactly as they are (the engine looks files up case-insensitively, but the web server may not). Then, in `web/`:
+
+```
+npm run manifest            # reads web/dist/game/DATA, writes web/dist/game-manifest.json
+# or, if the site is somewhere else:
+npm run manifest -- /var/www/carma
+```
+
+Re-run it whenever the game files change. A plain web server cannot list a folder, so the page needs this list to know what to download. Upload (or point your web server's document root at) the site folder. The page uses relative paths, so it can live in a subfolder.
+
+Server notes:
+- Serve `.wasm` as `application/wasm`.
+- Turn on gzip or brotli for `.js`, `.wasm` and the game data. The data downloads on every visit unless the browser caches it, so set `Cache-Control` for `game/` and `engine/`.
+- Use HTTPS if the page is not on `localhost`, the browser only allows some features there.
+- The game data is copyrighted. Only serve it to people who own the game, for example behind a login or on a private network. Do not put it on a public site.
+
 ## Credits
 
 - The [Dethrace](https://github.com/dethrace-labs/dethrace) team, who rebuilt the Carmageddon engine. Everything here stands on their work.

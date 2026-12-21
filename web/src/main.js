@@ -4,9 +4,13 @@ import { loadGameData } from './data.js';
 const $ = (id) => document.getElementById(id);
 const status = (t) => ($('status').textContent = t);
 const progress = (f) => ($('fill').style.width = `${Math.round(f * 100)}%`);
+// the on-page log is shown while developing (npm run dev); a built site shows it only with ?log
+const showLog = import.meta.env.DEV || new URLSearchParams(location.search).has('log');
+if (showLog) document.body.classList.add('showlog');
 const log = (t) => {
-  const el = $('log');
   console.log(t);
+  if (!showLog) return; // it grows without limit, so it is not kept when hidden
+  const el = $('log');
   el.textContent += t + '\n';
   el.scrollTop = el.scrollHeight;
 };
@@ -30,7 +34,7 @@ async function main() {
   // the engine is a plain script that defines createDethrace()
   await new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = '/engine/dethrace.js';
+    s.src = 'engine/dethrace.js';
     s.onload = resolve;
     s.onerror = () => reject(new Error('engine not found: run "npm run wasm" first'));
     document.head.appendChild(s);
@@ -39,7 +43,7 @@ async function main() {
   const canvas = $('canvas');
   const mod = await window.createDethrace({
     canvas,
-    locateFile: (f) => `/engine/${f}`,
+    locateFile: (f) => `engine/${f}`,
     print: log,
     printErr: log,
   });

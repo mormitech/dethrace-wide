@@ -11,7 +11,8 @@
   #panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;min-width:320px}
   #bar{height:8px;background:#222;border-radius:4px;overflow:hidden;margin:12px 0}
   #fill{height:100%;width:0;background:#e33}
-  #log{position:fixed;left:8px;bottom:8px;max-width:60%;max-height:30%;overflow:auto;font:11px monospace;color:#777;white-space:pre-wrap;pointer-events:none}
+  #log{display:none;position:fixed;left:8px;bottom:8px;max-width:60%;max-height:30%;overflow:auto;font:11px monospace;color:#777;white-space:pre-wrap;pointer-events:none}
+  body.showlog #log{display:block}
   button{background:#e33;color:#fff;border:0;border-radius:6px;padding:10px 22px;font-size:16px;cursor:pointer}
 </style>
 </head>
