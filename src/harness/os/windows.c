@@ -543,6 +543,75 @@ static HANDLE s_done_event;
 static HANDLE s_worker;
 static volatile LONG s_report_started;
 static const DWORD kReportTimeoutMs = 60000;
+// A part of the report that does not finish in its time (DbgHelp waiting for a heap lock that the crashed code still holds, say) ends the program:
+// the player must not sit in front of a black screen for a minute.
+static volatile DWORD s_stage_start;
+static volatile DWORD s_stage_limit_ms;
+static const char* volatile s_stage_name = "";
+
+static void begin_stage(const char* name, DWORD limit_ms) {
+    s_stage_name = name;
+    s_stage_limit_ms = limit_ms;
+    s_stage_start = GetTickCount();
+}
+
+// The stack of the crashing thread without symbols and without allocating: unwind data from the program itself, then module and offset
+static void report_unwind(void) {
+    int i;
+    CONTEXT c = s_ctx;
+
+    crash_printf("--- Call stack (unwound without symbols; module and offset) ---\n");
+    for (i = 0; i < 64; i++) {
+        DWORD64 pc = (DWORD64)CTX_PC(&c);
+        HMODULE mod = NULL;
+
+        if (pc == 0) {
+            break;
+        }
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)(ULONG_PTR)pc, &mod) && mod != NULL) {
+            char name[MAX_PATH];
+
+            if (GetModuleFileNameA(mod, name, sizeof(name)) == 0) {
+                strcpy(name, "?");
+            }
+            crash_printf("%d: %016llx %s+0x%llx\n", i, (unsigned long long)pc, OS_Basename(name), (unsigned long long)(pc - (ULONG_PTR)mod));
+        } else {
+            crash_printf("%d: %016llx (no module)\n", i, (unsigned long long)pc);
+        }
+#if defined(DETHRACE_CPU_X64)
+        {
+            DWORD64 image_base = 0;
+            PRUNTIME_FUNCTION fn = RtlLookupFunctionEntry(c.Rip, &image_base, NULL);
+
+            if (fn == NULL) {
+                // a leaf function: the return address is on top of the stack
+                if (c.Rsp < 0x10000 || IsBadReadPtr((const void*)(ULONG_PTR)c.Rsp, 8)) {
+                    break;
+                }
+                c.Rip = *(const DWORD64*)(ULONG_PTR)c.Rsp;
+                c.Rsp += 8;
+            } else {
+                PVOID handler_data = NULL;
+                DWORD64 establisher = 0;
+
+                RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, c.Rip, fn, &c, &handler_data, &establisher, NULL);
+            }
+        }
+#elif defined(DETHRACE_CPU_X86)
+        {
+            const DWORD* frame = (const DWORD*)(ULONG_PTR)c.Ebp;
+
+            if (frame == NULL || ((ULONG_PTR)frame & 3) != 0 || IsBadReadPtr(frame, 8)) {
+                break;
+            }
+            c.Eip = frame[1];
+            c.Ebp = frame[0];
+        }
+#else
+        break;
+#endif
+    }
+}
 
 // Stack values that point into a loaded module, with module and offset: needs no symbols, so it works whatever state the program is in
 static void report_raw_stack(DWORD64 sp) {
@@ -748,7 +817,14 @@ static void write_report(void) {
     }
     CRASH_EXCEPT("memory map")
 
+    begin_stage("stack without symbols", 3000);
+    CRASH_TRY {
+        report_unwind();
+    }
+    CRASH_EXCEPT("unwound stack")
+
     // 2. what the game was doing
+    begin_stage("game state", 3000);
     CRASH_TRY {
         if (OS_crash_context_hook != NULL) {
             crash_printf("--- Game state ---\n");
@@ -767,7 +843,18 @@ static void write_report(void) {
     }
     CRASH_EXCEPT("log lines")
 
-    // 3. the call stack with function names and lines (DbgHelp allocates memory: after the parts above, which are already on disk)
+    // 3. the event log entry and the dump, then the call stack with function names and lines (those allocate memory: after the parts above, which are already on disk)
+    begin_stage("event log entry", 4000);
+    CRASH_TRY {
+        report_to_event_log(rec->ExceptionCode);
+    }
+    CRASH_EXCEPT("event log entry")
+    begin_stage("dump", rec->ExceptionCode == 0xc0000374 ? 12000 : 30000);
+    CRASH_TRY {
+        write_dump();
+    }
+    CRASH_EXCEPT("dump")
+    begin_stage("call stack with symbols", 8000);
     crash_printf("--- Call stack ---\n");
     CRASH_TRY {
         CONTEXT copy = s_ctx;
@@ -796,25 +883,22 @@ static void write_report(void) {
         }
     }
     CRASH_EXCEPT("call stack")
-    CRASH_TRY {
-        report_to_event_log(rec->ExceptionCode);
-    }
-    CRASH_EXCEPT("event log entry")
 
-    // 4. the other threads, the modules, and the dump
+    // 4. the other threads and the modules
+    begin_stage("other threads", 8000);
     CRASH_TRY {
         report_other_threads();
     }
     CRASH_EXCEPT("other threads")
+    begin_stage("module list", 4000);
     CRASH_TRY {
         report_modules();
     }
     CRASH_EXCEPT("module list")
     CRASH_TRY {
         cleanup_dbghelp(hProcess);
-        write_dump();
     }
-    CRASH_EXCEPT("dump")
+    CRASH_EXCEPT("symbol cleanup")
     crash_printf("--- End of report ---\n");
     if (s_hlog_shared != INVALID_HANDLE_VALUE) {
         CloseHandle(s_hlog_shared);
@@ -854,8 +938,22 @@ static void report_crash(const EXCEPTION_RECORD* rec, const CONTEXT* ctx) {
     s_ctx = *ctx;
     s_ptrs.ExceptionRecord = &s_rec;
     s_ptrs.ContextRecord = &s_ctx;
+    begin_stage("start", 8000);
     SetEvent(s_req_event);
-    WaitForSingleObject(s_done_event, kReportTimeoutMs);
+    {
+        DWORD waited = 0;
+
+        while (WaitForSingleObject(s_done_event, 200) == WAIT_TIMEOUT) {
+            waited += 200;
+            if (GetTickCount() - s_stage_start > s_stage_limit_ms || waited > kReportTimeoutMs) {
+                static char msg[200];
+                int n = snprintf(msg, sizeof(msg), "\n--- The part '%s' did not finish in %lu ms; the program is ended here ---\n", s_stage_name, (unsigned long)s_stage_limit_ms);
+
+                crash_write(msg, n > 0 ? (size_t)n : 0);
+                TerminateProcess(GetCurrentProcess(), rec->ExceptionCode);
+            }
+        }
+    }
 }
 
 static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) {
@@ -916,6 +1014,17 @@ static int crash_test_recurse(int depth, char* sink) {
 #pragma warning(pop)
 #endif
 
+static DWORD WINAPI crash_test_heap_user(LPVOID unused) {
+    unsigned n = 1;
+    (void)unused;
+    for (;;) {
+        void* p;
+        n = n * 1103515245u + 12345u;
+        p = malloc(8 + (n >> 16) % 300);
+        free(p);
+    }
+}
+
 static void run_crash_test(void) {
     const char* kind = getenv("DETHRACE_CRASH_TEST");
 
@@ -939,6 +1048,28 @@ static void run_crash_test(void) {
         HeapFree(GetProcessHeap(), 0, a);
         a = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
         HeapFree(GetProcessHeap(), 0, a);
+    } else if (strcmp(kind, "heapfree") == 0) {
+        // overruns a block into the header of the next one, then frees the next one: the damage is found inside free, with the heap locked
+        char* a = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
+        char* b = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
+        int i;
+        for (i = 0; i < 160; i++) {
+            a[i] = (char)0xcd;
+        }
+        HeapFree(GetProcessHeap(), 0, b);
+        HeapFree(GetProcessHeap(), 0, a);
+    } else if (strcmp(kind, "heapthreads") == 0) {
+        // other threads keep using the heap while the damage is found
+        int t;
+        char* a;
+        for (t = 0; t < 3; t++) {
+            CreateThread(NULL, 0, crash_test_heap_user, NULL, 0, NULL);
+        }
+        Sleep(300);
+        a = (char*)malloc(64);
+        free(a);
+        free(a);
+        Sleep(2000);
     } else if (strcmp(kind, "abort") == 0) {
         abort();
     } else if (strcmp(kind, "stack") == 0) {

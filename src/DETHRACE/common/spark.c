@@ -1104,7 +1104,9 @@ static void SmokeLineSafe(int l, int x, br_scalar zbuff, int r_squared, tU8* scr
         return;
     }
     if (s < gSmoke_scr_lo || s + l > gSmoke_scr_hi || depth_ptr < gSmoke_dep_lo || depth_ptr + l > gSmoke_dep_hi || d < gSmoke_dep_lo || d + l > gSmoke_dep_hi) {
-        if (gSmoke_rejected++ == 0) {
+        if (gSmoke_rejected++ < 20) {
+            LOG_WARN("smoke line outside the buffers dropped (%d): l %d, x %d, screen offset %lld of %lld, depth offset %lld of %lld", gSmoke_rejected, l, x, (long long)(s - gSmoke_scr_lo),
+                (long long)(gSmoke_scr_hi - gSmoke_scr_lo), (long long)(d - gSmoke_dep_lo), (long long)(gSmoke_dep_hi - gSmoke_dep_lo));
             CamTune_Event("smoke line outside the buffers dropped: l %d, x %d, screen offset %lld of %lld, depth offset %lld of %lld", l, x, (long long)(s - gSmoke_scr_lo),
                 (long long)(gSmoke_scr_hi - gSmoke_scr_lo), (long long)(d - gSmoke_dep_lo), (long long)(gSmoke_dep_hi - gSmoke_dep_lo));
         }
