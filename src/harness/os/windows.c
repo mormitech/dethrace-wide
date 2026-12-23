@@ -544,6 +544,8 @@ static HANDLE s_req_event;
 static HANDLE s_done_event;
 static HANDLE s_worker;
 static volatile LONG s_report_started;
+static void session_end(void);
+static void session_breadcrumb(const EXCEPTION_RECORD* rec, DWORD tid);
 static const DWORD kReportTimeoutMs = 60000;
 // A part of the report that does not finish in its time (DbgHelp waiting for a heap lock that the crashed code still holds, say) ends the program:
 // the player must not sit in front of a black screen for a minute.
@@ -902,6 +904,7 @@ static void write_report(void) {
     }
     CRASH_EXCEPT("symbol cleanup")
     crash_printf("--- End of report ---\n");
+    session_end(); /* the report exists: no marker of a lost run */
     if (s_hlog_shared != INVALID_HANDLE_VALUE) {
         CloseHandle(s_hlog_shared);
         s_hlog_shared = INVALID_HANDLE_VALUE;
@@ -936,6 +939,7 @@ static void report_crash(const EXCEPTION_RECORD* rec, const CONTEXT* ctx) {
         return;
     }
     s_crash_tid = tid;
+    session_breadcrumb(rec, tid);
     s_rec = *rec;
     s_ctx = *ctx;
     s_ptrs.ExceptionRecord = &s_rec;
@@ -998,6 +1002,208 @@ static void invalid_parameter_handler(const wchar_t* expr, const wchar_t* func, 
     (void)reserved;
     report_here(0xc000000d);
     TerminateProcess(GetCurrentProcess(), 0xc000000d);
+}
+
+
+// ---- A marker of the running program: the last sign of life, for a run that ends without any report ----
+// At start a small file C:\ProgramData\dethrace\sessions\<pid>.txt is made and rewritten every 5 seconds with the game state and the last log lines. A normal exit (and a finished
+// crash report) deletes it. The next start finds the markers of runs that are gone and turns each into a report folder (-lost), so a crash that Windows ended without any report
+// (fail fast, killed, a report that could not run) is not silent.
+static HANDLE s_session_h = INVALID_HANDLE_VALUE;
+static char s_session_path[MAX_PATH + 96];
+static DWORD s_session_len = 0;
+static DWORD s_session_beat = 0;
+static DWORD s_session_start_tick = 0;
+static FILETIME s_session_start_time;
+static char s_beat_text[16384];
+static size_t s_beat_len = 0;
+
+static void beat_printf(const char* fmt, ...) {
+    va_list ap;
+    int n;
+
+    if (s_beat_len >= sizeof(s_beat_text) - 1) {
+        return;
+    }
+    va_start(ap, fmt);
+    n = vsnprintf(s_beat_text + s_beat_len, sizeof(s_beat_text) - s_beat_len, fmt, ap);
+    va_end(ap);
+    if (n > 0) {
+        s_beat_len += (size_t)n < sizeof(s_beat_text) - s_beat_len ? (size_t)n : sizeof(s_beat_text) - s_beat_len - 1;
+    }
+}
+
+static void session_dir(char* out, size_t size) {
+    snprintf(out, size, "%s\\dethrace\\sessions", program_data_dir());
+}
+
+static void session_end(void) {
+    if (s_session_h != INVALID_HANDLE_VALUE) {
+        CloseHandle(s_session_h);
+        s_session_h = INVALID_HANDLE_VALUE;
+        DeleteFileA(s_session_path);
+    }
+}
+
+static void session_write(void) {
+    SYSTEMTIME st;
+    DWORD written;
+
+    if (s_session_h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    GetLocalTime(&st);
+    s_beat_len = 0;
+    s_beat_text[0] = '\0';
+    beat_printf("Version: %s\nProcess: %lu\nStarted filetime: %08lx%08lx\nCommand line: %s\n", Harness_CrashVersion(), (unsigned long)GetCurrentProcessId(),
+        (unsigned long)s_session_start_time.dwHighDateTime, (unsigned long)s_session_start_time.dwLowDateTime, GetCommandLineA());
+    beat_printf("--- Last sign of life ---\nTime: %04d-%02d-%02d %02d:%02d:%02d, %lu s after the start\n", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
+        (unsigned long)((GetTickCount() - s_session_start_tick) / 1000));
+    if (OS_crash_context_hook != NULL) {
+        beat_printf("--- Game state ---\n");
+        OS_crash_context_hook(beat_printf);
+    }
+    {
+        const char* line;
+        int i;
+
+        beat_printf("--- Last log lines (oldest first) ---\n");
+        for (i = 0; (line = Harness_RecentLogLine(i)) != NULL; i++) {
+            beat_printf("%s\n", line);
+        }
+    }
+    SetFilePointer(s_session_h, 0, NULL, FILE_BEGIN);
+    WriteFile(s_session_h, s_beat_text, (DWORD)s_beat_len, &written, NULL);
+    SetEndOfFile(s_session_h);
+    s_session_len = (DWORD)s_beat_len;
+}
+
+// Called every frame by the game: rewrites the marker every 5 seconds
+void OS_Heartbeat(void) {
+    DWORD now = GetTickCount();
+
+    if (s_session_h == INVALID_HANDLE_VALUE || s_report_started || now - s_session_beat < 5000) {
+        return;
+    }
+    s_session_beat = now;
+    session_write();
+}
+
+// What the crashing thread itself writes first, before the report thread is even started: only WriteFile
+static void session_breadcrumb(const EXCEPTION_RECORD* rec, DWORD tid) {
+    static char text[300];
+    DWORD written;
+    int n;
+
+    if (s_session_h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    n = snprintf(text, sizeof(text), "--- CRASH (written first, by the crashing thread) ---\nException code 0x%08lx at 0x%llx, thread %lu\n", (unsigned long)rec->ExceptionCode,
+        (unsigned long long)(ULONG_PTR)rec->ExceptionAddress, (unsigned long)tid);
+    if (n > 0) {
+        SetFilePointer(s_session_h, (LONG)s_session_len, NULL, FILE_BEGIN);
+        WriteFile(s_session_h, text, (DWORD)n, &written, NULL);
+    }
+}
+
+static void session_start(void) {
+    char dir[MAX_PATH + 64];
+    FILETIME unused1, unused2, unused3;
+
+    GetProcessTimes(GetCurrentProcess(), &s_session_start_time, &unused1, &unused2, &unused3);
+    s_session_start_tick = GetTickCount();
+    snprintf(dir, sizeof(dir), "%s\\dethrace", program_data_dir());
+    CreateDirectoryA(dir, NULL);
+    session_dir(dir, sizeof(dir));
+    CreateDirectoryA(dir, NULL);
+    snprintf(s_session_path, sizeof(s_session_path), "%s\\%lu.txt", dir, (unsigned long)GetCurrentProcessId());
+    s_session_h = CreateFileA(s_session_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (s_session_h != INVALID_HANDLE_VALUE) {
+        session_write();
+        atexit(session_end);
+    }
+}
+
+// Markers of runs that are gone: each becomes a report folder
+static void recover_sessions(void) {
+    char dir[MAX_PATH + 64];
+    char pattern[MAX_PATH + 80];
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+    int made = 0;
+
+    session_dir(dir, sizeof(dir));
+    snprintf(pattern, sizeof(pattern), "%s\\*.txt", dir);
+    h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        char path[MAX_PATH + 160];
+        static char text[16384];
+        DWORD got = 0;
+        HANDLE f;
+        unsigned long pid = (unsigned long)strtoul(fd.cFileName, NULL, 10);
+        HANDLE proc;
+        int alive = 0;
+        const char* sf;
+
+        if (pid == 0 || pid == GetCurrentProcessId() || made >= 5) {
+            continue;
+        }
+        snprintf(path, sizeof(path), "%s\\%s", dir, fd.cFileName);
+        f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (f == INVALID_HANDLE_VALUE) {
+            continue;
+        }
+        ReadFile(f, text, sizeof(text) - 1, &got, NULL);
+        CloseHandle(f);
+        text[got] = '\0';
+        proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid);
+        if (proc != NULL) {
+            FILETIME created, a, b, c;
+            unsigned long hi = 0, lo = 0;
+
+            sf = strstr(text, "Started filetime: ");
+            if (sf != NULL && sscanf(sf + 18, "%8lx%8lx", &hi, &lo) == 2 && GetProcessTimes(proc, &created, &a, &b, &c)) {
+                alive = created.dwHighDateTime == hi && created.dwLowDateTime == lo;
+            }
+            CloseHandle(proc);
+        } else if (GetLastError() == ERROR_ACCESS_DENIED) {
+            alive = 1; /* a program of another user: cannot tell */
+        }
+        if (alive || got == 0) {
+            continue;
+        }
+        s_dir_suffix = "-lost";
+        make_report_dir();
+        s_dir_suffix = "";
+        if (s_report_dir[0] != '\0') {
+            char log[MAX_PATH + 200];
+            static char head[600];
+            HANDLE out;
+            DWORD written;
+            int n;
+            const char* footer = "--- End of report ---\n";
+
+            snprintf(log, sizeof(log), "%sdethrace-crash.log", s_report_dir);
+            out = CreateFileA(log, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+            if (out != INVALID_HANDLE_VALUE) {
+                n = snprintf(head, sizeof(head),
+                    "dethrace report: a previous run (process %lu) ended without a crash report\nError: the program ended without a report (killed, a crash that Windows ends without running any code of the program, or a report that could not be written); this is its last sign of life\n",
+                    pid);
+                WriteFile(out, head, (DWORD)(n > 0 ? n : 0), &written, NULL);
+                WriteFile(out, text, got, &written, NULL);
+                WriteFile(out, "\n", 1, &written, NULL);
+                WriteFile(out, footer, (DWORD)strlen(footer), &written, NULL);
+                CloseHandle(out);
+                made++;
+            }
+            s_report_dir[0] = '\0';
+        }
+        DeleteFileA(path);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
 }
 
 // Deliberate crashes for testing the report (set DETHRACE_CRASH_TEST to read, heap, abort, stack, param or exit)
@@ -1087,6 +1293,10 @@ static void run_crash_test(void) {
     } else if (strcmp(kind, "param") == 0) {
         const char* nothing = getenv("DETHRACE_NO_SUCH_VARIABLE");
         printf(nothing);
+    } else if (strcmp(kind, "failfast") == 0) {
+        // ends the program at once, no handler of the program runs (like the heap corruption that left no report): only the marker of the run is left
+        session_write();
+        __fastfail(7);
     } else if (strcmp(kind, "exit") == 0) {
         exit(0);
     }
@@ -1122,6 +1332,8 @@ void OS_InstallSignalHandler(char* program_name) {
         }
     }
     prune_reports();
+    recover_sessions();
+    session_start();
     s_req_event = CreateEventA(NULL, TRUE, FALSE, NULL);
     s_done_event = CreateEventA(NULL, TRUE, FALSE, NULL);
     if (s_req_event != NULL && s_done_event != NULL) {

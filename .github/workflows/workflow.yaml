@@ -126,6 +126,20 @@ jobs:
             sed -n '1,60p' "$d/dethrace-crash.log"
             sed -n '/--- Call stack ---/,/--- /p' "$d/dethrace-crash.log" | head -30
           done
+          # a run that is ended without any report (fail fast): the next start turns its marker into a "-lost" report
+          rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
+          ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=failfast timeout 150 "$exe" > "$RUNNER_TEMP/out-failfast.txt" 2>&1 && code=0 || code=$?
+          echo "== failfast: exit code $code"
+          ls -R "$RUNNER_TEMP/pd" | head -20
+          ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=exit timeout 150 "$exe" > "$RUNNER_TEMP/out-lost.txt" 2>&1 && code=0 || code=$?
+          d=$(ls -d "$RUNNER_TEMP"/pd/dethrace/crashes/*-lost 2>/dev/null | head -1)
+          if [ -z "$d" ]; then echo "FAIL: the lost run left no report"; fail=1; else
+            ls -l "$d"; sed -n '1,30p' "$d/dethrace-crash.log"
+            grep -q "ended without a crash report" "$d/dethrace-crash.log" || { echo "FAIL: lost report has no text"; fail=1; }
+            grep -q "End of report" "$d/dethrace-crash.log" || { echo "FAIL: lost report not complete"; fail=1; }
+          fi
+          left=$(ls "$RUNNER_TEMP/pd/dethrace/sessions" 2>/dev/null | wc -l)
+          if [ "$left" != "0" ]; then echo "FAIL: markers left after a normal exit and recovery: $left"; fail=1; fi
           exit $fail
       - name: "Test (CTest)"
         if: ${{ !matrix.platform.cross }}

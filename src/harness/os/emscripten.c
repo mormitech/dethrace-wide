@@ -150,3 +150,6 @@ void OS_DescribeAddress(void* pAddress, char* pOut, size_t pOut_size) {
         pOut[0] = '\0';
     }
 }
+
+void OS_Heartbeat(void) {
+}

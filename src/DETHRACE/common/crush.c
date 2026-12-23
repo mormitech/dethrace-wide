@@ -1130,7 +1130,13 @@ int DoCrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
                 }
             }
         }
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide: a wall hit shortly after the start has a victim but no culprit (last_hit_by is still NULL); the DOS program read address 8 there and went on, a
+        // modern system faults (reported from v1.0.27: DoCrashEarnings, culprit->driver with culprit NULL)
+        if (!mutual_culpability && (!victim || !culprit || culprit->driver < eDriver_net_human)) {
+#else
         if (!mutual_culpability && (!victim || culprit->driver < eDriver_net_human)) {
+#endif
             if (pCar2 != NULL && pCar2->last_culprit == pCar1 && the_time - pCar2->time_last_victim < 750) {
                 inherited_damage = 1;
                 culprit = pCar1;

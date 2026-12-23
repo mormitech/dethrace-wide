@@ -838,6 +838,7 @@ void CopyBackScreen(int pRendering_area_only) {
 void PDScreenBufferSwap(int pRendering_area_only) {
 #ifdef DETHRACE_FIX_BUGS
     DRHeapGuard_Frame();
+    OS_Heartbeat();
 #endif
     if (gSwitched_resolution) {
         BrPixelmapFill(gTemp_screen, 0);
