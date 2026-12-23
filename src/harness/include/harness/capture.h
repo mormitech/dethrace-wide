@@ -15,7 +15,17 @@
 void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pRow_bytes, int pIs_565, const unsigned int* pPalette);
 
 /* Screenshot: ask for one, then wait until Capture_ShotSerial() reaches the returned number. */
-unsigned Capture_RequestShot(int pScale);
+unsigned Capture_RequestShot(int pScale, int pSave); /* pSave 0: only for the caller, no file and no on-screen message */
+
+/* The files this module saved (the game's dethrace-captures folder), for the MCP file tool. Plain file names only. */
+typedef struct {
+    char name[96];
+    long size;
+    long age_s; /* seconds since it was last written */
+} tCapture_file;
+int Capture_ListFiles(tCapture_file* pOut, int pMax); /* newest first; returns the count */
+/* Reads up to pLength bytes at pOffset of the named file. Returns 1 and fills pGot / pTotal, or 0 and a message. */
+int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size);
 unsigned Capture_ShotSerial(void);
 /* The latest screenshot as a PNG in memory (valid until the next one), and the file it was saved to */
 const unsigned char* Capture_ShotPng(size_t* pLength, const char** pPath, int* pWidth, int* pHeight);

@@ -1,0 +1,76 @@
+#ifndef HARNESS_GAMESTATE_H
+#define HARNESS_GAMESTATE_H
+
+#include <stddef.h>
+
+/*
+ * dethrace-wide: a snapshot of the race for the MCP tools game_get_state and game_get_map. The game fills it once per frame
+ * (PollCarControls); the MCP server only formats it. Distances are in game units; speeds in mph. Heading convention: forward is
+ * (-sin h, -cos h) in x/z, so turning left raises h and turning right lowers it. Bearings are relative to the car: 0 = ahead,
+ * positive = to the right, negative = to the left.
+ */
+
+#define GS_MAX_CARS 3
+#define GS_DAMAGE_UNITS 12
+
+typedef struct {
+    char name[32];
+    double dist;
+    double bearing;
+    double speed_mph;
+    double x, z;
+    int wasted;
+} tGs_car;
+
+typedef struct {
+    int valid;
+    unsigned updated_ms;
+    int racing;
+    int finished;
+    int race_id;
+    char track[32];
+    int lap, laps;
+    int checkpoint, checkpoints; /* the next checkpoint (1-based) of so many */
+    double cp_dist, cp_bearing;
+    double time_left_s;
+    int credits, peds_killed;
+    double x, y, z, heading_deg, speed_mph;
+    int gear;
+    double yaw_rate;
+    int upside_down;
+    int wrecked;
+    int damage[GS_DAMAGE_UNITS];
+    int road_valid, on_road;
+    int road_section;
+    double road_offset_right; /* signed, + = the car is right of the section's centre line (seen in the car's direction of travel) */
+    double road_width;
+    double road_dir_bearing; /* direction of the road relative to the car's heading, + = to the right */
+    int ncars;
+    tGs_car cars[GS_MAX_CARS];
+} tGame_state;
+
+typedef struct {
+    int valid;
+    int race_id;
+    char track[32];
+    int nnodes;
+    double (*nodes)[3];
+    int nsections;
+    struct {
+        int a, b;
+        double width, length;
+        int one_way, type;
+    } * sections;
+    int ncp;
+    double cp[10][5]; /* x, y, z of the centre, then the size */
+} tGame_map;
+
+extern tGame_state gGame_state;
+extern tGame_map gGame_map;
+
+/* malloc'd text, or NULL when no race is running */
+char* GameState_Brief(void);
+char* GameState_Json(void);
+char* GameState_MapJson(int pFirst_node, int pMax_nodes);
+
+#endif

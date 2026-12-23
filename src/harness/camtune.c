@@ -33,6 +33,7 @@ tCam_tune gCamTune = {
     WIDE_CAM_OVERRIDE_CANCELS_WAIT,
     WIDE_CAM_OVERRIDE_STOPS_SWING,
     WIDE_CAM_KEEP_VIEW,
+    WIDE_CAM_LEGACY_CRASH_CAMERA,
     WIDE_CAM_CORRECT_IGNORE_DEG,
     WIDE_CAM_CORRECT_EASE_IN_MS,
     WIDE_CAM_CORRECT_EASE_OUT_DEG,
@@ -85,7 +86,7 @@ static tCam_param gParams[] = {
     P(max_turn_rad_per_s, "follow", "rad/s", WIDE_CAM_MAX_TURN_RAD_PER_S, WIDE_CAM_MAX_TURN_RAD_PER_S, 0.2, 20,
         "The camera heading never turns faster than this, so a sudden change of the car's direction is a quick turn, not a jump (2.8 = 160 degrees a second)."),
     P(collision_recover_speed, "follow", "speedo units", WIDE_CAM_COLLISION_RECOVER_SPEED, WIDE_CAM_COLLISION_RECOVER_SPEED, 0, 0.01,
-        "After a crash the camera stays where it is until the car is faster than this, then follows again."),
+        "After a crash the camera holds the view it really has until the car is faster than this (this ends the crash hold), then the usual calm time applies and the camera follows again."),
     /* ---- a car out of control ---- */
     P(spin_min_align, "spin", "cosine", WIDE_SPIN_MIN_ALIGN, WIDE_SPIN_MIN_ALIGN, 0, 1,
         "A car moving along its own axis less than this (cosine of the slip angle: 0.7 = 45 degrees) counts as sliding. Lower = only really sideways slides count."),
@@ -111,6 +112,8 @@ static tCam_param gParams[] = {
     /* ---- keeping the view and the correction afterwards ---- */
     P(keep_view, "correct", "0 or 1", WIDE_CAM_KEEP_VIEW, WIDE_CAM_KEEP_VIEW, 0, 1,
         "1 = the player's own view direction is kept when the automatic heading jumps (the spin guard lets go after a slide). The offset the player built is re-expressed so the camera looks the same way in the world; only what is really left is corrected afterwards. Also: a swing under way when the spin guard engages is stopped, and the drift back does not run during a slide. 0 = the old behaviour (offset stays, view swings round with the jump, which overcorrects)."),
+    P(legacy_crash_camera, "correct", "0 or 1", WIDE_CAM_LEGACY_CRASH_CAMERA, WIDE_CAM_LEGACY_CRASH_CAMERA, 0, 1,
+        "With a controller: 1 = the original crash camera (after a collision the camera stays where it is, then re-aligns) is used again. 0 (default) = the crash camera is off and the camera simply keeps following the car; its re-alignment was the source of overturning after slides."),
     P(correct_ignore_deg, "correct", "degrees", WIDE_CAM_CORRECT_IGNORE_DEG, WIDE_CAM_CORRECT_IGNORE_DEG, 0, 30,
         "A leftover angle between the camera and the wanted heading smaller than this is not corrected (the offset is dropped at once)."),
     P(correct_ease_in_ms, "correct", "ms", WIDE_CAM_CORRECT_EASE_IN_MS, WIDE_CAM_CORRECT_EASE_IN_MS, 0, 5000,

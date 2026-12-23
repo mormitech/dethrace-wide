@@ -60,6 +60,7 @@
 
 /* ---- Keeping the player's view, and the way the camera comes back after the player let go of the stick (game controller only) ---- */
 #define WIDE_CAM_KEEP_VIEW 1                  /* 1 = when the automatic heading jumps (a slide ends), the player's own view direction stays where it is instead of swinging round with the jump */
+#define WIDE_CAM_LEGACY_CRASH_CAMERA 0       /* 1 = with a controller the original "crash camera" (camera stays put after a collision, then aligns) is used again. 0 = the camera just keeps following the car */
 #define WIDE_CAM_CORRECT_IGNORE_DEG 1.5       /* a leftover angle smaller than this is not corrected at all (degrees) */
 #define WIDE_CAM_CORRECT_EASE_IN_MS 400       /* the correction speeds up over this time */
 #define WIDE_CAM_CORRECT_EASE_OUT_DEG 25      /* and slows down over the last this many degrees, so it never overshoots */

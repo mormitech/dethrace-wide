@@ -12,7 +12,7 @@
 void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pRow_bytes, int pIs_565, const unsigned int* pPalette) {
 }
 
-unsigned Capture_RequestShot(int pScale) {
+unsigned Capture_RequestShot(int pScale, int pSave) {
     return 0;
 }
 
@@ -26,6 +26,15 @@ const unsigned char* Capture_ShotPng(size_t* pLength, const char** pPath, int* p
 
 const char* Capture_TakeNotice(void) {
     return NULL;
+}
+
+int Capture_ListFiles(tCapture_file* pOut, int pMax) {
+    return 0;
+}
+
+int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size) {
+    snprintf(pError, pError_size, "Files are not available in the web build.");
+    return 0;
 }
 
 int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessage, size_t pMessage_size) {
@@ -61,6 +70,7 @@ void Capture_Status(char* pMessage, size_t pMessage_size) {
 #define CAP_POPEN_WRITE "wb"
 #define CAP_POPEN_READ "r"
 #else
+#include <dirent.h>
 #include <pthread.h>
 #include <signal.h>
 #include <sys/stat.h>
@@ -927,6 +937,7 @@ typedef struct tJob {
     char path[512];
     char ffmpeg[400];
     size_t bytes;
+    int save;
 } tJob;
 
 static tMutex gLock;
@@ -951,6 +962,7 @@ static int gSaving; /* jobs of a recording still to finish */
 /* the game thread's side */
 static int gShot_wanted;
 static int gShot_scale = 1;
+static int gShot_save = 1;
 
 typedef struct {
     int active;
@@ -1233,13 +1245,16 @@ static void WorkShot(tJob* job) {
     FILE* f;
 
     PngEncode(&job->img, &png);
-    NewPath(path, sizeof(path), "png");
-    f = fopen(path, "wb");
-    if (f != NULL) {
-        fwrite(png.d, 1, png.n, f);
-        fclose(f);
-    } else {
-        path[0] = 0;
+    path[0] = 0;
+    if (job->save) {
+        NewPath(path, sizeof(path), "png");
+        f = fopen(path, "wb");
+        if (f != NULL) {
+            fwrite(png.d, 1, png.n, f);
+            fclose(f);
+        } else {
+            path[0] = 0;
+        }
     }
     MUTEX_LOCK(&gLock);
     free(gShot_png.d);
@@ -1248,7 +1263,9 @@ static void WorkShot(tJob* job) {
     gShot_w = job->img.w;
     gShot_h = job->img.h;
     gShot_serial++;
-    SetNotice("Screenshot saved");
+    if (job->save) {
+        SetNotice("Screenshot saved");
+    }
     MUTEX_UNLOCK(&gLock);
     FreeImg(&job->img);
 }
@@ -1391,8 +1408,10 @@ static void ExitHook(void) {
     }
 }
 
-static int QueueShot(const unsigned char* pixels, int width, int height, int row_bytes, int is_565, const unsigned int* palette, int scale) {
+static int QueueShot(const unsigned char* pixels, int width, int height, int row_bytes, int is_565, const unsigned int* palette, int scale, int save) {
     tJob* job = NewJob(JOB_SHOT);
+
+    job->save = save;
 
     if (!MakeImage(&job->img, pixels, width, height, row_bytes, is_565, palette, scale)) {
         free(job);
@@ -1410,7 +1429,7 @@ void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pR
     }
     if (gShot_wanted) {
         gShot_wanted = 0;
-        if (!QueueShot(pPixels, pWidth, pHeight, pRow_bytes, pIs_565, pPalette, gShot_scale)) {
+        if (!QueueShot(pPixels, pWidth, pHeight, pRow_bytes, pIs_565, pPalette, gShot_scale, gShot_save)) {
             MUTEX_LOCK(&gLock);
             gShot_serial++; /* nothing to show, but nobody waits for ever */
             MUTEX_UNLOCK(&gLock);
@@ -1451,11 +1470,12 @@ void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pR
     }
 }
 
-unsigned Capture_RequestShot(int pScale) {
+unsigned Capture_RequestShot(int pScale, int pSave) {
     unsigned serial;
 
     StartWorker();
     gShot_scale = pScale < 1 ? 1 : pScale > 4 ? 4 : pScale;
+    gShot_save = pSave;
     gShot_wanted = 1;
     if (!gExit_hooked) {
         atexit(ExitHook);
@@ -1614,6 +1634,172 @@ const char* Capture_TakeNotice(void) {
     gNotice[0] = 0;
     MUTEX_UNLOCK(&gLock);
     return text[0] ? text : NULL;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* handing the saved files to the MCP client                                                                          */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+/* Only a plain name of the kind this module makes: carma-<stamp>[-n].png|gif|mp4. Nothing with a path, "..", a drive or a stream. */
+static int ValidCaptureName(const char* n) {
+    size_t len = strlen(n);
+    size_t i;
+
+    if (len < 10 || len >= 96 || strncmp(n, "carma-", 6) != 0) {
+        return 0;
+    }
+    for (i = 0; i < len; i++) {
+        char c = n[i];
+
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '_' || c == '.')) {
+            return 0;
+        }
+    }
+    if (strstr(n, "..") != NULL) {
+        return 0;
+    }
+    return strcmp(n + len - 4, ".png") == 0 || strcmp(n + len - 4, ".gif") == 0 || strcmp(n + len - 4, ".mp4") == 0;
+}
+
+/* Size and age of a regular file that is not a link; 0 if it is anything else */
+static int StatCaptureFile(const char* path, long* size, long* age_s) {
+#ifdef _WIN32
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    FILETIME now_ft;
+    ULARGE_INTEGER a;
+    ULARGE_INTEGER b;
+
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d) || (d.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) {
+        return 0;
+    }
+    GetSystemTimeAsFileTime(&now_ft);
+    a.LowPart = now_ft.dwLowDateTime;
+    a.HighPart = now_ft.dwHighDateTime;
+    b.LowPart = d.ftLastWriteTime.dwLowDateTime;
+    b.HighPart = d.ftLastWriteTime.dwHighDateTime;
+    *size = (long)d.nFileSizeLow;
+    *age_s = a.QuadPart > b.QuadPart ? (long)((a.QuadPart - b.QuadPart) / 10000000ULL) : 0;
+    return 1;
+#else
+    struct stat st;
+
+    if (lstat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return 0;
+    }
+    *size = (long)st.st_size;
+    *age_s = (long)(time(NULL) - st.st_mtime);
+    if (*age_s < 0) {
+        *age_s = 0;
+    }
+    return 1;
+#endif
+}
+
+int Capture_ListFiles(tCapture_file* pOut, int pMax) {
+    int count = 0;
+    char path[400];
+    char name[96];
+    int i;
+#ifdef _WIN32
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+
+    snprintf(path, sizeof(path), "%s\\*", CaptureDir());
+    h = FindFirstFileA(path, &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    do {
+        snprintf(name, sizeof(name), "%s", fd.cFileName);
+#else
+    DIR* d = opendir(CaptureDir());
+    struct dirent* e;
+
+    if (d == NULL) {
+        return 0;
+    }
+    while ((e = readdir(d)) != NULL) {
+        snprintf(name, sizeof(name), "%s", e->d_name);
+#endif
+        if (ValidCaptureName(name)) {
+            long size;
+            long age;
+
+            snprintf(path, sizeof(path), "%s/%s", CaptureDir(), name);
+            if (StatCaptureFile(path, &size, &age)) {
+                tCapture_file f;
+
+                snprintf(f.name, sizeof(f.name), "%s", name);
+                f.size = size;
+                f.age_s = age;
+                /* newest first (insertion sort); the list stays at pMax entries */
+                for (i = count; i > 0 && pOut[i - 1].age_s > f.age_s; i--) {
+                    if (i < pMax) {
+                        pOut[i] = pOut[i - 1];
+                    }
+                }
+                if (i < pMax) {
+                    pOut[i] = f;
+                    if (count < pMax) {
+                        count++;
+                    }
+                }
+            }
+        }
+#ifdef _WIN32
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+#else
+    }
+    closedir(d);
+#endif
+    return count;
+}
+
+int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size) {
+    char path[400];
+    long size;
+    long age;
+    FILE* f;
+
+    if (!ValidCaptureName(pName)) {
+        snprintf(pError, pError_size, "Not a capture file name. Use a name from the list (carma-....png, .gif or .mp4), no folders.");
+        return 0;
+    }
+    snprintf(path, sizeof(path), "%s/%s", CaptureDir(), pName);
+    if (!StatCaptureFile(path, &size, &age)) {
+        snprintf(pError, pError_size, "No such capture file.");
+        return 0;
+    }
+    if (gThread_started) {
+        int busy;
+
+        MUTEX_LOCK(&gLock);
+        busy = (gRec.active || gSaving > 0) && strstr(gRec.path, pName) != NULL;
+        MUTEX_UNLOCK(&gLock);
+        if (busy) {
+            snprintf(pError, pError_size, "That file is still being written (the recording runs or is being saved). Try again in a moment.");
+            return 0;
+        }
+    }
+    if (age < 1) {
+        snprintf(pError, pError_size, "That file was written a moment ago and may still be in progress. Try again in a second.");
+        return 0;
+    }
+    if (pOffset < 0 || pOffset > size) {
+        snprintf(pError, pError_size, "offset %ld is outside the file (size %ld).", pOffset, size);
+        return 0;
+    }
+    f = fopen(path, "rb");
+    if (f == NULL) {
+        snprintf(pError, pError_size, "The file could not be opened.");
+        return 0;
+    }
+    fseek(f, pOffset, SEEK_SET);
+    *pGot = (long)fread(pBuf, 1, (size_t)pLength, f);
+    fclose(f);
+    *pTotal = size;
+    return 1;
 }
 
 #endif /* __EMSCRIPTEN__ */

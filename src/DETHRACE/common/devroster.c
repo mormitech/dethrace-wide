@@ -80,7 +80,7 @@ static void RosterRunItem(int pIndex) {
             Capture_Stop(msg, sizeof(msg));
             NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Saving recording");
         } else if (gRoster_record_option == 2) {
-            Capture_RequestShot(1);
+            Capture_RequestShot(1, 1);
         } else if (Capture_Start(gRoster_record_option == 1 ? "gif" : "video", 0.0, gRoster_record_option == 1 ? 2 : 1, msg, sizeof(msg))) {
             NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gRoster_record_option == 1 ? "Recording gif" : "Recording video");
         } else {

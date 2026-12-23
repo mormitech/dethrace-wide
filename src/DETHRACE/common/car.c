@@ -5414,6 +5414,9 @@ void RestoreCameraPosition(int i) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide, game controller: the camera heading may only turn so fast. The original follows the car's velocity
 // direction straight away, so when a sliding car's velocity swings suddenly the camera jumped with it.
+// dethrace-wide: set when the crash camera ended, so the next SwingCamera keeps the camera's real view
+static int gCamera_rebase = 0;
+
 static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double max_rad) {
     double cross = from->v[0] * heading->v[2] - from->v[2] * heading->v[0];
     double dotv = from->v[0] * heading->v[0] + from->v[2] * heading->v[2];
@@ -5476,11 +5479,33 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             manual_swing = 1;
         }
         if (fabs(c->speedo_speed) > (gGamepad_connected ? gCamTune.collision_recover_speed : 0.0006) && gCamera_mode > 0) {
-            gCamera_mode = -1;
-            gCamera_sign = BrVector3Dot((br_vector3*)m1->m[2], &c->direction) > 0.0f;
+#ifdef DETHRACE_FIX_BUGS
+            if (gGamepad_connected && gCamTune.keep_view != 0.0) {
+                // The crash camera ended. No new side is chosen here (the normal flip logic decides that, with its wait) and no swing is
+                // started; the camera keeps looking the way it does now.
+                CamTune_Event("crash camera OFF: car speed %.4f", c->speedo_speed);
+                gCamera_mode = 0;
+                gCamera_rebase = 1;
+            } else
+#endif
+            {
+                gCamera_mode = -1;
+                gCamera_sign = BrVector3Dot((br_vector3*)m1->m[2], &c->direction) > 0.0f;
+            }
         }
         if (c->frame_collision_flag && gCamera_mode != -2) {
-            gCamera_mode = 1;
+#ifdef DETHRACE_FIX_BUGS
+            if (gCamera_mode != 1 && !(gGamepad_connected && gCamTune.keep_view != 0.0 && gCamTune.legacy_crash_camera == 0.0)) {
+                CamTune_Event("crash camera ON");
+            }
+#endif
+#ifdef DETHRACE_FIX_BUGS
+            // with a controller the crash camera is legacy: off unless legacy_crash_camera is set
+            if (!(gGamepad_connected && gCamTune.keep_view != 0.0 && gCamTune.legacy_crash_camera == 0.0))
+#endif
+            {
+                gCamera_mode = 1;
+            }
         }
         if (gCar_flying || gCamera_reset || gCamera_mode == -2) {
             gCamera_mode = 0;
@@ -5518,6 +5543,17 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             }
             BrVector3Normalise(&vn, &tv);
             BrVector3Copy(&gView_direction, &vn);
+#ifdef DETHRACE_FIX_BUGS
+            gCamTelemetry.valid = 1;
+            gCamTelemetry.updated_ms = CamTune_Now();
+            gCamTelemetry.camera_mode = gCamera_mode;
+            gCamTelemetry.gamepad_connected = gGamepad_connected;
+            gCamTelemetry.camera_sign = gCamera_sign;
+            gCamTelemetry.speedo_speed = c->speedo_speed;
+            gCamTelemetry.view_heading_deg = atan2(-vn.v[0], -vn.v[2]) * 180.0 / 3.14159265358979;
+            gCamTelemetry.frame_ms = pTime;
+            CamTune_Sample();
+#endif
             BrVector3Scale(&vn, &vn, -dist);
             BrVector3Accumulate(&tv, &vn);
             ts2 = BrVector3Length(&tv);
@@ -5627,6 +5663,23 @@ void MoveWithWheels(tCar_spec* c, br_vector3* vn, int manual_swing) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the turn (in the sense of DrVector3RotateY) that takes the heading "from" onto the heading "to"
+static br_angle SignedYaw(const br_vector3* from, const br_vector3* to) {
+    double cr = from->v[0] * to->v[2] - from->v[2] * to->v[0];
+    double dt = from->v[0] * to->v[0] + from->v[2] * to->v[2];
+    br_angle da = BrRadianToAngle(atan2(fabs(cr), dt));
+    br_vector3 t1;
+    br_vector3 t2;
+
+    BrVector3Copy(&t1, from);
+    DrVector3RotateY(&t1, da);
+    BrVector3Copy(&t2, from);
+    DrVector3RotateY(&t2, (br_angle)(-da));
+    return (t1.v[0] * to->v[0] + t1.v[2] * to->v[2]) >= (t2.v[0] * to->v[0] + t2.v[2] * to->v[2]) ? da : (br_angle)(-da);
+}
+#endif
+
 // IDA: void __usercall SwingCamera(tCar_spec *c@<EAX>, br_matrix34 *m1@<EDX>, br_matrix34 *m2@<EBX>, br_vector3 *vn@<ECX>, tU32 pTime)
 // FUNCTION: CARM95 0x00489f7c
 void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn, tU32 pTime) {
@@ -5658,7 +5711,9 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     static int prev_base_valid;
     static int prev_sign;
     static int prev_spin;
+    static int crash_hold;
     int spin_hold;
+    int had_offset = gCamera_yaw != 0; // the player's offset before a flip rewrites it
     double swing_scale = flip_swing ? gCamTune.flip_swing_scale : 1.0;
 #endif
     // dethrace-wide: live tuning; the keyboard keeps the original numbers
@@ -5693,7 +5748,16 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
 #ifdef DETHRACE_FIX_BUGS
     // A car sliding sideways or turning very fast is out of control, not reversing: don't let the camera swing round and chase it
     if (gGamepad_connected) {
-        int wild = (fabs(c->speedo_speed) > gCamTune.spin_min_speed && fabs(ts) < gCamTune.spin_min_align)
+        int wild;
+
+        // a crash holds the view too (the crash camera is off with a controller), until the car is properly on its way again
+        if (c->frame_collision_flag && gCamTune.keep_view != 0.0 && gCamTune.legacy_crash_camera == 0.0) {
+            crash_hold = 1;
+        }
+        if (fabs(c->speedo_speed) > gCamTune.collision_recover_speed) {
+            crash_hold = 0;
+        }
+        wild = crash_hold || (fabs(c->speedo_speed) > gCamTune.spin_min_speed && fabs(ts) < gCamTune.spin_min_align)
             || BrVector3Length(&c->omega) > gCamTune.spin_yaw_rate;
         if (wild) {
             if (!spinning) {
@@ -5706,18 +5770,28 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
             if (spin_calm_ms >= gCamTune.spin_calm_ms) {
                 spinning = 0;
                 CamTune_Event("spin guard OFF: the car has been calm for %d ms", spin_calm_ms);
+                if (gCamTune.keep_view != 0.0 && fabs(c->speedo_speed) > gCamTune.collision_recover_speed) {
+                    // choose the side (behind or in front) by the way the car goes now; the view is kept below, so this moves nothing, and
+                    // waiting for the normal flip would first correct towards the wrong side when the car drives off slowly after reversing
+                    gCamera_sign = ts < 0.0f;
+                    dir_mismatch = 0;
+                    pad_flip_ms = 0;
+                }
             }
         }
     } else {
         spinning = 0;
+        crash_hold = 0;
     }
     spin_hold = spinning && !gCar_flying;
     if (spin_hold) {
-        if (!prev_spin && omega != 0 && gCamTune.keep_view != 0.0) {
+        if (!prev_spin && gCamTune.keep_view != 0.0 && BrVector3Length(&gView_direction) > 0.5f) {
             // a swing under way when the slide starts is stopped: the camera holds the way it looks now, not the way it was heading
             br_angle eff = gCamera_sign ? -gCamera_yaw : gCamera_yaw;
 
-            CamTune_Event("swing STOPPED: spin guard engaged, holding the current view");
+            if (omega != 0) {
+                CamTune_Event("swing STOPPED: spin guard engaged, holding the current view");
+            }
             BrVector3Copy(&hold_vn, &gView_direction);
             DrVector3RotateY(&hold_vn, (br_angle)(-eff));
             omega = 0;
@@ -5848,36 +5922,32 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     }
 #endif
 #ifdef DETHRACE_FIX_BUGS
-    if (gGamepad_connected && gCamTune.keep_view != 0.0 && !gCar_flying && prev_base_valid && gCamera_yaw != 0 && !manual_swing
-        && gGamepad_camera_yaw == 0.0f && gGamepad_camera_tilt == 0.0f && gCamera_sign == prev_sign) {
-        // The automatic heading jumped (most of all when the spin guard lets go after a slide). The player's offset was built on the old heading;
-        // re-express it so the camera keeps looking the same way in the world. What is left over is then corrected by the gentle drift back.
-        double cr = prev_base.v[0] * vn->v[2] - prev_base.v[2] * vn->v[0];
-        double dt = prev_base.v[0] * vn->v[0] + prev_base.v[2] * vn->v[2];
-        double jump = atan2(fabs(cr), dt) * 180.0 / 3.14159265358979;
+    {
+        // Keeping the player's view. When the automatic heading jumps (the spin guard lets go after a slide), after the crash camera, the
+        // camera must not swing to a target computed from the old heading: the offset is set so that the target is exactly where the camera
+        // really looks now (gView_direction), nothing swings, and the gentle correction takes care of what is left.
+        int request = gCamera_rebase;
+        int jumped = 0;
+        double jump = 0.0;
 
-        if (jump > 25.0 || (prev_spin && !spin_hold && jump > 3.0)) {
-            br_angle da = BrRadianToAngle(atan2(fabs(cr), dt));
-            br_vector3 t1;
-            br_vector3 t2;
-            br_angle a;
-            br_angle eff;
-            br_angle eff_new;
-            double d1;
-            double d2;
+        gCamera_rebase = 0;
+        if (gGamepad_connected && gCamTune.keep_view != 0.0 && !gCar_flying && BrVector3Length(&gView_direction) > 0.5f) {
+            if (prev_base_valid) {
+                double cr = prev_base.v[0] * vn->v[2] - prev_base.v[2] * vn->v[0];
+                double dt = prev_base.v[0] * vn->v[0] + prev_base.v[2] * vn->v[2];
 
-            // the turn that takes the new heading onto the old one
-            BrVector3Copy(&t1, vn);
-            DrVector3RotateY(&t1, da);
-            BrVector3Copy(&t2, vn);
-            DrVector3RotateY(&t2, (br_angle)(-da));
-            d1 = t1.v[0] * prev_base.v[0] + t1.v[2] * prev_base.v[2];
-            d2 = t2.v[0] * prev_base.v[0] + t2.v[2] * prev_base.v[2];
-            a = d1 >= d2 ? da : (br_angle)(-da);
-            eff = gCamera_sign ? -gCamera_yaw : gCamera_yaw;
-            eff_new = (br_angle)(eff + a);
-            CamTune_Event("view kept: heading jumped %.0f deg, offset %.0f -> %.0f deg", jump, (double)(short)eff * 360.0 / 65536.0, (double)(short)eff_new * 360.0 / 65536.0);
-            gCamera_yaw = gCamera_sign ? (br_angle)(-eff_new) : eff_new;
+                jump = atan2(fabs(cr), dt) * 180.0 / 3.14159265358979;
+                jumped = (prev_spin && !spin_hold) || (gCamera_sign == prev_sign ? jump > 25.0 : had_offset != 0);
+            }
+            if (request || jumped) {
+                br_angle a = SignedYaw(vn, &gView_direction);
+
+                CamTune_Event("view kept (%s): base jumped %.0f deg, offset %.0f -> %.0f deg, nothing swings", request ? "crash camera ended" : "heading jump", jump,
+                    (double)(short)gCamera_yaw * 360.0 / 65536.0, (double)(short)(gCamera_sign ? (br_angle)(-a) : a) * 360.0 / 65536.0);
+                gCamera_yaw = gCamera_sign ? (br_angle)(-a) : a;
+                omega = 0;
+                flip_swing = 0;
+            }
         }
     }
     BrVector3Copy(&prev_base, vn);
@@ -5921,8 +5991,10 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     gCamTelemetry.stick_x = gGamepad_camera_yaw;
     gCamTelemetry.stick_y = gGamepad_camera_tilt;
     gCamTelemetry.frame_ms = pTime;
+    gCamTelemetry.view_heading_deg = atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979;
+    gCamTelemetry.base_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
 #endif
-    if (omega || gCamera_reset || (c->speed < t_stationary && !manual_swing) || gCamera_mode == -1
+    if (omega || gCamera_reset || (c->speed < t_stationary && !manual_swing) || (gCamera_mode == -1 && !(gGamepad_connected && gCamTune.keep_view != 0.0))
         || (cos_dtheta > 0.0f && !manual_swing
             && (ts = (br_scalar)sin(BrAngleToRadian(BrRadianToAngle(BrVector3Length(&c->omega) * t_turn * pTime / 1000.0f))) + (br_scalar)t_deadzone, 1)
             && fabs(sin_dtheta) > ts)) {

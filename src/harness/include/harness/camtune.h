@@ -41,6 +41,7 @@ typedef struct tCam_tune {
     double override_stops_swing;
     /* keeping the view, and the correction after the stick is let go */
     double keep_view;
+    double legacy_crash_camera;
     double correct_ignore_deg;
     double correct_ease_in_ms;
     double correct_ease_out_deg;
@@ -69,6 +70,8 @@ typedef struct tCam_telemetry {
     double camera_yaw_deg;       /* the player's own camera offset, degrees */
     double swing_deg_per_frame;  /* current swing step */
     double heading_error_deg;    /* angle between where the camera looks and where it wants to look */
+    double view_heading_deg;     /* where the camera really looks, forward = (-sin h, -cos h) like the drive tool */
+    double base_heading_deg;     /* the automatic heading before the player offset is applied */
     double stick_x;
     double stick_y;
     double frame_ms;

@@ -3,6 +3,8 @@
 #include "harness/camtune.h"
 #include "harness/capture.h"
 #include "harness/drive.h"
+#include "harness/gamestate.h"
+#include "harness/os.h"
 #include "harness/config.h"
 
 #include <ctype.h>
@@ -375,15 +377,29 @@ static const char* kToolsJson =
     "The player's own input always wins over the command. Works only while a race runs and the car can be driven.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
     "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
+    "{\"name\":\"game_get_state\",\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
+    "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
+    "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). Walls, pedestrians and power-ups are not in this version. "
+    "Says so when no race is running.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"brief\",\"json\"]}}}},"
+    "{\"name\":\"game_get_map\",\"description\":\"The road network and checkpoints of the current race (fetch once per race; race_id changes with each race): path nodes "
+    "(x, y, z), path sections (node a, node b, width, length, one_way, type) and the checkpoints in order (centre and size), as compact JSON with header rows. Large maps come in pages: "
+    "first_node and max_nodes (default 400); sections and checkpoints are in the first page.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"first_node\":{\"type\":\"integer\"},\"max_nodes\":{\"type\":\"integer\"}}}},"
+    "{\"name\":\"game_files\",\"description\":\"Hands out the screenshots, gifs and videos that the game saved (the game may run as another user, so the client cannot read the folder). "
+    "list=true: the recent files, newest first (name, size, age). name=<file> (default: the newest): one chunk of that file as base64 in a text answer, with offset (default 0) and length "
+    "(default 262144, at most 393216); call again with next_offset until eof is true. A file that is still being written is refused. Only files the game saved itself are served.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
+    "{\"name\":\"game_info\",\"description\":\"The running game: version, platform, build date, developer mode, MCP port.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
     "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
     "(a guard ends an open recording after 2 minutes for gif, 15 for video, or when the game ends). action=status tells what runs or the last result. "
-    "scale 1 to 4 shrinks the picture (default 1; gif default 2). The files are also saved, the answer says where.\","
+    "scale 1 to 4 shrinks the picture (default 1; gif default 2). The files are also saved, the answer says where (game_files fetches them). save=false (image only): no file is written and no message is shown on the game screen.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"media\":{\"type\":\"string\",\"enum\":[\"image\",\"gif\",\"video\"]},"
-    "\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"},\"scale\":{\"type\":\"integer\"}}}},"
+    "\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"},\"scale\":{\"type\":\"integer\"},\"save\":{\"type\":\"boolean\"}}}},"
     "{\"name\":\"camera_export_changes\",\"description\":\"Lists the parameters that differ from the factory default, and the lines to put into harness/wide_tuning.h: the old "
     "#define commented out, the new value on a new line below.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
     "]";
+
+static void SbBase64(tSb* sb, const unsigned char* d, size_t n);
 
 static void ToolText(tSb* out, const char* text, int is_error) {
 
@@ -440,6 +456,10 @@ static void TelemetryJson(tSb* sb) {
     SbNumber(sb, t->camera_yaw_deg);
     SbAppend(sb, ",\"swing_deg_per_frame\":");
     SbNumber(sb, t->swing_deg_per_frame);
+    SbAppend(sb, ",\"view_heading_deg\":");
+    SbNumber(sb, t->view_heading_deg);
+    SbAppend(sb, ",\"base_heading_deg\":");
+    SbNumber(sb, t->base_heading_deg);
     SbAppend(sb, ",\"heading_error_deg\":");
     SbNumber(sb, t->heading_error_deg);
     SbAppend(sb, ",\"right_stick\":[");
@@ -647,6 +667,91 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         SbAppend(&text, "],\"heading_deg\":");
         SbNumber(&text, t->heading_deg);
         SbAppend(&text, "}");
+    } else if (strcmp(name, "game_get_state") == 0) {
+        int f = JGet(j, args, "format");
+        int json = f >= 0 && j->nodes[f].type == J_STR && strcmp(j->nodes[f].str, "json") == 0;
+        char* r = json ? GameState_Json() : GameState_Brief();
+
+        if (r == NULL) {
+            SbAppend(&text, json ? "{\"race\":null,\"note\":\"no race is running\"}" : "No race is running (nothing to report).");
+        } else {
+            SbAppend(&text, r);
+            free(r);
+        }
+    } else if (strcmp(name, "game_get_map") == 0) {
+        int fn = JGet(j, args, "first_node");
+        int mn = JGet(j, args, "max_nodes");
+        char* r = GameState_MapJson((fn >= 0 && j->nodes[fn].type == J_NUM) ? (int)j->nodes[fn].num : 0, (mn >= 0 && j->nodes[mn].type == J_NUM) ? (int)j->nodes[mn].num : 400);
+
+        if (r == NULL) {
+            SbAppend(&text, "No race is running (no map).");
+            is_error = 1;
+        } else {
+            SbAppend(&text, r);
+            free(r);
+        }
+    } else if (strcmp(name, "game_info") == 0) {
+        const char* ver = Harness_CrashVersion();
+
+        SbAppend(&text, "{\"version\":");
+        SbJsonString(&text, ver);
+        SbAppend(&text, ",\"build_date\":");
+        SbJsonString(&text, __DATE__ " " __TIME__);
+#if defined(_WIN32)
+        SbAppend(&text, ",\"platform\":\"windows\"");
+#elif defined(__APPLE__)
+        SbAppend(&text, ",\"platform\":\"macos\"");
+#else
+        SbAppend(&text, ",\"platform\":\"linux\"");
+#endif
+        SbPrintf(&text, ",\"developer_mode\":%s,\"mcp_port\":%d,\"game_clock_ms\":%u}", harness_game_config.developer ? "true" : "false", harness_game_config.mcp_port, CamTune_Now());
+    } else if (strcmp(name, "game_files") == 0) {
+        int ls = JGet(j, args, "list");
+        int nm = JGet(j, args, "name");
+        int of = JGet(j, args, "offset");
+        int ln = JGet(j, args, "length");
+        static tCapture_file files[40];
+        int count = Capture_ListFiles(files, 40);
+        char err[300];
+        int i;
+
+        if (ls >= 0 && j->nodes[ls].type == J_BOOL && j->nodes[ls].num != 0.0) {
+            SbAppend(&text, "[");
+            for (i = 0; i < count; i++) {
+                SbPrintf(&text, "%s{\"name\":\"%s\",\"size\":%ld,\"age_s\":%ld}", i ? "," : "", files[i].name, files[i].size, files[i].age_s);
+            }
+            SbAppend(&text, "]");
+        } else {
+            const char* fname = (nm >= 0 && j->nodes[nm].type == J_STR) ? j->nodes[nm].str : (count > 0 ? files[0].name : "");
+            long offset = (of >= 0 && j->nodes[of].type == J_NUM) ? (long)j->nodes[of].num : 0;
+            long length = (ln >= 0 && j->nodes[ln].type == J_NUM) ? (long)j->nodes[ln].num : 262144;
+            static unsigned char chunk[393216];
+            long got = 0;
+            long total = 0;
+
+            if (length < 1) {
+                length = 1;
+            }
+            if (length > (long)sizeof(chunk)) {
+                length = (long)sizeof(chunk);
+            }
+            if (fname[0] == 0) {
+                SbAppend(&text, "There are no saved captures yet.");
+                is_error = 1;
+            } else if (!Capture_ReadFile(fname, offset, length, chunk, &got, &total, err, sizeof(err))) {
+                SbAppend(&text, err);
+                is_error = 1;
+            } else {
+                const char* ext = fname + strlen(fname) - 3;
+
+                SbAppend(&text, "{\"name\":");
+                SbJsonString(&text, fname);
+                SbPrintf(&text, ",\"mime\":\"%s\",\"size\":%ld,\"offset\":%ld,\"length\":%ld,\"eof\":%s,\"next_offset\":%ld,\"data_base64\":\"",
+                    strcmp(ext, "png") == 0 ? "image/png" : strcmp(ext, "gif") == 0 ? "image/gif" : "video/mp4", total, offset, got, offset + got >= total ? "true" : "false", offset + got);
+                SbBase64(&text, chunk, (size_t)got);
+                SbAppend(&text, "\"}");
+            }
+        }
     } else if (strcmp(name, "game_capture") == 0) {
         int m = JGet(j, args, "media");
         int a = JGet(j, args, "action");
@@ -664,7 +769,9 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         } else if (strcmp(action, "status") == 0) {
             Capture_Status(msg, sizeof(msg));
         } else if (strcmp(media, "image") == 0) {
-            gDefer_need = Capture_RequestShot(scale < 1 ? 1 : scale);
+            int sv = JGet(j, args, "save");
+
+            gDefer_need = Capture_RequestShot(scale < 1 ? 1 : scale, !(sv >= 0 && j->nodes[sv].type == J_BOOL && j->nodes[sv].num == 0.0));
             gDefer_requested = 1;
             free(text.data);
             return;
@@ -733,10 +840,12 @@ static char* HandleRpc(char* body) {
 
         SbAppend(&out, "\"result\":{\"protocolVersion\":");
         SbJsonString(&out, version);
+        SbAppend(&out, ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"carma1-camera\",\"version\":");
+        SbJsonString(&out, Harness_CrashVersion());
         SbAppend(&out,
-            ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"carma1-camera\",\"version\":\"1.0\"},"
+            "},"
             "\"instructions\":\"Live tuning of the automatic outside camera in Carmageddon (dethrace-wide). Start with camera_help, then camera_list_params. "
-            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. The drive tool steers the car for a few seconds at a time. "
+            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. The drive tool steers the car for a few seconds at a time. game_get_state and game_get_map give the race as data (road, cars, checkpoints); game_info tells the game version; game_files hands out saved screenshots, gifs and videos. "
             "When the feel is right, camera_export_changes gives the lines for wide_tuning.h.\"}}");
     } else if (strcmp(m, "ping") == 0) {
         SbAppend(&out, "\"result\":{}}");
