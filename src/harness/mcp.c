@@ -378,7 +378,7 @@ static const char* kToolsJson =
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
     "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
     "{\"name\":\"camera_record\",\"description\":\"Records EVERY rendered frame of the outside camera (no thinning): view, target, base and travel headings, how many degrees each cause turned the view "
-    "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's OFFSET changes (d_stick, d_correction: offset degrees, sign reversed when the camera is in front of the car). d_follow is the view turn while the view follows the target directly; d_follow_auto, d_follow_stick and d_follow_corr split it in VIEW degrees (same sign as the view, they add up to d_follow). d_unattributed is the view change minus all causes and should be 0. d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external and d_unattributed add up to the change in the final view heading. Also the camera state. action=start with seconds (1 to 60), "
+    "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's OFFSET changes (d_stick, d_correction: offset degrees, sign reversed when the camera is in front of the car). d_follow is the view turn while the view follows the target directly; d_follow_auto, d_follow_stick and d_follow_corr split it in VIEW degrees (same sign as the view, they add up to d_follow). d_follow_jump is the part of the offset change that was neither stick nor correction (a flip, view kept, ...). d_unattributed is the sum of offset and base changes that no code branch named (a shadow check of the offset, the side and the base at fixed points; events named UNATTRIBUTED offset, side or base, with the place where it was found); it should stay 0. d_follow, d_swing, d_flip_swing, d_crash, d_collision and d_external add up to the change in the final view heading. Also the camera state. action=start with seconds (1 to 60), "
     "stop, or status. Fetch the rows with camera_get_recording afterwards.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"}}}},"
     "{\"name\":\"camera_get_recording\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The rows of the last camera_record as CSV (column names once; seq and t_ms in every row, so a missing frame shows as a gap in seq). "
     "Headings are world degrees, forward = (-sin h, -cos h). offset and first row with limit (default 500, at most 2000).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"offset\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"}}}},"
@@ -610,7 +610,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
             SbAppend(&text,
                 ",\"sample_columns\":[\"ago_ms\",\"speedo_speed\",\"align\",\"camera_yaw_offset_deg\",\"swing_deg_per_frame\",\"car_yaw_rate\",\"heading_error_deg\","
                 "\"flip_wait_ms\",\"flags(1=camera in front,2=spin guard,4=swing,8=flip pending,16=flying)\",\"view\",\"target\",\"base\",\"travel\",\"view_to_travel\","
-                "\"d_follow\",\"d_swing\",\"d_flip_swing\",\"d_crash\",\"d_collision\",\"d_external\",\"d_stick\",\"d_correction\",\"state(1=crash hold,2=turn capped,4=travel valid,bits4-7=mode+2)\",\"d_follow_auto\",\"d_follow_stick\",\"d_follow_corr\",\"d_unattributed\"],"
+                "\"d_follow\",\"d_swing\",\"d_flip_swing\",\"d_crash\",\"d_collision\",\"d_external\",\"d_stick\",\"d_correction\",\"state(1=crash hold,2=turn capped,4=travel valid,bits4-7=mode+2)\",\"d_follow_auto\",\"d_follow_stick\",\"d_follow_corr\",\"d_unattributed\",\"d_follow_jump\"],"
                 "\"sample_note\":\"the d_ columns are sums over all frames since the previous kept sample\",\"samples\":[");
             first = 1;
             for (i = 0; i < CamTune_SampleCount(); i += stride) {
@@ -621,9 +621,9 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
                 }
                 SbAppend(&text, first ? "\n" : ",\n");
                 first = 0;
-                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%.2f,%.2f,%.2f,%.2f]", now - sm->time_ms, sm->speedo_speed, sm->align,
+                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%.2f,%.2f,%.2f,%.2f,%.2f]", now - sm->time_ms, sm->speedo_speed, sm->align,
                     sm->camera_yaw_deg, sm->swing_deg_per_frame, sm->car_yaw_rate, sm->heading_error_deg, sm->flip_wait_ms, sm->flags, sm->view, sm->target, sm->base, sm->travel,
-                    sm->view_to_travel, sm->d_follow, sm->d_swing, sm->d_flip_swing, sm->d_crash, sm->d_collision, sm->d_external, sm->d_stick, sm->d_correction, sm->state, sm->d_follow_auto, sm->d_follow_stick, sm->d_follow_corr, sm->d_unattributed);
+                    sm->view_to_travel, sm->d_follow, sm->d_swing, sm->d_flip_swing, sm->d_crash, sm->d_collision, sm->d_external, sm->d_stick, sm->d_correction, sm->state, sm->d_follow_auto, sm->d_follow_stick, sm->d_follow_corr, sm->d_unattributed, sm->d_follow_jump);
             }
             SbAppend(&text, "\n]");
         }
@@ -716,15 +716,15 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         if (lim < 1 || lim > 2000) {
             lim = lim < 1 ? 1 : 2000;
         }
-        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed\n",
+        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed,d_follow_jump\n",
             total, off, CamTune_RecordActive() ? "ACTIVE" : "stopped");
         for (k = off; k < total && k < off + lim; k++) {
             const tCam_frame* f = CamTune_RecordAt(k);
 
-            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f\n", f->seq, f->time_ms, f->view, f->target, f->base,
+            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n", f->seq, f->time_ms, f->view, f->target, f->base,
                 f->travel, f->view_to_travel, f->d_follow, f->d_swing, f->d_flip_swing, f->d_crash, f->d_collision, f->d_external, f->d_stick, f->d_correction, f->offset, f->swing_dpf,
                 f->stick_x, f->stick_y, f->mode, f->flags & 1, (f->flags >> 1) & 1, (f->flags >> 2) & 1, (f->flags >> 3) & 1, (f->flags >> 4) & 1, (f->flags >> 5) & 1, (f->flags >> 6) & 1,
-                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed);
+                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed, f->d_follow_jump);
         }
         if (off + lim < total) {
             SbPrintf(&text, "(more: next offset %d)\n", off + lim);

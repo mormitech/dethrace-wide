@@ -132,7 +132,7 @@ typedef struct tCam_sample {
     /* added later, after the original fields: the angles at the end of the frame and what turned the view since the previous kept sample */
     float view, target, base, travel, view_to_travel;
     float d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external, d_stick, d_correction;
-    float d_follow_auto, d_follow_stick, d_follow_corr, d_unattributed;
+    float d_follow_auto, d_follow_stick, d_follow_corr, d_unattributed, d_follow_jump;
     unsigned char state; /* 1 crash hold, 2 turn capped, 4 travel direction valid; bits 4-7 = camera mode + 2 */
 } tCam_sample;
 
@@ -159,6 +159,7 @@ typedef struct tCam_frame {
     unsigned char spin_reason; /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
     /* added at the end: d_follow split in VIEW degrees (same sign as the view; the three add up to d_follow in a follow frame), and the check */
     float d_follow_auto, d_follow_stick, d_follow_corr;
+    float d_follow_jump; /* the part of the view turn that came from the offset, but not from the stick or the correction (a flip, view kept, ...) */
     float d_unattributed; /* view change this frame minus the sum of all causes; should be 0 */
 } tCam_frame;
 
@@ -172,6 +173,14 @@ extern float gCamPending_correction;
 void CamTune_EndFrame(void);
 /* why the view is about to jump outside the camera update; the next frame row names it and clears it */
 extern const char* gCamTune_why;
+/* Shadow check of the player's offset and the side: CamTune_Shadow compares them with the values at the previous check point; a change that
+   nobody accepted (CamTune_Accept, after a named change) or named (CAM_WHY) is logged as UNATTRIBUTED. Only reads the values. */
+void CamTune_Shadow(const char* pPoint, int pYaw, int pSign);
+void CamTune_Accept(int pYaw, int pSign);
+double CamTune_TakeUnattributed(void);
+void CamTune_UnattributedBase(double pDeg, const char* pPoint);
+#define CAM_CHECK(point) CamTune_Shadow((point), (int)gCamera_yaw, gCamera_sign)
+#define CAM_SYNC() CamTune_Accept((int)gCamera_yaw, gCamera_sign)
 #define CAM_WHY(s) (gCamTune_why = (s))
 
 /* recording of every frame, for the MCP server */

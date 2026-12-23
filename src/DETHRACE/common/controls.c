@@ -2686,7 +2686,9 @@ void PollCameraControls(tU32 pTime_difference) {
         float corr_before = gCamPending_correction;
         float total;
 
+        CAM_CHECK("start of PollCameraControls");
         PollCameraControlsOriginal(pTime_difference);
+        CAM_SYNC(); // the player (stick, camera keys, circling after the race) and the gentle correction are reported below
         total = (float)((short)(br_angle)(gCamera_yaw - yaw_before) * 360.0 / 65536.0);
         gCamPending_stick += total - (gCamPending_correction - corr_before);
     }

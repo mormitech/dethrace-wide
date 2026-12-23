@@ -3,6 +3,7 @@
 #include "harness/hooks.h"
 #include "harness/wide_tuning.h"
 
+#include <math.h>
 #include <stdarg.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -267,6 +268,64 @@ static unsigned gLast_sample_time;
 tCam_frame gCamFrame;
 const char* gCamTune_why;
 const char* gCamTune_idle_why;
+
+static double gSh_yaw;
+static int gSh_sign = -1;
+static double gUnattr_pending;
+
+static double OffsetDeg(int pYaw) {
+
+    return (double)(short)(unsigned short)pYaw * 360.0 / 65536.0;
+}
+
+static double AngDiffDeg(double pA, double pB) {
+    double d = pB - pA;
+
+    while (d > 180.0) {
+        d -= 360.0;
+    }
+    while (d < -180.0) {
+        d += 360.0;
+    }
+    return d;
+}
+
+void CamTune_Accept(int pYaw, int pSign) {
+
+    gSh_yaw = OffsetDeg(pYaw);
+    gSh_sign = pSign != 0;
+}
+
+void CamTune_Shadow(const char* pPoint, int pYaw, int pSign) {
+    double y = OffsetDeg(pYaw);
+
+    if (gSh_sign >= 0 && gCamTune_why == NULL) {
+        double d = AngDiffDeg(gSh_yaw, y);
+
+        if (fabs(d) > 0.1) {
+            CamTune_Event("UNATTRIBUTED offset %.1f deg at %s", d, pPoint);
+            gUnattr_pending += d;
+        }
+        if ((pSign != 0) != gSh_sign) {
+            CamTune_Event("UNATTRIBUTED side change at %s", pPoint);
+        }
+    }
+    gSh_yaw = y;
+    gSh_sign = pSign != 0;
+}
+
+void CamTune_UnattributedBase(double pDeg, const char* pPoint) {
+
+    CamTune_Event("UNATTRIBUTED base %.1f deg at %s", pDeg, pPoint);
+    gUnattr_pending += pDeg;
+}
+
+double CamTune_TakeUnattributed(void) {
+    double d = gUnattr_pending;
+
+    gUnattr_pending = 0.0;
+    return d;
+}
 float gCamPending_stick;
 float gCamPending_correction;
 static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
@@ -353,6 +412,7 @@ void CamTune_Sample(void) {
     s->d_follow_stick = gAccum.d_follow_stick;
     s->d_follow_corr = gAccum.d_follow_corr;
     s->d_unattributed = gAccum.d_unattributed;
+    s->d_follow_jump = gAccum.d_follow_jump;
     s->state = (unsigned char)(((gCamFrame.flags & 4) ? 1 : 0) | ((gCamFrame.flags & 16) ? 2 : 0) | ((gCamFrame.flags & 32) ? 4 : 0) | ((gCamFrame.mode + 2) << 4));
     memset(&gAccum, 0, sizeof(gAccum));
     gSample_head = (gSample_head + 1) % SAMPLE_RING;
@@ -394,6 +454,7 @@ void CamTune_EndFrame(void) {
     gAccum.d_follow_stick += f->d_follow_stick;
     gAccum.d_follow_corr += f->d_follow_corr;
     gAccum.d_unattributed += f->d_unattributed;
+    gAccum.d_follow_jump += f->d_follow_jump;
     if (gRecord_on) {
         unsigned now = Now();
 
