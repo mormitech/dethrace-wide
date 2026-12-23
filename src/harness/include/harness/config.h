@@ -61,6 +61,10 @@ typedef struct tHarness_game_config {
     int game_completed;
     // -quickstart: skip the intro and menus, start a race with a random car and track at once
     int quickstart;
+    // --mcp-port=N (or --mcp): an MCP server for live camera tuning on 127.0.0.1:N. 0 = off
+    int mcp_port;
+    // --developer (or --dev): developer mode = the LB roster, the MCP server (default port) and -quickstart
+    int developer;
 
     int install_signalhandler;
     int no_bind;

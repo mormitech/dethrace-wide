@@ -42,13 +42,13 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 | Right stick left / right (cockpit) | Look left / right |
 | Right stick up / down | Raise or lower the outside camera, and it eases back |
 | D-pad up / down | Zoom the outside camera closer or further |
-| LB (hold) | Developer roster, see below |
+| LB (hold) | Developer roster (only with `--developer`), see below |
 | Any stick or D-pad | Navigate the menus, one direction at a time |
 
 In the cockpit, pushing the left stick hard also looks into the corner. Keyboard controls are unchanged and work together with the controller.
 
 #### Developer roster
-Hold **LB** in a race to open a translucent wheel of developer items. Let go of LB and it closes. While it is open, the right stick does not move the camera and A does not handbrake. For now there is one item, **Snow**, which is only listed: the snow effect (a cloud along the top of the screen and falling flakes) is written but not switched on yet (`ROSTER_ITEMS_ACTIVE` in `devroster.c`).
+Only in developer mode (`--developer`, or `--dev`): hold **LB** in a race to open a translucent wheel of developer items. Let go of LB and it closes. While it is open, the right stick does not move the camera and A does not handbrake. For now there is one item, **Snow**, which is only listed: the snow effect (a cloud along the top of the screen and falling flakes) is written but not switched on yet (`ROSTER_ITEMS_ACTIVE` in `devroster.c`).
 
 ### Quick start
 `-quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual.
@@ -258,3 +258,17 @@ Dethrace is released to the Public Domain. The documentation and function provid
 The source code in this repository is for non-commerical use only. If you use the source code you may not charge others for access to it or any derivative work thereof.
 
 Dethrace and any of its' maintainers are in no way associated with or endorsed by SCi, Stainless Software or THQ Nordic.
+
+## Developer mode
+
+`--developer` (short: `--dev`) is one switch for everything meant for development: the LB roster, the MCP server for camera tuning on port 7777 (native builds) and `-quickstart`, so the game starts straight in a race with a random car. On the web build use `?developer` (roster and quick start; no MCP). DOSlib has a "Developer mode" checkbox for it.
+
+## Live camera tuning over MCP (native builds)
+
+The automatic camera alignment (when the camera swings behind or in front of the car, how fast, how loose it follows, the spin guard and the player override) can be tuned while the game runs. Start the game with `--mcp` (port 7777) or `--mcp-port=N` and connect an MCP client:
+
+```
+claude mcp add --transport http carma-camera http://127.0.0.1:7777/mcp
+```
+
+The server listens on `127.0.0.1` only, rejects foreign `Host` and `Origin` headers, and is off unless the switch is given. It is not part of the web build. Tools: `camera_help`, `camera_list_params`, `camera_set_params`, `camera_reset_params`, `camera_get_state`, `camera_get_recent`, `camera_export_changes`. The last one prints lines for `src/harness/include/harness/wide_tuning.h` (old value as a comment, new value below). The manual right-stick camera is not part of this.

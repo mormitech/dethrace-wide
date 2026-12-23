@@ -1,0 +1,1008 @@
+#include "harness/mcp.h"
+
+#include "harness/camtune.h"
+#include "harness/config.h"
+
+#include <ctype.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef __EMSCRIPTEN__
+
+void Harness_McpPoll(void) {
+}
+
+#else
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+typedef SOCKET mcp_socket;
+#define MCP_INVALID INVALID_SOCKET
+#define MCP_CLOSE closesocket
+#define MCP_WOULD_BLOCK (WSAGetLastError() == WSAEWOULDBLOCK)
+#else
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <unistd.h>
+typedef int mcp_socket;
+#define MCP_INVALID (-1)
+#define MCP_CLOSE close
+#define MCP_WOULD_BLOCK (errno == EAGAIN || errno == EWOULDBLOCK)
+#endif
+
+#ifdef MSG_NOSIGNAL
+#define MCP_SEND_FLAGS MSG_NOSIGNAL /* a client that went away must not kill the game with SIGPIPE */
+#else
+#define MCP_SEND_FLAGS 0
+#endif
+
+#define MAX_CLIENTS 8
+#define REQUEST_MAX (256 * 1024)
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* a growing string for building replies                                                                              */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    char* data;
+    size_t len;
+    size_t cap;
+} tSb;
+
+static void SbReserve(tSb* sb, size_t extra) {
+
+    if (sb->len + extra + 1 > sb->cap) {
+        size_t cap = sb->cap ? sb->cap : 1024;
+        while (cap < sb->len + extra + 1) {
+            cap *= 2;
+        }
+        sb->data = (char*)realloc(sb->data, cap);
+        sb->cap = cap;
+    }
+}
+
+static void SbAppend(tSb* sb, const char* s) {
+    size_t n = strlen(s);
+
+    SbReserve(sb, n);
+    memcpy(sb->data + sb->len, s, n + 1);
+    sb->len += n;
+}
+
+static void SbPrintf(tSb* sb, const char* fmt, ...) {
+    char tmp[1024];
+    va_list ap;
+
+    va_start(ap, fmt);
+    vsnprintf(tmp, sizeof(tmp), fmt, ap);
+    va_end(ap);
+    SbAppend(sb, tmp);
+}
+
+/* a JSON string literal, quotes included */
+static void SbJsonString(tSb* sb, const char* s) {
+
+    SbAppend(sb, "\"");
+    for (; *s; s++) {
+        unsigned char c = (unsigned char)*s;
+        char tmp[8];
+
+        switch (c) {
+        case '"':
+            SbAppend(sb, "\\\"");
+            break;
+        case '\\':
+            SbAppend(sb, "\\\\");
+            break;
+        case '\n':
+            SbAppend(sb, "\\n");
+            break;
+        case '\r':
+            SbAppend(sb, "\\r");
+            break;
+        case '\t':
+            SbAppend(sb, "\\t");
+            break;
+        default:
+            if (c < 0x20) {
+                snprintf(tmp, sizeof(tmp), "\\u%04x", c);
+                SbAppend(sb, tmp);
+            } else {
+                tmp[0] = (char)c;
+                tmp[1] = 0;
+                SbAppend(sb, tmp);
+            }
+        }
+    }
+    SbAppend(sb, "\"");
+}
+
+static void SbNumber(tSb* sb, double v) {
+    char tmp[64];
+
+    snprintf(tmp, sizeof(tmp), "%.10g", v);
+    SbAppend(sb, tmp);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* a small JSON reader, in place on a copy of the request                                                             */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+enum { J_NULL, J_BOOL, J_NUM, J_STR, J_ARR, J_OBJ };
+
+typedef struct {
+    int type;
+    double num;
+    char* str;
+    char* key;
+    int child;
+    int next;
+} tJNode;
+
+#define J_MAX_NODES 1024
+
+typedef struct {
+    tJNode nodes[J_MAX_NODES];
+    int count;
+    char* p;
+    int error;
+} tJson;
+
+static int JNew(tJson* j, int type) {
+
+    if (j->count >= J_MAX_NODES) {
+        j->error = 1;
+        return -1;
+    }
+    memset(&j->nodes[j->count], 0, sizeof(tJNode));
+    j->nodes[j->count].type = type;
+    j->nodes[j->count].child = -1;
+    j->nodes[j->count].next = -1;
+    return j->count++;
+}
+
+static void JSkip(tJson* j) {
+
+    while (*j->p == ' ' || *j->p == '\t' || *j->p == '\r' || *j->p == '\n') {
+        j->p++;
+    }
+}
+
+static char* JString(tJson* j) {
+    char* out;
+    char* start;
+
+    /* j->p is on the opening quote */
+    j->p++;
+    start = j->p;
+    out = j->p;
+    while (*j->p && *j->p != '"') {
+        if (*j->p == '\\') {
+            j->p++;
+            switch (*j->p) {
+            case 'n':
+                *out++ = '\n';
+                break;
+            case 't':
+                *out++ = '\t';
+                break;
+            case 'r':
+                *out++ = '\r';
+                break;
+            case 'b':
+                *out++ = '\b';
+                break;
+            case 'f':
+                *out++ = '\f';
+                break;
+            case 'u': {
+                unsigned code = 0;
+                int i;
+                for (i = 0; i < 4 && isxdigit((unsigned char)j->p[1]); i++) {
+                    j->p++;
+                    code = code * 16 + (unsigned)(isdigit((unsigned char)*j->p) ? *j->p - '0' : (tolower((unsigned char)*j->p) - 'a' + 10));
+                }
+                *out++ = code < 0x80 ? (char)code : '?';
+                break;
+            }
+            case 0:
+                j->error = 1;
+                return start;
+            default:
+                *out++ = *j->p;
+            }
+            j->p++;
+        } else {
+            *out++ = *j->p++;
+        }
+    }
+    if (*j->p != '"') {
+        j->error = 1;
+        return start;
+    }
+    j->p++;
+    *out = 0;
+    return start;
+}
+
+static int JValue(tJson* j, int depth) {
+    int n;
+
+    if (depth > 16 || j->error) {
+        j->error = 1;
+        return -1;
+    }
+    JSkip(j);
+    if (*j->p == '{' || *j->p == '[') {
+        char close = *j->p == '{' ? '}' : ']';
+        int is_obj = *j->p == '{';
+        int last = -1;
+
+        n = JNew(j, is_obj ? J_OBJ : J_ARR);
+        j->p++;
+        JSkip(j);
+        if (*j->p == close) {
+            j->p++;
+            return n;
+        }
+        for (;;) {
+            char* key = NULL;
+            int child;
+
+            JSkip(j);
+            if (is_obj) {
+                if (*j->p != '"') {
+                    j->error = 1;
+                    return -1;
+                }
+                key = JString(j);
+                JSkip(j);
+                if (*j->p != ':') {
+                    j->error = 1;
+                    return -1;
+                }
+                j->p++;
+            }
+            child = JValue(j, depth + 1);
+            if (child < 0 || j->error) {
+                j->error = 1;
+                return -1;
+            }
+            j->nodes[child].key = key;
+            if (last < 0) {
+                j->nodes[n].child = child;
+            } else {
+                j->nodes[last].next = child;
+            }
+            last = child;
+            JSkip(j);
+            if (*j->p == ',') {
+                j->p++;
+                continue;
+            }
+            if (*j->p == close) {
+                j->p++;
+                return n;
+            }
+            j->error = 1;
+            return -1;
+        }
+    }
+    if (*j->p == '"') {
+        n = JNew(j, J_STR);
+        if (n >= 0) {
+            j->nodes[n].str = JString(j);
+        }
+        return n;
+    }
+    if (strncmp(j->p, "true", 4) == 0 || strncmp(j->p, "false", 5) == 0) {
+        n = JNew(j, J_BOOL);
+        if (n >= 0) {
+            j->nodes[n].num = *j->p == 't' ? 1 : 0;
+        }
+        j->p += *j->p == 't' ? 4 : 5;
+        return n;
+    }
+    if (strncmp(j->p, "null", 4) == 0) {
+        j->p += 4;
+        return JNew(j, J_NULL);
+    }
+    if (*j->p == '-' || isdigit((unsigned char)*j->p)) {
+        char* end;
+        double v = strtod(j->p, &end);
+
+        if (end == j->p) {
+            j->error = 1;
+            return -1;
+        }
+        n = JNew(j, J_NUM);
+        if (n >= 0) {
+            j->nodes[n].num = v;
+        }
+        j->p = end;
+        return n;
+    }
+    j->error = 1;
+    return -1;
+}
+
+static int JGet(tJson* j, int obj, const char* key) {
+    int c;
+
+    if (obj < 0 || j->nodes[obj].type != J_OBJ) {
+        return -1;
+    }
+    for (c = j->nodes[obj].child; c >= 0; c = j->nodes[c].next) {
+        if (j->nodes[c].key != NULL && strcmp(j->nodes[c].key, key) == 0) {
+            return c;
+        }
+    }
+    return -1;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* the tools                                                                                                          */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+static const char* kToolsJson =
+    "["
+    "{\"name\":\"camera_help\",\"description\":\"Explains how the automatic camera alignment works (reverse flip, swing, follow, spin guard, player override) "
+    "and which parameters to try for typical complaints. Read this first.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"camera_list_params\",\"description\":\"Lists every tunable camera parameter with its current value, factory default, allowed range, unit, group and a description. "
+    "Optionally only one group: flip, swing, follow, spin or override.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
+    "{\"name\":\"camera_set_params\",\"description\":\"Changes camera parameters while the game runs. The change is felt at once. Values outside the allowed range are clamped. "
+    "Example: {\\\"values\\\":{\\\"flip_delay_reverse_ms\\\":2000,\\\"flip_swing_scale\\\":0.6}}\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"values\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"}}},\"required\":[\"values\"]}},"
+    "{\"name\":\"camera_reset_params\",\"description\":\"Puts parameters back to their factory defaults: the listed names, or all of them when no names are given.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}},"
+    "{\"name\":\"camera_get_state\",\"description\":\"Live telemetry of the camera in this very frame: car speed, align (+1 forwards, -1 backwards, 0 sideways), which side the camera is on, "
+    "whether a flip is pending (and for how long), a swing is under way, the spin guard is holding, the player's own camera offset, the angle between where the camera looks and "
+    "where it wants to look.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"camera_get_recent\",\"description\":\"What the camera did in the last seconds: events (flips, swings, spin guard on/off, swings stopped by the player) and a "
+    "trace of samples (about 30 a second) with the same fields as camera_get_state. Use this to understand a problem the player just had.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"seconds\":{\"type\":\"number\",\"description\":\"1 to 20, default 5\"},\"events_only\":{\"type\":\"boolean\"}}}},"
+    "{\"name\":\"camera_export_changes\",\"description\":\"Lists the parameters that differ from the factory default, and the lines to put into harness/wide_tuning.h: the old "
+    "#define commented out, the new value on a new line below.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
+    "]";
+
+static void ToolText(tSb* out, const char* text, int is_error) {
+
+    SbAppend(out, "{\"content\":[{\"type\":\"text\",\"text\":");
+    SbJsonString(out, text);
+    SbPrintf(out, "}],\"isError\":%s}", is_error ? "true" : "false");
+}
+
+static void ParamJson(tSb* sb, const tCam_param* p) {
+
+    SbAppend(sb, "{\"name\":");
+    SbJsonString(sb, p->name);
+    SbAppend(sb, ",\"group\":");
+    SbJsonString(sb, p->group);
+    SbAppend(sb, ",\"value\":");
+    SbNumber(sb, *p->value);
+    SbAppend(sb, ",\"default\":");
+    SbNumber(sb, p->def);
+    SbAppend(sb, ",\"min\":");
+    SbNumber(sb, p->min);
+    SbAppend(sb, ",\"max\":");
+    SbNumber(sb, p->max);
+    SbAppend(sb, ",\"unit\":");
+    SbJsonString(sb, p->unit);
+    SbAppend(sb, ",\"description\":");
+    SbJsonString(sb, p->description);
+    SbAppend(sb, "}");
+}
+
+static void TelemetryJson(tSb* sb) {
+    const tCam_telemetry* t = &gCamTelemetry;
+    unsigned now = CamTune_Now();
+    int active = t->valid && now - t->updated_ms < 500;
+
+    SbPrintf(sb, "{\"camera_active\":%s,", active ? "true" : "false");
+    SbPrintf(sb, "\"gamepad_is_active_device\":%s,", t->gamepad_connected ? "true" : "false");
+    SbPrintf(sb, "\"camera_side\":\"%s\",", t->camera_sign ? "in front of the car (reversing)" : "behind the car (forwards)");
+    SbPrintf(sb, "\"camera_mode\":%d,", t->camera_mode);
+    SbPrintf(sb, "\"car_flying\":%s,\"spin_guard_holding\":%s,\"swing_under_way\":%s,", t->flying ? "true" : "false", t->spinning ? "true" : "false",
+        t->swinging ? "true" : "false");
+    SbPrintf(sb, "\"flip_pending\":%s,\"flip_wait_ms\":", t->flip_pending ? "true" : "false");
+    SbNumber(sb, t->flip_wait_ms);
+    SbAppend(sb, ",\"flip_delay_ms\":");
+    SbNumber(sb, t->flip_delay_ms);
+    SbAppend(sb, ",\"speedo_speed\":");
+    SbNumber(sb, t->speedo_speed);
+    SbAppend(sb, ",\"speed\":");
+    SbNumber(sb, t->speed);
+    SbAppend(sb, ",\"align\":");
+    SbNumber(sb, t->align);
+    SbAppend(sb, ",\"car_yaw_rate_rad_s\":");
+    SbNumber(sb, t->car_yaw_rate);
+    SbAppend(sb, ",\"camera_yaw_offset_deg\":");
+    SbNumber(sb, t->camera_yaw_deg);
+    SbAppend(sb, ",\"swing_deg_per_frame\":");
+    SbNumber(sb, t->swing_deg_per_frame);
+    SbAppend(sb, ",\"heading_error_deg\":");
+    SbNumber(sb, t->heading_error_deg);
+    SbAppend(sb, ",\"right_stick\":[");
+    SbNumber(sb, t->stick_x);
+    SbAppend(sb, ",");
+    SbNumber(sb, t->stick_y);
+    SbAppend(sb, "],\"frame_ms\":");
+    SbNumber(sb, t->frame_ms);
+    SbPrintf(sb, ",\"parameters_changed_from_default\":%d}", CamTune_Changed());
+}
+
+static void CallTool(tJson* j, int args, const char* name, tSb* out) {
+    tSb text = { 0, 0, 0 };
+    int is_error = 0;
+    int i;
+
+    if (strcmp(name, "camera_help") == 0) {
+        SbAppend(&text, CamTune_Algorithm());
+    } else if (strcmp(name, "camera_list_params") == 0) {
+        int g = JGet(j, args, "group");
+        const char* group = (g >= 0 && j->nodes[g].type == J_STR) ? j->nodes[g].str : NULL;
+        int first = 1;
+
+        SbAppend(&text, "[");
+        for (i = 0; i < CamTune_Count(); i++) {
+            const tCam_param* p = CamTune_At(i);
+
+            if (group != NULL && strcmp(group, p->group) != 0) {
+                continue;
+            }
+            SbAppend(&text, first ? "\n" : ",\n");
+            first = 0;
+            ParamJson(&text, p);
+        }
+        SbAppend(&text, "\n]");
+    } else if (strcmp(name, "camera_set_params") == 0) {
+        int v = JGet(j, args, "values");
+        int c;
+
+        if (v < 0 || j->nodes[v].type != J_OBJ) {
+            SbAppend(&text, "Missing \"values\": an object of parameter name to number.");
+            is_error = 1;
+        } else {
+            for (c = j->nodes[v].child; c >= 0; c = j->nodes[c].next) {
+                double applied = 0;
+
+                if (j->nodes[c].type != J_NUM) {
+                    SbPrintf(&text, "%s: not a number, ignored\n", j->nodes[c].key ? j->nodes[c].key : "?");
+                    is_error = 1;
+                } else if (!CamTune_Set(j->nodes[c].key, j->nodes[c].num, &applied)) {
+                    SbPrintf(&text, "%s: unknown parameter (use camera_list_params)\n", j->nodes[c].key);
+                    is_error = 1;
+                } else {
+                    SbPrintf(&text, "%s = %.10g", j->nodes[c].key, applied);
+                    if (applied != j->nodes[c].num) {
+                        SbPrintf(&text, " (clamped from %.10g)", j->nodes[c].num);
+                    }
+                    SbAppend(&text, "\n");
+                    CamTune_Event("tuning: %s = %.6g", j->nodes[c].key, applied);
+                }
+            }
+            if (text.len == 0) {
+                SbAppend(&text, "Nothing to change.");
+            }
+        }
+    } else if (strcmp(name, "camera_reset_params") == 0) {
+        int n = JGet(j, args, "names");
+
+        if (n >= 0 && j->nodes[n].type == J_ARR) {
+            int c;
+            for (c = j->nodes[n].child; c >= 0; c = j->nodes[c].next) {
+                if (j->nodes[c].type == J_STR && CamTune_Find(j->nodes[c].str) != NULL) {
+                    CamTune_Reset(j->nodes[c].str);
+                    SbPrintf(&text, "%s reset\n", j->nodes[c].str);
+                } else {
+                    SbPrintf(&text, "%s: unknown parameter\n", j->nodes[c].type == J_STR ? j->nodes[c].str : "?");
+                    is_error = 1;
+                }
+            }
+        } else {
+            CamTune_Reset(NULL);
+            SbAppend(&text, "All camera parameters are back to their factory defaults.");
+        }
+        CamTune_Event("tuning: reset");
+    } else if (strcmp(name, "camera_get_state") == 0) {
+        TelemetryJson(&text);
+    } else if (strcmp(name, "camera_get_recent") == 0) {
+        int s = JGet(j, args, "seconds");
+        int eo = JGet(j, args, "events_only");
+        double seconds = (s >= 0 && j->nodes[s].type == J_NUM) ? j->nodes[s].num : 5.0;
+        int events_only = eo >= 0 && j->nodes[eo].type == J_BOOL && j->nodes[eo].num != 0;
+        unsigned now = CamTune_Now();
+        int n_events = CamTune_EventCount();
+        int first = 1;
+        int stride;
+
+        if (seconds < 1) {
+            seconds = 1;
+        }
+        if (seconds > 20) {
+            seconds = 20;
+        }
+        SbAppend(&text, "{\"events\":[");
+        for (i = 0; i < n_events; i++) {
+            unsigned t;
+            const char* msg;
+
+            CamTune_EventAt(i, &t, &msg);
+            if (now - t > (unsigned)(seconds * 1000)) {
+                break;
+            }
+            SbAppend(&text, first ? "\n" : ",\n");
+            first = 0;
+            SbPrintf(&text, "{\"ago_ms\":%u,\"event\":", now - t);
+            SbJsonString(&text, msg);
+            SbAppend(&text, "}");
+        }
+        SbAppend(&text, "\n]");
+        if (!events_only) {
+            /* newest first; about 100 rows at most */
+            stride = (int)(seconds * 30) / 100 + 1;
+            SbAppend(&text,
+                ",\"sample_columns\":[\"ago_ms\",\"speedo_speed\",\"align\",\"camera_yaw_offset_deg\",\"swing_deg_per_frame\",\"car_yaw_rate\",\"heading_error_deg\","
+                "\"flip_wait_ms\",\"flags(1=camera in front,2=spin guard,4=swing,8=flip pending,16=flying)\"],\"samples\":[");
+            first = 1;
+            for (i = 0; i < CamTune_SampleCount(); i += stride) {
+                const tCam_sample* sm = CamTune_SampleAt(i);
+
+                if (sm == NULL || now - sm->time_ms > (unsigned)(seconds * 1000)) {
+                    break;
+                }
+                SbAppend(&text, first ? "\n" : ",\n");
+                first = 0;
+                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d]", now - sm->time_ms, sm->speedo_speed, sm->align, sm->camera_yaw_deg,
+                    sm->swing_deg_per_frame, sm->car_yaw_rate, sm->heading_error_deg, sm->flip_wait_ms, sm->flags);
+            }
+            SbAppend(&text, "\n]");
+        }
+        SbAppend(&text, "}");
+    } else if (strcmp(name, "camera_export_changes") == 0) {
+        int changed = 0;
+
+        for (i = 0; i < CamTune_Count(); i++) {
+            const tCam_param* p = CamTune_At(i);
+
+            if (*p->value == p->def) {
+                continue;
+            }
+            changed++;
+            SbPrintf(&text, "%s: %.10g -> %.10g\n", p->name, p->def, *p->value);
+        }
+        if (!changed) {
+            SbAppend(&text, "Nothing differs from the factory defaults.");
+        } else {
+            SbAppend(&text,
+                "\nIn src/harness/include/harness/wide_tuning.h, keep the old line as a comment (the factory value) and put the new value on a line below it:\n\n");
+            for (i = 0; i < CamTune_Count(); i++) {
+                const tCam_param* p = CamTune_At(i);
+
+                if (*p->value == p->def) {
+                    continue;
+                }
+                SbPrintf(&text, "/* #define %s %.10g */   (factory)\n#define %s %.10g   /* tuned live */\n", p->macro, p->def, p->macro, *p->value);
+            }
+            SbAppend(&text,
+                "\nNote: camera_stick_deadzone maps to WIDE_PAD_DEADZONE_CAMERA and override_idle_ms to WIDE_CAM_IDLE_MS; some defaults are used in several places.\n");
+        }
+    } else {
+        SbPrintf(&text, "Unknown tool: %s", name);
+        is_error = 1;
+    }
+    ToolText(out, text.data ? text.data : "", is_error);
+    free(text.data);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* JSON-RPC                                                                                                           */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+/* Returns a malloc'd reply body, or NULL when the message needs none (a notification). */
+static char* HandleRpc(char* body) {
+    tJson* j = (tJson*)calloc(1, sizeof(tJson));
+    tSb out = { 0, 0, 0 };
+    int root;
+    int id;
+    int method;
+    const char* m;
+    char id_text[64] = "null";
+
+    j->p = body;
+    root = JValue(j, 0);
+    if (j->error || root < 0 || j->nodes[root].type != J_OBJ) {
+        SbAppend(&out, "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"parse error or not a single JSON-RPC object\"}}");
+        free(j);
+        return out.data;
+    }
+    id = JGet(j, root, "id");
+    method = JGet(j, root, "method");
+    if (id >= 0) {
+        if (j->nodes[id].type == J_NUM) {
+            snprintf(id_text, sizeof(id_text), "%.0f", j->nodes[id].num);
+        } else if (j->nodes[id].type == J_STR) {
+            tSb t = { 0, 0, 0 };
+            SbJsonString(&t, j->nodes[id].str);
+            snprintf(id_text, sizeof(id_text), "%s", t.data ? t.data : "null");
+            free(t.data);
+        }
+    }
+    if (method < 0 || j->nodes[method].type != J_STR) {
+        /* a response from the client, nothing to answer */
+        free(j);
+        return NULL;
+    }
+    m = j->nodes[method].str;
+    if (id < 0) {
+        /* notification (initialized, cancelled, ...) */
+        free(j);
+        return NULL;
+    }
+    SbPrintf(&out, "{\"jsonrpc\":\"2.0\",\"id\":%s,", id_text);
+    if (strcmp(m, "initialize") == 0) {
+        int params = JGet(j, root, "params");
+        int pv = JGet(j, params, "protocolVersion");
+        const char* version = (pv >= 0 && j->nodes[pv].type == J_STR) ? j->nodes[pv].str : "2025-06-18";
+
+        SbAppend(&out, "\"result\":{\"protocolVersion\":");
+        SbJsonString(&out, version);
+        SbAppend(&out,
+            ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"carma1-camera\",\"version\":\"1.0\"},"
+            "\"instructions\":\"Live tuning of the automatic outside camera in Carmageddon (dethrace-wide). Start with camera_help, then camera_list_params. "
+            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. "
+            "When the feel is right, camera_export_changes gives the lines for wide_tuning.h.\"}}");
+    } else if (strcmp(m, "ping") == 0) {
+        SbAppend(&out, "\"result\":{}}");
+    } else if (strcmp(m, "tools/list") == 0) {
+        SbAppend(&out, "\"result\":{\"tools\":");
+        SbAppend(&out, kToolsJson);
+        SbAppend(&out, "}}");
+    } else if (strcmp(m, "tools/call") == 0) {
+        int params = JGet(j, root, "params");
+        int name = JGet(j, params, "name");
+        int args = JGet(j, params, "arguments");
+
+        if (name < 0 || j->nodes[name].type != J_STR) {
+            SbAppend(&out, "\"error\":{\"code\":-32602,\"message\":\"tools/call needs params.name\"}}");
+        } else {
+            SbAppend(&out, "\"result\":");
+            CallTool(j, args, j->nodes[name].str, &out);
+            SbAppend(&out, "}");
+        }
+    } else {
+        SbAppend(&out, "\"error\":{\"code\":-32601,\"message\":\"method not found\"}}");
+    }
+    free(j);
+    return out.data;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* HTTP                                                                                                               */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+typedef struct {
+    mcp_socket fd;
+    char* buf;
+    size_t len;
+} tClient;
+
+static mcp_socket gListen = MCP_INVALID;
+static tClient gClients[MAX_CLIENTS];
+static int gStarted;
+static int gPort;
+
+static void SendAll(mcp_socket fd, const char* data, size_t n) {
+    size_t sent = 0;
+    int spins = 0;
+
+    while (sent < n && spins < 2000) {
+        int r = (int)send(fd, data + sent, (int)(n - sent), MCP_SEND_FLAGS);
+
+        if (r > 0) {
+            sent += (size_t)r;
+        } else if (r < 0 && MCP_WOULD_BLOCK) {
+            spins++; /* the buffer is full; replies are small, so this is rare */
+        } else {
+            return;
+        }
+    }
+}
+
+static void Reply(mcp_socket fd, const char* status, const char* type, const char* body, size_t body_len) {
+    char head[256];
+    int n = snprintf(head, sizeof(head), "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n", status,
+        type, body_len);
+
+    SendAll(fd, head, (size_t)n);
+    if (body_len) {
+        SendAll(fd, body, body_len);
+    }
+}
+
+static int HeaderValue(const char* headers, const char* name, char* out, size_t out_size) {
+    size_t nl = strlen(name);
+    const char* p = headers;
+
+    while (p && *p) {
+        const char* eol = strstr(p, "\r\n");
+        size_t line = eol ? (size_t)(eol - p) : strlen(p);
+
+        if (line > nl && p[nl] == ':') {
+            size_t i;
+            int same = 1;
+            for (i = 0; i < nl; i++) {
+                if (tolower((unsigned char)p[i]) != tolower((unsigned char)name[i])) {
+                    same = 0;
+                    break;
+                }
+            }
+            if (same) {
+                const char* v = p + nl + 1;
+                size_t n;
+
+                while (*v == ' ' || *v == '\t') {
+                    v++;
+                }
+                n = (size_t)(p + line - v);
+                if (n >= out_size) {
+                    n = out_size - 1;
+                }
+                memcpy(out, v, n);
+                out[n] = 0;
+                return 1;
+            }
+        }
+        p = eol ? eol + 2 : NULL;
+    }
+    return 0;
+}
+
+static int StartsWithNoCase(const char* s, const char* prefix) {
+
+    for (; *prefix; s++, prefix++) {
+        if (tolower((unsigned char)*s) != tolower((unsigned char)*prefix)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Only requests meant for this very server: a web page in the player's browser must not be able to reach it (DNS rebinding, cross-site posts) */
+static int RequestAllowed(const char* headers) {
+    char host[128];
+    char origin[256];
+    char want1[64];
+    char want2[64];
+    char want3[64];
+
+    snprintf(want1, sizeof(want1), "127.0.0.1:%d", gPort);
+    snprintf(want2, sizeof(want2), "localhost:%d", gPort);
+    snprintf(want3, sizeof(want3), "[::1]:%d", gPort);
+    if (!HeaderValue(headers, "Host", host, sizeof(host))) {
+        return 0;
+    }
+    if (!(StartsWithNoCase(host, want1) && strlen(host) == strlen(want1)) && !(StartsWithNoCase(host, want2) && strlen(host) == strlen(want2))
+        && !(StartsWithNoCase(host, want3) && strlen(host) == strlen(want3))) {
+        return 0;
+    }
+    if (HeaderValue(headers, "Origin", origin, sizeof(origin))) {
+        if (!StartsWithNoCase(origin, "http://127.0.0.1") && !StartsWithNoCase(origin, "http://localhost") && !StartsWithNoCase(origin, "http://[::1]")) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void CloseClient(tClient* c) {
+
+    if (c->fd != MCP_INVALID) {
+        MCP_CLOSE(c->fd);
+    }
+    free(c->buf);
+    c->fd = MCP_INVALID;
+    c->buf = NULL;
+    c->len = 0;
+}
+
+/* Handles every complete request in the client's buffer. Returns 0 if the connection must be closed. */
+static int ServeClient(tClient* c) {
+    for (;;) {
+        char* header_end = NULL;
+        size_t header_len;
+        size_t content_len = 0;
+        char value[64];
+        char method[8] = { 0 };
+        char path[64] = { 0 };
+        char* headers;
+        size_t total;
+
+        if (c->len == 0) {
+            return 1;
+        }
+        c->buf[c->len] = 0;
+        header_end = strstr(c->buf, "\r\n\r\n");
+        if (header_end == NULL) {
+            return c->len < 16384;
+        }
+        header_len = (size_t)(header_end - c->buf) + 4;
+        headers = c->buf;
+        if (sscanf(c->buf, "%7s %63s", method, path) != 2) {
+            return 0;
+        }
+        if (HeaderValue(headers, "Content-Length", value, sizeof(value))) {
+            content_len = (size_t)strtoul(value, NULL, 10);
+        }
+        if (content_len > REQUEST_MAX) {
+            Reply(c->fd, "413 Payload Too Large", "text/plain", "too large", 9);
+            return 0;
+        }
+        total = header_len + content_len;
+        if (c->len < total) {
+            return 1;
+        }
+        {
+            char saved = c->buf[header_len - 2];
+
+            c->buf[header_len - 2] = 0; /* headers end after the last line */
+            if (!RequestAllowed(headers)) {
+                Reply(c->fd, "403 Forbidden", "text/plain", "forbidden", 9);
+                return 0;
+            }
+            c->buf[header_len - 2] = saved;
+        }
+        if (strcmp(method, "POST") == 0 && (strcmp(path, "/mcp") == 0 || strcmp(path, "/") == 0)) {
+            char* body = (char*)malloc(content_len + 1);
+            char* reply;
+
+            memcpy(body, c->buf + header_len, content_len);
+            body[content_len] = 0;
+            reply = HandleRpc(body);
+            free(body);
+            if (reply == NULL) {
+                Reply(c->fd, "202 Accepted", "text/plain", "", 0);
+            } else {
+                Reply(c->fd, "200 OK", "application/json", reply, strlen(reply));
+                free(reply);
+            }
+        } else if (strcmp(method, "GET") == 0 && strcmp(path, "/health") == 0) {
+            Reply(c->fd, "200 OK", "text/plain", "carma1 camera MCP server\n", 25);
+        } else {
+            /* GET on the MCP endpoint would be an event stream; this server has none */
+            Reply(c->fd, "405 Method Not Allowed", "text/plain", "POST JSON-RPC to /mcp", 21);
+        }
+        memmove(c->buf, c->buf + total, c->len - total);
+        c->len -= total;
+    }
+}
+
+static void SetNonBlocking(mcp_socket fd) {
+#ifdef _WIN32
+    u_long mode = 1;
+    ioctlsocket(fd, FIONBIO, &mode);
+#else
+    fcntl(fd, F_SETFL, fcntl(fd, F_GETFL, 0) | O_NONBLOCK);
+#endif
+}
+
+static void StartServer(void) {
+    struct sockaddr_in addr;
+    int yes = 1;
+    int i;
+
+    gStarted = 1;
+    gPort = harness_game_config.mcp_port;
+    if (gPort <= 0) {
+        return;
+    }
+    for (i = 0; i < MAX_CLIENTS; i++) {
+        gClients[i].fd = MCP_INVALID;
+    }
+#ifdef _WIN32
+    {
+        WSADATA wsadata;
+        if (WSAStartup(MAKEWORD(2, 2), &wsadata) != 0) {
+            fprintf(stderr, "MCP: WSAStartup failed\n");
+            return;
+        }
+    }
+#endif
+    gListen = socket(AF_INET, SOCK_STREAM, 0);
+    if (gListen == MCP_INVALID) {
+        fprintf(stderr, "MCP: could not create a socket\n");
+        return;
+    }
+#ifndef _WIN32
+    setsockopt(gListen, SOL_SOCKET, SO_REUSEADDR, (const char*)&yes, sizeof(yes));
+#else
+    (void)yes;
+#endif
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK); /* this machine only */
+    addr.sin_port = htons((unsigned short)gPort);
+    if (bind(gListen, (struct sockaddr*)&addr, sizeof(addr)) != 0 || listen(gListen, 4) != 0) {
+        fprintf(stderr, "MCP: could not listen on 127.0.0.1:%d (port in use?)\n", gPort);
+        MCP_CLOSE(gListen);
+        gListen = MCP_INVALID;
+        return;
+    }
+    SetNonBlocking(gListen);
+    fprintf(stderr, "MCP: camera tuning server at http://127.0.0.1:%d/mcp (this machine only)\n", gPort);
+}
+
+void Harness_McpPoll(void) {
+    int i;
+
+    if (!gStarted) {
+        StartServer();
+    }
+    if (gListen == MCP_INVALID) {
+        return;
+    }
+    for (;;) {
+        mcp_socket fd = accept(gListen, NULL, NULL);
+
+        if (fd == MCP_INVALID) {
+            break;
+        }
+        SetNonBlocking(fd);
+#ifdef SO_NOSIGPIPE
+        {
+            int one = 1;
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, (const char*)&one, sizeof(one));
+        }
+#endif
+        for (i = 0; i < MAX_CLIENTS; i++) {
+            if (gClients[i].fd == MCP_INVALID) {
+                gClients[i].fd = fd;
+                gClients[i].buf = (char*)malloc(REQUEST_MAX + 20000);
+                gClients[i].len = 0;
+                break;
+            }
+        }
+        if (i == MAX_CLIENTS) {
+            MCP_CLOSE(fd);
+        }
+    }
+    for (i = 0; i < MAX_CLIENTS; i++) {
+        tClient* c = &gClients[i];
+
+        if (c->fd == MCP_INVALID) {
+            continue;
+        }
+        for (;;) {
+            int room = (int)(REQUEST_MAX + 20000 - 1 - c->len);
+            int r;
+
+            if (room <= 0) {
+                CloseClient(c);
+                break;
+            }
+            r = (int)recv(c->fd, c->buf + c->len, room, 0);
+            if (r > 0) {
+                c->len += (size_t)r;
+                if (!ServeClient(c)) {
+                    CloseClient(c);
+                    break;
+                }
+            } else if (r == 0) {
+                CloseClient(c);
+                break;
+            } else {
+                if (!MCP_WOULD_BLOCK) {
+                    CloseClient(c);
+                }
+                break;
+            }
+        }
+    }
+}
+
+#endif /* __EMSCRIPTEN__ */

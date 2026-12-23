@@ -7,8 +7,10 @@
 #include "globvrbm.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "harness/camtune.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
+#include "harness/mcp.h"
 #include "harness/os.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
@@ -363,8 +365,8 @@ static void PollGamepad(int* pKeys, int pMark) {
             if (b & eGamepad_dpad_down) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_DOWN);
             }
-            gGamepad_camera_tilt = PadDeadZone(pad.right_y, WIDE_PAD_DEADZONE_CAMERA);
-            gGamepad_camera_yaw = PadDeadZone(pad.right_x, WIDE_PAD_DEADZONE_CAMERA);
+            gGamepad_camera_tilt = PadDeadZone(pad.right_y, (float)gCamTune.camera_stick_deadzone);
+            gGamepad_camera_yaw = PadDeadZone(pad.right_x, (float)gCamTune.camera_stick_deadzone);
         }
         // LB opens the developer roster now, so only the right stick looks left
         if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x < -stick) {
@@ -1008,6 +1010,7 @@ int PDGetTotalTime(void) {
 // FUNCTION: CARM95 0x004a7b63
 int PDServiceSystem(tU32 pTime_since_last_call) {
     gHarness_platform.ProcessWindowMessages();
+    Harness_McpPoll();
     return 0;
 }
 

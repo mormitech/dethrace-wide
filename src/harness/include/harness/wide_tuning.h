@@ -40,6 +40,24 @@
 #define WIDE_CAM_FLIP_SWING_SCALE 0.4         /* speed of that swing compared to the original (1.0) */
 #define WIDE_CAM_SWING_STOP_SPEED 0.0004      /* the car slower than this (speedo units) stops a swing in progress where it is */
 
+/* ---- How the swing itself moves (game controller only; the keyboard keeps the original numbers) ---- */
+/* The swing turns the camera by a small angle every frame. It starts at start * frame ms degrees, grows by accel * frame ms degrees every frame
+   (so it eases in) and never exceeds max * frame ms degrees a frame. All in degrees per millisecond of frame time. */
+#define WIDE_CAM_SWING_START_DEG_PER_MS 0.03  /* the first step of a swing: 0.03 = 30 degrees a second */
+#define WIDE_CAM_SWING_ACCEL_DEG_PER_MS 0.03  /* how fast the swing speeds up (in the original: 0.03) */
+#define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.1     /* the fastest a swing may get: 0.1 = 100 degrees a second (in the original: 0.1) */
+
+/* ---- Following the car in everyday driving (game controller only) ---- */
+#define WIDE_CAM_FOLLOW_DEADZONE 0.1          /* sine of the angle between camera and wanted heading that is ignored: 0.1 = 5.7 degrees. Bigger = looser camera */
+#define WIDE_CAM_FOLLOW_TURN_FACTOR 1.0       /* how much of the car's own turn rate counts on top of the dead zone (0 = none) */
+#define WIDE_CAM_STATIONARY_SPEED 0.0001      /* a car slower than this lets the camera settle straight behind it (speedo units) */
+#define WIDE_CAM_FLIP_DIRECTION_TOLERANCE 0.0 /* 0 = a flip is considered as soon as the car points the other way. Above 0 the car must go this far (cosine of the angle to its own axis) past sideways before it counts as going the other way */
+#define WIDE_CAM_COLLISION_RECOVER_SPEED 0.0006 /* after a crash the camera follows the car again once it is faster than this (speedo units) */
+
+/* ---- The player takes over the camera (game controller only) ---- */
+#define WIDE_CAM_OVERRIDE_CANCELS_WAIT 1      /* 1 = touching the camera restarts the wait before a flip, 0 = the wait carries on */
+#define WIDE_CAM_OVERRIDE_STOPS_SWING 1       /* 1 = touching the camera during a swing stops the swing at once, 0 = the swing carries on */
+
 /* ---- Camera heading speed limit (game controller only) ---- */
 /* The camera heading never turns faster than this, so a sudden change of the car's direction (a slide) is a quick turn, not a jump */
 #define WIDE_CAM_MAX_TURN_RAD_PER_S 2.8       /* radians a second; 2.8 = 160 degrees a second */

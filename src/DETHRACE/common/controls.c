@@ -15,6 +15,7 @@
 #include "grafdata.h"
 #include "graphics.h"
 #include "harness/trace.h"
+#include "harness/camtune.h"
 #include "harness/wide_tuning.h"
 #include "init.h"
 #include "input.h"
@@ -2174,7 +2175,7 @@ void PollCameraControls(tU32 pTime_difference) {
                 if (gCamera_pitch < WIDE_CAM_PITCH_MIN) {
                     gCamera_pitch = WIDE_CAM_PITCH_MIN;
                 }
-            } else if (gCamera_pitch != 0.0f && gPitch_idle_ms >= WIDE_CAM_IDLE_MS) {
+            } else if (gCamera_pitch != 0.0f && gPitch_idle_ms >= gCamTune.override_idle_ms) {
                 float back = WIDE_CAM_PITCH_RETURN_SPEED * dt;
                 if (gCamera_pitch > back) {
                     gCamera_pitch -= back;
@@ -2190,10 +2191,10 @@ void PollCameraControls(tU32 pTime_difference) {
         // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car
         gYaw_idle_ms = (flag || left || right) ? 0.0f : gYaw_idle_ms + pTime_difference;
-        if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= WIDE_CAM_IDLE_MS
-            && fabs(gProgram_state.current_car.speedo_speed) > WIDE_CAM_YAW_RETURN_MIN_SPEED) {
+        if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
+            && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed) {
             // slow and gentle, like GTA: waits a moment after the stick is released, then drifts back
-            br_angle step = BrDegreeToAngle(pTime_difference * WIDE_CAM_YAW_RETURN_DEG_PER_MS);
+            br_angle step = BrDegreeToAngle(pTime_difference * gCamTune.yaw_return_deg_per_ms);
             int offset = (short)gCamera_yaw;
             if (offset > (int)step) {
                 gCamera_yaw -= step;

@@ -5,6 +5,7 @@
 #include "include/harness/hooks.h"
 #include "include/harness/os.h"
 #include "ini.h"
+#include "harness/mcp.h"
 #include "harness/perf.h"
 #include "version.h"
 
@@ -452,6 +453,21 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
         } else if (strcasecmp(argv[i], "-quickstart") == 0 || strcasecmp(argv[i], "--quickstart") == 0) {
             // skip the intro and the menus: random track, random car with maxed-out upgrades, last grid slot, instant start
             harness_game_config.quickstart = 1;
+            consumed = 1;
+        } else if (strcasecmp(argv[i], "--developer") == 0 || strcasecmp(argv[i], "--dev") == 0) {
+            // one switch for everything meant for development: the roster, the MCP server and the quick start
+            harness_game_config.developer = 1;
+            harness_game_config.quickstart = 1;
+            if (harness_game_config.mcp_port == 0) {
+                harness_game_config.mcp_port = HARNESS_MCP_DEFAULT_PORT;
+            }
+            consumed = 1;
+        } else if (strstr(argv[i], "--mcp-port=") == argv[i]) {
+            // live camera tuning over MCP, on the loopback address only
+            harness_game_config.mcp_port = atoi(argv[i] + strlen("--mcp-port="));
+            consumed = 1;
+        } else if (strcasecmp(argv[i], "--mcp") == 0) {
+            harness_game_config.mcp_port = HARNESS_MCP_DEFAULT_PORT;
             consumed = 1;
         } else if (strcasecmp(argv[i], "--lowres") == 0) {
             // force the 320x200 mode, even if the ini file says Hires = 1

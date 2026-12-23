@@ -1,0 +1,116 @@
+#ifndef HARNESS_CAMTUNE_H
+#define HARNESS_CAMTUNE_H
+
+/*
+ * dethrace-wide: live tuning of the automatic camera alignment.
+ *
+ * Every number that decides how the outside camera follows the car, when it swings round for reverse and forward, and when it gives
+ * way to the player, lives in gCamTune. The defaults come from harness/wide_tuning.h. The MCP server (harness/mcp.c, switch --mcp-port)
+ * reads and writes the values while the game runs; the camera code reads them where it needs them, so a change is felt at once.
+ */
+
+typedef struct tCam_tune {
+    /* when does the camera flip between behind and in front of the car */
+    double flip_delay_reverse_ms;
+    double flip_delay_forward_ms;
+    double flip_min_speed;
+    double flip_direction_tolerance;
+    double swing_stop_speed;
+    /* how a swing moves */
+    double swing_start_deg_per_ms;
+    double swing_accel_deg_per_ms;
+    double swing_max_deg_per_ms;
+    double flip_swing_scale;
+    /* everyday following */
+    double follow_deadzone;
+    double follow_turn_factor;
+    double stationary_speed;
+    double max_turn_rad_per_s;
+    double collision_recover_speed;
+    /* a car out of control */
+    double spin_min_align;
+    double spin_min_speed;
+    double spin_yaw_rate;
+    double spin_calm_ms;
+    /* the player takes over */
+    double camera_stick_deadzone;
+    double override_idle_ms;
+    double yaw_return_deg_per_ms;
+    double yaw_return_min_speed;
+    double override_cancels_wait;
+    double override_stops_swing;
+} tCam_tune;
+
+extern tCam_tune gCamTune;
+
+/* What the camera code saw in the last frame. Written by the game, read by the MCP server. */
+typedef struct tCam_telemetry {
+    int valid;
+    int gamepad_connected;
+    int camera_mode;             /* -2 .. 1, see NormalPositionExternalCamera */
+    int camera_sign;             /* 1 = the camera is in front of the car (reverse), 0 = behind it */
+    int flying;
+    int spinning;                /* the camera is holding its heading because the car is out of control */
+    int swinging;                /* a swing is under way */
+    int flip_pending;            /* the car goes the other way and the camera is waiting to swing */
+    double flip_wait_ms;         /* how long it has been waiting */
+    double flip_delay_ms;        /* how long it will wait in total */
+    double speedo_speed;         /* signed, speedo units */
+    double speed;                /* absolute, physics units */
+    double align;                /* -dot(car axis, velocity direction): +1 forward, -1 backwards, 0 sideways */
+    double car_yaw_rate;         /* radians a second */
+    double camera_yaw_deg;       /* the player's own camera offset, degrees */
+    double swing_deg_per_frame;  /* current swing step */
+    double heading_error_deg;    /* angle between where the camera looks and where it wants to look */
+    double stick_x;
+    double stick_y;
+    double frame_ms;
+    unsigned updated_ms;         /* game clock (ms) of the last update; old = the camera is not in use now */
+} tCam_telemetry;
+
+extern tCam_telemetry gCamTelemetry;
+
+typedef struct tCam_param {
+    const char* name;
+    const char* group;
+    const char* unit;
+    const char* macro;       /* the #define in wide_tuning.h that holds the default */
+    const char* description;
+    double def;
+    double min;
+    double max;
+    double* value;
+} tCam_param;
+
+int CamTune_Count(void);
+const tCam_param* CamTune_At(int pIndex);
+const tCam_param* CamTune_Find(const char* pName);
+/* Sets a value, clamped to its range. Returns 0 if the name is unknown. *pApplied gets the value that was used. */
+int CamTune_Set(const char* pName, double pValue, double* pApplied);
+void CamTune_Reset(const char* pName); /* NULL = all */
+int CamTune_Changed(void);              /* how many values differ from the default */
+
+/* Text for the MCP tool that explains the algorithm */
+const char* CamTune_Algorithm(void);
+
+/* Events (a flip started, a swing was stopped, ...) and a rolling trace of samples, for "what just happened" questions */
+void CamTune_Event(const char* pFormat, ...);
+unsigned CamTune_Now(void);
+void CamTune_Sample(void); /* called once per rendered frame by the camera code */
+int CamTune_EventCount(void);
+void CamTune_EventAt(int pIndexFromNewest, unsigned* pTime_ms, const char** pText);
+int CamTune_SampleCount(void);
+typedef struct tCam_sample {
+    unsigned time_ms;
+    float speedo_speed;
+    float align;
+    float camera_yaw_deg;
+    float swing_deg_per_frame;
+    float car_yaw_rate;
+    float heading_error_deg;
+    float flip_wait_ms;
+    unsigned char flags; /* 1 camera_sign, 2 spinning, 4 swinging, 8 flip pending, 16 flying */
+} tCam_sample;
+const tCam_sample* CamTune_SampleAt(int pIndexFromNewest);
+
+#endif

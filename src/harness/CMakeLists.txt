@@ -49,10 +49,14 @@ target_sources(harness PRIVATE
 
     ascii_tables.h
     harness_trace.c
+    camtune.c
+    mcp.c
     perf.c
     winstate.c
     include/harness/winstate.h
     include/harness/perf.h
+    include/harness/camtune.h
+    include/harness/mcp.h
     cockpit.c
     harness.c
     harness.h
