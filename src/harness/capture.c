@@ -1719,7 +1719,12 @@ int Capture_ListFiles(tCapture_file* pOut, int pMax) {
         return 0;
     }
     while ((e = readdir(d)) != NULL) {
-        snprintf(name, sizeof(name), "%s", e->d_name);
+        size_t n = strlen(e->d_name);
+
+        if (n >= sizeof(name)) {
+            continue;
+        }
+        memcpy(name, e->d_name, n + 1);
 #endif
         if (ValidCaptureName(name)) {
             long size;
