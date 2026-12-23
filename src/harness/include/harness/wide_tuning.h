@@ -21,6 +21,12 @@
 /* How fast the wheel may move towards the stick, in curvature per physics step */
 #define WIDE_STEER_MAX_STEP 0.015
 
+/* ---- Gas pedal: the right trigger asks for a speed, not for engine power that keeps adding speed ---- */
+#define WIDE_GAS_FULL 0.95f      /* trigger pull (0..1) from which it is full power, no target speed (overtaking, top speed) */
+#define WIDE_GAS_GAIN 5.0f       /* how hard the engine pushes toward the target speed: power = gain * (target - speed) / top speed, 0..1 */
+#define WIDE_GAS_TOP_DEFAULT 150 /* mph, when the car file gives no top speed */
+#define WIDE_MPH_PER_SPEEDO 15525.0f /* speedo_speed to mph */
+
 /* ---- Drifting: handbrake (A) and gas together, like the handbrake key and the accelerate key ---- */
 #define WIDE_DRIFT_GAS_MIN 0.15f              /* trigger pull (0..1) from which the gas counts as full power while the handbrake is held. Steering is also not softened at speed then */
 
