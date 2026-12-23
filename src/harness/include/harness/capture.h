@@ -24,6 +24,8 @@ const unsigned char* Capture_ShotPng(size_t* pLength, const char** pPath, int* p
  * Both return 1 on success; the text says what happened (or what went wrong). */
 int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessage, size_t pMessage_size);
 int Capture_Stop(char* pMessage, size_t pMessage_size);
+/* A short message to show on screen once something was finished in the background ("Video saved", "Screenshot saved"), else NULL */
+const char* Capture_TakeNotice(void);
 /* 1 while a recording runs */
 int Capture_Active(void);
 /* A line about the recording that runs or the last one that ended */

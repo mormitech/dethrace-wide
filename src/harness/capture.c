@@ -24,6 +24,10 @@ const unsigned char* Capture_ShotPng(size_t* pLength, const char** pPath, int* p
     return NULL;
 }
 
+const char* Capture_TakeNotice(void) {
+    return NULL;
+}
+
 int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessage, size_t pMessage_size) {
     snprintf(pMessage, pMessage_size, "Recording is not available in the web build.");
     return 0;
@@ -45,13 +49,19 @@ void Capture_Status(char* pMessage, size_t pMessage_size) {
 #else
 
 #ifdef _WIN32
+#define COBJMACROS
 #include <direct.h>
 #include <windows.h>
+#include <initguid.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfreadwrite.h>
 #define CAP_POPEN _popen
 #define CAP_PCLOSE _pclose
 #define CAP_POPEN_WRITE "wb"
 #define CAP_POPEN_READ "r"
 #else
+#include <pthread.h>
 #include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -514,6 +524,32 @@ static void GifFrame(FILE* f, const tImg* img, int delay_cs) {
 }
 
 /* ---------------------------------------------------------------------------------------------------------------- */
+/* threads                                                                                                            */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+#ifdef _WIN32
+typedef CRITICAL_SECTION tMutex;
+typedef CONDITION_VARIABLE tCond;
+typedef HANDLE tThread;
+#define MUTEX_INIT(m) InitializeCriticalSection(m)
+#define MUTEX_LOCK(m) EnterCriticalSection(m)
+#define MUTEX_UNLOCK(m) LeaveCriticalSection(m)
+#define COND_INIT(c) InitializeConditionVariable(c)
+#define COND_WAIT(c, m) SleepConditionVariableCS(c, m, INFINITE)
+#define COND_SIGNAL(c) WakeConditionVariable(c)
+#else
+typedef pthread_mutex_t tMutex;
+typedef pthread_cond_t tCond;
+typedef pthread_t tThread;
+#define MUTEX_INIT(m) pthread_mutex_init(m, NULL)
+#define MUTEX_LOCK(m) pthread_mutex_lock(m)
+#define MUTEX_UNLOCK(m) pthread_mutex_unlock(m)
+#define COND_INIT(c) pthread_cond_init(c, NULL)
+#define COND_WAIT(c, m) pthread_cond_wait(c, m)
+#define COND_SIGNAL(c) pthread_cond_signal(c)
+#endif
+
+/* ---------------------------------------------------------------------------------------------------------------- */
 /* files, ffmpeg                                                                                                      */
 /* ---------------------------------------------------------------------------------------------------------------- */
 
@@ -548,97 +584,579 @@ static void NewPath(char* out, size_t size, const char* ext) {
     time_t t = time(NULL);
     struct tm* tm = localtime(&t);
     char stamp[32] = "00000000-000000";
+    static unsigned counter;
 
     if (tm != NULL) {
         strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", tm);
     }
-    snprintf(out, size, "%s/carma-%s.%s", CaptureDir(), stamp, ext);
+    snprintf(out, size, "%s/carma-%s-%u.%s", CaptureDir(), stamp, ++counter, ext);
+}
+
+/* ffmpeg: the usual places, then the PATH (looked at without starting anything) */
+static int FileExists(const char* p) {
+#ifdef _WIN32
+    DWORD a = GetFileAttributesA(p);
+
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+#else
+    return access(p, X_OK) == 0;
+#endif
 }
 
 static const char* FindFfmpeg(void) {
-    static char found[300];
-#ifndef _WIN32
-    static const char* places[] = { "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg", NULL };
-    int i;
+    static char found[400];
+    static int searched = 0;
 
-    for (i = 0; places[i]; i++) {
-        if (access(places[i], X_OK) == 0) {
-            snprintf(found, sizeof(found), "%s", places[i]);
-            return found;
-        }
-    }
-#endif
-    {
-        /* maybe it is on the PATH */
-        FILE* p = CAP_POPEN("ffmpeg -version 2>&1", CAP_POPEN_READ);
-        char line[128];
-        int ok = 0;
+    if (!searched) {
+        const char* path = getenv("PATH");
+#ifdef _WIN32
+        const char sep = ';';
+        const char* exe = "ffmpeg.exe";
+#else
+        static const char* places[] = { "/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/usr/bin/ffmpeg", NULL };
+        const char sep = ':';
+        const char* exe = "ffmpeg";
+        int i;
 
-        if (p != NULL) {
-            if (fgets(line, sizeof(line), p) != NULL && strstr(line, "ffmpeg version") != NULL) {
-                ok = 1;
+        for (i = 0; places[i] && !found[0]; i++) {
+            if (FileExists(places[i])) {
+                snprintf(found, sizeof(found), "%s", places[i]);
             }
-            CAP_PCLOSE(p);
         }
-        if (ok) {
-            snprintf(found, sizeof(found), "ffmpeg");
-            return found;
+#endif
+        while (path != NULL && *path && !found[0]) {
+            const char* end = strchr(path, sep);
+            size_t n = end ? (size_t)(end - path) : strlen(path);
+            char cand[400];
+
+            if (n > 0 && n < 300) {
+                snprintf(cand, sizeof(cand), "%.*s/%s", (int)n, path, exe);
+                if (FileExists(cand)) {
+                    snprintf(found, sizeof(found), "%s", cand);
+                }
+            }
+            path = end ? end + 1 : NULL;
         }
+        searched = 1;
     }
-    return NULL;
+    return found[0] ? found : NULL;
 }
 
 /* ---------------------------------------------------------------------------------------------------------------- */
-/* state                                                                                                              */
+/* Media Foundation (Windows): H.264 mp4 without ffmpeg. The DLLs are loaded when needed, so the game also starts on a      */
+/* Windows without the media pack.                                                                                      */
 /* ---------------------------------------------------------------------------------------------------------------- */
 
+#ifdef _WIN32
+
+typedef struct {
+    int ready;
+    HMODULE mfplat;
+    HMODULE mfrw;
+    HRESULT(WINAPI* MFStartup)(ULONG, DWORD);
+    HRESULT(WINAPI* MFShutdown)(void);
+    HRESULT(WINAPI* MFCreateMediaType)(IMFMediaType**);
+    HRESULT(WINAPI* MFCreateSample)(IMFSample**);
+    HRESULT(WINAPI* MFCreateMemoryBuffer)(DWORD, IMFMediaBuffer**);
+    HRESULT(WINAPI* MFCreateAttributes)(IMFAttributes**, UINT32);
+    HRESULT(WINAPI* MFCreateSinkWriterFromURL)(LPCWSTR, IMFByteStream*, IMFAttributes*, IMFSinkWriter**);
+    HRESULT(WINAPI* CoInitializeEx)(LPVOID, DWORD);
+} tMfApi;
+
+static tMfApi gMf;
+
+static int MfLoad(void) {
+    HMODULE ole;
+
+    if (gMf.ready) {
+        return gMf.ready > 0;
+    }
+    gMf.ready = -1;
+    gMf.mfplat = LoadLibraryA("mfplat.dll");
+    gMf.mfrw = LoadLibraryA("mfreadwrite.dll");
+    ole = LoadLibraryA("ole32.dll");
+    if (gMf.mfplat == NULL || gMf.mfrw == NULL || ole == NULL) {
+        return 0;
+    }
+    *(FARPROC*)&gMf.MFStartup = GetProcAddress(gMf.mfplat, "MFStartup");
+    *(FARPROC*)&gMf.MFShutdown = GetProcAddress(gMf.mfplat, "MFShutdown");
+    *(FARPROC*)&gMf.MFCreateMediaType = GetProcAddress(gMf.mfplat, "MFCreateMediaType");
+    *(FARPROC*)&gMf.MFCreateSample = GetProcAddress(gMf.mfplat, "MFCreateSample");
+    *(FARPROC*)&gMf.MFCreateMemoryBuffer = GetProcAddress(gMf.mfplat, "MFCreateMemoryBuffer");
+    *(FARPROC*)&gMf.MFCreateAttributes = GetProcAddress(gMf.mfplat, "MFCreateAttributes");
+    *(FARPROC*)&gMf.MFCreateSinkWriterFromURL = GetProcAddress(gMf.mfrw, "MFCreateSinkWriterFromURL");
+    *(FARPROC*)&gMf.CoInitializeEx = GetProcAddress(ole, "CoInitializeEx");
+    if (!gMf.MFStartup || !gMf.MFShutdown || !gMf.MFCreateMediaType || !gMf.MFCreateSample || !gMf.MFCreateMemoryBuffer || !gMf.MFCreateAttributes
+        || !gMf.MFCreateSinkWriterFromURL || !gMf.CoInitializeEx) {
+        return 0;
+    }
+    gMf.ready = 1;
+    return 1;
+}
+
+typedef struct {
+    IMFSinkWriter* writer;
+    int w;
+    int h;
+    int fps;
+    int started;
+    unsigned char* nv12;
+} tMfVideo;
+
+static int MfTryOpen(tMfVideo* v, const WCHAR* wpath, int hardware) {
+    IMFAttributes* attrs = NULL;
+    IMFMediaType* out = NULL;
+    IMFMediaType* in = NULL;
+    HRESULT hr;
+    DWORD stream = 0;
+    UINT32 bitrate = (UINT32)((double)v->w * v->h * v->fps * 0.15);
+
+    if (bitrate < 1000000) {
+        bitrate = 1000000;
+    }
+    if (bitrate > 40000000) {
+        bitrate = 40000000;
+    }
+    if (hardware && SUCCEEDED(gMf.MFCreateAttributes(&attrs, 1))) {
+        IMFAttributes_SetUINT32(attrs, &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, 1);
+    }
+    hr = gMf.MFCreateSinkWriterFromURL(wpath, NULL, attrs, &v->writer);
+    if (attrs != NULL) {
+        IMFAttributes_Release(attrs);
+    }
+    if (FAILED(hr) || v->writer == NULL) {
+        v->writer = NULL;
+        return 0;
+    }
+    hr = gMf.MFCreateMediaType(&out);
+    if (SUCCEEDED(hr)) {
+        IMFMediaType_SetGUID(out, &MF_MT_MAJOR_TYPE, &MFMediaType_Video);
+        IMFMediaType_SetGUID(out, &MF_MT_SUBTYPE, &MFVideoFormat_H264);
+        IMFMediaType_SetUINT32(out, &MF_MT_AVG_BITRATE, bitrate);
+        IMFMediaType_SetUINT32(out, &MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+        IMFMediaType_SetUINT64(out, &MF_MT_FRAME_SIZE, ((UINT64)v->w << 32) | (UINT32)v->h);
+        IMFMediaType_SetUINT64(out, &MF_MT_FRAME_RATE, ((UINT64)v->fps << 32) | 1u);
+        IMFMediaType_SetUINT64(out, &MF_MT_PIXEL_ASPECT_RATIO, ((UINT64)1 << 32) | 1u);
+        hr = IMFSinkWriter_AddStream(v->writer, (IMFMediaType*)out, &stream);
+    }
+    if (SUCCEEDED(hr)) {
+        hr = gMf.MFCreateMediaType(&in);
+    }
+    if (SUCCEEDED(hr)) {
+        IMFMediaType_SetGUID(in, &MF_MT_MAJOR_TYPE, &MFMediaType_Video);
+        IMFMediaType_SetGUID(in, &MF_MT_SUBTYPE, &MFVideoFormat_NV12);
+        IMFMediaType_SetUINT32(in, &MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
+        IMFMediaType_SetUINT64(in, &MF_MT_FRAME_SIZE, ((UINT64)v->w << 32) | (UINT32)v->h);
+        IMFMediaType_SetUINT64(in, &MF_MT_FRAME_RATE, ((UINT64)v->fps << 32) | 1u);
+        IMFMediaType_SetUINT64(in, &MF_MT_PIXEL_ASPECT_RATIO, ((UINT64)1 << 32) | 1u);
+        hr = IMFSinkWriter_SetInputMediaType(v->writer, stream, (IMFMediaType*)in, NULL);
+    }
+    if (SUCCEEDED(hr)) {
+        hr = IMFSinkWriter_BeginWriting(v->writer);
+    }
+    if (out != NULL) {
+        IMFMediaType_Release(out);
+    }
+    if (in != NULL) {
+        IMFMediaType_Release(in);
+    }
+    if (FAILED(hr)) {
+        IMFSinkWriter_Release(v->writer);
+        v->writer = NULL;
+        return 0;
+    }
+    return 1;
+}
+
+static int MfOpen(tMfVideo* v, const char* path, int w, int h, int fps) {
+    WCHAR wpath[1024];
+
+    memset(v, 0, sizeof(*v));
+    if (!MfLoad()) {
+        return 0;
+    }
+    gMf.CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    if (FAILED(gMf.MFStartup(MF_VERSION, 0))) {
+        return 0;
+    }
+    v->started = 1;
+    v->w = w & ~1;
+    v->h = h & ~1;
+    v->fps = fps;
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1024) == 0) {
+        return 0;
+    }
+    /* a hardware encoder first, then the software one */
+    if (!MfTryOpen(v, wpath, 1) && !MfTryOpen(v, wpath, 0)) {
+        return 0;
+    }
+    v->nv12 = (unsigned char*)malloc((size_t)v->w * v->h * 3 / 2);
+    return v->nv12 != NULL;
+}
+
+static unsigned char ClampByte(int v) {
+
+    return (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
+}
+
+/* The frame (any size, it is cropped to the video size) to NV12 */
+static void ToNv12(const tImg* img, tMfVideo* v) {
+    int y_lut[256];
+    int u_lut[256];
+    int v_lut[256];
+    unsigned char* yp = v->nv12;
+    unsigned char* uv = v->nv12 + (size_t)v->w * v->h;
+    int x;
+    int y;
+
+    if (img->ch == 1) {
+        int i;
+
+        for (i = 0; i < 256; i++) {
+            int r = img->pal[i * 3];
+            int g = img->pal[i * 3 + 1];
+            int b = img->pal[i * 3 + 2];
+
+            y_lut[i] = 16 + ((66 * r + 129 * g + 25 * b + 128) >> 8);
+            u_lut[i] = 128 + ((-38 * r - 74 * g + 112 * b + 128) >> 8);
+            v_lut[i] = 128 + ((112 * r - 94 * g - 18 * b + 128) >> 8);
+        }
+    }
+    for (y = 0; y < v->h; y++) {
+        for (x = 0; x < v->w; x++) {
+            if (img->ch == 1) {
+                yp[(size_t)y * v->w + x] = (unsigned char)y_lut[img->px[(size_t)y * img->w + x]];
+            } else {
+                const unsigned char* p = img->px + ((size_t)y * img->w + x) * 3;
+
+                yp[(size_t)y * v->w + x] = ClampByte(16 + ((66 * p[0] + 129 * p[1] + 25 * p[2] + 128) >> 8));
+            }
+        }
+    }
+    for (y = 0; y < v->h; y += 2) {
+        for (x = 0; x < v->w; x += 2) {
+            int su = 0;
+            int sv = 0;
+            int k;
+
+            for (k = 0; k < 4; k++) {
+                int px = x + (k & 1);
+                int py = y + (k >> 1);
+
+                if (img->ch == 1) {
+                    unsigned char c = img->px[(size_t)py * img->w + px];
+
+                    su += u_lut[c];
+                    sv += v_lut[c];
+                } else {
+                    const unsigned char* p = img->px + ((size_t)py * img->w + px) * 3;
+
+                    su += 128 + ((-38 * p[0] - 74 * p[1] + 112 * p[2] + 128) >> 8);
+                    sv += 128 + ((112 * p[0] - 94 * p[1] - 18 * p[2] + 128) >> 8);
+                }
+            }
+            uv[(size_t)(y / 2) * v->w + x] = ClampByte(su / 4);
+            uv[(size_t)(y / 2) * v->w + x + 1] = ClampByte(sv / 4);
+        }
+    }
+}
+
+static int MfWrite(tMfVideo* v, const tImg* img, LONGLONG time_100ns, LONGLONG duration_100ns) {
+    IMFSample* sample = NULL;
+    IMFMediaBuffer* buffer = NULL;
+    BYTE* data = NULL;
+    DWORD size = (DWORD)((size_t)v->w * v->h * 3 / 2);
+    HRESULT hr;
+
+    ToNv12(img, v);
+    hr = gMf.MFCreateMemoryBuffer(size, &buffer);
+    if (FAILED(hr)) {
+        return 0;
+    }
+    hr = IMFMediaBuffer_Lock(buffer, &data, NULL, NULL);
+    if (SUCCEEDED(hr)) {
+        memcpy(data, v->nv12, size);
+        IMFMediaBuffer_Unlock(buffer);
+        IMFMediaBuffer_SetCurrentLength(buffer, size);
+        hr = gMf.MFCreateSample(&sample);
+    }
+    if (SUCCEEDED(hr)) {
+        IMFSample_AddBuffer(sample, buffer);
+        IMFSample_SetSampleTime(sample, time_100ns);
+        IMFSample_SetSampleDuration(sample, duration_100ns);
+        hr = IMFSinkWriter_WriteSample(v->writer, 0, sample);
+    }
+    if (sample != NULL) {
+        IMFSample_Release(sample);
+    }
+    IMFMediaBuffer_Release(buffer);
+    return SUCCEEDED(hr);
+}
+
+static void MfClose(tMfVideo* v) {
+
+    if (v->writer != NULL) {
+        IMFSinkWriter_Finalize(v->writer);
+        IMFSinkWriter_Release(v->writer);
+        v->writer = NULL;
+    }
+    if (v->started) {
+        gMf.MFShutdown();
+        v->started = 0;
+    }
+    free(v->nv12);
+    v->nv12 = NULL;
+}
+
+#endif /* _WIN32 */
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* the worker: all encoding and file writing happens here, so the game never waits for it                             */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+enum { KIND_GIF, KIND_FFMPEG, KIND_MF };
+enum { JOB_START, JOB_FRAME, JOB_SHOT, JOB_STOP, JOB_QUIT };
+
+typedef struct tJob {
+    struct tJob* next;
+    int type;
+    tImg img;
+    unsigned pts_ms;
+    int kind;
+    int fps;
+    char path[512];
+    char ffmpeg[400];
+    size_t bytes;
+} tJob;
+
+static tMutex gLock;
+static tCond gWake;
+static tThread gThread;
+static int gThread_started;
+static tJob* gQueue_head;
+static tJob* gQueue_tail;
+static int gQueue_frames;
+static size_t gQueue_bytes;
+
+/* results, guarded by gLock */
 static tBytes gShot_png;
 static char gShot_path[512];
 static int gShot_w;
 static int gShot_h;
 static unsigned gShot_serial;
+static char gLast_text[1400] = "No recording yet.";
+static char gNotice[80];
+static int gSaving; /* jobs of a recording still to finish */
+
+/* the game thread's side */
 static int gShot_wanted;
 static int gShot_scale = 1;
 
 typedef struct {
     int active;
-    int is_video;
-    int opened;
-    FILE* f;
+    int kind;
+    int started; /* the first frame has come */
     char path[512];
-    char ffmpeg[300];
     unsigned start_ms;
-    unsigned next_ms;
-    unsigned interval_ms;
-    unsigned limit_ms; /* 0 = none (a guard still applies) */
-    unsigned frames;
+    unsigned next_index;
+    unsigned limit_ms;
+    int fps;
     int scale;
-    int w;
-    int h;
 } tRec;
 
 static tRec gRec;
-static char gLast_text[1400] = "No recording yet.";
 static int gExit_hooked;
 
-static void Finish(const char* why) {
-    unsigned ms = Now() - gRec.start_ms;
-    long size = -1;
+/* worker-only state of the recording that is written */
+typedef struct {
+    int on;
+    int kind;
+    int fps;
+    int opened;
+    int failed;
+    char path[512];
+    char ffmpeg[400];
+    FILE* f;
+    int w;
+    int h;
+    unsigned frames;
+    unsigned last_pts;
+    unsigned char* rgb;
+    tImg prev;
+    int has_prev;
+    unsigned prev_pts;
+#ifdef _WIN32
+    tMfVideo mf;
+#endif
+} tWork;
 
-    if (!gRec.active) {
+static tWork W;
+
+static void SetNotice(const char* text) {
+
+    snprintf(gNotice, sizeof(gNotice), "%s", text);
+}
+
+static void FreeImg(tImg* img) {
+
+    free(img->px);
+    img->px = NULL;
+}
+
+/* The frame in another size (nearest pixel) */
+static int FitImage(tImg* img, int w, int h) {
+    tImg out;
+    int x;
+    int y;
+
+    if (img->w == w && img->h == h) {
+        return 1;
+    }
+    out = *img;
+    out.w = w;
+    out.h = h;
+    out.px = (unsigned char*)malloc((size_t)w * h * img->ch);
+    if (out.px == NULL) {
+        return 0;
+    }
+    for (y = 0; y < h; y++) {
+        int sy = y * img->h / h;
+
+        for (x = 0; x < w; x++) {
+            int sx = x * img->w / w;
+
+            memcpy(out.px + ((size_t)y * w + x) * img->ch, img->px + ((size_t)sy * img->w + sx) * img->ch, (size_t)img->ch);
+        }
+    }
+    free(img->px);
+    *img = out;
+    return 1;
+}
+
+static void WriteRgb(const tImg* img) {
+    int x;
+    int y;
+
+    for (y = 0; y < W.h; y++) {
+        for (x = 0; x < W.w; x++) {
+            if (img->ch == 1) {
+                const unsigned char* c = img->pal + img->px[(size_t)y * img->w + x] * 3;
+
+                W.rgb[x * 3] = c[0];
+                W.rgb[x * 3 + 1] = c[1];
+                W.rgb[x * 3 + 2] = c[2];
+            } else {
+                memcpy(W.rgb + x * 3, img->px + ((size_t)y * img->w + x) * 3, 3);
+            }
+        }
+        if (fwrite(W.rgb, 1, (size_t)W.w * 3, W.f) != (size_t)W.w * 3) {
+            W.failed = 1;
+            return;
+        }
+    }
+}
+
+/* one picture of a video, as frame number "index" */
+static void WriteVideoFrame(const tImg* img, unsigned index) {
+
+    if (W.failed) {
         return;
     }
-    if (gRec.f != NULL) {
-        if (!gRec.is_video) {
-            fputc(0x3B, gRec.f);
-            fclose(gRec.f);
-        } else {
-            CAP_PCLOSE(gRec.f);
+#ifdef _WIN32
+    if (W.kind == KIND_MF) {
+        LONGLONG step = 10000000LL / W.fps;
+
+        if (!MfWrite(&W.mf, img, (LONGLONG)index * 10000000LL / W.fps, step)) {
+            W.failed = 1;
         }
-        gRec.f = NULL;
+        W.frames++;
+        return;
     }
-    if (gRec.opened) {
-        FILE* t = fopen(gRec.path, "rb");
+#endif
+    WriteRgb(img);
+    W.frames++;
+}
+
+static void OpenOutput(const tImg* img) {
+
+    W.opened = 1;
+    if (W.kind == KIND_GIF) {
+        W.w = img->w;
+        W.h = img->h;
+        W.f = fopen(W.path, "wb");
+        if (W.f == NULL) {
+            W.failed = 1;
+            return;
+        }
+        GifHeader(W.f, W.w, W.h);
+    } else if (W.kind == KIND_FFMPEG) {
+        char cmd[1400];
+
+        W.w = img->w & ~1;
+        W.h = img->h & ~1;
+        snprintf(cmd, sizeof(cmd), "\"%s\" -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 \"%s\"",
+            W.ffmpeg, W.w, W.h, W.fps, W.path);
+#ifndef _WIN32
+        signal(SIGPIPE, SIG_IGN); /* ffmpeg going away must not kill the game */
+#endif
+        W.f = CAP_POPEN(cmd, CAP_POPEN_WRITE);
+        W.rgb = (unsigned char*)malloc((size_t)W.w * 3);
+        if (W.f == NULL || W.rgb == NULL) {
+            W.failed = 1;
+        }
+    } else {
+#ifdef _WIN32
+        W.w = img->w & ~1;
+        W.h = img->h & ~1;
+        if (!MfOpen(&W.mf, W.path, W.w, W.h, W.fps)) {
+            W.failed = 1;
+        }
+#else
+        W.failed = 1;
+#endif
+    }
+}
+
+static void FinishWork(const char* why) {
+    long size = -1;
+
+    if (!W.on) {
+        return;
+    }
+    if (W.opened && !W.failed && W.has_prev) {
+        /* the picture that was last seen stays for one more frame */
+        if (W.kind == KIND_GIF) {
+            tImg* p = &W.prev;
+
+            GifFrame(W.f, p, 4);
+        } else {
+            WriteVideoFrame(&W.prev, W.frames);
+        }
+    }
+    if (W.has_prev) {
+        FreeImg(&W.prev);
+        W.has_prev = 0;
+    }
+    if (W.kind == KIND_GIF) {
+        if (W.f != NULL) {
+            fputc(0x3B, W.f);
+            fclose(W.f);
+        }
+    } else if (W.kind == KIND_FFMPEG) {
+        if (W.f != NULL) {
+            CAP_PCLOSE(W.f);
+        }
+    }
+#ifdef _WIN32
+    if (W.kind == KIND_MF) {
+        MfClose(&W.mf);
+    }
+#endif
+    W.f = NULL;
+    free(W.rgb);
+    W.rgb = NULL;
+    if (W.opened) {
+        FILE* t = fopen(W.path, "rb");
 
         if (t != NULL) {
             fseek(t, 0, SEEK_END);
@@ -646,169 +1164,348 @@ static void Finish(const char* why) {
             fclose(t);
         }
     }
-    if (!gRec.opened || gRec.frames == 0) {
-        snprintf(gLast_text, sizeof(gLast_text), "Recording ended (%s) without a single frame, nothing saved.", why);
+    MUTEX_LOCK(&gLock);
+    if (!W.opened || W.frames == 0 || W.failed) {
+        snprintf(gLast_text, sizeof(gLast_text), "Recording ended (%s) but %s.", why, W.failed ? "the file could not be written" : "no frame came, nothing saved");
+        SetNotice("Recording failed");
     } else {
-        snprintf(gLast_text, sizeof(gLast_text), "Recording saved (%s): %s (%s, %dx%d, %.1f s, %u frames, %ld KB)", why, gRec.path, gRec.is_video ? "video" : "gif",
-            gRec.w, gRec.h, ms / 1000.0, gRec.frames, size > 0 ? size / 1024 : 0);
+        snprintf(gLast_text, sizeof(gLast_text), "Recording saved (%s): %s (%s, %dx%d, %u frames, %.1f s, %ld KB)", why, W.path,
+            W.kind == KIND_GIF ? "gif" : "video", W.w, W.h, W.frames, W.last_pts / 1000.0, size > 0 ? size / 1024 : 0);
+        SetNotice(W.kind == KIND_GIF ? "Gif saved" : "Video saved");
     }
-    gRec.active = 0;
+    if (gSaving > 0) {
+        gSaving--;
+    }
+    MUTEX_UNLOCK(&gLock);
+    memset(&W, 0, sizeof(W));
 }
 
-static void ExitHook(void) {
+static void WorkFrame(tJob* job) {
 
-    Finish("the game ended");
-}
-
-static void WriteFrame(const tImg* img) {
-
-    if (!gRec.opened) {
-        if (gRec.is_video) {
-            char cmd[1400];
-
-            gRec.w = img->w & ~1;
-            gRec.h = img->h & ~1;
-            snprintf(cmd, sizeof(cmd),
-                "\"%s\" -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 \"%s\"", gRec.ffmpeg,
-                gRec.w, gRec.h, VIDEO_FPS, gRec.path);
-#ifndef _WIN32
-            signal(SIGPIPE, SIG_IGN); /* ffmpeg going away must not kill the game */
-#endif
-            gRec.f = CAP_POPEN(cmd, CAP_POPEN_WRITE);
-        } else {
-            gRec.w = img->w;
-            gRec.h = img->h;
-            gRec.f = fopen(gRec.path, "wb");
-            if (gRec.f != NULL) {
-                GifHeader(gRec.f, gRec.w, gRec.h);
-            }
-        }
-        gRec.opened = 1;
-        if (gRec.f == NULL) {
-            Finish("the file could not be opened");
+    if (!W.on || W.failed) {
+        FreeImg(&job->img);
+        return;
+    }
+    if (!W.opened) {
+        OpenOutput(&job->img);
+        if (W.failed) {
+            FreeImg(&job->img);
             return;
         }
     }
-    if (gRec.is_video) {
-        unsigned char* row = (unsigned char*)malloc((size_t)gRec.w * 3);
-        int x;
-        int y;
+    FitImage(&job->img, W.kind == KIND_GIF ? W.w : W.w, W.h);
+    W.last_pts = job->pts_ms;
+    if (W.kind == KIND_GIF) {
+        if (W.has_prev) {
+            int cs = (int)((job->pts_ms - W.prev_pts) / 10);
 
-        for (y = 0; y < gRec.h; y++) {
-            for (x = 0; x < gRec.w; x++) {
-                if (img->ch == 1) {
-                    const unsigned char* c = img->pal + img->px[(size_t)y * img->w + x] * 3;
+            GifFrame(W.f, &W.prev, cs < 2 ? 2 : cs);
+            W.frames++;
+            FreeImg(&W.prev);
+        }
+        W.prev = job->img;
+        W.has_prev = 1;
+        W.prev_pts = job->pts_ms;
+    } else {
+        /* constant frame rate: a frame the game could not deliver in time is the previous picture again */
+        unsigned target = (unsigned)((unsigned long long)job->pts_ms * W.fps / 1000u);
 
-                    row[x * 3] = c[0];
-                    row[x * 3 + 1] = c[1];
-                    row[x * 3 + 2] = c[2];
-                } else {
-                    memcpy(row + x * 3, img->px + ((size_t)y * img->w + x) * 3, 3);
-                }
-            }
-            if (fwrite(row, 1, (size_t)gRec.w * 3, gRec.f) != (size_t)gRec.w * 3) {
-                free(row);
-                Finish("ffmpeg stopped accepting frames");
+        if (W.has_prev) {
+            if (W.frames > target) {
+                FreeImg(&job->img);
                 return;
             }
+            while (W.frames < target && !W.failed) {
+                WriteVideoFrame(&W.prev, W.frames);
+            }
+            FreeImg(&W.prev);
         }
-        free(row);
-    } else {
-        GifFrame(gRec.f, img, 100 / GIF_FPS);
+        WriteVideoFrame(&job->img, W.frames);
+        W.prev = job->img;
+        W.has_prev = 1;
+        W.prev_pts = job->pts_ms;
     }
-    gRec.frames++;
+}
+
+static void WorkShot(tJob* job) {
+    tBytes png = { 0, 0, 0 };
+    char path[512];
+    FILE* f;
+
+    PngEncode(&job->img, &png);
+    NewPath(path, sizeof(path), "png");
+    f = fopen(path, "wb");
+    if (f != NULL) {
+        fwrite(png.d, 1, png.n, f);
+        fclose(f);
+    } else {
+        path[0] = 0;
+    }
+    MUTEX_LOCK(&gLock);
+    free(gShot_png.d);
+    gShot_png = png;
+    snprintf(gShot_path, sizeof(gShot_path), "%s", path);
+    gShot_w = job->img.w;
+    gShot_h = job->img.h;
+    gShot_serial++;
+    SetNotice("Screenshot saved");
+    MUTEX_UNLOCK(&gLock);
+    FreeImg(&job->img);
+}
+
+#ifdef _WIN32
+static DWORD WINAPI WorkerMain(LPVOID arg)
+#else
+static void* WorkerMain(void* arg)
+#endif
+{
+    (void)arg;
+    for (;;) {
+        tJob* job;
+
+        MUTEX_LOCK(&gLock);
+        while (gQueue_head == NULL) {
+            COND_WAIT(&gWake, &gLock);
+        }
+        job = gQueue_head;
+        gQueue_head = job->next;
+        if (gQueue_head == NULL) {
+            gQueue_tail = NULL;
+        }
+        if (job->type == JOB_FRAME) {
+            gQueue_frames--;
+        }
+        gQueue_bytes -= job->bytes;
+        MUTEX_UNLOCK(&gLock);
+
+        switch (job->type) {
+        case JOB_START:
+            memset(&W, 0, sizeof(W));
+            W.on = 1;
+            W.kind = job->kind;
+            W.fps = job->fps;
+            snprintf(W.path, sizeof(W.path), "%s", job->path);
+            snprintf(W.ffmpeg, sizeof(W.ffmpeg), "%s", job->ffmpeg);
+            break;
+        case JOB_FRAME:
+            WorkFrame(job);
+            break;
+        case JOB_SHOT:
+            WorkShot(job);
+            break;
+        case JOB_STOP:
+            FinishWork(job->kind == 1 ? "the game ended" : "stopped");
+            break;
+        case JOB_QUIT:
+            free(job);
+#ifdef _WIN32
+            return 0;
+#else
+            return NULL;
+#endif
+        }
+        free(job);
+    }
+}
+
+static void StartWorker(void) {
+
+    if (gThread_started) {
+        return;
+    }
+    MUTEX_INIT(&gLock);
+    COND_INIT(&gWake);
+#ifdef _WIN32
+    gThread = CreateThread(NULL, 0, WorkerMain, NULL, 0, NULL);
+    gThread_started = gThread != NULL;
+#else
+    gThread_started = pthread_create(&gThread, NULL, WorkerMain, NULL) == 0;
+#endif
+}
+
+#define QUEUE_MAX_FRAMES 30
+#define QUEUE_MAX_BYTES ((size_t)200 * 1024 * 1024)
+
+/* Hands a job to the worker. Frames are dropped (not waited for) when the worker is behind; returns 0 then. */
+static int Enqueue(tJob* job) {
+    int ok = 1;
+
+    MUTEX_LOCK(&gLock);
+    if (job->type == JOB_FRAME && (gQueue_frames >= QUEUE_MAX_FRAMES || gQueue_bytes + job->bytes > QUEUE_MAX_BYTES)) {
+        ok = 0;
+    } else {
+        job->next = NULL;
+        if (gQueue_tail != NULL) {
+            gQueue_tail->next = job;
+        } else {
+            gQueue_head = job;
+        }
+        gQueue_tail = job;
+        if (job->type == JOB_FRAME) {
+            gQueue_frames++;
+        }
+        gQueue_bytes += job->bytes;
+        COND_SIGNAL(&gWake);
+    }
+    MUTEX_UNLOCK(&gLock);
+    if (!ok) {
+        FreeImg(&job->img);
+        free(job);
+    }
+    return ok;
+}
+
+static tJob* NewJob(int type) {
+    tJob* j = (tJob*)calloc(1, sizeof(tJob));
+
+    j->type = type;
+    return j;
+}
+
+static void StopRecording(int game_ending) {
+    tJob* job;
+
+    if (!gRec.active) {
+        return;
+    }
+    gRec.active = 0;
+    job = NewJob(JOB_STOP);
+    job->kind = game_ending;
+    Enqueue(job);
+}
+
+static void ExitHook(void) {
+    tJob* job;
+
+    StopRecording(1);
+    if (gThread_started) {
+        /* the worker finishes everything that is queued (the recording is closed properly), then ends */
+        job = NewJob(JOB_QUIT);
+        Enqueue(job);
+#ifdef _WIN32
+        WaitForSingleObject(gThread, 60000);
+#else
+        pthread_join(gThread, NULL);
+#endif
+        gThread_started = 0;
+    }
+}
+
+static int QueueShot(const unsigned char* pixels, int width, int height, int row_bytes, int is_565, const unsigned int* palette, int scale) {
+    tJob* job = NewJob(JOB_SHOT);
+
+    if (!MakeImage(&job->img, pixels, width, height, row_bytes, is_565, palette, scale)) {
+        free(job);
+        return 0;
+    }
+    job->bytes = (size_t)job->img.w * job->img.h * job->img.ch;
+    Enqueue(job);
+    return 1;
 }
 
 void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pRow_bytes, int pIs_565, const unsigned int* pPalette) {
-    tImg img;
 
     if (pPixels == NULL || (!gShot_wanted && !gRec.active)) {
         return;
     }
     if (gShot_wanted) {
         gShot_wanted = 0;
-        if (MakeImage(&img, pPixels, pWidth, pHeight, pRow_bytes, pIs_565, pPalette, gShot_scale)) {
-            FILE* f;
-
-            gShot_png.n = 0;
-            PngEncode(&img, &gShot_png);
-            gShot_w = img.w;
-            gShot_h = img.h;
-            NewPath(gShot_path, sizeof(gShot_path), "png");
-            f = fopen(gShot_path, "wb");
-            if (f != NULL) {
-                fwrite(gShot_png.d, 1, gShot_png.n, f);
-                fclose(f);
-            } else {
-                gShot_path[0] = 0;
-            }
-            free(img.px);
-        } else {
-            gShot_png.n = 0;
+        if (!QueueShot(pPixels, pWidth, pHeight, pRow_bytes, pIs_565, pPalette, gShot_scale)) {
+            MUTEX_LOCK(&gLock);
+            gShot_serial++; /* nothing to show, but nobody waits for ever */
+            MUTEX_UNLOCK(&gLock);
         }
-        gShot_serial++;
     }
     if (gRec.active) {
         unsigned now = Now();
-        unsigned max_ms = (gRec.is_video ? VIDEO_MAX_SECONDS : GIF_MAX_SECONDS) * 1000u;
-        int made = 0;
-        int guard = 0;
+        unsigned elapsed;
+        unsigned index;
+        unsigned max_ms = (gRec.kind == KIND_GIF ? GIF_MAX_SECONDS : VIDEO_MAX_SECONDS) * 1000u;
 
-        if (gRec.limit_ms && now - gRec.start_ms >= gRec.limit_ms) {
-            Finish("its length was up");
+        if (!gRec.started) {
+            gRec.started = 1;
+            gRec.start_ms = now; /* the clock starts with the first frame */
+        }
+        elapsed = now - gRec.start_ms;
+        if (gRec.limit_ms && elapsed >= gRec.limit_ms) {
+            StopRecording(0);
             return;
         }
-        if (now - gRec.start_ms >= max_ms) {
-            Finish("the longest allowed recording was reached");
+        if (elapsed >= max_ms) {
+            StopRecording(0);
             return;
         }
-        while (gRec.active && (int)(now - gRec.next_ms) >= 0 && guard < 3) {
-            if (!made) {
-                if (!MakeImage(&img, pPixels, pWidth, pHeight, pRow_bytes, pIs_565, pPalette, gRec.scale)) {
-                    Finish("out of memory");
-                    return;
-                }
-                made = 1;
+        index = (unsigned)((unsigned long long)elapsed * gRec.fps / 1000u);
+        if (index >= gRec.next_index) {
+            tJob* job = NewJob(JOB_FRAME);
+
+            if (MakeImage(&job->img, pPixels, pWidth, pHeight, pRow_bytes, pIs_565, pPalette, gRec.scale)) {
+                job->pts_ms = elapsed;
+                job->bytes = (size_t)job->img.w * job->img.h * job->img.ch;
+                Enqueue(job);
+            } else {
+                free(job);
             }
-            WriteFrame(&img); /* the same picture again if the game is slower than the frame rate */
-            gRec.next_ms += gRec.interval_ms;
-            guard++;
-        }
-        if (gRec.active && (int)(now - gRec.next_ms) >= 0) {
-            gRec.next_ms = now + gRec.interval_ms; /* far behind: do not catch up */
-        }
-        if (made) {
-            free(img.px);
+            gRec.next_index = index + 1;
         }
     }
 }
 
 unsigned Capture_RequestShot(int pScale) {
+    unsigned serial;
 
+    StartWorker();
     gShot_scale = pScale < 1 ? 1 : pScale > 4 ? 4 : pScale;
     gShot_wanted = 1;
-    return gShot_serial + 1;
+    if (!gExit_hooked) {
+        atexit(ExitHook);
+        gExit_hooked = 1;
+    }
+    MUTEX_LOCK(&gLock);
+    serial = gShot_serial + 1;
+    MUTEX_UNLOCK(&gLock);
+    return serial;
 }
 
 unsigned Capture_ShotSerial(void) {
+    unsigned serial;
 
-    return gShot_serial;
+    if (!gThread_started) {
+        return 0;
+    }
+    MUTEX_LOCK(&gLock);
+    serial = gShot_serial;
+    MUTEX_UNLOCK(&gLock);
+    return serial;
 }
 
 const unsigned char* Capture_ShotPng(size_t* pLength, const char** pPath, int* pWidth, int* pHeight) {
+    static tBytes copy;
+    static char path[512];
 
-    if (gShot_png.n == 0) {
+    if (!gThread_started) {
         return NULL;
     }
-    *pLength = gShot_png.n;
-    *pPath = gShot_path;
+    MUTEX_LOCK(&gLock);
+    if (gShot_png.n == 0) {
+        MUTEX_UNLOCK(&gLock);
+        return NULL;
+    }
+    copy.n = 0;
+    BAdd(&copy, gShot_png.d, gShot_png.n);
+    snprintf(path, sizeof(path), "%s", gShot_path);
     *pWidth = gShot_w;
     *pHeight = gShot_h;
-    return gShot_png.d;
+    MUTEX_UNLOCK(&gLock);
+    *pLength = copy.n;
+    *pPath = path;
+    return copy.d;
 }
 
 int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessage, size_t pMessage_size) {
     int video = pMedia != NULL && strcmp(pMedia, "video") == 0;
+    const char* how = "";
+    tJob* job;
 
     if (gRec.active) {
         snprintf(pMessage, pMessage_size, "A recording is already running (%s). Stop it first.", gRec.path);
@@ -818,33 +1515,56 @@ int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessag
         snprintf(pMessage, pMessage_size, "Unknown media \"%s\": use gif or video.", pMedia ? pMedia : "");
         return 0;
     }
-    memset(&gRec, 0, sizeof(gRec));
+    job = NewJob(JOB_START);
     if (video) {
-        const char* ff = FindFfmpeg();
+        const char* ff;
 
-        if (ff == NULL) {
-            snprintf(pMessage, pMessage_size, "Video needs ffmpeg and none was found (looked in the usual places and on the PATH). Install it, or record a gif instead.");
+#ifdef _WIN32
+        if (MfLoad()) {
+            job->kind = KIND_MF;
+            how = " (Windows Media Foundation)";
+        } else
+#endif
+            if ((ff = FindFfmpeg()) != NULL) {
+            job->kind = KIND_FFMPEG;
+            snprintf(job->ffmpeg, sizeof(job->ffmpeg), "%s", ff);
+            how = " (ffmpeg)";
+        } else {
+            free(job);
+            snprintf(pMessage, pMessage_size, "Video needs the Windows media components or ffmpeg, and neither was found. Record a gif instead.");
             return 0;
         }
-        snprintf(gRec.ffmpeg, sizeof(gRec.ffmpeg), "%s", ff);
+    } else {
+        job->kind = KIND_GIF;
     }
-    gRec.is_video = video;
+    memset(&gRec, 0, sizeof(gRec));
+    gRec.kind = job->kind;
+    gRec.fps = video ? VIDEO_FPS : GIF_FPS;
     gRec.scale = pScale < 1 ? (video ? 1 : 2) : pScale > 4 ? 4 : pScale;
-    gRec.interval_ms = 1000u / (video ? VIDEO_FPS : GIF_FPS);
     gRec.limit_ms = pSeconds > 0 ? (unsigned)(pSeconds * 1000) : 0;
     NewPath(gRec.path, sizeof(gRec.path), video ? "mp4" : "gif");
-    gRec.start_ms = Now();
-    gRec.next_ms = gRec.start_ms;
+    job->fps = gRec.fps;
+    snprintf(job->path, sizeof(job->path), "%s", gRec.path);
+    StartWorker();
+    if (!gThread_started) {
+        free(job);
+        snprintf(pMessage, pMessage_size, "The recording thread could not be started.");
+        return 0;
+    }
+    MUTEX_LOCK(&gLock);
+    gSaving++;
+    MUTEX_UNLOCK(&gLock);
+    Enqueue(job);
     gRec.active = 1;
     if (!gExit_hooked) {
         atexit(ExitHook);
         gExit_hooked = 1;
     }
     if (gRec.limit_ms) {
-        snprintf(pMessage, pMessage_size, "Recording %s for %.1f s into %s", video ? "video" : "gif", pSeconds, gRec.path);
+        snprintf(pMessage, pMessage_size, "Recording %s%s for %.1f s into %s", video ? "video" : "gif", how, pSeconds, gRec.path);
     } else {
-        snprintf(pMessage, pMessage_size, "Recording %s into %s until it is stopped (at the latest after %d s, or when the game ends).", video ? "video" : "gif", gRec.path,
-            video ? VIDEO_MAX_SECONDS : GIF_MAX_SECONDS);
+        snprintf(pMessage, pMessage_size, "Recording %s%s into %s until it is stopped (at the latest after %d s, or when the game ends).", video ? "video" : "gif", how,
+            gRec.path, video ? VIDEO_MAX_SECONDS : GIF_MAX_SECONDS);
     }
     return 1;
 }
@@ -852,11 +1572,12 @@ int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessag
 int Capture_Stop(char* pMessage, size_t pMessage_size) {
 
     if (!gRec.active) {
-        snprintf(pMessage, pMessage_size, "No recording is running. %s", gLast_text);
+        snprintf(pMessage, pMessage_size, "No recording is running. ");
+        Capture_Status(pMessage + strlen(pMessage), pMessage_size - strlen(pMessage));
         return 0;
     }
-    Finish("stopped");
-    snprintf(pMessage, pMessage_size, "%s", gLast_text);
+    StopRecording(0);
+    snprintf(pMessage, pMessage_size, "Stopped. The file is being finished in the background: %s (ask for the status to see when it is saved).", gRec.path);
     return 1;
 }
 
@@ -868,10 +1589,31 @@ int Capture_Active(void) {
 void Capture_Status(char* pMessage, size_t pMessage_size) {
 
     if (gRec.active) {
-        snprintf(pMessage, pMessage_size, "Recording %s into %s, %.1f s so far, %u frames.", gRec.is_video ? "video" : "gif", gRec.path, (Now() - gRec.start_ms) / 1000.0, gRec.frames);
+        snprintf(pMessage, pMessage_size, "Recording %s into %s.", gRec.kind == KIND_GIF ? "gif" : "video", gRec.path);
+    } else if (gThread_started) {
+        MUTEX_LOCK(&gLock);
+        if (gSaving > 0) {
+            snprintf(pMessage, pMessage_size, "Saving %s ...", gRec.path);
+        } else {
+            snprintf(pMessage, pMessage_size, "%s", gLast_text);
+        }
+        MUTEX_UNLOCK(&gLock);
     } else {
         snprintf(pMessage, pMessage_size, "%s", gLast_text);
     }
+}
+
+const char* Capture_TakeNotice(void) {
+    static char text[80];
+
+    if (!gThread_started) {
+        return NULL;
+    }
+    MUTEX_LOCK(&gLock);
+    snprintf(text, sizeof(text), "%s", gNotice);
+    gNotice[0] = 0;
+    MUTEX_UNLOCK(&gLock);
+    return text[0] ? text : NULL;
 }
 
 #endif /* __EMSCRIPTEN__ */

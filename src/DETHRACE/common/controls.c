@@ -16,6 +16,8 @@
 #include "graphics.h"
 #include "harness/trace.h"
 #include "harness/camtune.h"
+#include "harness/drive.h"
+#include "harness/os.h"
 #include "harness/wide_tuning.h"
 #include "init.h"
 #include "input.h"
@@ -2066,6 +2068,58 @@ void PollCarControls(tU32 pTime_difference) {
                 joystick.right = 0;
             }
         }
+        // MCP "drive" tool: a command fills in what the player is not doing; the player's own input always wins
+        {
+            int can_drive = !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it;
+            int overridden = 0;
+
+            gDrive_telemetry.command_applied = 0;
+            if (Drive_Active()) {
+                gDrive_telemetry.command_applied = 1;
+                if (can_drive && gDrive_command.throttle > 0.0) {
+                    if (!keys.acc && joystick.acc <= 0) {
+                        joystick.acc = (tS32)(gDrive_command.throttle * 65535.0);
+                    } else {
+                        overridden = 1;
+                    }
+                }
+                if (can_drive && gDrive_command.brake > 0.0) {
+                    if (!keys.dec && joystick.dec <= 0) {
+                        joystick.dec = (tS32)(gDrive_command.brake * 65535.0);
+                    } else {
+                        overridden = 1;
+                    }
+                }
+                if (gDrive_command.steer != 0.0) {
+                    if (!keys.left && !keys.right && joystick.left <= 0 && joystick.right <= 0) {
+                        joystick.left = gDrive_command.steer < 0.0 ? (tS32)(-gDrive_command.steer * 65535.0) : 0;
+                        joystick.right = gDrive_command.steer > 0.0 ? (tS32)(gDrive_command.steer * 65535.0) : 0;
+                    } else {
+                        overridden = 1;
+                    }
+                }
+            }
+            if (Drive_TakeRecover()) {
+                SetRecovery();
+            }
+            gDrive_telemetry.player_override = overridden;
+            gDrive_telemetry.valid = 1;
+            gDrive_telemetry.updated_ms = CamTune_Now();
+            gDrive_telemetry.racing = can_drive;
+            gDrive_telemetry.race_finished = gRace_finished != 0;
+            gDrive_telemetry.wrecked = c->knackered != 0;
+            gDrive_telemetry.waiting_for_start = gWait_for_it != 0;
+            gDrive_telemetry.speed_mph = c->speedo_speed * 15525.0;
+            gDrive_telemetry.gear = c->gear;
+            if (c->car_master_actor != NULL) {
+                const br_matrix34* m = &c->car_master_actor->t.t.mat;
+
+                gDrive_telemetry.x = m->m[3][0];
+                gDrive_telemetry.y = m->m[3][1];
+                gDrive_telemetry.z = m->m[3][2];
+                gDrive_telemetry.heading_deg = atan2(m->m[2][0], m->m[2][2]) * 180.0 / 3.14159265358979;
+            }
+        }
 #endif
         c->keys = keys;
         c->joystick = joystick;
@@ -2080,7 +2134,7 @@ static float gPitch_idle_ms;
 
 // IDA: void __usercall PollCameraControls(tU32 pTime_difference@<EAX>)
 // FUNCTION: CARM95 0x004a4214
-void PollCameraControls(tU32 pTime_difference) {
+static void PollCameraControlsOriginal(tU32 pTime_difference) {
     int flag;
     int left;
     int right;
@@ -2205,6 +2259,76 @@ void PollCameraControls(tU32 pTime_difference) {
             }
         }
 #endif
+    }
+}
+
+// dethrace-wide: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart
+static int CameraZoomFile(char* path) {
+
+    if (OS_GetPrefPath(path, "dethrace")) {
+        strcpy(path, "./");
+    }
+    strcat(path, "camera.ini");
+    return 1;
+}
+
+static void LoadCameraZoom(void) {
+    char path[1024];
+    char line[128];
+    FILE* f;
+
+    CameraZoomFile(path);
+    f = fopen(path, "r");
+    if (f == NULL) {
+        return;
+    }
+    while (fgets(line, sizeof(line), f) != NULL) {
+        float v;
+
+        if (sscanf(line, "zoom=%f", &v) == 1 && v >= 0.1f && v <= 2.0f) {
+            gCamera_zoom = v;
+        }
+    }
+    fclose(f);
+}
+
+static void SaveCameraZoom(void) {
+    char path[1024];
+    FILE* f;
+
+    CameraZoomFile(path);
+    f = fopen(path, "w");
+    if (f != NULL) {
+        fprintf(f, "zoom=%.4f\n", (double)gCamera_zoom);
+        fclose(f);
+    }
+}
+
+void PollCameraControls(tU32 pTime_difference) {
+    static int zoom_loaded = 0;
+    static int zoom_dirty = 0;
+    static tU32 zoom_still_ms = 0;
+    float zoom_before;
+    int swirl;
+
+    if (!zoom_loaded) {
+        zoom_loaded = 1;
+        LoadCameraZoom();
+    }
+    zoom_before = gCamera_zoom;
+    swirl = gRace_finished && !gAction_replay_mode;
+    PollCameraControlsOriginal(pTime_difference);
+    // only the player's own changes count: not the swirl after the race, not a replay
+    if (!swirl && !gAction_replay_mode && gCamera_zoom != zoom_before) {
+        zoom_dirty = 1;
+        zoom_still_ms = 0;
+    } else if (zoom_dirty) {
+        zoom_still_ms += pTime_difference;
+        if (zoom_still_ms >= 600) {
+            // the key or d-pad has been let go for a moment
+            zoom_dirty = 0;
+            SaveCameraZoom();
+        }
     }
 }
 

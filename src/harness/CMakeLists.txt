@@ -51,6 +51,7 @@ target_sources(harness PRIVATE
     harness_trace.c
     camtune.c
     capture.c
+    drive.c
     mcp.c
     perf.c
     winstate.c
@@ -58,6 +59,7 @@ target_sources(harness PRIVATE
     include/harness/perf.h
     include/harness/camtune.h
     include/harness/capture.h
+    include/harness/drive.h
     include/harness/mcp.h
     cockpit.c
     harness.c

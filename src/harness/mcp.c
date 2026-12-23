@@ -2,6 +2,7 @@
 
 #include "harness/camtune.h"
 #include "harness/capture.h"
+#include "harness/drive.h"
 #include "harness/config.h"
 
 #include <ctype.h>
@@ -368,6 +369,12 @@ static const char* kToolsJson =
     "{\"name\":\"camera_get_recent\",\"description\":\"What the camera did in the last seconds: events (flips, swings, spin guard on/off, swings stopped by the player) and a "
     "trace of samples (about 30 a second) with the same fields as camera_get_state. Use this to understand a problem the player just had.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"seconds\":{\"type\":\"number\",\"description\":\"1 to 20, default 5\"},\"events_only\":{\"type\":\"boolean\"}}}},"
+    "{\"name\":\"drive\",\"description\":\"Drives the player's car for a short time, and reports the car. throttle 0..1 (accelerator), brake 0..1 "
+    "(the brake pedal, which also reverses once the car stands), steer -1..1 (negative = left), recover true = press the recover button once (it costs credits), "
+    "seconds = how long the command lasts (default 1, at most 10; each call replaces the previous one, and it lapses by itself). With no arguments it only reports. "
+    "The player's own input always wins over the command. Works only while a race runs and the car can be driven.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
+    "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
     "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
     "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
     "(a guard ends an open recording after 2 minutes for gif, 15 for video, or when the game ends). action=status tells what runs or the last result. "
@@ -605,6 +612,41 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
             SbAppend(&text,
                 "\nNote: camera_stick_deadzone maps to WIDE_PAD_DEADZONE_CAMERA and override_idle_ms to WIDE_CAM_IDLE_MS; some defaults are used in several places.\n");
         }
+    } else if (strcmp(name, "drive") == 0) {
+        int th = JGet(j, args, "throttle");
+        int br = JGet(j, args, "brake");
+        int st = JGet(j, args, "steer");
+        int rc = JGet(j, args, "recover");
+        int se = JGet(j, args, "seconds");
+        int any = th >= 0 || br >= 0 || st >= 0 || rc >= 0;
+        const tDrive_telemetry* t = &gDrive_telemetry;
+        int fresh = t->valid && (int)(CamTune_Now() - t->updated_ms) < 500;
+
+        if (any) {
+            if (!fresh || !t->racing) {
+                SbAppend(&text, "No command was set: the car cannot be driven now (no race running, the race is over, the car is wrecked or the start is still counting down).\n");
+                is_error = 1;
+            } else {
+                Drive_Set((th >= 0 && j->nodes[th].type == J_NUM) ? j->nodes[th].num : 0.0, (br >= 0 && j->nodes[br].type == J_NUM) ? j->nodes[br].num : 0.0,
+                    (st >= 0 && j->nodes[st].type == J_NUM) ? j->nodes[st].num : 0.0, rc >= 0 && j->nodes[rc].type == J_BOOL && j->nodes[rc].num != 0.0,
+                    (se >= 0 && j->nodes[se].type == J_NUM) ? j->nodes[se].num : 1.0);
+                SbAppend(&text, "Command set.\n");
+            }
+        }
+        SbPrintf(&text, "{\"race_running\":%s,\"can_drive\":%s,\"race_finished\":%s,\"wrecked\":%s,\"waiting_for_start\":%s,\"command_in_force\":%s,\"player_input_overrides\":%s,",
+            fresh ? "true" : "false", fresh && t->racing ? "true" : "false", t->race_finished ? "true" : "false", t->wrecked ? "true" : "false",
+            t->waiting_for_start ? "true" : "false", Drive_Active() ? "true" : "false", t->player_override ? "true" : "false");
+        SbAppend(&text, "\"speed_mph\":");
+        SbNumber(&text, t->speed_mph);
+        SbPrintf(&text, ",\"gear\":%d,\"position\":[", t->gear);
+        SbNumber(&text, t->x);
+        SbAppend(&text, ",");
+        SbNumber(&text, t->y);
+        SbAppend(&text, ",");
+        SbNumber(&text, t->z);
+        SbAppend(&text, "],\"heading_deg\":");
+        SbNumber(&text, t->heading_deg);
+        SbAppend(&text, "}");
     } else if (strcmp(name, "game_capture") == 0) {
         int m = JGet(j, args, "media");
         int a = JGet(j, args, "action");
@@ -694,7 +736,7 @@ static char* HandleRpc(char* body) {
         SbAppend(&out,
             ",\"capabilities\":{\"tools\":{\"listChanged\":false}},\"serverInfo\":{\"name\":\"carma1-camera\",\"version\":\"1.0\"},"
             "\"instructions\":\"Live tuning of the automatic outside camera in Carmageddon (dethrace-wide). Start with camera_help, then camera_list_params. "
-            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. "
+            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. The drive tool steers the car for a few seconds at a time. "
             "When the feel is right, camera_export_changes gives the lines for wide_tuning.h.\"}}");
     } else if (strcmp(m, "ping") == 0) {
         SbAppend(&out, "\"result\":{}}");

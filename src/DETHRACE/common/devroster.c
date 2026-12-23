@@ -46,19 +46,26 @@ int gQuickstart_instant = 0;
 #define ROSTER_FADE_MS 130 // fade in and fade out
 
 static int gRoster_selected = 0;
-static int gRoster_prev_a = 0;
+static int gRoster_last_slot = 0; // the slot of the last opening: the pointer starts there next time (slot 0 at first)
 static int gRoster_session = 0; // 1 from the moment the wheel opened until LB is released (DevRosterClose leaves it alone)
 static int gRoster_lb_down = 0;
 static tU32 gRoster_lb_time = 0;
+static int gRoster_missed = 0; // pad polls that did not reach DevRosterInput (a menu, the pad went quiet)
 static float gRoster_alpha = 0.0f; // 0 = invisible, 1 = fully in
-static float gRoster_stick_x = 0.0f; // the right stick moves the pointer
-static float gRoster_stick_y = 0.0f;
+static float gRoster_angle = 0.0f; // where the pointer is on the ring: 0 = up, clockwise, radians
+static int gRoster_prev_rb = 0;
+static tU32 gRoster_strong_time = 0; // when the stick was last pushed clearly (>= 0.5)
+static int gRoster_pending = -1; // an item chosen by releasing LB, run once the wheel has faded out (it must not be in a screenshot)
 static int gRoster_snow_on = 0;
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "SNOW", "RECORD" };
-static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "VIDEO" };
+#define ROSTER_OPTION_COUNT 3
+static int gRoster_record_option = 0; // 0 video, 1 gif, 2 screenshot (RB cycles it)
+static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
-static void RosterToggleItem(int pIndex) {
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "SNOW", "RECORD" };
+static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE" };
+
+static void RosterRunItem(int pIndex) {
     char msg[300];
 
     switch (pIndex) {
@@ -68,14 +75,13 @@ static void RosterToggleItem(int pIndex) {
         }
         break;
     case ROSTER_ITEM_RECORD:
-        // starts or stops a video (ffmpeg); without ffmpeg it records a gif instead. The files are named in the MCP answers.
         if (Capture_Active()) {
             Capture_Stop(msg, sizeof(msg));
-            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Recording saved");
-        } else if (Capture_Start("video", 0.0, 1, msg, sizeof(msg))) {
-            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Recording video");
-        } else if (Capture_Start("gif", 0.0, 2, msg, sizeof(msg))) {
-            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Recording gif (no ffmpeg)");
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Saving recording");
+        } else if (gRoster_record_option == 2) {
+            Capture_RequestShot(1);
+        } else if (Capture_Start(gRoster_record_option == 1 ? "gif" : "video", 0.0, gRoster_record_option == 1 ? 2 : 1, msg, sizeof(msg))) {
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gRoster_record_option == 1 ? "Recording gif" : "Recording video");
         } else {
             NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Cannot record here");
         }
@@ -88,58 +94,74 @@ void DevRosterClose(void) {
     // Called at the top of every pad poll; the wheel is opened again by DevRosterInput while LB is held, so the
     // session (and with it the opening animation) must survive this call.
     gDev_roster_open = 0;
+    if (++gRoster_missed >= 2 && gRoster_session) {
+        // the poll after the last one skipped DevRosterInput (menu, pad inactive): the wheel is cancelled, nothing runs
+        gRoster_session = 0;
+        gRoster_lb_down = 0;
+    }
 }
 
-void DevRosterInput(int pLB, int pA, float pStick_x, float pStick_y) {
+void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
     float mag;
+    tU32 now = PDGetTotalTime();
 
+    gRoster_missed = 0;
     // the roster only exists in developer mode (--developer)
     if (!harness_game_config.developer) {
         pLB = 0;
     }
     if (!pLB) {
+        if (gRoster_session && gRoster_selected < ROSTER_ITEM_COUNT) {
+            // releasing LB with the pointer on an item runs it (an empty slot cancels)
+            gRoster_pending = gRoster_selected;
+        }
         gDev_roster_open = 0;
         gRoster_session = 0;
         gRoster_lb_down = 0;
-        gRoster_stick_x = 0.0f;
-        gRoster_stick_y = 0.0f;
-        gRoster_prev_a = pA;
+        gRoster_prev_rb = pRB;
         return;
     }
     if (!gRoster_lb_down) {
         gRoster_lb_down = 1;
-        gRoster_lb_time = PDGetTotalTime();
+        gRoster_lb_time = now;
     }
-    if (!gRoster_session && PDGetTotalTime() - gRoster_lb_time < ROSTER_HOLD_MS) {
-        // not held long enough yet: LB, A and the right stick still belong to the game
+    if (!gRoster_session && now - gRoster_lb_time < ROSTER_HOLD_MS) {
+        // not held long enough yet: LB, RB and the right stick still belong to the game
         gDev_roster_open = 0;
-        gRoster_prev_a = pA;
+        gRoster_prev_rb = pRB;
         return;
     }
     gDev_roster_open = 1;
     if (!gRoster_session) {
         gRoster_session = 1;
-        gRoster_selected = 0;
-        // A held when the wheel opens must not switch anything: only a fresh press counts
-        gRoster_prev_a = 1;
+        gRoster_pending = -1;
+        gRoster_selected = gRoster_last_slot;
+        gRoster_angle = gRoster_selected * 2.0f * ROSTER_PI / ROSTER_SLOTS;
+        gRoster_strong_time = 0;
+        // RB held when the wheel opens must not change anything: only a fresh press counts
+        gRoster_prev_rb = 1;
     }
-    gRoster_stick_x = pStick_x;
-    gRoster_stick_y = pStick_y;
     mag = sqrtf(pStick_x * pStick_x + pStick_y * pStick_y);
-    if (mag > 0.35f) {
-        // the pointer is over a slot: 0 = up, clockwise. Inside the dead zone the last slot stays chosen.
+    if (mag >= 0.5f) {
+        gRoster_strong_time = now;
+    }
+    // The pointer always sits on the ring and follows the stick's direction (like the GTA and RDR wheels); it moves from a
+    // slight push on. The stick snapping back to the middle on release overshoots a little: that is ignored.
+    if (mag >= 0.12f && !(mag < 0.35f && gRoster_strong_time != 0 && now - gRoster_strong_time < 150)) {
         float angle = atan2f(pStick_x, -pStick_y);
 
         if (angle < 0.0f) {
             angle += 2.0f * ROSTER_PI;
         }
+        gRoster_angle = angle;
         gRoster_selected = (int)(angle / (2.0f * ROSTER_PI / ROSTER_SLOTS) + 0.5f) % ROSTER_SLOTS;
+        gRoster_last_slot = gRoster_selected;
     }
-    if (pA && !gRoster_prev_a && gRoster_selected < ROSTER_ITEM_COUNT) {
-        RosterToggleItem(gRoster_selected);
+    if (pRB && !gRoster_prev_rb && gRoster_selected == ROSTER_ITEM_RECORD && !Capture_Active()) {
+        gRoster_record_option = (gRoster_record_option + 1) % ROSTER_OPTION_COUNT;
         DRS3StartSound(gEffects_outlet, 3000);
     }
-    gRoster_prev_a = pA;
+    gRoster_prev_rb = pRB;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -290,6 +312,175 @@ static void DrawBadge(int pCx, int pCy, int pRadius, int pThickness, int pFill, 
     }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// the pointer: the game's own severed hand (HANDX.PIX / HANDPX.PIX), rotated so the finger points outwards
+// ---------------------------------------------------------------------------------------------------------------------
+
+#define HAND_FRAME 3 // the frame with the finger most upright
+#define HAND_TIP_X 36 // the finger tip and the middle of the wrist in the picture (these are the game's cursor hot spot)
+#define HAND_TIP_Y 5
+#define HAND_WRIST_X 39
+#define HAND_WRIST_Y 40
+#define HAND_DRIPS 12
+
+static br_pixelmap* gHand[2]; // open, pressed
+static int gHand_tried = 0;
+static tU8 gHand_map[256];
+static tU32 gHand_palette_key = 0;
+
+typedef struct {
+    float x;
+    float y;
+    float vy;
+    tU32 born;
+    int live;
+} tDrip;
+
+static tDrip gDrips[HAND_DRIPS];
+
+static void LoadHand(void) {
+    br_pixelmap* maps[4];
+    int k;
+    int i;
+
+    gHand_tried = 1;
+    for (k = 0; k < 2; k++) {
+        for (i = 0; i < 4; i++) {
+            maps[i] = NULL;
+        }
+        if (LoadPixelmaps(k == 0 ? "HANDX.PIX" : "HANDPX.PIX", maps, 4) == 4) {
+            gHand[k] = maps[HAND_FRAME];
+            maps[HAND_FRAME] = NULL;
+        }
+        for (i = 0; i < 4; i++) {
+            if (maps[i] != NULL) {
+                BrPixelmapFree(maps[i]);
+            }
+        }
+        if (gHand[k] == NULL || gHand[k]->width != 56 || gHand[k]->height != 48) {
+            gHand[0] = gHand[1] = NULL; // anything unexpected: the plain dot is used instead
+            return;
+        }
+    }
+}
+
+// The hand's colours come from the interface palette; the race has another one, so each colour is matched once
+static void RemapHand(void) {
+    const tU32* from = gFlic_palette != NULL ? (const tU32*)gFlic_palette->pixels : NULL;
+    const tU32* now = (const tU32*)gCurrent_palette_pixels;
+    tU32 key = 0;
+    int i;
+
+    if (from == NULL || now == NULL) {
+        for (i = 0; i < 256; i++) {
+            gHand_map[i] = (tU8)i;
+        }
+        return;
+    }
+    for (i = 0; i < 256; i += 7) {
+        key = key * 31u + now[i];
+    }
+    if (key == gHand_palette_key) {
+        return;
+    }
+    gHand_palette_key = key;
+    for (i = 0; i < 256; i++) {
+        gHand_map[i] = (tU8)NearestColour((from[i] >> 16) & 0xff, (from[i] >> 8) & 0xff, from[i] & 0xff);
+    }
+}
+
+static void DrawPointer(int pCx, int pCy, int pRadius, int pScale) {
+    float theta = gRoster_angle;
+    float sx = sinf(theta);
+    float cxv = cosf(theta);
+    float tipx = pCx + sx * pRadius;
+    float tipy = pCy - cxv * pRadius;
+    int on_item = gRoster_selected < ROSTER_ITEM_COUNT;
+    tU32 now = PDGetTotalTime();
+    int i;
+
+    if (!gHand_tried) {
+        LoadHand();
+    }
+    if (gHand[0] == NULL) {
+        // no hand pictures: a plain dot
+        DrawBadge((int)tipx, (int)tipy, 5 * pScale, pScale, NearestColour(255, 170, 40), NearestColour(150, 30, 20));
+        return;
+    }
+    RemapHand();
+    {
+        const br_pixelmap* hand = gHand[on_item ? 1 : 0];
+        // the picture is scaled to about 0.7 and turned: the finger in the picture points a little left of up
+        float scale = 0.7f * pScale;
+        float phi = theta + 0.085f;
+        float sp = sinf(phi);
+        float cp = cosf(phi);
+        float reach = 48.0f * scale;
+        int x0 = (int)(tipx - reach);
+        int y0 = (int)(tipy - reach);
+        int x;
+        int y;
+        float wrist_dx = (HAND_WRIST_X - HAND_TIP_X) * scale;
+        float wrist_dy = (HAND_WRIST_Y - HAND_TIP_Y) * scale;
+        float wx = tipx + wrist_dx * cp - wrist_dy * sp;
+        float wy = tipy + wrist_dx * sp + wrist_dy * cp;
+        int c_blood = NearestColour(170, 12, 12);
+
+        for (y = y0; y <= y0 + (int)(2 * reach); y++) {
+            for (x = x0; x <= x0 + (int)(2 * reach); x++) {
+                // destination to picture: the inverse of "scale, then turn by phi about the tip"
+                float vx = (x - tipx) / scale;
+                float vy = (y - tipy) / scale;
+                int px = HAND_TIP_X + (int)floorf(vx * cp + vy * sp + 0.5f);
+                int py = HAND_TIP_Y + (int)floorf(-vx * sp + vy * cp + 0.5f);
+
+                if (px >= 0 && py >= 0 && px < hand->width && py < hand->height) {
+                    tU8 c = ((const tU8*)hand->pixels)[py * hand->row_bytes + px];
+
+                    if (c != 0) {
+                        PutPixel(x, y, gHand_map[c]);
+                    }
+                }
+            }
+        }
+        // blood drips from the wrist and falls straight down
+        for (i = 0; i < HAND_DRIPS; i++) {
+            tDrip* d = &gDrips[i];
+
+            if (d->live) {
+                float age = (now - d->born) / 1000.0f;
+                int px;
+                int py;
+
+                if (age > 0.7f) {
+                    d->live = 0;
+                    continue;
+                }
+                px = (int)d->x;
+                py = (int)(d->y + d->vy * age + 220.0f * age * age * pScale);
+                FillBox(px, py, pScale + 1, 2 * pScale + 1, c_blood);
+            }
+        }
+        {
+            static tU32 last_spawn = 0;
+
+            if (now - last_spawn > 90) {
+                for (i = 0; i < HAND_DRIPS; i++) {
+                    if (!gDrips[i].live) {
+                        gDrips[i].live = 1;
+                        gDrips[i].born = now;
+                        gDrips[i].x = wx + ((now * 7u) % 9u) * 0.5f * pScale - 2.0f * pScale;
+                        gDrips[i].y = wy;
+                        gDrips[i].vy = 10.0f * pScale;
+                        last_spawn = now;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
 // The wheel: eight slots on a ring around a centre disc. The slots and the disc are translucent (the scene shows through,
 // darkened); the item badges on the slots are solid so they stay readable.
 static void DrawRoster(void) {
@@ -435,14 +626,36 @@ static void DrawRoster(void) {
     if (gRoster_selected < ROSTER_ITEM_COUNT) {
         const char* name = gRoster_names[gRoster_selected];
         const char* group = gRoster_groups[gRoster_selected];
-        int nw = TextWidth(kFont_ORANGHED, name);
-        int gw = TextWidth(kFont_BLUEHEAD, group);
+        const char* hint = NULL;
+        char hint_text[40];
+        int nw;
+        int gw;
         int nh = FontHeight(kFont_ORANGHED);
         int gh = FontHeight(kFont_BLUEHEAD);
-        int top = cy - (nh + gh + 4 * s) / 2;
+        int lines;
+        int top;
 
+        if (gRoster_selected == ROSTER_ITEM_RECORD) {
+            if (Capture_Active()) {
+                name = "STOP";
+            } else {
+                // the option of the item: RB changes it
+                snprintf(hint_text, sizeof(hint_text), "RB: %s", gRoster_option_names[gRoster_record_option]);
+                group = gRoster_option_names[gRoster_record_option];
+                hint = "RB";
+            }
+        }
+        nw = TextWidth(kFont_ORANGHED, name);
+        gw = TextWidth(kFont_BLUEHEAD, group);
+        lines = hint != NULL ? 3 : 2;
+        top = cy - (nh + gh * (lines - 1) + 4 * s * (lines - 1)) / 2;
         DrawText(kFont_ORANGHED, cx - nw / 2, top, name);
         DrawText(kFont_BLUEHEAD, cx - gw / 2, top + nh + 4 * s, group);
+        if (hint != NULL) {
+            int hw = TextWidth(kFont_BLUEHEAD, hint);
+
+            DrawText(kFont_BLUEHEAD, cx - hw / 2, top + nh + gh + 8 * s, hint);
+        }
     } else {
         const char* empty = "EMPTY";
         int ew = TextWidth(kFont_BLUEHEAD, empty);
@@ -472,20 +685,7 @@ static void DrawRoster(void) {
             }
         }
     }
-    // the pointer: a line from the middle towards where the right stick points, with a round tip
-    {
-        float raw = sqrtf(gRoster_stick_x * gRoster_stick_x + gRoster_stick_y * gRoster_stick_y);
-        float mag = raw > 1.0f ? 1.0f : raw;
-        float reach = (float)(radius - 4 * s);
-        float scale = raw > 0.0f ? mag * reach / raw : 0.0f;
-        int tx = cx + (int)floorf(gRoster_stick_x * scale + 0.5f);
-        int ty = cy + (int)floorf(gRoster_stick_y * scale + 0.5f);
-
-        if (mag > 0.05f) {
-            DrawLine((float)cx, (float)cy, (float)tx, (float)ty, s, c_dark);
-        }
-        DrawBadge(tx, ty, 5 * s, s, c_bright, c_dark);
-    }
+    DrawPointer(cx, cy, radius * 80 / 100, s);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -669,6 +869,7 @@ void DevRosterDraw(void) {
     if (!gProgram_state.racing || gInterface_within_race_mode || gBack_screen == NULL) {
         gRoster_session = 0;
         gRoster_alpha = 0.0f;
+        gRoster_pending = -1;
         return;
     }
     if (step > 1.0f || step < 0.0f) {
@@ -690,6 +891,12 @@ void DevRosterDraw(void) {
     }
     if (gRoster_alpha > 0.0f) {
         DrawRosterFaded();
+    } else if (gRoster_pending >= 0) {
+        // the wheel is gone: now the chosen item runs (so a screenshot or recording does not show the wheel)
+        int item = gRoster_pending;
+
+        gRoster_pending = -1;
+        RosterRunItem(item);
     }
 }
 

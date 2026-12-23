@@ -335,7 +335,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     b = pad.buttons;
     if (gProgram_state.racing && !gInterface_within_race_mode) {
         // Holding LB opens the developer roster (devroster.c). While it is open, LB, A and the right stick belong to it.
-        DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_a) != 0, pad.right_x, pad.right_y);
+        DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_right_shoulder) != 0, pad.right_x, pad.right_y);
         // The left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
         gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
         gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);
@@ -1019,6 +1019,14 @@ int PDServiceSystem(tU32 pTime_since_last_call) {
     if (CamTune_TakeChangeNotice() && gProgram_state.racing) {
         // a setting was changed from the MCP server: say so the way the game reports other events
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "MCP setting changed");
+    }
+    {
+        // something finished in the background (screenshot or recording saved)
+        const char* notice = Capture_TakeNotice();
+
+        if (notice != NULL && gProgram_state.racing) {
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, (char*)notice);
+        }
     }
     return 0;
 }
