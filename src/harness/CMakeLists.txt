@@ -51,6 +51,7 @@ target_sources(harness PRIVATE
     harness_trace.c
     camtune.c
     capture.c
+    crashreports.c
     drive.c
     gamestate.c
     mcp.c

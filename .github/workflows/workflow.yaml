@@ -98,6 +98,33 @@ jobs:
       - name: "Build (CMake)"
         run: |
           cmake --build build
+      - name: "Crash report test (Windows)"
+        if: runner.os == 'Windows'
+        run: |
+          exe=$(find build -name dethrace.exe | head -1)
+          echo "program: $exe"
+          fail=0
+          for kind in read heap abort stack param exit; do
+            rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
+            ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 150 "$exe" > "$RUNNER_TEMP/out-$kind.txt" 2>&1
+            code=$?
+            dirs=$(ls "$RUNNER_TEMP/pd/dethrace/crashes" 2>/dev/null | wc -l)
+            echo "== $kind: exit code $code, report folders: $dirs"
+            if [ "$kind" = "exit" ]; then
+              if [ "$dirs" != "0" ]; then echo "FAIL: a normal exit made a report"; fail=1; fi
+              continue
+            fi
+            if [ "$dirs" != "1" ]; then echo "FAIL: expected exactly one report folder"; fail=1; continue; fi
+            d="$RUNNER_TEMP/pd/dethrace/crashes/$(ls "$RUNNER_TEMP/pd/dethrace/crashes" | head -1)"
+            ls -l "$d"
+            grep -q "End of report" "$d/dethrace-crash.log" || { echo "FAIL: report not complete"; fail=1; }
+            grep -q "Call stack" "$d/dethrace-crash.log" || { echo "FAIL: no call stack"; fail=1; }
+            test -s "$d/dethrace-crash.dmp" || { echo "FAIL: no dump"; fail=1; }
+            head -c 4 "$d/dethrace-crash.dmp" | grep -q MDMP || { echo "FAIL: dump is not a minidump"; fail=1; }
+            sed -n '1,60p' "$d/dethrace-crash.log"
+            sed -n '/--- Call stack ---/,/--- /p' "$d/dethrace-crash.log" | head -30
+          done
+          exit $fail
       - name: "Test (CTest)"
         if: ${{ !matrix.platform.cross }}
         run: |

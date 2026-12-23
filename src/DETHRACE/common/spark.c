@@ -1020,6 +1020,29 @@ static tU16* gSmoke_dep_lo;
 static tU16* gSmoke_dep_hi;
 static int gSmoke_shade_max_offset = 0x7fffffff;
 static int gSmoke_rejected;
+// the last arguments of SmokeCircle and SmokeLine, for the crash report
+static struct {
+    unsigned long calls;
+    float o[3], r, extra_z, strength, aspect;
+    void *scr_pixels, *dep_pixels;
+} gSmoke_last_circle;
+static struct {
+    unsigned long calls;
+    int l, x;
+    long long scr_off, dep_off;
+    float zbuff, r_multiplier, z_multiplier, shade_offset;
+    int r_squared;
+} gSmoke_last_line;
+
+void Smoke_CrashContext(void (*print)(const char* fmt, ...)) {
+    print("Last SmokeCircle (call %lu): o=(%g, %g, %g) r=%g extra_z=%g strength=%g aspect=%g, screen pixels %p, depth pixels %p\n", gSmoke_last_circle.calls, gSmoke_last_circle.o[0],
+        gSmoke_last_circle.o[1], gSmoke_last_circle.o[2], gSmoke_last_circle.r, gSmoke_last_circle.extra_z, gSmoke_last_circle.strength, gSmoke_last_circle.aspect,
+        gSmoke_last_circle.scr_pixels, gSmoke_last_circle.dep_pixels);
+    print("Last SmokeLine (call %lu): l=%d x=%d r_squared=%d, screen offset %lld of %lld, depth offset %lld of %lld, zbuff=%g r_mult=%g z_mult=%g shade_offset=%g\n", gSmoke_last_line.calls,
+        gSmoke_last_line.l, gSmoke_last_line.x, gSmoke_last_line.r_squared, gSmoke_last_line.scr_off, (long long)(gSmoke_scr_hi - gSmoke_scr_lo), gSmoke_last_line.dep_off,
+        (long long)(gSmoke_dep_hi - gSmoke_dep_lo), gSmoke_last_line.zbuff, gSmoke_last_line.r_multiplier, gSmoke_last_line.z_multiplier, gSmoke_last_line.shade_offset);
+    print("Smoke lines dropped as outside the buffers: %d\n", gSmoke_rejected);
+}
 #endif
 
 // IDA: void __usercall SmokeLine(int l@<EAX>, int x@<EDX>, br_scalar zbuff, int r_squared, tU8 *scr_ptr, tU16 *depth_ptr, tU8 *shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset)
@@ -1067,6 +1090,16 @@ static void SmokeLineSafe(int l, int x, br_scalar zbuff, int r_squared, tU8* scr
     tU8* s = scr_ptr + gOffset;
     tU16* d = depth_ptr + (gProgram_state.cockpit_on ? gOffset : 0);
 
+    gSmoke_last_line.calls++;
+    gSmoke_last_line.l = l;
+    gSmoke_last_line.x = x;
+    gSmoke_last_line.r_squared = r_squared;
+    gSmoke_last_line.scr_off = (long long)(s - gSmoke_scr_lo);
+    gSmoke_last_line.dep_off = (long long)(d - gSmoke_dep_lo);
+    gSmoke_last_line.zbuff = zbuff;
+    gSmoke_last_line.r_multiplier = r_multiplier;
+    gSmoke_last_line.z_multiplier = z_multiplier;
+    gSmoke_last_line.shade_offset = shade_offset;
     if (l <= 0) {
         return;
     }
@@ -1113,6 +1146,16 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
     void (*line)(int, int, br_scalar, int, tU8*, tU16*, tU8*, br_scalar, br_scalar, br_scalar);
 
 #if defined(DETHRACE_FIX_BUGS)
+    gSmoke_last_circle.calls++;
+    gSmoke_last_circle.o[0] = o->v[0];
+    gSmoke_last_circle.o[1] = o->v[1];
+    gSmoke_last_circle.o[2] = o->v[2];
+    gSmoke_last_circle.r = r;
+    gSmoke_last_circle.extra_z = extra_z;
+    gSmoke_last_circle.strength = strength;
+    gSmoke_last_circle.aspect = pAspect;
+    gSmoke_last_circle.scr_pixels = pRender_screen->pixels;
+    gSmoke_last_circle.dep_pixels = pDepth_buffer->pixels;
     // dethrace-wide: a position, radius or aspect that is not a sane number (behind the camera, infinite) must not turn into a wild pointer
     if (!isfinite(o->v[0]) || !isfinite(o->v[1]) || !isfinite(o->v[2]) || !isfinite(r) || !isfinite(pAspect) || !isfinite(strength) || !isfinite(extra_z) || fabsf(o->v[0]) > 100000.0f
         || fabsf(o->v[1]) > 100000.0f || fabsf(r) > 100000.0f) {

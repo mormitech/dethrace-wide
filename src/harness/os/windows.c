@@ -29,6 +29,7 @@
 #include <stdio.h>  /* errno_t, FILE, fgets, fopen_s, fprintf*/
 #include <stdlib.h> /* _splitpath */
 #include <string.h> /* strcpy, strerror, strlen, strrchr */
+#include <signal.h>
 #include <wchar.h>
 
 #pragma comment(lib, "iphlpapi.lib")
@@ -50,42 +51,54 @@ static char fname_buf[_MAX_FNAME];
 
 static LPTOP_LEVEL_EXCEPTION_FILTER prevUnhandledExceptionFilter;
 
-// Added by dethrace-wide: everything the crash handler prints also goes to dethrace-crash.log
-// (next to the program), so a crash leaves a complete report even when stderr is not visible.
-static FILE* s_crash_log = NULL;
+// Added by dethrace-wide: everything the crash handler prints also goes to dethrace-crash.log (next to the program) and to a copy in a folder every local
+// account can read (C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\); the start of it goes into the Windows Application event log.
+// The report is written with static buffers and WriteFile only (no malloc, no stdio): after heap corruption the heap cannot be used.
+static HANDLE s_hlog = INVALID_HANDLE_VALUE;
+static HANDLE s_hlog_shared = INVALID_HANDLE_VALUE;
 static char s_exe_dir[MAX_PATH];
-
-// The same report also goes to a folder every local account can read (C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\), and a copy of the
-// first part (what the crash was and where) goes into the Windows Application event log.
-static FILE* s_crash_log_shared = NULL;
 static char s_report_dir[MAX_PATH + 96]; // with a trailing backslash, empty when the folder could not be made
 static char s_report_text[16384];        // the text written so far, for the event log
 static size_t s_report_len = 0;
 
+static void crash_write(const char* text, size_t n) {
+    DWORD written;
+
+    if (s_hlog != INVALID_HANDLE_VALUE) {
+        WriteFile(s_hlog, text, (DWORD)n, &written, NULL);
+    }
+    if (s_hlog_shared != INVALID_HANDLE_VALUE) {
+        WriteFile(s_hlog_shared, text, (DWORD)n, &written, NULL);
+    }
+    {
+        HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
+
+        if (err != NULL && err != INVALID_HANDLE_VALUE) {
+            WriteFile(err, text, (DWORD)n, &written, NULL);
+        }
+    }
+    if (s_report_len + n < sizeof(s_report_text)) {
+        memcpy(s_report_text + s_report_len, text, n);
+        s_report_len += n;
+        s_report_text[s_report_len] = '\0';
+    }
+}
+
 static void crash_printf(const char* fmt, ...) {
+    static char line[2048]; // only the report thread prints
     va_list ap;
-    static char line[2048]; // static: after a stack overflow there is hardly any stack left
-    size_t n;
+    int n;
 
     va_start(ap, fmt);
-    vfprintf(stderr, fmt, ap);
+    n = vsnprintf(line, sizeof(line), fmt, ap);
     va_end(ap);
-    va_start(ap, fmt);
-    vsnprintf(line, sizeof(line), fmt, ap);
-    va_end(ap);
-    n = strlen(line);
-    if (s_report_len + n < sizeof(s_report_text)) {
-        memcpy(s_report_text + s_report_len, line, n + 1);
-        s_report_len += n;
+    if (n < 0) {
+        return;
     }
-    if (s_crash_log != NULL) {
-        fputs(line, s_crash_log);
-        fflush(s_crash_log);
+    if ((size_t)n >= sizeof(line)) {
+        n = (int)sizeof(line) - 1;
     }
-    if (s_crash_log_shared != NULL) {
-        fputs(line, s_crash_log_shared);
-        fflush(s_crash_log_shared);
-    }
+    crash_write(line, (size_t)n);
 }
 
 HANDLE directory_handle = NULL;
@@ -225,11 +238,10 @@ static void print_address_location(HANDLE hProcess, DWORD64 address) {
     crash_printf("0x%llx (no module)\n", (unsigned long long)address);
 }
 
-static void print_stacktrace(CONTEXT* context) {
+static void print_stacktrace(CONTEXT* context, HANDLE hThread) {
     HANDLE hProcess = GetCurrentProcess();
 
-    init_dbghelp(hProcess);
-
+    stack_nbr = 0;
     STACKFRAME frame = { 0 };
 
     /* setup initial stack frame */
@@ -261,8 +273,8 @@ static void print_stacktrace(CONTEXT* context) {
 #endif
 
     while (StackWalk(machine_type,
-        GetCurrentProcess(),
-        GetCurrentThread(),
+        hProcess,
+        hThread,
         &frame,
         context,
         0,
@@ -470,233 +482,484 @@ static void report_to_event_log(DWORD code) {
     DeregisterEventSource(h);
 }
 
-static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) {
-    HANDLE hProcess;
+// ---- The crash report is written by a thread made in advance (so a stack overflow or a damaged heap does not stop it), the crashing thread waits for it ----
+
+static const char* exception_name(DWORD code) {
+    switch (code) {
+    case EXCEPTION_ACCESS_VIOLATION: return "EXCEPTION_ACCESS_VIOLATION";
+    case EXCEPTION_ARRAY_BOUNDS_EXCEEDED: return "EXCEPTION_ARRAY_BOUNDS_EXCEEDED";
+    case EXCEPTION_BREAKPOINT: return "EXCEPTION_BREAKPOINT";
+    case EXCEPTION_DATATYPE_MISALIGNMENT: return "EXCEPTION_DATATYPE_MISALIGNMENT";
+    case EXCEPTION_FLT_DENORMAL_OPERAND: return "EXCEPTION_FLT_DENORMAL_OPERAND";
+    case EXCEPTION_FLT_DIVIDE_BY_ZERO: return "EXCEPTION_FLT_DIVIDE_BY_ZERO";
+    case EXCEPTION_FLT_INEXACT_RESULT: return "EXCEPTION_FLT_INEXACT_RESULT";
+    case EXCEPTION_FLT_INVALID_OPERATION: return "EXCEPTION_FLT_INVALID_OPERATION";
+    case EXCEPTION_FLT_OVERFLOW: return "EXCEPTION_FLT_OVERFLOW";
+    case EXCEPTION_FLT_STACK_CHECK: return "EXCEPTION_FLT_STACK_CHECK";
+    case EXCEPTION_FLT_UNDERFLOW: return "EXCEPTION_FLT_UNDERFLOW";
+    case EXCEPTION_ILLEGAL_INSTRUCTION: return "EXCEPTION_ILLEGAL_INSTRUCTION";
+    case EXCEPTION_IN_PAGE_ERROR: return "EXCEPTION_IN_PAGE_ERROR";
+    case EXCEPTION_INT_DIVIDE_BY_ZERO: return "EXCEPTION_INT_DIVIDE_BY_ZERO";
+    case EXCEPTION_INT_OVERFLOW: return "EXCEPTION_INT_OVERFLOW";
+    case EXCEPTION_INVALID_DISPOSITION: return "EXCEPTION_INVALID_DISPOSITION";
+    case EXCEPTION_NONCONTINUABLE_EXCEPTION: return "EXCEPTION_NONCONTINUABLE_EXCEPTION";
+    case EXCEPTION_PRIV_INSTRUCTION: return "EXCEPTION_PRIV_INSTRUCTION";
+    case EXCEPTION_SINGLE_STEP: return "EXCEPTION_SINGLE_STEP";
+    case EXCEPTION_STACK_OVERFLOW: return "EXCEPTION_STACK_OVERFLOW";
+    case 0xc0000374: return "STATUS_HEAP_CORRUPTION (the heap was damaged)";
+    case 0xc0000409: return "STATUS_STACK_BUFFER_OVERRUN / fail fast";
+    case 0x40000015: return "abort() was called";
+    case 0xc000000d: return "invalid parameter passed to a C runtime function";
+    default: return "Unrecognized exception";
+    }
+}
+
+#ifdef _MSC_VER
+#define CRASH_TRY __try
+#define CRASH_EXCEPT(what) __except (EXCEPTION_EXECUTE_HANDLER) { crash_printf("(%s failed: the program crashed while writing this part)\n", what); }
+#else
+#define CRASH_TRY
+#define CRASH_EXCEPT(what)
+#endif
+
+#if defined(DETHRACE_CPU_X64)
+#define CTX_PC(c) ((c)->Rip)
+#define CTX_SP(c) ((c)->Rsp)
+#elif defined(DETHRACE_CPU_X86)
+#define CTX_PC(c) ((c)->Eip)
+#define CTX_SP(c) ((c)->Esp)
+#else
+#define CTX_PC(c) ((c)->Pc)
+#define CTX_SP(c) ((c)->Sp)
+#endif
+
+static EXCEPTION_RECORD s_rec;
+static CONTEXT s_ctx;
+static EXCEPTION_POINTERS s_ptrs;
+static DWORD s_crash_tid;
+static DWORD s_worker_tid;
+static HANDLE s_req_event;
+static HANDLE s_done_event;
+static HANDLE s_worker;
+static volatile LONG s_report_started;
+static const DWORD kReportTimeoutMs = 60000;
+
+// Stack values that point into a loaded module, with module and offset: needs no symbols, so it works whatever state the program is in
+static void report_raw_stack(DWORD64 sp) {
+    int hits = 0;
+    int i;
+    MEMORY_BASIC_INFORMATION mbi;
+
+    crash_printf("--- Raw stack: values that point into a module ---\n");
+    if (sp < 0x10000 || VirtualQuery((LPCVOID)(ULONG_PTR)sp, &mbi, sizeof(mbi)) != sizeof(mbi) || mbi.State != MEM_COMMIT) {
+        crash_printf("(the stack pointer does not point to readable memory)\n");
+        return;
+    }
+    {
+        DWORD64 end = (DWORD64)(ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
+        int words = (int)((end - sp) / sizeof(ULONG_PTR));
+
+        if (words > 2048) {
+            words = 2048;
+        }
+        for (i = 0; i < words && hits < 40; i++) {
+            ULONG_PTR v = ((const ULONG_PTR*)(ULONG_PTR)sp)[i];
+            HMODULE mod = NULL;
+
+            if (v > 0x10000 && GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)v, &mod) && mod != NULL) {
+                char name[MAX_PATH];
+
+                if (GetModuleFileNameA(mod, name, sizeof(name)) == 0) {
+                    strcpy(name, "?");
+                }
+                crash_printf("rsp+0x%x: %016llx %s+0x%llx\n", (unsigned)(i * sizeof(ULONG_PTR)), (unsigned long long)v, OS_Basename(name),
+                    (unsigned long long)(v - (ULONG_PTR)mod));
+                hits++;
+            }
+        }
+    }
+}
+
+static void report_other_threads(void) {
+    typedef struct {
+        DWORD tid;
+        CONTEXT ctx;
+    } tThread_ctx;
+    static tThread_ctx threads[32];
+    int count = 0;
+    int i;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    THREADENTRY32 te;
+
+    crash_printf("--- Other threads ---\n");
+    if (snap == INVALID_HANDLE_VALUE) {
+        crash_printf("(thread list not available)\n");
+        return;
+    }
+    memset(&te, 0, sizeof(te));
+    te.dwSize = sizeof(te);
+    if (Thread32First(snap, &te)) {
+        do {
+            if (te.th32OwnerProcessID == GetCurrentProcessId() && te.th32ThreadID != s_crash_tid && te.th32ThreadID != s_worker_tid && count < 32) {
+                HANDLE th = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, te.th32ThreadID);
+
+                if (th != NULL) {
+                    // held only long enough to read the registers: a stopped thread could hold a lock that the symbol code below needs
+                    if (SuspendThread(th) != (DWORD)-1) {
+                        memset(&threads[count].ctx, 0, sizeof(CONTEXT));
+                        threads[count].ctx.ContextFlags = CONTEXT_FULL;
+                        if (GetThreadContext(th, &threads[count].ctx)) {
+                            threads[count].tid = te.th32ThreadID;
+                            count++;
+                        }
+                        ResumeThread(th);
+                    }
+                    CloseHandle(th);
+                }
+            }
+        } while (Thread32Next(snap, &te));
+    }
+    CloseHandle(snap);
+    for (i = 0; i < count; i++) {
+        HANDLE th = OpenThread(THREAD_QUERY_INFORMATION | THREAD_GET_CONTEXT, FALSE, threads[i].tid);
+
+        crash_printf("Thread %lu: pc=%016llx sp=%016llx\n", (unsigned long)threads[i].tid, (unsigned long long)CTX_PC(&threads[i].ctx), (unsigned long long)CTX_SP(&threads[i].ctx));
+        CRASH_TRY {
+            print_stacktrace(&threads[i].ctx, th != NULL ? th : GetCurrentThread());
+        }
+        CRASH_EXCEPT("thread stack")
+        if (th != NULL) {
+            CloseHandle(th);
+        }
+    }
+    if (count == 0) {
+        crash_printf("(no other threads)\n");
+    }
+}
+
+static void write_dump(void) {
+    char dump_path[MAX_PATH + 160];
+    char dump_copy[MAX_PATH + 32];
+    HANDLE dump_file;
+
+    snprintf(dump_copy, sizeof(dump_copy), "%sdethrace-crash.dmp", s_exe_dir);
+    if (s_report_dir[0] != '\0') {
+        snprintf(dump_path, sizeof(dump_path), "%sdethrace-crash.dmp", s_report_dir);
+    } else {
+        snprintf(dump_path, sizeof(dump_path), "%s", dump_copy);
+    }
+    dump_file = CreateFileA(dump_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (dump_file == INVALID_HANDLE_VALUE) {
+        crash_printf("Could not create %s\n", dump_path);
+        return;
+    }
+    {
+        MINIDUMP_EXCEPTION_INFORMATION mei;
+        BOOL ok;
+
+        mei.ThreadId = s_crash_tid;
+        mei.ExceptionPointers = &s_ptrs;
+        mei.ClientPointers = FALSE;
+        ok = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file,
+            (MINIDUMP_TYPE)(MiniDumpWithDataSegs | MiniDumpWithFullMemoryInfo | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory), &mei,
+            NULL, NULL);
+        CloseHandle(dump_file);
+        crash_printf(ok ? "Wrote %s\n" : "MiniDumpWriteDump failed, partial file %s\n", dump_path);
+        if (ok && strcmp(dump_path, dump_copy) != 0) {
+            CopyFileA(dump_path, dump_copy, FALSE);
+        }
+    }
+}
+
+static void write_report(void) {
     char log_path[MAX_PATH + 32];
+    HANDLE hProcess = GetCurrentProcess();
+    HANDLE hCrashThread;
+    DWORD64 fault;
+    const EXCEPTION_RECORD* rec = &s_rec;
+    const CONTEXT* c = &s_ctx;
+
     snprintf(log_path, sizeof(log_path), "%sdethrace-crash.log", s_exe_dir);
-    s_crash_log = fopen(log_path, "w");
+    s_hlog = CreateFileA(log_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     make_report_dir();
     if (s_report_dir[0] != '\0') {
         char shared_log[MAX_PATH + 160];
 
         snprintf(shared_log, sizeof(shared_log), "%sdethrace-crash.log", s_report_dir);
-        s_crash_log_shared = fopen(shared_log, "w");
+        s_hlog_shared = CreateFileA(shared_log, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     }
+
+    // 1. what happened, from the registers only: needs no heap and no symbols
     crash_printf("dethrace crash report\n");
+    crash_printf("Version: %s\n", Harness_CrashVersion());
     if (s_report_dir[0] != '\0') {
         crash_printf("Report folder: %s\n", s_report_dir);
     }
-    crash_printf("Version: %s\n", Harness_CrashVersion());
+    crash_printf("Process %lu, crashing thread %lu\n", (unsigned long)GetCurrentProcessId(), (unsigned long)s_crash_tid);
     crash_printf("Command line: %s\n", GetCommandLineA());
-    {
-        MEMORYSTATUSEX mem;
-        memset(&mem, 0, sizeof(mem));
-        mem.dwLength = sizeof(mem);
-        if (GlobalMemoryStatusEx(&mem)) {
-            crash_printf("Memory: %llu MB free of %llu MB, %lu%% in use\n", (unsigned long long)(mem.ullAvailPhys >> 20), (unsigned long long)(mem.ullTotalPhys >> 20), (unsigned long)mem.dwMemoryLoad);
-        }
-    }
-    {
-        typedef LONG(WINAPI * rtl_get_version_fn)(OSVERSIONINFOW*);
-        HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-        rtl_get_version_fn rtl_get_version = ntdll != NULL ? (rtl_get_version_fn)GetProcAddress(ntdll, "RtlGetVersion") : NULL;
-        OSVERSIONINFOW os_version;
-        memset(&os_version, 0, sizeof(os_version));
-        os_version.dwOSVersionInfoSize = sizeof(os_version);
-        if (rtl_get_version != NULL && rtl_get_version(&os_version) == 0) {
-            crash_printf("Windows %lu.%lu build %lu\n", os_version.dwMajorVersion, os_version.dwMinorVersion, os_version.dwBuildNumber);
-        }
-    }
-    crash_printf("Exception code 0x%08lx at 0x%llx\n", (unsigned long)ExceptionInfo->ExceptionRecord->ExceptionCode, (unsigned long long)(ULONG_PTR)ExceptionInfo->ExceptionRecord->ExceptionAddress);
-    if (ExceptionInfo->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && ExceptionInfo->ExceptionRecord->NumberParameters >= 2) {
-        crash_printf("Access violation: %s address 0x%llx\n",
-            ExceptionInfo->ExceptionRecord->ExceptionInformation[0] == 0 ? "reading" : (ExceptionInfo->ExceptionRecord->ExceptionInformation[0] == 1 ? "writing" : "executing"),
-            (unsigned long long)ExceptionInfo->ExceptionRecord->ExceptionInformation[1]);
+    crash_printf("Exception code 0x%08lx at 0x%llx\n", (unsigned long)rec->ExceptionCode, (unsigned long long)(ULONG_PTR)rec->ExceptionAddress);
+    crash_printf("Error: %s\n", exception_name(rec->ExceptionCode));
+    fault = (DWORD64)(ULONG_PTR)rec->ExceptionAddress;
+    if (rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && rec->NumberParameters >= 2) {
+        fault = (DWORD64)rec->ExceptionInformation[1];
+        crash_printf("Access violation: %s address 0x%llx\n", rec->ExceptionInformation[0] == 0 ? "reading" : (rec->ExceptionInformation[0] == 1 ? "writing" : "executing"),
+            (unsigned long long)fault);
     }
 #if defined(DETHRACE_CPU_X64)
-    crash_printf("rip=%016llx rsp=%016llx rbp=%016llx\nrax=%016llx rbx=%016llx rcx=%016llx rdx=%016llx\nrsi=%016llx rdi=%016llx\n",
-        (unsigned long long)ExceptionInfo->ContextRecord->Rip, (unsigned long long)ExceptionInfo->ContextRecord->Rsp, (unsigned long long)ExceptionInfo->ContextRecord->Rbp,
-        (unsigned long long)ExceptionInfo->ContextRecord->Rax, (unsigned long long)ExceptionInfo->ContextRecord->Rbx, (unsigned long long)ExceptionInfo->ContextRecord->Rcx,
-        (unsigned long long)ExceptionInfo->ContextRecord->Rdx, (unsigned long long)ExceptionInfo->ContextRecord->Rsi, (unsigned long long)ExceptionInfo->ContextRecord->Rdi);
-#elif defined(DETHRACE_CPU_X86)
-    crash_printf("eip=%08lx esp=%08lx ebp=%08lx\neax=%08lx ebx=%08lx ecx=%08lx edx=%08lx\nesi=%08lx edi=%08lx\n",
-        (unsigned long)ExceptionInfo->ContextRecord->Eip, (unsigned long)ExceptionInfo->ContextRecord->Esp, (unsigned long)ExceptionInfo->ContextRecord->Ebp,
-        (unsigned long)ExceptionInfo->ContextRecord->Eax, (unsigned long)ExceptionInfo->ContextRecord->Ebx, (unsigned long)ExceptionInfo->ContextRecord->Ecx,
-        (unsigned long)ExceptionInfo->ContextRecord->Edx, (unsigned long)ExceptionInfo->ContextRecord->Esi, (unsigned long)ExceptionInfo->ContextRecord->Edi);
-#endif
-    switch (ExceptionInfo->ExceptionRecord->ExceptionCode) {
-    case EXCEPTION_ACCESS_VIOLATION:
-        crash_printf("Error: EXCEPTION_ACCESS_VIOLATION\n");
-        break;
-    case EXCEPTION_ARRAY_BOUNDS_EXCEEDED:
-        crash_printf("Error: EXCEPTION_ARRAY_BOUNDS_EXCEEDED\n");
-        break;
-    case EXCEPTION_BREAKPOINT:
-        crash_printf("Error: EXCEPTION_BREAKPOINT\n");
-        break;
-    case EXCEPTION_DATATYPE_MISALIGNMENT:
-        crash_printf("Error: EXCEPTION_DATATYPE_MISALIGNMENT\n");
-        break;
-    case EXCEPTION_FLT_DENORMAL_OPERAND:
-        crash_printf("Error: EXCEPTION_FLT_DENORMAL_OPERAND\n");
-        break;
-    case EXCEPTION_FLT_DIVIDE_BY_ZERO:
-        crash_printf("Error: EXCEPTION_FLT_DIVIDE_BY_ZERO\n");
-        break;
-    case EXCEPTION_FLT_INEXACT_RESULT:
-        crash_printf("Error: EXCEPTION_FLT_INEXACT_RESULT\n");
-        break;
-    case EXCEPTION_FLT_INVALID_OPERATION:
-        crash_printf("Error: EXCEPTION_FLT_INVALID_OPERATION\n");
-        break;
-    case EXCEPTION_FLT_OVERFLOW:
-        crash_printf("Error: EXCEPTION_FLT_OVERFLOW\n");
-        break;
-    case EXCEPTION_FLT_STACK_CHECK:
-        crash_printf("Error: EXCEPTION_FLT_STACK_CHECK\n");
-        break;
-    case EXCEPTION_FLT_UNDERFLOW:
-        crash_printf("Error: EXCEPTION_FLT_UNDERFLOW\n");
-        break;
-    case EXCEPTION_ILLEGAL_INSTRUCTION:
-        crash_printf("Error: EXCEPTION_ILLEGAL_INSTRUCTION\n");
-        break;
-    case EXCEPTION_IN_PAGE_ERROR:
-        crash_printf("Error: EXCEPTION_IN_PAGE_ERROR\n");
-        break;
-    case EXCEPTION_INT_DIVIDE_BY_ZERO:
-        crash_printf("Error: EXCEPTION_INT_DIVIDE_BY_ZERO\n");
-        break;
-    case EXCEPTION_INT_OVERFLOW:
-        crash_printf("Error: EXCEPTION_INT_OVERFLOW\n");
-        break;
-    case EXCEPTION_INVALID_DISPOSITION:
-        crash_printf("Error: EXCEPTION_INVALID_DISPOSITION\n");
-        break;
-    case EXCEPTION_NONCONTINUABLE_EXCEPTION:
-        crash_printf("Error: EXCEPTION_NONCONTINUABLE_EXCEPTION\n");
-        break;
-    case EXCEPTION_PRIV_INSTRUCTION:
-        crash_printf("Error: EXCEPTION_PRIV_INSTRUCTION\n");
-        break;
-    case EXCEPTION_SINGLE_STEP:
-        crash_printf("Error: EXCEPTION_SINGLE_STEP\n");
-        break;
-    case EXCEPTION_STACK_OVERFLOW:
-        crash_printf("Error: EXCEPTION_STACK_OVERFLOW\n");
-        break;
-    default:
-        crash_printf("Error: Unrecognized Exception\n");
-        break;
-    }
-    if (OS_crash_context_hook != NULL) {
-        crash_printf("--- Game state ---\n");
-        OS_crash_context_hook(crash_printf);
-    }
+    crash_printf("rip=%016llx rsp=%016llx rbp=%016llx\nrax=%016llx rbx=%016llx rcx=%016llx rdx=%016llx\nrsi=%016llx rdi=%016llx\n", (unsigned long long)c->Rip,
+        (unsigned long long)c->Rsp, (unsigned long long)c->Rbp, (unsigned long long)c->Rax, (unsigned long long)c->Rbx, (unsigned long long)c->Rcx, (unsigned long long)c->Rdx,
+        (unsigned long long)c->Rsi, (unsigned long long)c->Rdi);
+    crash_printf("r8=%016llx r9=%016llx r10=%016llx r11=%016llx\nr12=%016llx r13=%016llx r14=%016llx r15=%016llx eflags=%08lx\n", (unsigned long long)c->R8, (unsigned long long)c->R9,
+        (unsigned long long)c->R10, (unsigned long long)c->R11, (unsigned long long)c->R12, (unsigned long long)c->R13, (unsigned long long)c->R14, (unsigned long long)c->R15,
+        (unsigned long)c->EFlags);
     {
+        int k;
+
+        for (k = 0; k < 16; k++) {
+            crash_printf("xmm%d=%016llx%016llx\n", k, (unsigned long long)c->FltSave.XmmRegisters[k].High, (unsigned long long)c->FltSave.XmmRegisters[k].Low);
+        }
+    }
+#elif defined(DETHRACE_CPU_X86)
+    crash_printf("eip=%08lx esp=%08lx ebp=%08lx\neax=%08lx ebx=%08lx ecx=%08lx edx=%08lx\nesi=%08lx edi=%08lx eflags=%08lx\n", (unsigned long)c->Eip, (unsigned long)c->Esp,
+        (unsigned long)c->Ebp, (unsigned long)c->Eax, (unsigned long)c->Ebx, (unsigned long)c->Ecx, (unsigned long)c->Edx, (unsigned long)c->Esi, (unsigned long)c->Edi,
+        (unsigned long)c->EFlags);
+#endif
+    CRASH_TRY {
+        report_raw_stack((DWORD64)CTX_SP(c));
+    }
+    CRASH_EXCEPT("raw stack")
+    CRASH_TRY {
+        crash_printf("--- Memory around the code and the registers ---\n");
+        report_bytes("code ", (DWORD64)CTX_PC(c), 16, 48);
+        report_bytes("sp   ", (DWORD64)CTX_SP(c), 0, 128);
+#if defined(DETHRACE_CPU_X64)
+        report_bytes("rax  ", c->Rax, 0, 32);
+        report_bytes("rbx  ", c->Rbx, 0, 32);
+        report_bytes("rcx  ", c->Rcx, 0, 32);
+        report_bytes("rdx  ", c->Rdx, 0, 32);
+        report_bytes("rsi  ", c->Rsi, 0, 32);
+        report_bytes("rdi  ", c->Rdi, 0, 32);
+        report_bytes("rbp  ", c->Rbp, 0, 32);
+#endif
+    }
+    CRASH_EXCEPT("memory around the registers")
+    CRASH_TRY {
+        report_memory_map(fault);
+    }
+    CRASH_EXCEPT("memory map")
+
+    // 2. what the game was doing
+    CRASH_TRY {
+        if (OS_crash_context_hook != NULL) {
+            crash_printf("--- Game state ---\n");
+            OS_crash_context_hook(crash_printf);
+        }
+    }
+    CRASH_EXCEPT("game state")
+    CRASH_TRY {
         const char* line;
         int i;
+
         crash_printf("--- Last log lines (oldest first) ---\n");
         for (i = 0; (line = Harness_RecentLogLine(i)) != NULL; i++) {
             crash_printf("%s\n", line);
         }
-        crash_printf("--- Call stack ---\n");
     }
-    fflush(stderr);
-    hProcess = GetCurrentProcess();
-    init_dbghelp(hProcess);
-    /* If this is a stack overflow then we can't walk the stack, so just show
-      where the error happened */
-    if (EXCEPTION_STACK_OVERFLOW != ExceptionInfo->ExceptionRecord->ExceptionCode) {
-        print_stacktrace(ExceptionInfo->ContextRecord);
-    } else {
-#if defined(DETHRACE_CPU_X86)
-        DWORD64 addr = (DWORD64)ExceptionInfo->ContextRecord->Eip;
-#elif defined(DETHRACE_CPU_X64)
-        DWORD64 addr = (DWORD64)ExceptionInfo->ContextRecord->Rip;
-#elif defined(DETHRACE_CPU_ARM32) || defined(DETHRACE_CPU_ARM64)
-        DWORD64 addr = (DWORD64)ExceptionInfo->ContextRecord->Pc;
-#endif
-        print_address_location(hProcess, addr);
-    }
-    cleanup_dbghelp(hProcess);
+    CRASH_EXCEPT("log lines")
 
-    report_to_event_log(ExceptionInfo->ExceptionRecord->ExceptionCode);
-    {
-        // more for whoever reads the report: bytes around the code and the registers, the modules, the whole memory map
-        DWORD64 fault = ExceptionInfo->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && ExceptionInfo->ExceptionRecord->NumberParameters >= 2
-            ? (DWORD64)ExceptionInfo->ExceptionRecord->ExceptionInformation[1]
-            : (DWORD64)(ULONG_PTR)ExceptionInfo->ExceptionRecord->ExceptionAddress;
+    // 3. the call stack with function names and lines (DbgHelp allocates memory: after the parts above, which are already on disk)
+    crash_printf("--- Call stack ---\n");
+    CRASH_TRY {
+        CONTEXT copy = s_ctx;
 
-        crash_printf("--- Memory around the code and the registers ---\n");
-#if defined(DETHRACE_CPU_X64)
+        init_dbghelp(hProcess);
         {
-            const CONTEXT* c = ExceptionInfo->ContextRecord;
-            int k;
-
-            report_bytes("code ", c->Rip, 16, 48);
-            report_bytes("rsp  ", c->Rsp, 0, 128);
-            report_bytes("rax  ", c->Rax, 0, 32);
-            report_bytes("rbx  ", c->Rbx, 0, 32);
-            report_bytes("rcx  ", c->Rcx, 0, 32);
-            report_bytes("rdx  ", c->Rdx, 0, 32);
-            report_bytes("rsi  ", c->Rsi, 0, 32);
-            report_bytes("rdi  ", c->Rdi, 0, 32);
-            report_bytes("rbp  ", c->Rbp, 0, 32);
-            crash_printf("r8=%016llx r9=%016llx r10=%016llx r11=%016llx\nr12=%016llx r13=%016llx r14=%016llx r15=%016llx eflags=%08lx\n", (unsigned long long)c->R8,
-                (unsigned long long)c->R9, (unsigned long long)c->R10, (unsigned long long)c->R11, (unsigned long long)c->R12, (unsigned long long)c->R13, (unsigned long long)c->R14,
-                (unsigned long long)c->R15, (unsigned long)c->EFlags);
-            for (k = 0; k < 16; k++) {
-                crash_printf("xmm%d=%016llx%016llx\n", k, (unsigned long long)c->FltSave.XmmRegisters[k].High, (unsigned long long)c->FltSave.XmmRegisters[k].Low);
+            // which PDB goes with this program: the GUID and age (the PDB is in every release zip next to dethrace.exe)
+            IMAGEHLP_MODULE64 mi;
+            memset(&mi, 0, sizeof(mi));
+            mi.SizeOfStruct = sizeof(mi);
+            if (SymGetModuleInfo64(hProcess, (DWORD64)(ULONG_PTR)GetModuleHandleA(NULL), &mi)) {
+                const GUID* g = &mi.PdbSig70;
+                crash_printf("Program: %s, PDB %s, PDB GUID %08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X age %lu\n", mi.ImageName, mi.LoadedPdbName[0] ? mi.LoadedPdbName : "(not found)",
+                    (unsigned long)g->Data1, g->Data2, g->Data3, g->Data4[0], g->Data4[1], g->Data4[2], g->Data4[3], g->Data4[4], g->Data4[5], g->Data4[6], g->Data4[7],
+                    (unsigned long)mi.PdbAge);
             }
         }
-#elif defined(DETHRACE_CPU_X86)
-        report_bytes("code ", (DWORD64)ExceptionInfo->ContextRecord->Eip, 16, 48);
-        report_bytes("esp  ", (DWORD64)ExceptionInfo->ContextRecord->Esp, 0, 128);
-#endif
-        report_modules();
-        report_memory_map(fault);
-    }
-
-    // A minidump (threads and their stacks, registers, modules, memory regions, the data of the program), in the shared folder and next to the log
-    {
-        char dump_path[MAX_PATH + 160];
-        char dump_copy[MAX_PATH + 32];
-        HANDLE dump_file;
-        snprintf(dump_copy, sizeof(dump_copy), "%sdethrace-crash.dmp", s_exe_dir);
-        if (s_report_dir[0] != '\0') {
-            snprintf(dump_path, sizeof(dump_path), "%sdethrace-crash.dmp", s_report_dir);
+        hCrashThread = OpenThread(THREAD_QUERY_INFORMATION | THREAD_GET_CONTEXT, FALSE, s_crash_tid);
+        if (rec->ExceptionCode != EXCEPTION_STACK_OVERFLOW) {
+            print_stacktrace(&copy, hCrashThread != NULL ? hCrashThread : GetCurrentThread());
         } else {
-            snprintf(dump_path, sizeof(dump_path), "%s", dump_copy);
+            print_address_location(hProcess, (DWORD64)CTX_PC(c));
         }
-        dump_file = CreateFileA(dump_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-        if (dump_file != INVALID_HANDLE_VALUE) {
-            MINIDUMP_EXCEPTION_INFORMATION mei;
-            mei.ThreadId = GetCurrentThreadId();
-            mei.ExceptionPointers = ExceptionInfo;
-            mei.ClientPointers = FALSE;
-            MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file, (MINIDUMP_TYPE)(MiniDumpWithDataSegs | MiniDumpWithFullMemoryInfo | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory), &mei, NULL, NULL);
-            CloseHandle(dump_file);
-            crash_printf("Wrote %s\n", dump_path);
-            if (strcmp(dump_path, dump_copy) != 0) {
-                CopyFileA(dump_path, dump_copy, FALSE);
-            }
+        if (hCrashThread != NULL) {
+            CloseHandle(hCrashThread);
         }
     }
-    if (s_crash_log_shared != NULL) {
-        fclose(s_crash_log_shared);
-        s_crash_log_shared = NULL;
+    CRASH_EXCEPT("call stack")
+    CRASH_TRY {
+        report_to_event_log(rec->ExceptionCode);
     }
-    if (s_crash_log != NULL) {
-        fclose(s_crash_log);
-        s_crash_log = NULL;
-    }
+    CRASH_EXCEPT("event log entry")
 
+    // 4. the other threads, the modules, and the dump
+    CRASH_TRY {
+        report_other_threads();
+    }
+    CRASH_EXCEPT("other threads")
+    CRASH_TRY {
+        report_modules();
+    }
+    CRASH_EXCEPT("module list")
+    CRASH_TRY {
+        cleanup_dbghelp(hProcess);
+        write_dump();
+    }
+    CRASH_EXCEPT("dump")
+    crash_printf("--- End of report ---\n");
+    if (s_hlog_shared != INVALID_HANDLE_VALUE) {
+        CloseHandle(s_hlog_shared);
+        s_hlog_shared = INVALID_HANDLE_VALUE;
+    }
+    if (s_hlog != INVALID_HANDLE_VALUE) {
+        CloseHandle(s_hlog);
+        s_hlog = INVALID_HANDLE_VALUE;
+    }
+}
+
+static DWORD WINAPI report_thread(LPVOID unused) {
+    (void)unused;
+    s_worker_tid = GetCurrentThreadId();
+    WaitForSingleObject(s_req_event, INFINITE);
+    write_report();
+    SetEvent(s_done_event);
+    return 0;
+}
+
+// Called on the crashing thread: hands the exception to the report thread and waits for the report (once per run)
+static void report_crash(const EXCEPTION_RECORD* rec, const CONTEXT* ctx) {
+    DWORD tid = GetCurrentThreadId();
+
+    if (s_worker == NULL || tid == s_worker_tid) {
+        return;
+    }
+    if (InterlockedCompareExchange(&s_report_started, 1, 0) != 0) {
+        // another report is being written (or this thread crashed again): do not write a second one
+        if (tid != s_crash_tid) {
+            WaitForSingleObject(s_done_event, kReportTimeoutMs);
+        }
+        return;
+    }
+    s_crash_tid = tid;
+    s_rec = *rec;
+    s_ctx = *ctx;
+    s_ptrs.ExceptionRecord = &s_rec;
+    s_ptrs.ContextRecord = &s_ctx;
+    SetEvent(s_req_event);
+    WaitForSingleObject(s_done_event, kReportTimeoutMs);
+}
+
+static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) {
+    report_crash(ExceptionInfo->ExceptionRecord, ExceptionInfo->ContextRecord);
     return EXCEPTION_EXECUTE_HANDLER;
+}
+
+// A damaged heap (0xc0000374) does not always reach the unhandled exception filter, but a vectored handler sees it first. Only that code is reported here.
+static LONG CALLBACK heap_corruption_handler(EXCEPTION_POINTERS* ExceptionInfo) {
+    if (ExceptionInfo->ExceptionRecord->ExceptionCode == 0xc0000374) {
+        report_crash(ExceptionInfo->ExceptionRecord, ExceptionInfo->ContextRecord);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// abort() and the C runtime's own failure checks end the program without an exception: make the report from here
+static void report_here(DWORD code) {
+    EXCEPTION_RECORD rec;
+    CONTEXT ctx;
+
+    memset(&rec, 0, sizeof(rec));
+    memset(&ctx, 0, sizeof(ctx));
+    RtlCaptureContext(&ctx);
+    rec.ExceptionCode = code;
+    rec.ExceptionAddress = (PVOID)(ULONG_PTR)CTX_PC(&ctx);
+    report_crash(&rec, &ctx);
+}
+
+static void abort_signal_handler(int sig) {
+    (void)sig;
+    report_here(0x40000015);
+    TerminateProcess(GetCurrentProcess(), 3);
+}
+
+static void invalid_parameter_handler(const wchar_t* expr, const wchar_t* func, const wchar_t* file, unsigned int line, uintptr_t reserved) {
+    (void)expr;
+    (void)func;
+    (void)file;
+    (void)line;
+    (void)reserved;
+    report_here(0xc000000d);
+    TerminateProcess(GetCurrentProcess(), 0xc000000d);
+}
+
+// Deliberate crashes for testing the report (set DETHRACE_CRASH_TEST to read, heap, abort, stack, param or exit)
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4717)
+#endif
+static int crash_test_recurse(int depth, char* sink) {
+    char buf[1024];
+
+    memset(buf, depth, sizeof(buf));
+    sink[0] = buf[depth & 1023];
+    return crash_test_recurse(depth + 1, buf) + buf[3];
+}
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
+
+static void run_crash_test(void) {
+    const char* kind = getenv("DETHRACE_CRASH_TEST");
+
+    if (kind == NULL || kind[0] == '\0') {
+        return;
+    }
+    if (strcmp(kind, "read") == 0) {
+        volatile int* bad = (volatile int*)(ULONG_PTR)0x1738655fe42ull;
+        volatile int v = *bad;
+        (void)v;
+    } else if (strcmp(kind, "heap") == 0) {
+        // frees a block twice and overruns another, which makes the heap report corruption
+        char* a = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
+        int i;
+        HeapFree(GetProcessHeap(), 0, a);
+        HeapFree(GetProcessHeap(), 0, a);
+        a = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
+        for (i = 0; i < 4096; i++) {
+            a[i] = (char)0xcd;
+        }
+        HeapFree(GetProcessHeap(), 0, a);
+        a = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
+        HeapFree(GetProcessHeap(), 0, a);
+    } else if (strcmp(kind, "abort") == 0) {
+        abort();
+    } else if (strcmp(kind, "stack") == 0) {
+        char sink[8];
+        crash_test_recurse(0, sink);
+    } else if (strcmp(kind, "param") == 0) {
+        const char* nothing = getenv("DETHRACE_NO_SUCH_VARIABLE");
+        printf(nothing);
+    } else if (strcmp(kind, "exit") == 0) {
+        exit(0);
+    }
 }
 
 void OS_InstallSignalHandler(char* program_name) {
     const char* env_addr2line;
+    static int installed = 0;
+
+    if (installed) {
+        return;
+    }
+    installed = 1;
 
     path_addr2line[0] = '\0';
     env_addr2line = getenv("ADDR2LINE");
@@ -719,7 +982,21 @@ void OS_InstallSignalHandler(char* program_name) {
         }
     }
     prune_reports();
+    s_req_event = CreateEventA(NULL, TRUE, FALSE, NULL);
+    s_done_event = CreateEventA(NULL, TRUE, FALSE, NULL);
+    if (s_req_event != NULL && s_done_event != NULL) {
+        s_worker = CreateThread(NULL, 1024 * 1024, report_thread, NULL, 0, NULL);
+    }
+    {
+        // room for the handler to run after a stack overflow
+        ULONG guarantee = 64 * 1024;
+        SetThreadStackGuarantee(&guarantee);
+    }
     prevUnhandledExceptionFilter = SetUnhandledExceptionFilter(windows_exception_handler);
+    AddVectoredExceptionHandler(1, heap_corruption_handler);
+    signal(SIGABRT, abort_signal_handler);
+    _set_invalid_parameter_handler(invalid_parameter_handler);
+    run_crash_test();
 }
 
 void OS_RemoveSignalHandler(void) {

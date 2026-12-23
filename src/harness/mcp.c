@@ -2,6 +2,7 @@
 
 #include "harness/camtune.h"
 #include "harness/capture.h"
+#include "harness/crashreports.h"
 #include "harness/drive.h"
 #include "harness/gamestate.h"
 #include "harness/os.h"
@@ -397,6 +398,14 @@ static const char* kToolsJson =
     "list=true: the recent files, newest first (name, size, age). name=<file> (default: the newest): one chunk of that file as base64 in a text answer, with offset (default 0) and length "
     "(default 262144, at most 393216); call again with next_offset until eof is true. A file that is still being written is refused. Only files the game saved itself are served.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
+    "{\"name\":\"crash_reports\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists the crash reports the game wrote (newest first): id, time, version, exception, top stack frame, whether the report is complete, "
+    "and every file of it (name, type, size, full path; a client on the same PC can read the path directly). The game writes them itself, also without developer mode; this tool only answers while the game is running, so the files are the main route. "
+    "A memory dump holds the game's memory: anyone who reaches this server can read it.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"crash_report_file\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Reads a file of a crash report by id (from crash_reports; default: the newest) and name (default dethrace-crash.log). "
+    "The text log (registers, call stack with function names and lines, other threads, modules, memory map, game state, recent log lines) comes as text in parts: section=<part of a '--- header ---' line, e.g. 'Call stack', 'Memory map', 'Modules'> returns only that section; "
+    "without section the answer lists the sections; offset and length (default 60000) page through it. Other files (the .dmp memory dump) come as base64 chunks with offset and length (default 262144, at most 393216), total size and SHA-256; "
+    "call again with next_offset until eof is true. The dump is large: a client on the same PC should read the path from crash_reports instead. Only files in the report folders are served.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"section\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
     "{\"name\":\"game_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The running game: version, platform, build date, developer mode, MCP port.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
     "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
@@ -790,6 +799,205 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         } else {
             SbAppend(&text, r);
             free(r);
+        }
+    } else if (strcmp(name, "crash_reports") == 0) {
+        static tCrash_report reports[40];
+        int count = CrashReports_List(reports, 40);
+        int i;
+        int k;
+
+        if (CrashReports_Dir()[0] == '\0') {
+            SbAppend(&text, "This platform does not write crash reports (only Windows does).");
+        } else if (count == 0) {
+            SbPrintf(&text, "No crash reports. The game writes them to %s when it crashes.", CrashReports_Dir());
+        } else {
+            SbAppend(&text, "{\"folder\":");
+            SbJsonString(&text, CrashReports_Dir());
+            SbAppend(&text, ",\"reports\":[");
+            for (i = 0; i < count; i++) {
+                char ver[80], err[120], top[300], path[900];
+                int complete;
+                int has_dump = 0;
+
+                for (k = 0; k < reports[i].file_count; k++) {
+                    size_t l2 = strlen(reports[i].files[k].name);
+
+                    if (l2 > 4 && strcmp(reports[i].files[k].name + l2 - 4, ".dmp") == 0) {
+                        has_dump = 1;
+                    }
+                }
+                CrashReports_Summary(&reports[i], ver, sizeof(ver), err, sizeof(err), top, sizeof(top), &complete);
+                SbPrintf(&text, "%s{\"id\":", i ? "," : "");
+                SbJsonString(&text, reports[i].id);
+                SbAppend(&text, ",\"version\":");
+                SbJsonString(&text, ver);
+                SbAppend(&text, ",\"exception\":");
+                SbJsonString(&text, err);
+                SbAppend(&text, ",\"top_frame\":");
+                SbJsonString(&text, top);
+                SbPrintf(&text, ",\"complete\":%s,\"has_dump\":%s,\"files\":[", complete ? "true" : "false", has_dump ? "true" : "false");
+                for (k = 0; k < reports[i].file_count; k++) {
+                    const char* fn = reports[i].files[k].name;
+                    size_t fl = strlen(fn);
+
+                    CrashReports_Path(reports[i].id, fn, path, sizeof(path));
+                    SbPrintf(&text, "%s{\"name\":", k ? "," : "");
+                    SbJsonString(&text, fn);
+                    SbPrintf(&text, ",\"type\":\"%s\",\"size\":%ld,\"path\":", (fl > 4 && strcmp(fn + fl - 4, ".dmp") == 0) ? "minidump" : "text", reports[i].files[k].size);
+                    SbJsonString(&text, path);
+                    SbAppend(&text, "}");
+                }
+                SbAppend(&text, "]}");
+            }
+            SbAppend(&text, "]}");
+        }
+    } else if (strcmp(name, "crash_report_file") == 0) {
+        static tCrash_report reports[40];
+        int count = CrashReports_List(reports, 40);
+        int ii = JGet(j, args, "id");
+        int nn = JGet(j, args, "name");
+        int sc = JGet(j, args, "section");
+        int of = JGet(j, args, "offset");
+        int ln = JGet(j, args, "length");
+        const char* id = (ii >= 0 && j->nodes[ii].type == J_STR) ? j->nodes[ii].str : (count > 0 ? reports[0].id : "");
+        const char* fname = (nn >= 0 && j->nodes[nn].type == J_STR) ? j->nodes[nn].str : "dethrace-crash.log";
+        long offset = (of >= 0 && j->nodes[of].type == J_NUM) ? (long)j->nodes[of].num : 0;
+        long length = (ln >= 0 && j->nodes[ln].type == J_NUM) ? (long)j->nodes[ln].num : -1;
+        size_t fl = strlen(fname);
+        char path[900];
+
+        if (id[0] == '\0') {
+            SbAppend(&text, "No crash reports.");
+            is_error = 1;
+        } else if (!CrashReports_Path(id, fname, path, sizeof(path))) {
+            SbAppend(&text, "No such crash report file. Use crash_reports to list the report ids and their files.");
+            is_error = 1;
+        } else if (!(fl > 4 && strcmp(fname + fl - 4, ".dmp") == 0)) {
+            size_t tl = 0;
+            char* body = CrashReports_LoadText(id, fname, &tl);
+
+            if (body == NULL) {
+                SbAppend(&text, "The file could not be read (it may still be written).");
+                is_error = 1;
+            } else {
+                const char* from = body;
+                size_t avail = tl;
+                const char* sec = (sc >= 0 && j->nodes[sc].type == J_STR) ? j->nodes[sc].str : NULL;
+                int complete = strstr(body, "--- End of report ---") != NULL;
+
+                if (sec != NULL && sec[0] != '\0') {
+                    const char* h = body;
+                    const char* found = NULL;
+
+                    while ((h = strstr(h, "--- ")) != NULL) {
+                        const char* eol = strchr(h, '\n');
+                        const char* hit = strstr(h, sec);
+
+                        if ((h == body || h[-1] == '\n') && hit != NULL && eol != NULL && hit < eol) {
+                            found = h;
+                            break;
+                        }
+                        h += 4;
+                    }
+                    if (found == NULL) {
+                        SbPrintf(&text, "No section containing '%s'. Call without section to list them.", sec);
+                        is_error = 1;
+                    } else {
+                        const char* end = strstr(found + 4, "\n--- ");
+
+                        from = found;
+                        avail = end != NULL ? (size_t)(end + 1 - found) : (size_t)(body + tl - found);
+                    }
+                }
+                if (!is_error) {
+                    if (length < 1) {
+                        length = 60000;
+                    }
+                    if (length > 200000) {
+                        length = 200000;
+                    }
+                    if (offset < 0 || (size_t)offset > avail) {
+                        offset = (long)avail;
+                    }
+                    if ((size_t)(offset + length) > avail) {
+                        length = (long)avail - offset;
+                    }
+                    SbAppend(&text, "{\"id\":");
+                    SbJsonString(&text, id);
+                    SbAppend(&text, ",\"name\":");
+                    SbJsonString(&text, fname);
+                    SbPrintf(&text, ",\"complete\":%s,\"size\":%lu,\"offset\":%ld,\"length\":%ld,\"eof\":%s,\"next_offset\":%ld", complete ? "true" : "false", (unsigned long)avail, offset,
+                        length, (size_t)(offset + length) >= avail ? "true" : "false", offset + length);
+                    if (sec == NULL || sec[0] == '\0') {
+                        const char* h = body;
+                        int first = 1;
+
+                        SbAppend(&text, ",\"sections\":[");
+                        while ((h = strstr(h, "--- ")) != NULL) {
+                            const char* eol = strchr(h, '\n');
+
+                            if ((h == body || h[-1] == '\n') && eol != NULL) {
+                                char hd[120];
+                                size_t hl = (size_t)(eol - h) < sizeof(hd) - 1 ? (size_t)(eol - h) : sizeof(hd) - 1;
+
+                                memcpy(hd, h, hl);
+                                hd[hl] = '\0';
+                                SbPrintf(&text, "%s", first ? "" : ",");
+                                SbJsonString(&text, hd);
+                                first = 0;
+                            }
+                            h += 4;
+                        }
+                        SbAppend(&text, "]");
+                    }
+                    SbAppend(&text, ",\"text\":");
+                    {
+                        char* piece = (char*)malloc((size_t)length + 1);
+
+                        if (piece != NULL) {
+                            memcpy(piece, from + offset, (size_t)length);
+                            piece[length] = '\0';
+                            SbJsonString(&text, piece);
+                            free(piece);
+                        } else {
+                            SbAppend(&text, "\"\"");
+                        }
+                    }
+                    SbAppend(&text, "}");
+                }
+                free(body);
+            }
+        } else {
+            static unsigned char chunk[393216];
+            char err[300];
+            char sha[65];
+            long got = 0;
+            long total = 0;
+
+            if (length < 1) {
+                length = 262144;
+            }
+            if (length > (long)sizeof(chunk)) {
+                length = (long)sizeof(chunk);
+            }
+            if (!CrashReports_Read(id, fname, offset, length, chunk, &got, &total, err, sizeof(err))) {
+                SbAppend(&text, err);
+                is_error = 1;
+            } else {
+                if (!CrashReports_Sha256(id, fname, sha)) {
+                    strcpy(sha, "");
+                }
+                SbAppend(&text, "{\"id\":");
+                SbJsonString(&text, id);
+                SbAppend(&text, ",\"name\":");
+                SbJsonString(&text, fname);
+                SbAppend(&text, ",\"path\":");
+                SbJsonString(&text, path);
+                SbPrintf(&text, ",\"mime\":\"application/octet-stream\",\"size\":%ld,\"sha256\":\"%s\",\"offset\":%ld,\"length\":%ld,\"eof\":%s,\"next_offset\":%ld,\"data_base64\":\"", total, sha, offset, got,
+                    offset + got >= total ? "true" : "false", offset + got);
+                SbBase64(&text, chunk, (size_t)got);
+                SbAppend(&text, "\"}");
+            }
         }
     } else if (strcmp(name, "game_info") == 0) {
         const char* ver = Harness_CrashVersion();

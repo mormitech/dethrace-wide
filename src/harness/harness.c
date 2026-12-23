@@ -313,6 +313,12 @@ int Harness_Init(int* argc, char* argv[]) {
         return 1;
     }
 
+#ifdef _WIN32
+    // deliberate crash for testing the crash report (see os/windows.c): needs the handler before the platform is loaded
+    if (getenv("DETHRACE_CRASH_TEST") != NULL) {
+        OS_InstallSignalHandler(argv[0]);
+    }
+#endif
     // now resolve the platform
     if (Harness_InitPlatform() != 0) {
         return 1;
