@@ -1,6 +1,7 @@
 #include "harness/mcp.h"
 
 #include "harness/camtune.h"
+#include "harness/capture.h"
 #include "harness/config.h"
 
 #include <ctype.h>
@@ -367,6 +368,12 @@ static const char* kToolsJson =
     "{\"name\":\"camera_get_recent\",\"description\":\"What the camera did in the last seconds: events (flips, swings, spin guard on/off, swings stopped by the player) and a "
     "trace of samples (about 30 a second) with the same fields as camera_get_state. Use this to understand a problem the player just had.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"seconds\":{\"type\":\"number\",\"description\":\"1 to 20, default 5\"},\"events_only\":{\"type\":\"boolean\"}}}},"
+    "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
+    "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
+    "(a guard ends an open recording after 2 minutes for gif, 15 for video, or when the game ends). action=status tells what runs or the last result. "
+    "scale 1 to 4 shrinks the picture (default 1; gif default 2). The files are also saved, the answer says where.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"media\":{\"type\":\"string\",\"enum\":[\"image\",\"gif\",\"video\"]},"
+    "\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"},\"scale\":{\"type\":\"integer\"}}}},"
     "{\"name\":\"camera_export_changes\",\"description\":\"Lists the parameters that differ from the factory default, and the lines to put into harness/wide_tuning.h: the old "
     "#define commented out, the new value on a new line below.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
     "]";
@@ -436,6 +443,11 @@ static void TelemetryJson(tSb* sb) {
     SbNumber(sb, t->frame_ms);
     SbPrintf(sb, ",\"parameters_changed_from_default\":%d}", CamTune_Changed());
 }
+
+/* A screenshot is taken from the next finished frame, so its answer comes a moment later: the request waits in its client */
+static int gDefer_requested;
+static unsigned gDefer_need;
+static char gDefer_id[64];
 
 static void CallTool(tJson* j, int args, const char* name, tSb* out) {
     tSb text = { 0, 0, 0 };
@@ -593,6 +605,31 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
             SbAppend(&text,
                 "\nNote: camera_stick_deadzone maps to WIDE_PAD_DEADZONE_CAMERA and override_idle_ms to WIDE_CAM_IDLE_MS; some defaults are used in several places.\n");
         }
+    } else if (strcmp(name, "game_capture") == 0) {
+        int m = JGet(j, args, "media");
+        int a = JGet(j, args, "action");
+        int sec = JGet(j, args, "seconds");
+        int sc = JGet(j, args, "scale");
+        const char* media = (m >= 0 && j->nodes[m].type == J_STR) ? j->nodes[m].str : "image";
+        const char* action = (a >= 0 && j->nodes[a].type == J_STR) ? j->nodes[a].str : "start";
+        double seconds = (sec >= 0 && j->nodes[sec].type == J_NUM) ? j->nodes[sec].num : 0.0;
+        int scale = (sc >= 0 && j->nodes[sc].type == J_NUM) ? (int)j->nodes[sc].num : 0;
+        char msg[700];
+
+        msg[0] = 0;
+        if (strcmp(action, "stop") == 0) {
+            is_error = !Capture_Stop(msg, sizeof(msg));
+        } else if (strcmp(action, "status") == 0) {
+            Capture_Status(msg, sizeof(msg));
+        } else if (strcmp(media, "image") == 0) {
+            gDefer_need = Capture_RequestShot(scale < 1 ? 1 : scale);
+            gDefer_requested = 1;
+            free(text.data);
+            return;
+        } else {
+            is_error = !Capture_Start(media, seconds, scale, msg, sizeof(msg));
+        }
+        SbAppend(&text, msg);
     } else {
         SbPrintf(&text, "Unknown tool: %s", name);
         is_error = 1;
@@ -606,6 +643,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
 /* ---------------------------------------------------------------------------------------------------------------- */
 
 /* Returns a malloc'd reply body, or NULL when the message needs none (a notification). */
+static char kDeferredReply[1];
 static char* HandleRpc(char* body) {
     tJson* j = (tJson*)calloc(1, sizeof(tJson));
     tSb out = { 0, 0, 0 };
@@ -673,7 +711,14 @@ static char* HandleRpc(char* body) {
             SbAppend(&out, "\"error\":{\"code\":-32602,\"message\":\"tools/call needs params.name\"}}");
         } else {
             SbAppend(&out, "\"result\":");
+            gDefer_requested = 0;
             CallTool(j, args, j->nodes[name].str, &out);
+            if (gDefer_requested) {
+                snprintf(gDefer_id, sizeof(gDefer_id), "%s", id_text);
+                free(out.data);
+                free(j);
+                return kDeferredReply;
+            }
             SbAppend(&out, "}");
         }
     } else {
@@ -691,6 +736,10 @@ typedef struct {
     mcp_socket fd;
     char* buf;
     size_t len;
+    int pending; /* waiting for a screenshot */
+    unsigned pending_need;
+    unsigned pending_since;
+    char pending_id[64];
 } tClient;
 
 static mcp_socket gListen = MCP_INVALID;
@@ -702,13 +751,18 @@ static void SendAll(mcp_socket fd, const char* data, size_t n) {
     size_t sent = 0;
     int spins = 0;
 
-    while (sent < n && spins < 2000) {
+    while (sent < n && spins < 5000) {
         int r = (int)send(fd, data + sent, (int)(n - sent), MCP_SEND_FLAGS);
 
         if (r > 0) {
             sent += (size_t)r;
         } else if (r < 0 && MCP_WOULD_BLOCK) {
-            spins++; /* the buffer is full; replies are small, so this is rare */
+            spins++; /* the buffer is full (a screenshot is big): wait a moment for the reader */
+#ifdef _WIN32
+            Sleep(1);
+#else
+            usleep(1000);
+#endif
         } else {
             return;
         }
@@ -809,6 +863,69 @@ static void CloseClient(tClient* c) {
     c->fd = MCP_INVALID;
     c->buf = NULL;
     c->len = 0;
+    c->pending = 0;
+}
+
+static void SbBase64(tSb* sb, const unsigned char* d, size_t n) {
+    static const char tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    size_t i;
+
+    SbReserve(sb, n / 3 * 4 + 8);
+    for (i = 0; i < n; i += 3) {
+        unsigned v = (unsigned)d[i] << 16;
+        char q[4];
+
+        if (i + 1 < n) {
+            v |= (unsigned)d[i + 1] << 8;
+        }
+        if (i + 2 < n) {
+            v |= d[i + 2];
+        }
+        q[0] = tab[(v >> 18) & 63];
+        q[1] = tab[(v >> 12) & 63];
+        q[2] = i + 1 < n ? tab[(v >> 6) & 63] : '=';
+        q[3] = i + 2 < n ? tab[v & 63] : '=';
+        memcpy(sb->data + sb->len, q, 4);
+        sb->len += 4;
+    }
+    sb->data[sb->len] = 0;
+}
+
+/* The screenshot a client waits for: answer it as soon as the frame has been taken (or give up) */
+static void AnswerPending(tClient* c) {
+    unsigned now = CamTune_Now();
+    tSb out = { 0, 0, 0 };
+
+    if (Capture_ShotSerial() >= c->pending_need) {
+        size_t len = 0;
+        const char* path = NULL;
+        int w = 0;
+        int h = 0;
+        const unsigned char* png = Capture_ShotPng(&len, &path, &w, &h);
+
+        SbPrintf(&out, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"content\":[", c->pending_id);
+        if (png != NULL) {
+            char note[700];
+
+            SbAppend(&out, "{\"type\":\"image\",\"data\":\"");
+            SbBase64(&out, png, len);
+            SbAppend(&out, "\",\"mimeType\":\"image/png\"},{\"type\":\"text\",\"text\":");
+            snprintf(note, sizeof(note), "Screenshot %dx%d, saved to %s", w, h, path && path[0] ? path : "(could not be saved)");
+            SbJsonString(&out, note);
+            SbAppend(&out, "}],\"isError\":false}}");
+        } else {
+            SbAppend(&out, "{\"type\":\"text\",\"text\":\"The screenshot could not be made.\"}],\"isError\":true}}");
+        }
+    } else if (now - c->pending_since > 4000) {
+        SbPrintf(&out,
+            "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"No frame was shown within 4 seconds (is the game running?).\"}],\"isError\":true}}",
+            c->pending_id);
+    } else {
+        return;
+    }
+    Reply(c->fd, "200 OK", "application/json", out.data, out.len);
+    free(out.data);
+    c->pending = 0;
 }
 
 /* Handles every complete request in the client's buffer. Returns 0 if the connection must be closed. */
@@ -823,7 +940,7 @@ static int ServeClient(tClient* c) {
         char* headers;
         size_t total;
 
-        if (c->len == 0) {
+        if (c->len == 0 || c->pending) {
             return 1;
         }
         c->buf[c->len] = 0;
@@ -865,7 +982,12 @@ static int ServeClient(tClient* c) {
             body[content_len] = 0;
             reply = HandleRpc(body);
             free(body);
-            if (reply == NULL) {
+            if (reply == kDeferredReply) {
+                c->pending = 1;
+                c->pending_need = gDefer_need;
+                c->pending_since = CamTune_Now();
+                snprintf(c->pending_id, sizeof(c->pending_id), "%s", gDefer_id);
+            } else if (reply == NULL) {
                 Reply(c->fd, "202 Accepted", "text/plain", "", 0);
             } else {
                 Reply(c->fd, "200 OK", "application/json", reply, strlen(reply));
@@ -976,6 +1098,16 @@ void Harness_McpPoll(void) {
 
         if (c->fd == MCP_INVALID) {
             continue;
+        }
+        if (c->pending) {
+            AnswerPending(c);
+            if (c->pending) {
+                continue;
+            }
+            if (!ServeClient(c)) {
+                CloseClient(c);
+                continue;
+            }
         }
         for (;;) {
             int room = (int)(REQUEST_MAX + 20000 - 1 - c->len);

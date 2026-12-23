@@ -457,6 +457,7 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
         } else if (strcasecmp(argv[i], "--developer") == 0 || strcasecmp(argv[i], "--dev") == 0) {
             // one switch for everything meant for development: the roster, the MCP server and the quick start
             harness_game_config.developer = 1;
+            harness_game_config.freeze_timer = 1;
             harness_game_config.quickstart = 1;
             if (harness_game_config.mcp_port == 0) {
                 harness_game_config.mcp_port = HARNESS_MCP_DEFAULT_PORT;

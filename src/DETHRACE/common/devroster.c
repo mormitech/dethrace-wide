@@ -8,6 +8,7 @@
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/capture.h"
 #include "harness/config.h"
 #include "init.h"
 #include "loading.h"
@@ -34,29 +35,50 @@ int gQuickstart_instant = 0;
 // ---------------------------------------------------------------------------------------------------------------------
 
 #define ROSTER_SLOTS 8
-#define ROSTER_ITEM_COUNT 1
+#define ROSTER_ITEM_COUNT 2
+#define ROSTER_ITEM_SNOW 0
+#define ROSTER_ITEM_RECORD 1
 
 // The snow effect is written but not hooked up yet: the item is only listed. Set to 1 to switch A on for it.
 #define ROSTER_ITEMS_ACTIVE 0
 #define ROSTER_PI 3.14159265358979f
-#define ROSTER_OPEN_MS 150
+#define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
+#define ROSTER_FADE_MS 130 // fade in and fade out
 
 static int gRoster_selected = 0;
 static int gRoster_prev_a = 0;
-static int gRoster_session = 0; // 1 from the moment LB goes down until it is released (DevRosterClose leaves it alone)
-static tU32 gRoster_open_time = 0;
+static int gRoster_session = 0; // 1 from the moment the wheel opened until LB is released (DevRosterClose leaves it alone)
+static int gRoster_lb_down = 0;
+static tU32 gRoster_lb_time = 0;
+static float gRoster_alpha = 0.0f; // 0 = invisible, 1 = fully in
+static float gRoster_stick_x = 0.0f; // the right stick moves the pointer
+static float gRoster_stick_y = 0.0f;
 static int gRoster_snow_on = 0;
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "SNOW" };
-static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER" };
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "SNOW", "RECORD" };
+static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "VIDEO" };
 
 static void RosterToggleItem(int pIndex) {
-    if (!ROSTER_ITEMS_ACTIVE) {
-        return;
-    }
+    char msg[300];
+
     switch (pIndex) {
-    case 0:
-        gRoster_snow_on = !gRoster_snow_on;
+    case ROSTER_ITEM_SNOW:
+        if (ROSTER_ITEMS_ACTIVE) {
+            gRoster_snow_on = !gRoster_snow_on;
+        }
+        break;
+    case ROSTER_ITEM_RECORD:
+        // starts or stops a video (ffmpeg); without ffmpeg it records a gif instead. The files are named in the MCP answers.
+        if (Capture_Active()) {
+            Capture_Stop(msg, sizeof(msg));
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Recording saved");
+        } else if (Capture_Start("video", 0.0, 1, msg, sizeof(msg))) {
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Recording video");
+        } else if (Capture_Start("gif", 0.0, 2, msg, sizeof(msg))) {
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Recording gif (no ffmpeg)");
+        } else {
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Cannot record here");
+        }
         break;
     }
 }
@@ -78,31 +100,42 @@ void DevRosterInput(int pLB, int pA, float pStick_x, float pStick_y) {
     if (!pLB) {
         gDev_roster_open = 0;
         gRoster_session = 0;
+        gRoster_lb_down = 0;
+        gRoster_stick_x = 0.0f;
+        gRoster_stick_y = 0.0f;
+        gRoster_prev_a = pA;
+        return;
+    }
+    if (!gRoster_lb_down) {
+        gRoster_lb_down = 1;
+        gRoster_lb_time = PDGetTotalTime();
+    }
+    if (!gRoster_session && PDGetTotalTime() - gRoster_lb_time < ROSTER_HOLD_MS) {
+        // not held long enough yet: LB, A and the right stick still belong to the game
+        gDev_roster_open = 0;
         gRoster_prev_a = pA;
         return;
     }
     gDev_roster_open = 1;
     if (!gRoster_session) {
         gRoster_session = 1;
-        gRoster_open_time = PDGetTotalTime();
+        gRoster_selected = 0;
         // A held when the wheel opens must not switch anything: only a fresh press counts
         gRoster_prev_a = 1;
     }
+    gRoster_stick_x = pStick_x;
+    gRoster_stick_y = pStick_y;
     mag = sqrtf(pStick_x * pStick_x + pStick_y * pStick_y);
-    if (ROSTER_ITEM_COUNT > 1 && mag > 0.5f) {
-        // 0 = up, clockwise
+    if (mag > 0.35f) {
+        // the pointer is over a slot: 0 = up, clockwise. Inside the dead zone the last slot stays chosen.
         float angle = atan2f(pStick_x, -pStick_y);
-        int index;
 
         if (angle < 0.0f) {
             angle += 2.0f * ROSTER_PI;
         }
-        index = (int)(angle / (2.0f * ROSTER_PI / ROSTER_SLOTS) + 0.5f) % ROSTER_SLOTS;
-        if (index < ROSTER_ITEM_COUNT) {
-            gRoster_selected = index;
-        }
+        gRoster_selected = (int)(angle / (2.0f * ROSTER_PI / ROSTER_SLOTS) + 0.5f) % ROSTER_SLOTS;
     }
-    if (ROSTER_ITEMS_ACTIVE && pA && !gRoster_prev_a) {
+    if (pA && !gRoster_prev_a && gRoster_selected < ROSTER_ITEM_COUNT) {
         RosterToggleItem(gRoster_selected);
         DRS3StartSound(gEffects_outlet, 3000);
     }
@@ -269,7 +302,6 @@ static void DrawRoster(void) {
     int cx = width / 2;
     int cy = height / 2 + 12 * s;
     int full_radius = height * 38 / 100;
-    tU32 age = PDGetTotalTime() - gRoster_open_time;
     int radius = full_radius;
     int rin;
     int rcentre;
@@ -302,10 +334,8 @@ static void DrawRoster(void) {
         }
         tables_ready = 1;
     }
-    // opens quickly instead of popping up
-    if (age < ROSTER_OPEN_MS) {
-        radius = full_radius * (int)(60 + age * 40 / ROSTER_OPEN_MS) / 100;
-    }
+    // grows a little while it fades in
+    radius = full_radius * (int)(60 + gRoster_alpha * 40.0f) / 100;
     rin = radius * 58 / 100;
     rcentre = rin - 6 * s;
     gap_half = 2 * s;
@@ -374,7 +404,7 @@ static void DrawRoster(void) {
                 if (dist < gap_half) {
                     continue; // the gap between two slots: only the dimmed scene
                 }
-                selected = slot == gRoster_selected && slot < ROSTER_ITEM_COUNT;
+                selected = slot == gRoster_selected;
                 row[x] = table[table[row[x]]];
                 if (selected && ((x + y) & 1) == 0) {
                     row[x] = (tU8)c_tint; // a dithered glow behind the chosen slot
@@ -402,7 +432,7 @@ static void DrawRoster(void) {
         DrawText(kFont_ORANGHED, cx - w / 2, py + 3 * s, title);
     }
     // the chosen item's name and group in the middle of the wheel
-    {
+    if (gRoster_selected < ROSTER_ITEM_COUNT) {
         const char* name = gRoster_names[gRoster_selected];
         const char* group = gRoster_groups[gRoster_selected];
         int nw = TextWidth(kFont_ORANGHED, name);
@@ -413,6 +443,11 @@ static void DrawRoster(void) {
 
         DrawText(kFont_ORANGHED, cx - nw / 2, top, name);
         DrawText(kFont_BLUEHEAD, cx - gw / 2, top + nh + 4 * s, group);
+    } else {
+        const char* empty = "EMPTY";
+        int ew = TextWidth(kFont_BLUEHEAD, empty);
+
+        DrawText(kFont_BLUEHEAD, cx - ew / 2, cy - FontHeight(kFont_BLUEHEAD) / 2, empty);
     }
     // the solid item badges, one per occupied slot
     for (i = 0; i < ROSTER_ITEM_COUNT; i++) {
@@ -424,9 +459,32 @@ static void DrawRoster(void) {
         int sel = i == gRoster_selected;
 
         DrawBadge(bx, by, br, (sel ? 2 : 1) * s, c_navy, sel ? c_bright : c_dark);
-        if (i == 0) {
+        if (i == ROSTER_ITEM_SNOW) {
             DrawSnowflakeIcon(bx, by, br * 68 / 100, s + 1, NearestColour(255, 255, 255));
+        } else if (i == ROSTER_ITEM_RECORD) {
+            // a red dot while idle, a red square (stop) while recording
+            int red = NearestColour(235, 30, 30);
+
+            if (Capture_Active()) {
+                FillBox(bx - br * 40 / 100, by - br * 40 / 100, br * 80 / 100, br * 80 / 100, red);
+            } else {
+                DrawBadge(bx, by, br * 48 / 100, s, red, NearestColour(255, 255, 255));
+            }
         }
+    }
+    // the pointer: a line from the middle towards where the right stick points, with a round tip
+    {
+        float raw = sqrtf(gRoster_stick_x * gRoster_stick_x + gRoster_stick_y * gRoster_stick_y);
+        float mag = raw > 1.0f ? 1.0f : raw;
+        float reach = (float)(radius - 4 * s);
+        float scale = raw > 0.0f ? mag * reach / raw : 0.0f;
+        int tx = cx + (int)floorf(gRoster_stick_x * scale + 0.5f);
+        int ty = cy + (int)floorf(gRoster_stick_y * scale + 0.5f);
+
+        if (mag > 0.05f) {
+            DrawLine((float)cx, (float)cy, (float)tx, (float)ty, s, c_dark);
+        }
+        DrawBadge(tx, ty, 5 * s, s, c_bright, c_dark);
     }
 }
 
@@ -556,17 +614,82 @@ static void DrawSnow(void) {
     }
 }
 
-void DevRosterDraw(void) {
+// 0..63, the ordered-dither threshold of a pixel
+static int Bayer8(int pX, int pY) {
+    int xc = (pX ^ pY) & 7;
+    int y = pY & 7;
 
+    return ((y & 1) << 5) | ((xc & 1) << 4) | ((y & 2) << 2) | ((xc & 2) << 1) | ((y & 4) >> 1) | ((xc & 4) >> 2);
+}
+
+// Draws the wheel and fades it in or out: the screen is kept, the wheel is drawn in full, then the pixels the dither
+// pattern does not let through at this fade level are put back.
+static void DrawRosterFaded(void) {
+    static tU8* saved = NULL;
+    static size_t saved_size = 0;
+    size_t size = (size_t)gBack_screen->row_bytes * gBack_screen->height;
+    int threshold;
+    int x;
+    int y;
+
+    if (gRoster_alpha >= 1.0f) {
+        DrawRoster();
+        return;
+    }
+    if (saved_size < size) {
+        tU8* bigger = (tU8*)realloc(saved, size);
+
+        if (bigger == NULL) {
+            return;
+        }
+        saved = bigger;
+        saved_size = size;
+    }
+    memcpy(saved, gBack_screen->pixels, size);
+    DrawRoster();
+    threshold = (int)(gRoster_alpha * 64.0f);
+    for (y = 0; y < gBack_screen->height; y++) {
+        tU8* row = (tU8*)gBack_screen->pixels + (size_t)y * gBack_screen->row_bytes;
+        const tU8* old = saved + (size_t)y * gBack_screen->row_bytes;
+
+        for (x = 0; x < gBack_screen->width; x++) {
+            if (Bayer8(x, y) >= threshold) {
+                row[x] = old[x];
+            }
+        }
+    }
+}
+
+void DevRosterDraw(void) {
+    static tU32 last_time = 0;
+    tU32 now = PDGetTotalTime();
+    float step = (now - last_time) / (float)ROSTER_FADE_MS;
+
+    last_time = now;
     if (!gProgram_state.racing || gInterface_within_race_mode || gBack_screen == NULL) {
         gRoster_session = 0;
+        gRoster_alpha = 0.0f;
         return;
+    }
+    if (step > 1.0f || step < 0.0f) {
+        step = 1.0f;
+    }
+    if (gDev_roster_open) {
+        gRoster_alpha += step;
+        if (gRoster_alpha > 1.0f) {
+            gRoster_alpha = 1.0f;
+        }
+    } else {
+        gRoster_alpha -= step;
+        if (gRoster_alpha < 0.0f) {
+            gRoster_alpha = 0.0f;
+        }
     }
     if (gRoster_snow_on) {
         DrawSnow();
     }
-    if (gDev_roster_open) {
-        DrawRoster();
+    if (gRoster_alpha > 0.0f) {
+        DrawRosterFaded();
     }
 }
 

@@ -2,12 +2,14 @@
 #include "car.h"
 #include "devroster.h"
 #include "errors.h"
+#include "displays.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "globvrbm.h"
 #include "grafdata.h"
 #include "graphics.h"
 #include "harness/camtune.h"
+#include "harness/capture.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/mcp.h"
@@ -776,6 +778,9 @@ br_pixelmap* PDInterfacePixelmap(void) {
 
 // IDA: void __cdecl SwapBackScreen()
 void SwapBackScreen(void) {
+    // developer tools: screenshots and recordings take the finished frame here
+    Capture_Frame((const unsigned char*)gReal_back_screen->pixels, gReal_back_screen->width, gReal_back_screen->height, gReal_back_screen->row_bytes,
+        gReal_back_screen->type == BR_PMT_RGB_565, gReal_back_screen->type == BR_PMT_RGB_565 ? NULL : (const unsigned int*)gCurrent_palette_pixels);
     PDUnlockRealBackScreen(1);
     BrPixelmapDoubleBuffer(gScreen, gReal_back_screen);
     PDLockRealBackScreen(1);
@@ -1011,6 +1016,10 @@ int PDGetTotalTime(void) {
 int PDServiceSystem(tU32 pTime_since_last_call) {
     gHarness_platform.ProcessWindowMessages();
     Harness_McpPoll();
+    if (CamTune_TakeChangeNotice() && gProgram_state.racing) {
+        // a setting was changed from the MCP server: say so the way the game reports other events
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "MCP setting changed");
+    }
     return 0;
 }
 

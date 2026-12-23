@@ -36,6 +36,15 @@ tCam_tune gCamTune = {
 
 tCam_telemetry gCamTelemetry;
 
+static int gChange_notice;
+
+int CamTune_TakeChangeNotice(void) {
+    int n = gChange_notice;
+
+    gChange_notice = 0;
+    return n;
+}
+
 #define P(field, grp, unit, macro, def, lo, hi, text) \
     { #field, grp, unit, #macro, text, def, lo, hi, &gCamTune.field }
 
@@ -131,6 +140,9 @@ int CamTune_Set(const char* pName, double pValue, double* pApplied) {
     if (pValue > p->max) {
         pValue = p->max;
     }
+    if (*p->value != pValue) {
+        gChange_notice = 1;
+    }
     *p->value = pValue;
     if (pApplied != NULL) {
         *pApplied = pValue;
@@ -143,6 +155,9 @@ void CamTune_Reset(const char* pName) {
 
     for (i = 0; i < CamTune_Count(); i++) {
         if (pName == NULL || strcmp(gParams[i].name, pName) == 0) {
+            if (*gParams[i].value != gParams[i].def) {
+                gChange_notice = 1;
+            }
             *gParams[i].value = gParams[i].def;
         }
     }

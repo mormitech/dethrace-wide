@@ -3,8 +3,8 @@
 
 #include "dr_types.h"
 
-// Developer roster: hold the controller's left bumper (LB) in a race to open a translucent wheel of developer
-// items. Releasing LB closes it again. Right stick picks an item, A switches it on or off.
+// Developer roster: hold the controller's left bumper (LB) for half a second in a race to fade in a translucent wheel of developer
+// items (a shorter press does nothing here). Releasing LB fades it out again. Right stick picks an item, A switches it on or off.
 
 // 1 while the wheel is open (the pad poll uses it to keep LB, A and the right stick away from the car and camera)
 extern int gDev_roster_open;

@@ -505,7 +505,8 @@ void CheckTimer(void) {
     static tU32 last_demo_time_in_seconds = 0;
 
 #ifdef DETHRACE_FIX_BUGS
-    if (harness_game_config.freeze_timer) {
+    // developer mode: the race clock stands still, so a test drive never runs out of time
+    if (harness_game_config.freeze_timer || harness_game_config.developer) {
         return;
     }
     if (harness_game_info.mode == eGame_carmageddon_demo || harness_game_info.mode == eGame_splatpack_demo || harness_game_info.mode == eGame_splatpack_xmas_demo) {

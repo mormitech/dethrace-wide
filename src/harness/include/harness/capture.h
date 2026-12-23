@@ -1,0 +1,32 @@
+#ifndef HARNESS_CAPTURE_H
+#define HARNESS_CAPTURE_H
+
+#include <stddef.h>
+
+/*
+ * dethrace-wide: screenshots and screen recordings of the running game (developer tools, used by the MCP server and the roster).
+ *
+ * The game calls Capture_Frame() with every finished frame, just before it is put on the screen. A screenshot is taken from the
+ * next frame; a recording (GIF, or a video through ffmpeg when it is installed) adds frames at a steady rate until it is stopped,
+ * its length is up, or the game ends. Files go to a "dethrace-captures" folder in the temp directory. Not in the web build.
+ */
+
+/* One finished frame: 8 bit pixels with a palette of 256 x 0x00RRGGBB entries, or 16 bit RGB 5-6-5 pixels (palette NULL) */
+void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pRow_bytes, int pIs_565, const unsigned int* pPalette);
+
+/* Screenshot: ask for one, then wait until Capture_ShotSerial() reaches the returned number. */
+unsigned Capture_RequestShot(int pScale);
+unsigned Capture_ShotSerial(void);
+/* The latest screenshot as a PNG in memory (valid until the next one), and the file it was saved to */
+const unsigned char* Capture_ShotPng(size_t* pLength, const char** pPath, int* pWidth, int* pHeight);
+
+/* Recording. pMedia is "gif" or "video"; pSeconds 0 = until stopped (a guard stops it after a while); pScale 1..4 shrinks the picture.
+ * Both return 1 on success; the text says what happened (or what went wrong). */
+int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessage, size_t pMessage_size);
+int Capture_Stop(char* pMessage, size_t pMessage_size);
+/* 1 while a recording runs */
+int Capture_Active(void);
+/* A line about the recording that runs or the last one that ended */
+void Capture_Status(char* pMessage, size_t pMessage_size);
+
+#endif

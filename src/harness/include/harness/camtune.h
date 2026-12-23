@@ -96,6 +96,9 @@ const char* CamTune_Algorithm(void);
 /* Events (a flip started, a swing was stopped, ...) and a rolling trace of samples, for "what just happened" questions */
 void CamTune_Event(const char* pFormat, ...);
 unsigned CamTune_Now(void);
+
+/* 1 once after a setting was changed (set or reset) since the last call; the game shows a message for it */
+int CamTune_TakeChangeNotice(void);
 void CamTune_Sample(void); /* called once per rendered frame by the camera code */
 int CamTune_EventCount(void);
 void CamTune_EventAt(int pIndexFromNewest, unsigned* pTime_ms, const char** pText);

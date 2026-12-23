@@ -48,7 +48,7 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 In the cockpit, pushing the left stick hard also looks into the corner. Keyboard controls are unchanged and work together with the controller.
 
 #### Developer roster
-Only in developer mode (`--developer`, or `--dev`): hold **LB** in a race to open a translucent wheel of developer items. Let go of LB and it closes. While it is open, the right stick does not move the camera and A does not handbrake. For now there is one item, **Snow**, which is only listed: the snow effect (a cloud along the top of the screen and falling flakes) is written but not switched on yet (`ROSTER_ITEMS_ACTIVE` in `devroster.c`).
+Only in developer mode (`--developer`, or `--dev`): hold **LB** for half a second in a race and a translucent wheel of developer items fades in (a shorter LB press does nothing, it is kept free for another action). Move the right stick to move a pointer over the wheel; the slot it points at is chosen. Let go of LB and the wheel fades out. While it is open, the right stick does not move the camera and A does not handbrake. For now there is one item, **Snow**, which is only listed: the snow effect (a cloud along the top of the screen and falling flakes) is written but not switched on yet (`ROSTER_ITEMS_ACTIVE` in `devroster.c`).
 
 ### Quick start
 `-quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual.
@@ -261,7 +261,7 @@ Dethrace and any of its' maintainers are in no way associated with or endorsed b
 
 ## Developer mode
 
-`--developer` (short: `--dev`) is one switch for everything meant for development: the LB roster, the MCP server for camera tuning on port 7777 (native builds) and `-quickstart`, so the game starts straight in a race with a random car. On the web build use `?developer` (roster and quick start; no MCP). DOSlib has a "Developer mode" checkbox for it.
+`--developer` (short: `--dev`) is one switch for everything meant for development: the LB roster, the MCP server for camera tuning on port 7777 (native builds) and `-quickstart`, so the game starts straight in a race with a random car. The race clock is frozen too (the time left never runs down, so a test drive cannot end by running out of time). On the web build use `?developer` (roster and quick start; no MCP). DOSlib has a "Developer mode" checkbox for it.
 
 ## Live camera tuning over MCP (native builds)
 
@@ -271,4 +271,8 @@ The automatic camera alignment (when the camera swings behind or in front of the
 claude mcp add --transport http carma-camera http://127.0.0.1:7777/mcp
 ```
 
-The server listens on `127.0.0.1` only, rejects foreign `Host` and `Origin` headers, and is off unless the switch is given. It is not part of the web build. Tools: `camera_help`, `camera_list_params`, `camera_set_params`, `camera_reset_params`, `camera_get_state`, `camera_get_recent`, `camera_export_changes`. The last one prints lines for `src/harness/include/harness/wide_tuning.h` (old value as a comment, new value below). The manual right-stick camera is not part of this.
+The server listens on `127.0.0.1` only, rejects foreign `Host` and `Origin` headers, and is off unless the switch is given. It is not part of the web build. Tools: `camera_help`, `camera_list_params`, `camera_set_params`, `camera_reset_params`, `camera_get_state`, `camera_get_recent`, `camera_export_changes` and `game_capture`. The last one prints lines for `src/harness/include/harness/wide_tuning.h` (old value as a comment, new value below). The manual right-stick camera is not part of this.
+
+### Screenshots and recordings
+
+`game_capture` takes `media` (`image`, `gif` or `video`), `action` (`start`, `stop` or `status`), `seconds` and `scale` (1 to 4, shrinks the picture). `image` returns the current frame as a PNG. `gif` and `video` record: with `seconds` they stop by themselves, without it they run until `action=stop` (a guard ends an open recording after 2 minutes for gif and 15 minutes for video, and a recording is also closed when the game exits). Video is an mp4 made by `ffmpeg`, so ffmpeg must be installed; a gif needs nothing. Files go to a `dethrace-captures` folder in the temp directory, and the answer names the file. The roster has a **Record** item (A starts and stops a video, or a gif when there is no ffmpeg). None of this exists in the web build.
