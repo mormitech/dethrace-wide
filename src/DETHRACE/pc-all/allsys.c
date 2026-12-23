@@ -1,6 +1,7 @@
 #include "brender.h"
 #include "car.h"
 #include "devroster.h"
+#include "drmem.h"
 #include "errors.h"
 #include "displays.h"
 #include "globvars.h"
@@ -835,6 +836,9 @@ void CopyBackScreen(int pRendering_area_only) {
 // IDA: void __usercall PDScreenBufferSwap(int pRendering_area_only@<EAX>)
 // FUNCTION: CARM95 0x004a758e
 void PDScreenBufferSwap(int pRendering_area_only) {
+#ifdef DETHRACE_FIX_BUGS
+    DRHeapGuard_Frame();
+#endif
     if (gSwitched_resolution) {
         BrPixelmapFill(gTemp_screen, 0);
     }

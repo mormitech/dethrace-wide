@@ -298,6 +298,8 @@ static const char* program_data_dir(void) {
 }
 
 // Makes ...\dethrace\crashes\<time>-<version>-<pid>\ (the folders inherit the permissions of ProgramData: every user can read them).
+static const char* s_dir_suffix = "";
+
 static void make_report_dir(void) {
     char base[MAX_PATH + 32];
     char ver[40];
@@ -317,8 +319,8 @@ static void make_report_dir(void) {
     CreateDirectoryA(base, NULL);
     snprintf(base, sizeof(base), "%s\\dethrace\\crashes", program_data_dir());
     CreateDirectoryA(base, NULL);
-    snprintf(s_report_dir, sizeof(s_report_dir), "%s\\%04d%02d%02d-%02d%02d%02d-%s-%lu", base, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, ver,
-        (unsigned long)GetCurrentProcessId());
+    snprintf(s_report_dir, sizeof(s_report_dir), "%s\\%04d%02d%02d-%02d%02d%02d-%s-%lu%s", base, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, ver,
+        (unsigned long)GetCurrentProcessId(), s_dir_suffix);
     if (!CreateDirectoryA(s_report_dir, NULL)) {
         s_report_dir[0] = '\0';
         return;
@@ -1135,6 +1137,61 @@ void OS_InstallSignalHandler(char* program_name) {
     signal(SIGABRT, abort_signal_handler);
     _set_invalid_parameter_handler(invalid_parameter_handler);
     run_crash_test();
+}
+
+void OS_ReportNote(const char* title, const char* text) {
+    static int notes = 0;
+    char path[MAX_PATH + 160];
+    HANDLE h;
+    char head[400];
+    int n;
+    DWORD written;
+    const char* footer = "--- End of report ---\n";
+
+    if (notes >= 3 || s_report_started) {
+        return;
+    }
+    notes++;
+    s_dir_suffix = "-heapguard";
+    make_report_dir();
+    s_dir_suffix = "";
+    if (s_report_dir[0] == '\0') {
+        return;
+    }
+    snprintf(path, sizeof(path), "%sdethrace-crash.log", s_report_dir);
+    s_report_dir[0] = '\0';
+    h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    n = snprintf(head, sizeof(head), "dethrace heap guard report (the game goes on; this is not a crash)\nVersion: %s\nError: %s\nProcess %lu\nCommand line: %s\n", Harness_CrashVersion(), title,
+        (unsigned long)GetCurrentProcessId(), GetCommandLineA());
+    if (n > 0) {
+        WriteFile(h, head, (DWORD)((size_t)n < sizeof(head) ? n : sizeof(head) - 1), &written, NULL);
+    }
+    WriteFile(h, text, (DWORD)strlen(text), &written, NULL);
+    WriteFile(h, footer, (DWORD)strlen(footer), &written, NULL);
+    CloseHandle(h);
+}
+
+int OS_CaptureStack(void** frames, int max) {
+    return (int)RtlCaptureStackBackTrace(1, (DWORD)max, frames, NULL);
+}
+
+void OS_DescribeAddress(void* address, char* out, size_t out_size) {
+    HMODULE mod = NULL;
+
+    out[0] = '\0';
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)address, &mod) && mod != NULL) {
+        char name[MAX_PATH];
+
+        if (GetModuleFileNameA(mod, name, sizeof(name)) == 0) {
+            strcpy(name, "?");
+        }
+        snprintf(out, out_size, "%s+0x%llx", OS_Basename(name), (unsigned long long)((ULONG_PTR)address - (ULONG_PTR)mod));
+    } else {
+        snprintf(out, out_size, "%p", address);
+    }
 }
 
 void OS_RemoveSignalHandler(void) {

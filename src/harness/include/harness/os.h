@@ -32,6 +32,13 @@ extern const char* Harness_CrashVersion(void);
 
 extern void OS_RemoveSignalHandler(void);
 
+// Added by dethrace-wide: a report that is not a crash (the heap guard found a block that was written outside). Windows: its own folder next to the crash
+// reports; elsewhere it goes to stderr.
+void OS_ReportNote(const char* pTitle, const char* pText);
+// The return addresses of the calling code (0 where this is not supported), and "module+0xoffset" for an address
+int OS_CaptureStack(void** pFrames, int pMax);
+void OS_DescribeAddress(void* pAddress, char* pOut, size_t pOut_size);
+
 char* OS_GetFirstFileInDirectory(char* path);
 
 char* OS_GetNextFileInDirectory(void);

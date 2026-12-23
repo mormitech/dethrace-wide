@@ -42,6 +42,9 @@ void QuitGame(void) {
     }
     if (gSound_override) {
     }
+#ifdef DETHRACE_FIX_BUGS
+    DRHeapGuard_FullCheck("when the game was quitting, before anything was taken down");
+#endif
     if (gBr_initialized) {
 #ifdef DETHRACE_FIX_BUGS
         // In 3dfx mode, we need direct pixel access before calling `ClearEntireScreen`

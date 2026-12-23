@@ -133,3 +133,20 @@ int OS_SetSocketNonBlocking(int socket) {
 int OS_CloseSocket(int socket) {
     return close(socket);
 }
+
+void OS_ReportNote(const char* pTitle, const char* pText) {
+    fprintf(stderr, "%s\n%s\n", pTitle, pText);
+}
+
+int OS_CaptureStack(void** pFrames, int pMax) {
+    (void)pFrames;
+    (void)pMax;
+    return 0;
+}
+
+void OS_DescribeAddress(void* pAddress, char* pOut, size_t pOut_size) {
+    (void)pAddress;
+    if (pOut_size > 0) {
+        pOut[0] = '\0';
+    }
+}
