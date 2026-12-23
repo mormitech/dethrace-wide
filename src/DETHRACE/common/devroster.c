@@ -40,8 +40,6 @@ int gQuickstart_instant = 0;
 #define ROSTER_ITEM_SNOW 0
 #define ROSTER_ITEM_RECORD 1
 
-// The snow effect is written but not hooked up yet: the item is only listed. Set to 1 to switch A on for it.
-#define ROSTER_ITEMS_ACTIVE 0
 #define ROSTER_PI 3.14159265358979f
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
 #define ROSTER_FADE_MS 130 // fade in and fade out
@@ -58,6 +56,7 @@ static int gRoster_prev_rb = 0;
 static tU32 gRoster_strong_time = 0; // when the stick was last pushed clearly (>= 0.5)
 static int gRoster_pending = -1; // an item chosen by releasing LB, run once the wheel has faded out (it must not be in a screenshot)
 static int gRoster_snow_on = 0;
+static int gSnow_width; // defined with the snow code below
 
 #define ROSTER_OPTION_COUNT 3
 static int gRoster_record_option = 0; // 0 video, 1 gif, 2 screenshot (RB cycles it)
@@ -71,9 +70,9 @@ static void RosterRunItem(int pIndex) {
 
     switch (pIndex) {
     case ROSTER_ITEM_SNOW:
-        if (ROSTER_ITEMS_ACTIVE) {
-            gRoster_snow_on = !gRoster_snow_on;
-        }
+        gRoster_snow_on = !gRoster_snow_on;
+        gSnow_width = 0; // a new fall every time it is switched on
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gRoster_snow_on ? "Snow on" : "Snow off");
         break;
     case ROSTER_ITEM_RECORD:
         if (Capture_Active()) {
@@ -702,7 +701,7 @@ static void DrawRoster(void) {
 // snow: a drifting cloud along the top of the screen and falling flakes
 // ---------------------------------------------------------------------------------------------------------------------
 
-#define SNOW_FLAKES 280
+#define SNOW_FLAKES 400
 
 typedef struct {
     float x;
@@ -773,12 +772,15 @@ static void DrawSnowCloud(int pWidth, int pHeight, tU32 pTime) {
 }
 
 static void DrawSnow(void) {
-    int scale = gBack_screen->height >= 400 ? 2 : 1;
+    int scale = gBack_screen->height / 240; // flakes keep their look from 480 up to 4K
     int width = gBack_screen->width;
     int height = gBack_screen->height;
     tU32 now = PDGetTotalTime();
     float dt;
     int white;
+    if (scale < 1) {
+        scale = 1;
+    }
     int grey;
     int i;
 
