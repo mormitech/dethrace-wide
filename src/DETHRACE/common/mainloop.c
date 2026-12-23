@@ -3,6 +3,7 @@
 #include "car.h"
 #include "controls.h"
 #include "crush.h"
+#include "devroster.h"
 #include "depth.h"
 #include "displays.h"
 #include "drmem.h"
@@ -823,6 +824,11 @@ tRace_result DoRace(void) {
     tRace_result result;
 
     gRace_start = GetTotalTime();
+    if (gQuickstart_instant) {
+        // -quickstart: pretend the countdown has already run out
+        gRace_start -= 8000;
+        gQuickstart_instant = 0;
+    }
     result = MainGameLoop();
     return result;
 }

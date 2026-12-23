@@ -121,6 +121,7 @@ if(MINGW)
 endif()
 
 target_sources(dethrace PRIVATE
+    common/devroster.c
     common/skidmark.c
     common/opponent.c
     common/oil.c

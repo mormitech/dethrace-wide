@@ -39,13 +39,25 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 | Back (small left button) | Map |
 | Start (small right button) | Menu, same as Esc |
 | Right stick left / right | Swing the outside camera around the car; it drifts back behind the car on its own |
+| Right stick left / right (cockpit) | Look left / right |
 | Right stick up / down | Raise or lower the outside camera, and it eases back |
 | D-pad up / down | Zoom the outside camera closer or further |
-| D-pad left / right | Steer with digital steps |
-| LB / RB | Look left / right (also the right stick in the cockpit) |
+| LB (hold) | Developer roster, see below |
 | Any stick or D-pad | Navigate the menus, one direction at a time |
 
 In the cockpit, pushing the left stick hard also looks into the corner. Keyboard controls are unchanged and work together with the controller.
+
+#### Developer roster
+Hold **LB** in a race to open a translucent wheel of developer items. Let go of LB and it closes. While it is open, the right stick does not move the camera and A does not handbrake. For now there is one item, **Snow**, which is only listed: the snow effect (a cloud along the top of the screen and falling flakes) is written but not switched on yet (`ROSTER_ITEMS_ACTIVE` in `devroster.c`).
+
+### Quick start
+`-quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual.
+
+```
+dethrace -quickstart
+```
+
+On the web build use `?quickstart`.
 
 ### Tuning
 - Every number picked by feel (dead zones, steering, camera timings, spin detection, recorder thresholds) is in [`src/harness/include/harness/wide_tuning.h`](src/harness/include/harness/wide_tuning.h).
@@ -78,6 +90,7 @@ URL parameters:
 |---|---|
 | `?lowres` | start in the original 320x200 mode. High resolution (640x480) is the default (`?hires` still works) |
 | `?aspect=21:9` | shape of the picture, `W:H` or a number like `2.33`. Default `16:9`. The picture is always letterboxed to this shape, in a window and in full screen |
+| `?quickstart` | skip the menus and start a race at once, see [Quick start](#quick-start) |
 | `?log` | show the engine's log in the bottom left corner. Hidden on a built site by default, shown by `npm run dev`; it is always in the browser console |
 | `?window` | accepted, but the web build is always windowed (full screen is done by the page) |
 

@@ -1,5 +1,6 @@
 #include "brender.h"
 #include "car.h"
+#include "devroster.h"
 #include "errors.h"
 #include "globvars.h"
 #include "globvrkm.h"
@@ -287,6 +288,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     int pad_moved = 0;
     int key_pressed;
 
+    DevRosterClose();
     gGamepad_connected = 0;
     gGamepad_camera_tilt = 0.0f;
     gGamepad_steer = 0.0f;
@@ -328,17 +330,13 @@ static void PollGamepad(int* pKeys, int pMark) {
     gGamepad_connected = 1;
     b = pad.buttons;
     if (gProgram_state.racing && !gInterface_within_race_mode) {
-        // D-pad steers like the keys; the left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
-        if (b & eGamepad_dpad_left) {
-            PressAction(pKeys, pMark, 46);
-        }
-        if (b & eGamepad_dpad_right) {
-            PressAction(pKeys, pMark, 47);
-        }
+        // Holding LB opens the developer roster (devroster.c). While it is open, LB, A and the right stick belong to it.
+        DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_a) != 0, pad.right_x, pad.right_y);
+        // The left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
         gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
         gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);
         gGamepad_dec = PadDeadZone(pad.left_trigger, WIDE_PAD_DEADZONE_TRIGGER);
-        if (b & eGamepad_a) {
+        if ((b & eGamepad_a) && !gDev_roster_open) {
             PressAction(pKeys, pMark, 53); // handbrake
         }
         if (b & eGamepad_x) {
@@ -356,7 +354,7 @@ static void PollGamepad(int* pKeys, int pMark) {
         if (b & eGamepad_start) {
             PressAction(pKeys, pMark, KEYMAP_ESCAPE); // menu, like Esc
         }
-        if (!gProgram_state.cockpit_on) {
+        if (!gProgram_state.cockpit_on && !gDev_roster_open) {
             // outside view: the right stick swings the camera around the car (it eases back behind the car by itself)
             // D-pad up/down: camera closer to / further from the car
             if (b & eGamepad_dpad_up) {
@@ -368,10 +366,11 @@ static void PollGamepad(int* pKeys, int pMark) {
             gGamepad_camera_tilt = PadDeadZone(pad.right_y, WIDE_PAD_DEADZONE_CAMERA);
             gGamepad_camera_yaw = PadDeadZone(pad.right_x, WIDE_PAD_DEADZONE_CAMERA);
         }
-        if ((b & eGamepad_left_shoulder) || (gProgram_state.cockpit_on && pad.right_x < -stick)) {
+        // LB opens the developer roster now, so only the right stick looks left
+        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x < -stick) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
         }
-        if ((b & eGamepad_right_shoulder) || (gProgram_state.cockpit_on && pad.right_x > stick)) {
+        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x > stick) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
         }
     } else {

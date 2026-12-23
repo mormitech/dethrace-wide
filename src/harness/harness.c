@@ -449,6 +449,10 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
                 harness_game_config.screen_width = (int)(720 * r + .5f);
             }
             consumed = 1;
+        } else if (strcasecmp(argv[i], "-quickstart") == 0 || strcasecmp(argv[i], "--quickstart") == 0) {
+            // skip the intro and the menus: random track, random car with maxed-out upgrades, last grid slot, instant start
+            harness_game_config.quickstart = 1;
+            consumed = 1;
         } else if (strcasecmp(argv[i], "--lowres") == 0) {
             // force the 320x200 mode, even if the ini file says Hires = 1
             gGraf_spec_index = 0;

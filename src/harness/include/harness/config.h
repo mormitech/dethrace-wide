@@ -59,6 +59,8 @@ typedef struct tHarness_game_config {
     int verbose;
     int opengl_3dfx_mode;
     int game_completed;
+    // -quickstart: skip the intro and menus, start a race with a random car and track at once
+    int quickstart;
 
     int install_signalhandler;
     int no_bind;

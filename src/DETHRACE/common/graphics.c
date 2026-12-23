@@ -4,6 +4,7 @@
 #include "car.h"
 #include "constants.h"
 #include "controls.h"
+#include "devroster.h"
 #include "depth.h"
 #include "displays.h"
 #include "errors.h"
@@ -2410,6 +2411,7 @@ void RenderAFrame(int pDepth_mask_on) {
         gBack_screen->base_x = real_base_x;
         gBack_screen->base_y = real_base_y;
     }
+    DevRosterDraw();
     if (gNet_mode != eNet_mode_none) {
         DisplayUserMessage();
     }

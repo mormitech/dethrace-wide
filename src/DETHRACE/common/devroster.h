@@ -1,0 +1,33 @@
+#ifndef _DEVROSTER_H_
+#define _DEVROSTER_H_
+
+#include "dr_types.h"
+
+// Developer roster: hold the controller's left bumper (LB) in a race to open a translucent wheel of developer
+// items. Releasing LB closes it again. Right stick picks an item, A switches it on or off.
+
+// 1 while the wheel is open (the pad poll uses it to keep LB, A and the right stick away from the car and camera)
+extern int gDev_roster_open;
+
+// Called once per frame by the pad poll while racing. pLB / pA are the raw button states, pStick_x / pStick_y the right stick.
+void DevRosterInput(int pLB, int pA, float pStick_x, float pStick_y);
+
+// Called when the pad is not driving the race (menus, no pad): closes the wheel.
+void DevRosterClose(void);
+
+// Draws the wheel and the active items (snow) on top of the finished frame.
+void DevRosterDraw(void);
+
+// -quickstart: skips the intro, menus and the grid screen, see DoProgram and DoGame
+extern int gQuickstart_pending; // the next idle state starts the quick game
+extern int gQuickstart_active;  // the game that is being set up is a quick game
+extern int gQuickstart_instant; // start the race without the countdown
+
+// Sets up a new single-player game with a random car (all upgrades at maximum) and picks a random race.
+// Returns 0 if it could not (the normal menu is shown then).
+int QuickStartNewGame(void);
+
+// The grid screen without the screen: puts the player on the last slot of the grid.
+void QuickStartGrid(void);
+
+#endif

@@ -84,6 +84,7 @@ async function main() {
     const [aw, ah] = aspect.includes(':') ? aspect.split(':').map(Number) : [Number(aspect), 1];
     canvas.style.aspectRatio = `${aw} / ${ah}`;
     args.push('--window', `--aspect=${aspect}`); // full screen is done by the page, not by SDL
+    if (q.has('quickstart')) args.push('-quickstart'); // skip the menus: random track and car, instant start
     mod.callMain(args);
   };
 }

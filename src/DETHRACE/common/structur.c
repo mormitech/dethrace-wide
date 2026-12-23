@@ -3,6 +3,7 @@
 #include "controls.h"
 #include "crush.h"
 #include "cutscene.h"
+#include "devroster.h"
 #include "displays.h"
 #include "drmem.h"
 #include "finteray.h"
@@ -518,7 +519,10 @@ void DoGame(void) {
     int second_select_race;
     int first_summary_done;
     int i;
+    int quick;
 
+    quick = gQuickstart_active;
+    gQuickstart_active = 0;
     gAbandon_game = 0;
     gDisallow_abandon_race = 0;
     gCar_to_view = &gProgram_state.current_car;
@@ -531,6 +535,11 @@ void DoGame(void) {
         PrintMemoryDump(0, "BEFORE START RACE SCREEN");
         SelectOpponents(&gCurrent_race);
         if (gNet_mode != eNet_mode_none) {
+            LoadRaceInfo(gProgram_state.current_race_index, &gCurrent_race);
+            FillInRaceInfo(&gCurrent_race);
+            DisposeRaceInfo(&gCurrent_race);
+        } else if (quick) {
+            // -quickstart: the race was picked already, skip the race screen
             LoadRaceInfo(gProgram_state.current_race_index, &gCurrent_race);
             FillInRaceInfo(&gCurrent_race);
             DisposeRaceInfo(&gCurrent_race);
@@ -592,14 +601,18 @@ void DoGame(void) {
                             && gProgram_state.prog_status == eProg_game_ongoing
                             && !gAbandon_game);
                     } else {
-                        do {
-                            options_result = DoGridPosition();
-                            if (options_result == eSO_main_menu_invoked) {
-                                DoMainMenuScreen(0, 1, 1);
-                            }
-                        } while (options_result == eSO_main_menu_invoked
-                            && gProgram_state.prog_status == eProg_game_ongoing
-                            && !gAbandon_game);
+                        if (quick) {
+                            QuickStartGrid();
+                        } else {
+                            do {
+                                options_result = DoGridPosition();
+                                if (options_result == eSO_main_menu_invoked) {
+                                    DoMainMenuScreen(0, 1, 1);
+                                }
+                            } while (options_result == eSO_main_menu_invoked
+                                && gProgram_state.prog_status == eProg_game_ongoing
+                                && !gAbandon_game);
+                        }
                         SetInitialPositions(&gCurrent_race);
                     }
                     if (gProgram_state.prog_status == eProg_game_starting
@@ -713,7 +726,14 @@ void DoProgram(void) {
         switch (gProgram_state.prog_status) {
         case eProg_intro:
             DisposeGameIfNecessary();
-            DoLogos();
+            if (harness_game_config.quickstart) {
+                // -quickstart: no logos, no opening animation
+                ClearEntireScreen();
+                gQuickstart_pending = 1;
+                gProgram_state.prog_status = eProg_idling;
+            } else {
+                DoLogos();
+            }
             break;
         case eProg_opening:
             DisposeGameIfNecessary();
@@ -723,6 +743,14 @@ void DoProgram(void) {
             DisposeGameIfNecessary();
             if (gGame_to_load >= 0) {
                 DoLoadGame();
+            } else if (gQuickstart_pending) {
+                // -quickstart is for the first game only, afterwards the menus work as usual
+                gQuickstart_pending = 0;
+                if (QuickStartNewGame()) {
+                    gProgram_state.prog_status = eProg_game_starting;
+                } else {
+                    DoMainMenuScreen(MAIN_MENU_TIMEOUT, 0, 0);
+                }
             } else {
                 DoMainMenuScreen(MAIN_MENU_TIMEOUT, 0, 0);
             }
