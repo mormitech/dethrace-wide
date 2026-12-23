@@ -13,6 +13,27 @@
 #include <sys/stat.h>
 #endif
 
+/* a, b and c joined into dst, cut off if too long (snprintf with %s trips GCC's format-truncation check, which is an error in this build) */
+static void Cat(char* dst, size_t size, const char* a, const char* b, const char* c) {
+    const char* parts[3];
+    size_t used = 0;
+    int i;
+
+    parts[0] = a;
+    parts[1] = b;
+    parts[2] = c;
+    for (i = 0; i < 3; i++) {
+        size_t n = strlen(parts[i]);
+
+        if (n > size - 1 - used) {
+            n = size - 1 - used;
+        }
+        memcpy(dst + used, parts[i], n);
+        used += n;
+    }
+    dst[used] = '\0';
+}
+
 const char* CrashReports_Dir(void) {
     static char dir[512];
     const char* env = getenv("DETHRACE_CRASH_DIR"); /* for tests */
@@ -21,14 +42,14 @@ const char* CrashReports_Dir(void) {
         return dir;
     }
     if (env != NULL && env[0] != '\0') {
-        snprintf(dir, sizeof(dir), "%s", env);
+        Cat(dir, sizeof(dir), env, "", "");
         return dir;
     }
 #ifdef _WIN32
     {
         const char* pd = getenv("ProgramData");
 
-        snprintf(dir, sizeof(dir), "%s\\dethrace\\crashes", (pd != NULL && pd[0] != '\0') ? pd : "C:\\ProgramData");
+        Cat(dir, sizeof(dir), (pd != NULL && pd[0] != '\0') ? pd : "C:\\ProgramData", "\\dethrace\\crashes", "");
     }
 #endif
     return dir;
@@ -67,14 +88,14 @@ static int ListDir(const char* path, tEntry* out, int max) {
     WIN32_FIND_DATAA fd;
     HANDLE h;
 
-    snprintf(pattern, sizeof(pattern), "%s\\*", path);
+    Cat(pattern, sizeof(pattern), path, "\\*", "");
     h = FindFirstFileA(pattern, &fd);
     if (h == INVALID_HANDLE_VALUE) {
         return 0;
     }
     do {
         if (NameOk(fd.cFileName) && n < max) {
-            snprintf(out[n].name, sizeof(out[n].name), "%s", fd.cFileName);
+            Cat(out[n].name, sizeof(out[n].name), fd.cFileName, "", "");
             out[n].size = (long)fd.nFileSizeLow;
             out[n].is_dir = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
             n++;
@@ -95,11 +116,11 @@ static int ListDir(const char* path, tEntry* out, int max) {
         if (!NameOk(e->d_name)) {
             continue;
         }
-        snprintf(full, sizeof(full), "%s/%s", path, e->d_name);
+        Cat(full, sizeof(full), path, "/", e->d_name);
         if (stat(full, &st) != 0) {
             continue;
         }
-        snprintf(out[n].name, sizeof(out[n].name), "%s", e->d_name);
+        Cat(out[n].name, sizeof(out[n].name), e->d_name, "", "");
         out[n].size = (long)st.st_size;
         out[n].is_dir = S_ISDIR(st.st_mode) ? 1 : 0;
         n++;
@@ -138,13 +159,13 @@ int CrashReports_List(tCrash_report* pOut, int pMax) {
         if (!dirs[i].is_dir) {
             continue;
         }
-        snprintf(path, sizeof(path), "%s" SEP "%s", CrashReports_Dir(), dirs[i].name);
+        Cat(path, sizeof(path), CrashReports_Dir(), SEP, dirs[i].name);
         nf = ListDir(path, files, 8);
         memset(&pOut[count], 0, sizeof(pOut[count]));
-        snprintf(pOut[count].id, sizeof(pOut[count].id), "%s", dirs[i].name);
+        Cat(pOut[count].id, sizeof(pOut[count].id), dirs[i].name, "", "");
         for (j = 0; j < nf; j++) {
             if (!files[j].is_dir) {
-                snprintf(pOut[count].files[pOut[count].file_count].name, 96, "%s", files[j].name);
+                Cat(pOut[count].files[pOut[count].file_count].name, 96, files[j].name, "", "");
                 pOut[count].files[pOut[count].file_count].size = files[j].size;
                 pOut[count].file_count++;
             }
@@ -171,7 +192,12 @@ int CrashReports_Path(const char* pId, const char* pName, char* pPath, size_t pP
         }
         for (j = 0; j < reports[i].file_count; j++) {
             if (strcmp(reports[i].files[j].name, pName) == 0) {
-                snprintf(pPath, pPath_size, "%s" SEP "%s" SEP "%s", CrashReports_Dir(), pId, pName);
+                {
+                    char tmp[900];
+
+                    Cat(tmp, sizeof(tmp), CrashReports_Dir(), SEP, pId);
+                    Cat(pPath, pPath_size, tmp, SEP, pName);
+                }
                 return 1;
             }
         }
@@ -349,7 +375,7 @@ int CrashReports_Sha256(const char* pId, const char* pName, char* pHex65) {
     fseek(f, 0, SEEK_END);
     size = ftell(f);
     fseek(f, 0, SEEK_SET);
-    snprintf(key, sizeof(key), "%s/%s", pId, pName);
+    Cat(key, sizeof(key), pId, "/", pName);
     if (cache_size == size && strcmp(cache_key, key) == 0) {
         fclose(f);
         memcpy(pHex65, cache_hex, 65);
@@ -374,7 +400,7 @@ int CrashReports_Sha256(const char* pId, const char* pName, char* pHex65) {
         snprintf(pHex65 + i * 8, 9, "%08x", (unsigned)s.h[i]);
     }
     memcpy(cache_hex, pHex65, 65);
-    snprintf(cache_key, sizeof(cache_key), "%s", key);
+    Cat(cache_key, sizeof(cache_key), key, "", "");
     cache_size = size;
     return 1;
 }
