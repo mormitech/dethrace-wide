@@ -5653,6 +5653,11 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     static int spinning;
     static int spin_calm_ms;
     static br_vector3 hold_vn;
+    // dethrace-wide, keeping the player's view: last frame's automatic heading and state
+    static br_vector3 prev_base;
+    static int prev_base_valid;
+    static int prev_sign;
+    static int prev_spin;
     int spin_hold;
     double swing_scale = flip_swing ? gCamTune.flip_swing_scale : 1.0;
 #endif
@@ -5708,6 +5713,16 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     }
     spin_hold = spinning && !gCar_flying;
     if (spin_hold) {
+        if (!prev_spin && omega != 0 && gCamTune.keep_view != 0.0) {
+            // a swing under way when the slide starts is stopped: the camera holds the way it looks now, not the way it was heading
+            br_angle eff = gCamera_sign ? -gCamera_yaw : gCamera_yaw;
+
+            CamTune_Event("swing STOPPED: spin guard engaged, holding the current view");
+            BrVector3Copy(&hold_vn, &gView_direction);
+            DrVector3RotateY(&hold_vn, (br_angle)(-eff));
+            omega = 0;
+            flip_swing = 0;
+        }
         BrVector3Copy(vn, &hold_vn);
         pad_flip_ms = 0;
     } else
@@ -5831,6 +5846,44 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
         flip_swing = 0;
         pad_flip_ms = 0;
     }
+#endif
+#ifdef DETHRACE_FIX_BUGS
+    if (gGamepad_connected && gCamTune.keep_view != 0.0 && !gCar_flying && prev_base_valid && gCamera_yaw != 0 && !manual_swing
+        && gGamepad_camera_yaw == 0.0f && gGamepad_camera_tilt == 0.0f && gCamera_sign == prev_sign) {
+        // The automatic heading jumped (most of all when the spin guard lets go after a slide). The player's offset was built on the old heading;
+        // re-express it so the camera keeps looking the same way in the world. What is left over is then corrected by the gentle drift back.
+        double cr = prev_base.v[0] * vn->v[2] - prev_base.v[2] * vn->v[0];
+        double dt = prev_base.v[0] * vn->v[0] + prev_base.v[2] * vn->v[2];
+        double jump = atan2(fabs(cr), dt) * 180.0 / 3.14159265358979;
+
+        if (jump > 25.0 || (prev_spin && !spin_hold && jump > 3.0)) {
+            br_angle da = BrRadianToAngle(atan2(fabs(cr), dt));
+            br_vector3 t1;
+            br_vector3 t2;
+            br_angle a;
+            br_angle eff;
+            br_angle eff_new;
+            double d1;
+            double d2;
+
+            // the turn that takes the new heading onto the old one
+            BrVector3Copy(&t1, vn);
+            DrVector3RotateY(&t1, da);
+            BrVector3Copy(&t2, vn);
+            DrVector3RotateY(&t2, (br_angle)(-da));
+            d1 = t1.v[0] * prev_base.v[0] + t1.v[2] * prev_base.v[2];
+            d2 = t2.v[0] * prev_base.v[0] + t2.v[2] * prev_base.v[2];
+            a = d1 >= d2 ? da : (br_angle)(-da);
+            eff = gCamera_sign ? -gCamera_yaw : gCamera_yaw;
+            eff_new = (br_angle)(eff + a);
+            CamTune_Event("view kept: heading jumped %.0f deg, offset %.0f -> %.0f deg", jump, (double)(short)eff * 360.0 / 65536.0, (double)(short)eff_new * 360.0 / 65536.0);
+            gCamera_yaw = gCamera_sign ? (br_angle)(-eff_new) : eff_new;
+        }
+    }
+    BrVector3Copy(&prev_base, vn);
+    prev_base_valid = 1;
+    prev_sign = gCamera_sign;
+    prev_spin = spin_hold;
 #endif
     if (gCamera_sign) {
         yaw = -gCamera_yaw;

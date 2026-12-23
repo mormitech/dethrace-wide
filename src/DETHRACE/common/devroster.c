@@ -10,6 +10,7 @@
 #include "graphics.h"
 #include "harness/capture.h"
 #include "harness/config.h"
+#include "harness/os.h"
 #include "init.h"
 #include "loading.h"
 #include "newgame.h"
@@ -619,8 +620,17 @@ static void DrawRoster(void) {
         if (py < 2) {
             py = 2;
         }
-        DrawPlate(cx, py, w + 24 * s, h, c_fill, c_bright, s);
-        DrawText(kFont_ORANGHED, cx - w / 2, py + 3 * s, title);
+        char version[48];
+        const char* v = Harness_CrashVersion();
+        int vw;
+
+        // the version of the build, small and grey, next to the label ("v1.0.19"; a build between releases shows its git description)
+        snprintf(version, sizeof(version), "%s%s", (v[0] == 'v' || v[0] == 'V') ? "" : "v", v);
+        vw = TextWidth(kFont_GRYDK, version);
+        w += 0; /* the label's own width */
+        DrawPlate(cx, py, w + vw + 36 * s, h, c_fill, c_bright, s);
+        DrawText(kFont_ORANGHED, cx - (w + vw + 8 * s) / 2, py + 3 * s, title);
+        DrawText(kFont_GRYDK, cx - (w + vw + 8 * s) / 2 + w + 8 * s, py + 3 * s + (FontHeight(kFont_ORANGHED) - FontHeight(kFont_GRYDK)) / 2 + s, version);
     }
     // the chosen item's name and group in the middle of the wheel
     if (gRoster_selected < ROSTER_ITEM_COUNT) {

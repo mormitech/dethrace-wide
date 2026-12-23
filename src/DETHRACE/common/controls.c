@@ -2245,17 +2245,65 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
         // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car
         gYaw_idle_ms = (flag || left || right) ? 0.0f : gYaw_idle_ms + pTime_difference;
-        if (gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
-            && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed) {
-            // slow and gentle, like GTA: waits a moment after the stick is released, then drifts back
-            br_angle step = BrDegreeToAngle(pTime_difference * gCamTune.yaw_return_deg_per_ms);
-            int offset = (short)gCamera_yaw;
-            if (offset > (int)step) {
-                gCamera_yaw -= step;
-            } else if (offset < -(int)step) {
-                gCamera_yaw += step;
-            } else {
+        {
+            // The correction: waits a moment after the stick is released, then takes the shortest way back to the wanted heading, one gentle
+            // movement that eases in, slows down towards the end (so it never passes the target) and follows the car's speed.
+            static int correcting = 0;
+            static float correct_ms = 0.0f;
+            int run = gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
+                && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed
+                && !(gCamTune.keep_view != 0.0 && gCamTelemetry.spinning); // not during a slide
+            float off_deg = fabsf((float)(short)gCamera_yaw) * 360.0f / 65536.0f;
+
+            if (run && off_deg <= gCamTune.correct_ignore_deg) {
+                // practically lined up already: nothing to correct
                 gCamera_yaw = 0;
+                if (correcting) {
+                    CamTune_Event("correction END: leftover %.1f deg ignored", off_deg);
+                    correcting = 0;
+                }
+            } else if (run) {
+                float speed_part = (float)(fabs(gProgram_state.current_car.speedo_speed) / gCamTune.correct_full_speed);
+                float f_in = gCamTune.correct_ease_in_ms > 0.0 ? correct_ms / (float)gCamTune.correct_ease_in_ms : 1.0f;
+                float f_out = gCamTune.correct_ease_out_deg > 0.0 ? off_deg / (float)gCamTune.correct_ease_out_deg : 1.0f;
+                float f_speed;
+                float step_deg;
+                int step;
+                int offset = (short)gCamera_yaw;
+
+                if (!correcting) {
+                    correcting = 1;
+                    correct_ms = 0.0f;
+                    f_in = gCamTune.correct_ease_in_ms > 0.0 ? 0.0f : 1.0f;
+                    CamTune_Event("correction START: leftover %.1f deg", off_deg);
+                }
+                correct_ms += (float)pTime_difference;
+                f_in = f_in > 1.0f ? 1.0f : f_in < 0.1f ? 0.1f : f_in;
+                f_out = f_out > 1.0f ? 1.0f : f_out < 0.1f ? 0.1f : f_out;
+                speed_part = speed_part > 1.0f ? 1.0f : speed_part;
+                f_speed = (1.0f - (float)gCamTune.correct_speed_influence) + (float)gCamTune.correct_speed_influence * speed_part;
+                if (f_speed < 0.1f) {
+                    f_speed = 0.1f;
+                }
+                step_deg = pTime_difference * (float)gCamTune.yaw_return_deg_per_ms * f_in * f_out * f_speed;
+                step = (int)(step_deg * 65536.0f / 360.0f + 0.5f);
+                if (step < 1) {
+                    step = 1;
+                }
+                if (offset > step) {
+                    gCamera_yaw -= step;
+                } else if (offset < -step) {
+                    gCamera_yaw += step;
+                } else {
+                    gCamera_yaw = 0;
+                }
+                if (gCamera_yaw == 0) {
+                    CamTune_Event("correction END: arrived after %.0f ms", correct_ms);
+                    correcting = 0;
+                }
+            } else if (correcting) {
+                CamTune_Event("correction END: interrupted, %.1f deg left", off_deg);
+                correcting = 0;
             }
         }
 #endif

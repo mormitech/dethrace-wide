@@ -25,8 +25,8 @@
 #define WIDE_DRIFT_GAS_MIN 0.15f              /* trigger pull (0..1) from which the gas counts as full power while the handbrake is held. Steering is also not softened at speed then */
 
 /* ---- Outside camera: right stick orbit and the way it drifts back (game controller only) ---- */
-#define WIDE_CAM_IDLE_MS 1200.0f              /* wait after the stick is released before the camera drifts back */
-#define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.03f  /* sideways drift back: 0.03 = 30 degrees a second */
+#define WIDE_CAM_IDLE_MS 600.0f              /* was 1200.0f. wait after the stick is released before the camera drifts back */
+#define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.02f  /* was 0.03f. sideways drift back: 0.03 = 30 degrees a second */
 #define WIDE_CAM_YAW_RETURN_MIN_SPEED 0.0003  /* only drifts back while the car is moving (speedo units) */
 #define WIDE_CAM_PITCH_SPEED 1.0f             /* up/down orbit speed, radians a second at full stick */
 #define WIDE_CAM_PITCH_MAX 1.1f               /* highest the camera goes (radians) */
@@ -34,18 +34,18 @@
 #define WIDE_CAM_PITCH_RETURN_SPEED 0.3f      /* up/down drift back, radians a second */
 
 /* ---- Reverse and forward camera (GTA style, game controller only) ---- */
-#define WIDE_CAM_FLIP_DELAY_REVERSE_MS 1300   /* going backwards this long before the camera swings round */
-#define WIDE_CAM_FLIP_DELAY_FORWARD_MS 700    /* going forward again this long before it swings back */
-#define WIDE_CAM_FLIP_MIN_SPEED 0.0006        /* slower than this does not count as going anywhere (speedo units) */
-#define WIDE_CAM_FLIP_SWING_SCALE 0.4         /* speed of that swing compared to the original (1.0) */
+#define WIDE_CAM_FLIP_DELAY_REVERSE_MS 1   /* was 1300. going backwards this long before the camera swings round */
+#define WIDE_CAM_FLIP_DELAY_FORWARD_MS 1    /* was 700. going forward again this long before it swings back */
+#define WIDE_CAM_FLIP_MIN_SPEED 0.0012        /* was 0.0006. slower than this does not count as going anywhere (speedo units) */
+#define WIDE_CAM_FLIP_SWING_SCALE 0.6         /* was 0.4. speed of that swing compared to the original (1.0) */
 #define WIDE_CAM_SWING_STOP_SPEED 0.0004      /* the car slower than this (speedo units) stops a swing in progress where it is */
 
 /* ---- How the swing itself moves (game controller only; the keyboard keeps the original numbers) ---- */
 /* The swing turns the camera by a small angle every frame. It starts at start * frame ms degrees, grows by accel * frame ms degrees every frame
    (so it eases in) and never exceeds max * frame ms degrees a frame. All in degrees per millisecond of frame time. */
-#define WIDE_CAM_SWING_START_DEG_PER_MS 0.03  /* the first step of a swing: 0.03 = 30 degrees a second */
-#define WIDE_CAM_SWING_ACCEL_DEG_PER_MS 0.03  /* how fast the swing speeds up (in the original: 0.03) */
-#define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.1     /* the fastest a swing may get: 0.1 = 100 degrees a second (in the original: 0.1) */
+#define WIDE_CAM_SWING_START_DEG_PER_MS 0.002  /* was 0.03. the first step of a swing: 0.03 = 30 degrees a second */
+#define WIDE_CAM_SWING_ACCEL_DEG_PER_MS 0.0016  /* was 0.03. how fast the swing speeds up (in the original: 0.03) */
+#define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.05     /* was 0.1. the fastest a swing may get: 0.1 = 100 degrees a second (in the original: 0.1) */
 
 /* ---- Following the car in everyday driving (game controller only) ---- */
 #define WIDE_CAM_FOLLOW_DEADZONE 0.1          /* sine of the angle between camera and wanted heading that is ignored: 0.1 = 5.7 degrees. Bigger = looser camera */
@@ -58,14 +58,22 @@
 #define WIDE_CAM_OVERRIDE_CANCELS_WAIT 1      /* 1 = touching the camera restarts the wait before a flip, 0 = the wait carries on */
 #define WIDE_CAM_OVERRIDE_STOPS_SWING 1       /* 1 = touching the camera during a swing stops the swing at once, 0 = the swing carries on */
 
+/* ---- Keeping the player's view, and the way the camera comes back after the player let go of the stick (game controller only) ---- */
+#define WIDE_CAM_KEEP_VIEW 1                  /* 1 = when the automatic heading jumps (a slide ends), the player's own view direction stays where it is instead of swinging round with the jump */
+#define WIDE_CAM_CORRECT_IGNORE_DEG 1.5       /* a leftover angle smaller than this is not corrected at all (degrees) */
+#define WIDE_CAM_CORRECT_EASE_IN_MS 400       /* the correction speeds up over this time */
+#define WIDE_CAM_CORRECT_EASE_OUT_DEG 25      /* and slows down over the last this many degrees, so it never overshoots */
+#define WIDE_CAM_CORRECT_SPEED_INFLUENCE 0.5  /* 0 = the correction speed does not depend on the car's speed, 1 = it is proportional to it (up to WIDE_CAM_CORRECT_FULL_SPEED) */
+#define WIDE_CAM_CORRECT_FULL_SPEED 0.003     /* the car speed (speedo units) at which the correction runs at its top speed (WIDE_CAM_YAW_RETURN_DEG_PER_MS) */
+
 /* ---- Camera heading speed limit (game controller only) ---- */
 /* The camera heading never turns faster than this, so a sudden change of the car's direction (a slide) is a quick turn, not a jump */
-#define WIDE_CAM_MAX_TURN_RAD_PER_S 2.8       /* radians a second; 2.8 = 160 degrees a second */
+#define WIDE_CAM_MAX_TURN_RAD_PER_S 1.6       /* was 2.8. radians a second; 2.8 = 160 degrees a second */
 
 /* ---- Spinning car: the camera must not flip and chase while the car is out of control (game controller only) ---- */
-#define WIDE_SPIN_MIN_ALIGN 0.7               /* car moving along its own axis less than this (cosine of the slip angle, 0.7 = 45 degrees) counts as sliding */
-#define WIDE_SPIN_MIN_SPEED 0.0006            /* the slide test only applies above this speed (speedo units) */
-#define WIDE_SPIN_YAW_RATE 2.5                /* turning faster than this counts as a spin (radians a second; 2.5 = 143 degrees a second) */
+#define WIDE_SPIN_MIN_ALIGN 0.95               /* was 0.7. car moving along its own axis less than this (cosine of the slip angle, 0.7 = 45 degrees) counts as sliding */
+#define WIDE_SPIN_MIN_SPEED 0.0002            /* was 0.0006. the slide test only applies above this speed (speedo units) */
+#define WIDE_SPIN_YAW_RATE 1.6                /* was 2.5. turning faster than this counts as a spin (radians a second; 2.5 = 143 degrees a second) */
 #define WIDE_SPIN_CALM_MS 400                 /* the car must be calm this long before the camera follows it again */
 
 /* ---- Frame time recorder (I key) ---- */

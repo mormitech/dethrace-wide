@@ -39,6 +39,13 @@ typedef struct tCam_tune {
     double yaw_return_min_speed;
     double override_cancels_wait;
     double override_stops_swing;
+    /* keeping the view, and the correction after the stick is let go */
+    double keep_view;
+    double correct_ignore_deg;
+    double correct_ease_in_ms;
+    double correct_ease_out_deg;
+    double correct_speed_influence;
+    double correct_full_speed;
 } tCam_tune;
 
 extern tCam_tune gCamTune;
