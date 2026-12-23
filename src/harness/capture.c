@@ -523,7 +523,7 @@ static unsigned Now(void) {
 }
 
 static const char* CaptureDir(void) {
-    static char dir[512];
+    static char dir[256];
 
     if (dir[0] == 0) {
         const char* base = getenv("TMPDIR");
@@ -534,7 +534,7 @@ static const char* CaptureDir(void) {
         if (base == NULL || base[0] == 0) {
             base = "/tmp";
         }
-        snprintf(dir, sizeof(dir), "%s%sdethrace-captures", base, (base[strlen(base) - 1] == '/' || base[strlen(base) - 1] == '\\') ? "" : "/");
+        snprintf(dir, sizeof(dir), "%.200s%sdethrace-captures", base, (base[strlen(base) - 1] == '/' || base[strlen(base) - 1] == '\\') ? "" : "/");
 #ifdef _WIN32
         _mkdir(dir);
 #else
@@ -618,7 +618,7 @@ typedef struct {
 } tRec;
 
 static tRec gRec;
-static char gLast_text[600] = "No recording yet.";
+static char gLast_text[1400] = "No recording yet.";
 static int gExit_hooked;
 
 static void Finish(const char* why) {
@@ -664,7 +664,7 @@ static void WriteFrame(const tImg* img) {
 
     if (!gRec.opened) {
         if (gRec.is_video) {
-            char cmd[900];
+            char cmd[1400];
 
             gRec.w = img->w & ~1;
             gRec.h = img->h & ~1;
