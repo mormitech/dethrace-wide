@@ -377,6 +377,11 @@ static const char* kToolsJson =
     "The player's own input always wins over the command. Works only while a race runs and the car can be driven.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
     "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
+    "{\"name\":\"camera_record\",\"description\":\"Records EVERY rendered frame of the outside camera (no thinning): view, target, base and travel headings, how many degrees each cause turned the view "
+    "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's offset (stick, gentle correction), plus the camera state. action=start with seconds (1 to 60), "
+    "stop, or status. Fetch the rows with camera_get_recording afterwards.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"}}}},"
+    "{\"name\":\"camera_get_recording\",\"description\":\"The rows of the last camera_record as CSV (column names once; seq and t_ms in every row, so a missing frame shows as a gap in seq). "
+    "Headings are world degrees, forward = (-sin h, -cos h). offset and first row with limit (default 500, at most 2000).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"offset\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"}}}},"
     "{\"name\":\"game_get_state\",\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
     "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
     "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). Walls, pedestrians and power-ups are not in this version. "
@@ -588,7 +593,9 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
             stride = (int)(seconds * 30) / 100 + 1;
             SbAppend(&text,
                 ",\"sample_columns\":[\"ago_ms\",\"speedo_speed\",\"align\",\"camera_yaw_offset_deg\",\"swing_deg_per_frame\",\"car_yaw_rate\",\"heading_error_deg\","
-                "\"flip_wait_ms\",\"flags(1=camera in front,2=spin guard,4=swing,8=flip pending,16=flying)\"],\"samples\":[");
+                "\"flip_wait_ms\",\"flags(1=camera in front,2=spin guard,4=swing,8=flip pending,16=flying)\",\"view\",\"target\",\"base\",\"travel\",\"view_to_travel\","
+                "\"d_follow\",\"d_swing\",\"d_flip_swing\",\"d_crash\",\"d_collision\",\"d_external\",\"d_stick\",\"d_correction\",\"state(1=crash hold,2=turn capped,4=travel valid,bits4-7=mode+2)\"],"
+                "\"sample_note\":\"the d_ columns are sums over all frames since the previous kept sample\",\"samples\":[");
             first = 1;
             for (i = 0; i < CamTune_SampleCount(); i += stride) {
                 const tCam_sample* sm = CamTune_SampleAt(i);
@@ -598,8 +605,9 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
                 }
                 SbAppend(&text, first ? "\n" : ",\n");
                 first = 0;
-                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d]", now - sm->time_ms, sm->speedo_speed, sm->align, sm->camera_yaw_deg,
-                    sm->swing_deg_per_frame, sm->car_yaw_rate, sm->heading_error_deg, sm->flip_wait_ms, sm->flags);
+                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d]", now - sm->time_ms, sm->speedo_speed, sm->align,
+                    sm->camera_yaw_deg, sm->swing_deg_per_frame, sm->car_yaw_rate, sm->heading_error_deg, sm->flip_wait_ms, sm->flags, sm->view, sm->target, sm->base, sm->travel,
+                    sm->view_to_travel, sm->d_follow, sm->d_swing, sm->d_flip_swing, sm->d_crash, sm->d_collision, sm->d_external, sm->d_stick, sm->d_correction, sm->state);
             }
             SbAppend(&text, "\n]");
         }
@@ -667,6 +675,44 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         SbAppend(&text, "],\"heading_deg\":");
         SbNumber(&text, t->heading_deg);
         SbAppend(&text, "}");
+    } else if (strcmp(name, "camera_record") == 0) {
+        int a = JGet(j, args, "action");
+        int sec = JGet(j, args, "seconds");
+        const char* action = (a >= 0 && j->nodes[a].type == J_STR) ? j->nodes[a].str : "start";
+
+        if (strcmp(action, "stop") == 0) {
+            CamTune_RecordStop();
+        } else if (strcmp(action, "start") == 0) {
+            if (!CamTune_RecordStart((sec >= 0 && j->nodes[sec].type == J_NUM) ? j->nodes[sec].num : 10.0)) {
+                SbAppend(&text, "Could not start the recording.");
+                is_error = 1;
+            }
+        }
+        SbPrintf(&text, "{\"recording\":%s,\"rows\":%d,\"seconds\":%.2f}", CamTune_RecordActive() ? "true" : "false", CamTune_RecordCount(), CamTune_RecordSeconds());
+    } else if (strcmp(name, "camera_get_recording") == 0) {
+        int of = JGet(j, args, "offset");
+        int ln = JGet(j, args, "limit");
+        int off = (of >= 0 && j->nodes[of].type == J_NUM) ? (int)j->nodes[of].num : 0;
+        int lim = (ln >= 0 && j->nodes[ln].type == J_NUM) ? (int)j->nodes[ln].num : 500;
+        int total = CamTune_RecordCount();
+        int k;
+
+        if (lim < 1 || lim > 2000) {
+            lim = lim < 1 ? 1 : 2000;
+        }
+        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason\n",
+            total, off, CamTune_RecordActive() ? "ACTIVE" : "stopped");
+        for (k = off; k < total && k < off + lim; k++) {
+            const tCam_frame* f = CamTune_RecordAt(k);
+
+            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", f->seq, f->time_ms, f->view, f->target, f->base,
+                f->travel, f->view_to_travel, f->d_follow, f->d_swing, f->d_flip_swing, f->d_crash, f->d_collision, f->d_external, f->d_stick, f->d_correction, f->offset, f->swing_dpf,
+                f->stick_x, f->stick_y, f->mode, f->flags & 1, (f->flags >> 1) & 1, (f->flags >> 2) & 1, (f->flags >> 3) & 1, (f->flags >> 4) & 1, (f->flags >> 5) & 1, (f->flags >> 6) & 1,
+                (f->flags >> 7) & 1, f->spin_reason);
+        }
+        if (off + lim < total) {
+            SbPrintf(&text, "(more: next offset %d)\n", off + lim);
+        }
     } else if (strcmp(name, "game_get_state") == 0) {
         int f = JGet(j, args, "format");
         int json = f >= 0 && j->nodes[f].type == J_STR && strcmp(j->nodes[f].str, "json") == 0;

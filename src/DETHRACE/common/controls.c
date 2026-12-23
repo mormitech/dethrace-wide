@@ -18,6 +18,7 @@
 #include "harness/camtune.h"
 #include "harness/drive.h"
 #include "harness/gamestate.h"
+#include "finteray.h"
 #include "harness/os.h"
 #include "harness/wide_tuning.h"
 #include "init.h"
@@ -2127,6 +2128,43 @@ static void GameStateUpdate(tCar_spec* c) {
             }
         }
     }
+    // walls: eight rays around the car (and a look at the ground ahead), every fourth frame
+    if ((frame & 3) == 1) {
+        int a;
+        double hr = heading * 3.14159265358979 / 180.0;
+        double fx = -sin(hr);
+        double fz = -cos(hr);
+        double rx = cos(hr);
+        double rz = -sin(hr);
+
+        for (a = 0; a < 8; a++) {
+            double ang = a * 3.14159265358979 / 4.0;
+            br_vector3 origin;
+            br_vector3 dir;
+            br_vector3 nor;
+            br_scalar t = 0.0f;
+            br_material* mat = NULL;
+
+            BrVector3Set(&origin, (float)g->x, (float)g->y + 0.15f, (float)g->z);
+            BrVector3Set(&dir, (float)(fx * cos(ang) + rx * sin(ang)), 0.0f, (float)(fz * cos(ang) + rz * sin(ang)));
+            t = 100.0f;
+            FindFace(&origin, &dir, &nor, &t, &mat);
+            g->wall[a] = (mat != NULL && t > 0.0f && t < 99.0f) ? t : 99.0;
+        }
+        {
+            br_vector3 origin;
+            br_vector3 down;
+            br_vector3 nor;
+            br_scalar t = 100.0f;
+            br_material* mat = NULL;
+
+            BrVector3Set(&origin, (float)(g->x + fx * 3.0), (float)g->y + 0.3f, (float)(g->z + fz * 3.0));
+            BrVector3Set(&down, 0.0f, -1.0f, 0.0f);
+            FindFace(&origin, &down, &nor, &t, &mat);
+            g->drop_ahead = !(mat != NULL && t > 0.0f && t < 2.0f);
+        }
+        g->walls_valid = 1;
+    }
     // the nearest other cars
     g->ncars = 0;
     for (i = 0; i < gNum_active_cars; i++) {
@@ -2473,6 +2511,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
 
             if (run && off_deg <= gCamTune.correct_ignore_deg) {
                 // practically lined up already: nothing to correct
+                gCamPending_correction -= (float)((short)gCamera_yaw * 360.0 / 65536.0);
                 gCamera_yaw = 0;
                 if (correcting) {
                     CamTune_Event("correction END: leftover %.1f deg ignored", off_deg);
@@ -2508,9 +2547,12 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                 }
                 if (offset > step) {
                     gCamera_yaw -= step;
+                    gCamPending_correction -= (float)(step * 360.0 / 65536.0);
                 } else if (offset < -step) {
                     gCamera_yaw += step;
+                    gCamPending_correction += (float)(step * 360.0 / 65536.0);
                 } else {
+                    gCamPending_correction -= (float)(offset * 360.0 / 65536.0);
                     gCamera_yaw = 0;
                 }
                 if (gCamera_yaw == 0) {
@@ -2581,7 +2623,16 @@ void PollCameraControls(tU32 pTime_difference) {
     }
     zoom_before = gCamera_zoom;
     swirl = gRace_finished && !gAction_replay_mode;
-    PollCameraControlsOriginal(pTime_difference);
+    {
+        // telemetry: how far the player's offset moved this poll, and how much of that was the gentle correction
+        br_angle yaw_before = gCamera_yaw;
+        float corr_before = gCamPending_correction;
+        float total;
+
+        PollCameraControlsOriginal(pTime_difference);
+        total = (float)((short)(br_angle)(gCamera_yaw - yaw_before) * 360.0 / 65536.0);
+        gCamPending_stick += total - (gCamPending_correction - corr_before);
+    }
     // only the player's own changes count: not the swirl after the race, not a replay
     if (!swirl && !gAction_replay_mode && gCamera_zoom != zoom_before) {
         zoom_dirty = 1;

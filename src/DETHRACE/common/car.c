@@ -5417,6 +5417,27 @@ void RestoreCameraPosition(int i) {
 // dethrace-wide: set when the crash camera ended, so the next SwingCamera keeps the camera's real view
 static int gCamera_rebase = 0;
 
+#ifdef DETHRACE_FIX_BUGS
+// heading of a level direction, degrees: forward = (-sin h, -cos h), the same as the drive tool
+static double CamHeading(double pX, double pZ) {
+
+    return atan2(-pX, -pZ) * 180.0 / 3.14159265358979;
+}
+
+// from a to b, degrees, -180..180 (+ = towards a larger heading, that is to the left)
+static double CamAngDiff(double pA, double pB) {
+    double d = pB - pA;
+
+    while (d > 180.0) {
+        d -= 360.0;
+    }
+    while (d < -180.0) {
+        d += 360.0;
+    }
+    return d;
+}
+#endif
+
 static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double max_rad) {
     double cross = from->v[0] * heading->v[2] - from->v[2] * heading->v[0];
     double dotv = from->v[0] * heading->v[0] + from->v[2] * heading->v[2];
@@ -5468,6 +5489,23 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
 
     m2 = &gCamera->t.t.mat;
     m1 = &c->car_master_actor->t.t.mat;
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: telemetry for every frame. v_start is where the view was when this frame began; anything that moved it since the end of the
+    // last frame (the camera was initialised or repositioned elsewhere) is reported as external.
+    double v_start = gView_direction.v[0] != 0.0f || gView_direction.v[2] != 0.0f ? CamHeading(gView_direction.v[0], gView_direction.v[2]) : 0.0;
+    static double prev_s1 = 0.0;
+    static double prev_push = 0.0;
+    static int prev_valid = 0;
+    double s1_h = v_start;
+    int turn_capped = 0;
+
+    memset(&gCamFrame.d_follow, 0, sizeof(float) * 8);
+    gCamFrame.d_stick = gCamPending_stick;
+    gCamFrame.d_correction = gCamPending_correction;
+    gCamPending_stick = 0.0f;
+    gCamPending_correction = 0.0f;
+    gCamFrame.d_external = prev_valid ? (float)CamAngDiff(prev_s1, v_start) : 0.0f;
+#endif
     swoop = gCountdown && c->pos.v[1] + 0.001 < gCamera_height;
     manual_swing = gOld_yaw__car != gCamera_yaw || swoop;
     manual_zoom = gOld_zoom != gCamera_zoom;
@@ -5521,10 +5559,12 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             }
             SwingCamera(c, m1, m2, &vn, pTime);
 #ifdef DETHRACE_FIX_BUGS
-            CamTune_Sample();
             if (gGamepad_connected && !swoop && !gCamera_reset && !gCar_flying && pTime < 1000
                 && BrVector3Length(&gView_direction) > 0.5f) {
+                double wanted_h = CamHeading(vn.v[0], vn.v[2]);
+
                 LimitCameraTurn(&vn, &gView_direction, gCamTune.max_turn_rad_per_s * pTime / 1000.0);
+                turn_capped = fabs(CamAngDiff(wanted_h, CamHeading(vn.v[0], vn.v[2]))) > 0.05;
             }
 #endif
             BrVector3Scale(&tv, &vn, dist);
@@ -5550,9 +5590,7 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             gCamTelemetry.gamepad_connected = gGamepad_connected;
             gCamTelemetry.camera_sign = gCamera_sign;
             gCamTelemetry.speedo_speed = c->speedo_speed;
-            gCamTelemetry.view_heading_deg = atan2(-vn.v[0], -vn.v[2]) * 180.0 / 3.14159265358979;
             gCamTelemetry.frame_ms = pTime;
-            CamTune_Sample();
 #endif
             BrVector3Scale(&vn, &vn, -dist);
             BrVector3Accumulate(&tv, &vn);
@@ -5565,6 +5603,23 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             }
             BrVector3Add((br_vector3*)m2->m[3], &c->pos, &vn);
         }
+#ifdef DETHRACE_FIX_BUGS
+        // what moved the view this frame, by cause
+        s1_h = CamHeading(gView_direction.v[0], gView_direction.v[2]);
+        {
+            float turned = (float)CamAngDiff(v_start, s1_h);
+
+            if (gCamera_mode == 1) {
+                gCamFrame.d_crash = turned;
+            } else if (gCamTelemetry.swinging && gCamTelemetry.flip_swinging) {
+                gCamFrame.d_flip_swing = turned;
+            } else if (gCamTelemetry.swinging) {
+                gCamFrame.d_swing = turned;
+            } else {
+                gCamFrame.d_follow = turned;
+            }
+        }
+#endif
         height_inc = gCamera_zoom * gCamera_zoom + 0.3f;
         time = pTime * 0.001f;
         if (!gCamera_frozen || gAction_replay_mode) {
@@ -5620,6 +5675,38 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
     }
     gOld_yaw__car = gCamera_yaw;
     gOld_zoom = (br_angle)gCamera_zoom;
+#ifdef DETHRACE_FIX_BUGS
+    {
+        // the frame's row: the final view (from the camera matrix, after the collisions and PointCameraAtCar), the targets and the state
+        double final_h = CamHeading(-m2->m[2][0], -m2->m[2][2]);
+        double push = CamAngDiff(s1_h, final_h);
+        double travel_h = CamHeading(c->direction.v[0], c->direction.v[2]);
+        tCam_frame* f = &gCamFrame;
+
+        if (!gProgram_state.cockpit_on) {
+            f->d_collision = prev_valid ? (float)CamAngDiff(prev_push, push) : 0.0f;
+            prev_push = push;
+        }
+        prev_s1 = s1_h;
+        prev_valid = 1;
+        f->view = (float)final_h;
+        f->target = (float)gCamTelemetry.target_heading_deg;
+        f->base = (float)gCamTelemetry.base_heading_deg;
+        f->travel = (float)travel_h;
+        f->view_to_travel = (float)CamAngDiff(travel_h, final_h);
+        f->offset = (float)((short)gCamera_yaw * 360.0 / 65536.0);
+        f->swing_dpf = (float)gCamTelemetry.swing_deg_per_frame;
+        f->stick_x = gGamepad_camera_yaw;
+        f->stick_y = gGamepad_camera_tilt;
+        f->mode = (signed char)gCamera_mode;
+        f->spin_reason = (unsigned char)gCamTelemetry.spin_reason;
+        f->flags = (unsigned char)((gCamera_sign ? 1 : 0) | (gCamTelemetry.spinning ? 2 : 0) | (gCamTelemetry.crash_hold ? 4 : 0) | (gCar_flying ? 8 : 0) | (turn_capped ? 16 : 0)
+            | (fabs(c->speedo_speed) > 0.0003 ? 32 : 0) | (gCamTelemetry.swinging ? 64 : 0) | (gProgram_state.cockpit_on ? 128 : 0));
+        gCamTelemetry.view_heading_deg = final_h;
+        CamTune_EndFrame();
+        CamTune_Sample();
+    }
+#endif
 }
 
 // IDA: void __usercall MoveWithWheels(tCar_spec *c@<EAX>, br_vector3 *vn@<EDX>, int manual_swing@<EBX>)
@@ -5712,6 +5799,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     static int prev_sign;
     static int prev_spin;
     static int crash_hold;
+    static int spin_reason;
     int spin_hold;
     int had_offset = gCamera_yaw != 0; // the player's offset before a flip rewrites it
     double swing_scale = flip_swing ? gCamTune.flip_swing_scale : 1.0;
@@ -5752,16 +5840,21 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
 
         // a crash holds the view too (the crash camera is off with a controller), until the car is properly on its way again
         if (c->frame_collision_flag && gCamTune.keep_view != 0.0 && gCamTune.legacy_crash_camera == 0.0) {
+            if (!crash_hold) {
+                CamTune_Event("crash hold START: collision at speed %.4f, view %.1f deg", c->speedo_speed, gCamFrame.view);
+            }
             crash_hold = 1;
         }
-        if (fabs(c->speedo_speed) > gCamTune.collision_recover_speed) {
+        if (crash_hold && fabs(c->speedo_speed) > gCamTune.collision_recover_speed) {
+            CamTune_Event("crash hold END: speed %.4f is above collision_recover_speed", c->speedo_speed);
             crash_hold = 0;
         }
         wild = crash_hold || (fabs(c->speedo_speed) > gCamTune.spin_min_speed && fabs(ts) < gCamTune.spin_min_align)
             || BrVector3Length(&c->omega) > gCamTune.spin_yaw_rate;
+        spin_reason = crash_hold ? 3 : BrVector3Length(&c->omega) > gCamTune.spin_yaw_rate ? 2 : 1;
         if (wild) {
             if (!spinning) {
-                CamTune_Event("spin guard ON: align %.2f, yaw rate %.2f rad/s, speed %.4f", align_now, BrVector3Length(&c->omega), c->speedo_speed);
+                CamTune_Event("spin guard ON (%s): align %.2f, yaw rate %.2f rad/s, speed %.4f", spin_reason == 3 ? "crash" : spin_reason == 2 ? "fast rotation" : "sliding", align_now, BrVector3Length(&c->omega), c->speedo_speed);
             }
             spinning = 1;
             spin_calm_ms = 0;
@@ -5773,6 +5866,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 if (gCamTune.keep_view != 0.0 && fabs(c->speedo_speed) > gCamTune.collision_recover_speed) {
                     // choose the side (behind or in front) by the way the car goes now; the view is kept below, so this moves nothing, and
                     // waiting for the normal flip would first correct towards the wrong side when the car drives off slowly after reversing
+                    CamTune_Event("side chosen at hold end: %s the car (align %.2f)", ts < 0.0f ? "in front of" : "behind", align_now);
                     gCamera_sign = ts < 0.0f;
                     dir_mismatch = 0;
                     pad_flip_ms = 0;
@@ -5950,6 +6044,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
             }
         }
     }
+    gCamTelemetry.base_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
     BrVector3Copy(&prev_base, vn);
     prev_base_valid = 1;
     prev_sign = gCamera_sign;
@@ -5991,8 +6086,10 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     gCamTelemetry.stick_x = gGamepad_camera_yaw;
     gCamTelemetry.stick_y = gGamepad_camera_tilt;
     gCamTelemetry.frame_ms = pTime;
-    gCamTelemetry.view_heading_deg = atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979;
-    gCamTelemetry.base_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
+    gCamTelemetry.target_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
+    gCamTelemetry.flip_swinging = flip_swing;
+    gCamTelemetry.crash_hold = crash_hold;
+    gCamTelemetry.spin_reason = spin_hold ? spin_reason : 0;
 #endif
     if (omega || gCamera_reset || (c->speed < t_stationary && !manual_swing) || (gCamera_mode == -1 && !(gGamepad_connected && gCamTune.keep_view != 0.0))
         || (cos_dtheta > 0.0f && !manual_swing

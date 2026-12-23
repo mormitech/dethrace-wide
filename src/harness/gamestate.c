@@ -92,6 +92,25 @@ char* GameState_Brief(void) {
         Put(&b, "road: %s, %.1fu %s of centre, width %.1fu, road runs %s from my heading\n", s->on_road ? "on road" : "OFF ROAD", fabs(s->road_offset_right),
             s->road_offset_right >= 0 ? "right" : "left", s->road_width, bear);
     }
+    if (s->walls_valid) {
+        static const char* names[8] = { "ahead", "ahead-right", "right", "back-right", "behind", "back-left", "left", "ahead-left" };
+        int first = 1;
+
+        Put(&b, "walls: ");
+        for (i = 0; i < 8; i++) {
+            if (s->wall[i] < 60.0 && (i % 2 == 0 || s->wall[i] < 12.0)) {
+                Put(&b, "%s%s %.0fu", first ? "" : ", ", names[i], s->wall[i]);
+                first = 0;
+            }
+        }
+        if (first) {
+            Put(&b, "clear");
+        }
+        if (s->drop_ahead) {
+            Put(&b, ", DROP-OFF ahead");
+        }
+        Put(&b, "\n");
+    }
     if (s->ncars > 0) {
         Put(&b, "cars: ");
         for (i = 0; i < s->ncars; i++) {
@@ -99,6 +118,9 @@ char* GameState_Brief(void) {
             Put(&b, "%s%s %.0fu %s %.0fmph%s", i ? " | " : "", s->cars[i].name, s->cars[i].dist, bear, s->cars[i].speed_mph, s->cars[i].wasted ? " wasted" : "");
         }
         Put(&b, "\n");
+    }
+    if (s->walls_valid && s->speed_mph > 10.0 && s->wall[0] < s->speed_mph * 0.35) {
+        snprintf(alerts + strlen(alerts), sizeof(alerts) - strlen(alerts), "wall ahead within braking distance; ");
     }
     if (s->upside_down) {
         snprintf(alerts + strlen(alerts), sizeof(alerts) - strlen(alerts), "upside down; ");
@@ -118,7 +140,7 @@ char* GameState_Brief(void) {
     if (alerts[0]) {
         Put(&b, "alerts: %s\n", alerts);
     }
-    Put(&b, "(not in this version: walls, pedestrians, power-ups; distances in game units)\n");
+    Put(&b, "(not in this version: pedestrians, power-ups; distances in game units)\n");
     return b.d;
 }
 
@@ -150,7 +172,17 @@ char* GameState_Json(void) {
         Put(&b, "%s{\"name\":\"%s\",\"dist\":%.1f,\"bearing\":%.1f,\"mph\":%.1f,\"pos\":[%.1f,%.1f],\"wasted\":%s}", i ? "," : "", s->cars[i].name, s->cars[i].dist, s->cars[i].bearing,
             s->cars[i].speed_mph, s->cars[i].x, s->cars[i].z, s->cars[i].wasted ? "true" : "false");
     }
-    Put(&b, "],\"walls\":null,\"peds\":null,\"powerups\":null,\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
+    Put(&b, "],");
+    if (s->walls_valid) {
+        Put(&b, "\"walls\":{\"dirs\":\"ahead, then every 45 deg clockwise\",\"dist\":[");
+        for (i = 0; i < 8; i++) {
+            Put(&b, "%s%.1f", i ? "," : "", s->wall[i]);
+        }
+        Put(&b, "],\"drop_ahead\":%s},", s->drop_ahead ? "true" : "false");
+    } else {
+        Put(&b, "\"walls\":null,");
+    }
+    Put(&b, "\"peds\":null,\"powerups\":null,\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
     return b.d;
 }
 

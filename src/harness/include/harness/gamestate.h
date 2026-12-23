@@ -45,6 +45,9 @@ typedef struct {
     double road_offset_right; /* signed, + = the car is right of the section's centre line (seen in the car's direction of travel) */
     double road_width;
     double road_dir_bearing; /* direction of the road relative to the car's heading, + = to the right */
+    int walls_valid;
+    double wall[8]; /* distance to the nearest obstacle in 8 directions: 0 = ahead, then every 45 degrees clockwise (2 = right, 4 = behind, 6 = left); 99 = nothing within range */
+    int drop_ahead; /* the ground ends a few units ahead of the car */
     int ncars;
     tGs_car cars[GS_MAX_CARS];
 } tGame_state;

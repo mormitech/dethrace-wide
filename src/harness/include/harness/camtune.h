@@ -70,6 +70,10 @@ typedef struct tCam_telemetry {
     double camera_yaw_deg;       /* the player's own camera offset, degrees */
     double swing_deg_per_frame;  /* current swing step */
     double heading_error_deg;    /* angle between where the camera looks and where it wants to look */
+    double target_heading_deg;   /* where the automatic camera wants to look, player offset included */
+    int flip_swinging;           /* the running swing is the slow flip swing */
+    int spin_reason;             /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
+    int crash_hold;
     double view_heading_deg;     /* where the camera really looks, forward = (-sin h, -cos h) like the drive tool */
     double base_heading_deg;     /* the automatic heading before the player offset is applied */
     double stick_x;
@@ -123,7 +127,48 @@ typedef struct tCam_sample {
     float heading_error_deg;
     float flip_wait_ms;
     unsigned char flags; /* 1 camera_sign, 2 spinning, 4 swinging, 8 flip pending, 16 flying */
+    /* added later, after the original fields: the angles at the end of the frame and what turned the view since the previous kept sample */
+    float view, target, base, travel, view_to_travel;
+    float d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external, d_stick, d_correction;
+    unsigned char state; /* 1 crash hold, 2 turn capped, 4 travel direction valid; bits 4-7 = camera mode + 2 */
 } tCam_sample;
+
+/* One row per rendered frame, in every camera mode. Angles are world headings in degrees, like the drive tool's heading
+   (forward = (-sin h, -cos h)). The d_ columns are how many degrees the view (or, for stick and correction, the player's offset)
+   changed this frame because of each cause. */
+typedef struct tCam_frame {
+    unsigned seq;
+    unsigned time_ms;
+    float view, target, base, travel, view_to_travel;
+    float d_follow;     /* the view following the wanted heading, no swing running (corners, standing start, ...) */
+    float d_swing;      /* a normal swing */
+    float d_flip_swing; /* the slow swing after the car changed direction (behind <-> in front) */
+    float d_crash;      /* the legacy crash camera (keyboard, or legacy_crash_camera=1) */
+    float d_collision;  /* change of the push by a wall or another car (CollideCamera2 and CollideCameraWithOtherCars) */
+    float d_external;   /* the view was set by something outside the camera update since the last frame (camera initialised, repositioned, ...) */
+    float d_stick;      /* the player's stick or camera keys changed the offset */
+    float d_correction; /* the gentle correction changed the offset */
+    float offset;       /* the player's offset, degrees */
+    float swing_dpf;
+    float stick_x, stick_y;
+    signed char mode;
+    unsigned char flags; /* 1 side (in front), 2 spin hold, 4 crash hold, 8 flying, 16 turn capped, 32 travel valid, 64 swing running, 128 external camera not in use (cockpit) */
+    unsigned char spin_reason; /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
+} tCam_frame;
+
+/* the frame being built: the camera code adds to it, CamTune_EndFrame() closes it */
+extern tCam_frame gCamFrame;
+extern float gCamPending_stick;      /* changes made by PollCameraControls since the last frame */
+extern float gCamPending_correction;
+void CamTune_EndFrame(void);
+
+/* recording of every frame, for the MCP server */
+int CamTune_RecordStart(double pSeconds);
+void CamTune_RecordStop(void);
+int CamTune_RecordCount(void);
+int CamTune_RecordActive(void);
+const tCam_frame* CamTune_RecordAt(int pIndex); /* oldest first */
+double CamTune_RecordSeconds(void);
 const tCam_sample* CamTune_SampleAt(int pIndexFromNewest);
 
 #endif

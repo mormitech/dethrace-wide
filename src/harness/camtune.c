@@ -4,6 +4,7 @@
 #include "harness/wide_tuning.h"
 
 #include <stdarg.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -263,6 +264,19 @@ static int gSample_head;
 static int gSample_count;
 static unsigned gLast_sample_time;
 
+tCam_frame gCamFrame;
+float gCamPending_stick;
+float gCamPending_correction;
+static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
+
+#define RECORD_MAX 8192
+static tCam_frame* gRecord;
+static int gRecord_count;
+static int gRecord_on;
+static unsigned gRecord_start_ms;
+static unsigned gRecord_end_ms;
+static unsigned gRecord_seq;
+
 unsigned CamTune_Now(void);
 
 static unsigned Now(void) {
@@ -320,6 +334,21 @@ void CamTune_Sample(void) {
     s->flip_wait_ms = (float)gCamTelemetry.flip_wait_ms;
     s->flags = (unsigned char)((gCamTelemetry.camera_sign ? 1 : 0) | (gCamTelemetry.spinning ? 2 : 0) | (gCamTelemetry.swinging ? 4 : 0)
         | (gCamTelemetry.flip_pending ? 8 : 0) | (gCamTelemetry.flying ? 16 : 0));
+    s->view = gCamFrame.view;
+    s->target = gCamFrame.target;
+    s->base = gCamFrame.base;
+    s->travel = gCamFrame.travel;
+    s->view_to_travel = gCamFrame.view_to_travel;
+    s->d_follow = gAccum.d_follow;
+    s->d_swing = gAccum.d_swing;
+    s->d_flip_swing = gAccum.d_flip_swing;
+    s->d_crash = gAccum.d_crash;
+    s->d_collision = gAccum.d_collision;
+    s->d_external = gAccum.d_external;
+    s->d_stick = gAccum.d_stick;
+    s->d_correction = gAccum.d_correction;
+    s->state = (unsigned char)(((gCamFrame.flags & 4) ? 1 : 0) | ((gCamFrame.flags & 16) ? 2 : 0) | ((gCamFrame.flags & 32) ? 4 : 0) | ((gCamFrame.mode + 2) << 4));
+    memset(&gAccum, 0, sizeof(gAccum));
     gSample_head = (gSample_head + 1) % SAMPLE_RING;
     if (gSample_count < SAMPLE_RING) {
         gSample_count++;
@@ -339,4 +368,82 @@ const tCam_sample* CamTune_SampleAt(int pIndexFromNewest) {
     }
     slot = (gSample_head - 1 - pIndexFromNewest + 2 * SAMPLE_RING) % SAMPLE_RING;
     return &gSamples[slot];
+}
+
+/* ---- every frame ---- */
+
+void CamTune_EndFrame(void) {
+    tCam_frame* f = &gCamFrame;
+
+    /* the sums for the next kept sample (all frames, also the ones that are not kept) */
+    gAccum.d_follow += f->d_follow;
+    gAccum.d_swing += f->d_swing;
+    gAccum.d_flip_swing += f->d_flip_swing;
+    gAccum.d_crash += f->d_crash;
+    gAccum.d_collision += f->d_collision;
+    gAccum.d_external += f->d_external;
+    gAccum.d_stick += f->d_stick;
+    gAccum.d_correction += f->d_correction;
+    if (gRecord_on) {
+        unsigned now = Now();
+
+        if (gRecord_count >= RECORD_MAX || (int)(now - gRecord_end_ms) >= 0) {
+            gRecord_on = 0;
+        } else {
+            f->seq = gRecord_seq++;
+            f->time_ms = now - gRecord_start_ms;
+            gRecord[gRecord_count++] = *f;
+        }
+    }
+    f->seq = 0;
+}
+
+int CamTune_RecordStart(double pSeconds) {
+
+    if (gRecord == NULL) {
+        gRecord = (tCam_frame*)malloc(sizeof(tCam_frame) * RECORD_MAX);
+        if (gRecord == NULL) {
+            return 0;
+        }
+    }
+    if (pSeconds < 1.0) {
+        pSeconds = 1.0;
+    }
+    if (pSeconds > 60.0) {
+        pSeconds = 60.0;
+    }
+    gRecord_count = 0;
+    gRecord_seq = 0;
+    gRecord_start_ms = Now();
+    gRecord_end_ms = gRecord_start_ms + (unsigned)(pSeconds * 1000.0);
+    gRecord_on = 1;
+    return 1;
+}
+
+void CamTune_RecordStop(void) {
+
+    gRecord_on = 0;
+}
+
+int CamTune_RecordActive(void) {
+
+    if (gRecord_on && (int)(Now() - gRecord_end_ms) >= 0) {
+        gRecord_on = 0;
+    }
+    return gRecord_on;
+}
+
+int CamTune_RecordCount(void) {
+
+    return gRecord_count;
+}
+
+const tCam_frame* CamTune_RecordAt(int pIndex) {
+
+    return (gRecord != NULL && pIndex >= 0 && pIndex < gRecord_count) ? &gRecord[pIndex] : NULL;
+}
+
+double CamTune_RecordSeconds(void) {
+
+    return gRecord_count > 0 ? gRecord[gRecord_count - 1].time_ms / 1000.0 : 0.0;
 }
