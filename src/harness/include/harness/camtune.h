@@ -72,6 +72,8 @@ typedef struct tCam_telemetry {
     double heading_error_deg;    /* angle between where the camera looks and where it wants to look */
     double target_heading_deg;   /* where the automatic camera wants to look, player offset included */
     int flip_swinging;           /* the running swing is the slow flip swing */
+    int swung_now;               /* this frame a swing turned the view (also its first frame) */
+    double offset_view_deg;      /* what the player offset adds to the view heading (target minus base) */
     int spin_reason;             /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
     int crash_hold;
     double view_heading_deg;     /* where the camera really looks, forward = (-sin h, -cos h) like the drive tool */
@@ -130,6 +132,7 @@ typedef struct tCam_sample {
     /* added later, after the original fields: the angles at the end of the frame and what turned the view since the previous kept sample */
     float view, target, base, travel, view_to_travel;
     float d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external, d_stick, d_correction;
+    float d_follow_auto, d_follow_stick, d_follow_corr, d_unattributed;
     unsigned char state; /* 1 crash hold, 2 turn capped, 4 travel direction valid; bits 4-7 = camera mode + 2 */
 } tCam_sample;
 
@@ -154,13 +157,22 @@ typedef struct tCam_frame {
     signed char mode;
     unsigned char flags; /* 1 side (in front), 2 spin hold, 4 crash hold, 8 flying, 16 turn capped, 32 travel valid, 64 swing running, 128 external camera not in use (cockpit) */
     unsigned char spin_reason; /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
+    /* added at the end: d_follow split in VIEW degrees (same sign as the view; the three add up to d_follow in a follow frame), and the check */
+    float d_follow_auto, d_follow_stick, d_follow_corr;
+    float d_unattributed; /* view change this frame minus the sum of all causes; should be 0 */
 } tCam_frame;
+
+/* "camera live": the outside camera runs when this is NULL, otherwise the reason it does not (set by the game every frame) */
+extern const char* gCamTune_idle_why;
 
 /* the frame being built: the camera code adds to it, CamTune_EndFrame() closes it */
 extern tCam_frame gCamFrame;
 extern float gCamPending_stick;      /* changes made by PollCameraControls since the last frame */
 extern float gCamPending_correction;
 void CamTune_EndFrame(void);
+/* why the view is about to jump outside the camera update; the next frame row names it and clears it */
+extern const char* gCamTune_why;
+#define CAM_WHY(s) (gCamTune_why = (s))
 
 /* recording of every frame, for the MCP server */
 int CamTune_RecordStart(double pSeconds);

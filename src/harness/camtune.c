@@ -265,6 +265,8 @@ static int gSample_count;
 static unsigned gLast_sample_time;
 
 tCam_frame gCamFrame;
+const char* gCamTune_why;
+const char* gCamTune_idle_why;
 float gCamPending_stick;
 float gCamPending_correction;
 static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
@@ -347,6 +349,10 @@ void CamTune_Sample(void) {
     s->d_external = gAccum.d_external;
     s->d_stick = gAccum.d_stick;
     s->d_correction = gAccum.d_correction;
+    s->d_follow_auto = gAccum.d_follow_auto;
+    s->d_follow_stick = gAccum.d_follow_stick;
+    s->d_follow_corr = gAccum.d_follow_corr;
+    s->d_unattributed = gAccum.d_unattributed;
     s->state = (unsigned char)(((gCamFrame.flags & 4) ? 1 : 0) | ((gCamFrame.flags & 16) ? 2 : 0) | ((gCamFrame.flags & 32) ? 4 : 0) | ((gCamFrame.mode + 2) << 4));
     memset(&gAccum, 0, sizeof(gAccum));
     gSample_head = (gSample_head + 1) % SAMPLE_RING;
@@ -384,6 +390,10 @@ void CamTune_EndFrame(void) {
     gAccum.d_external += f->d_external;
     gAccum.d_stick += f->d_stick;
     gAccum.d_correction += f->d_correction;
+    gAccum.d_follow_auto += f->d_follow_auto;
+    gAccum.d_follow_stick += f->d_follow_stick;
+    gAccum.d_follow_corr += f->d_follow_corr;
+    gAccum.d_unattributed += f->d_unattributed;
     if (gRecord_on) {
         unsigned now = Now();
 

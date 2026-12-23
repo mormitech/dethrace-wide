@@ -356,19 +356,19 @@ static int JGet(tJson* j, int obj, const char* key) {
 
 static const char* kToolsJson =
     "["
-    "{\"name\":\"camera_help\",\"description\":\"Explains how the automatic camera alignment works (reverse flip, swing, follow, spin guard, player override) "
+    "{\"name\":\"camera_help\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Explains how the automatic camera alignment works (reverse flip, swing, follow, spin guard, player override) "
     "and which parameters to try for typical complaints. Read this first.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"camera_list_params\",\"description\":\"Lists every tunable camera parameter with its current value, factory default, allowed range, unit, group and a description. "
+    "{\"name\":\"camera_list_params\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists every tunable camera parameter with its current value, factory default, allowed range, unit, group and a description. "
     "Optionally only one group: flip, swing, follow, spin or override.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
     "{\"name\":\"camera_set_params\",\"description\":\"Changes camera parameters while the game runs. The change is felt at once. Values outside the allowed range are clamped. "
     "Example: {\\\"values\\\":{\\\"flip_delay_reverse_ms\\\":2000,\\\"flip_swing_scale\\\":0.6}}\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"values\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"}}},\"required\":[\"values\"]}},"
     "{\"name\":\"camera_reset_params\",\"description\":\"Puts parameters back to their factory defaults: the listed names, or all of them when no names are given.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"names\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}}}},"
-    "{\"name\":\"camera_get_state\",\"description\":\"Live telemetry of the camera in this very frame: car speed, align (+1 forwards, -1 backwards, 0 sideways), which side the camera is on, "
+    "{\"name\":\"camera_get_state\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Live telemetry of the camera in this very frame: car speed, align (+1 forwards, -1 backwards, 0 sideways), which side the camera is on, "
     "whether a flip is pending (and for how long), a swing is under way, the spin guard is holding, the player's own camera offset, the angle between where the camera looks and "
     "where it wants to look.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
-    "{\"name\":\"camera_get_recent\",\"description\":\"What the camera did in the last seconds: events (flips, swings, spin guard on/off, swings stopped by the player) and a "
+    "{\"name\":\"camera_get_recent\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"What the camera did in the last seconds: events (flips, swings, spin guard on/off, swings stopped by the player) and a "
     "trace of samples (about 30 a second) with the same fields as camera_get_state. Use this to understand a problem the player just had.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"seconds\":{\"type\":\"number\",\"description\":\"1 to 20, default 5\"},\"events_only\":{\"type\":\"boolean\"}}}},"
     "{\"name\":\"drive\",\"description\":\"Drives the player's car for a short time, and reports the car. throttle 0..1 (accelerator), brake 0..1 "
@@ -378,29 +378,33 @@ static const char* kToolsJson =
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
     "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
     "{\"name\":\"camera_record\",\"description\":\"Records EVERY rendered frame of the outside camera (no thinning): view, target, base and travel headings, how many degrees each cause turned the view "
-    "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's offset (stick, gentle correction), plus the camera state. action=start with seconds (1 to 60), "
+    "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's OFFSET changes (d_stick, d_correction: offset degrees, sign reversed when the camera is in front of the car). d_follow is the view turn while the view follows the target directly; d_follow_auto, d_follow_stick and d_follow_corr split it in VIEW degrees (same sign as the view, they add up to d_follow). d_unattributed is the view change minus all causes and should be 0. d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external and d_unattributed add up to the change in the final view heading. Also the camera state. action=start with seconds (1 to 60), "
     "stop, or status. Fetch the rows with camera_get_recording afterwards.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"}}}},"
-    "{\"name\":\"camera_get_recording\",\"description\":\"The rows of the last camera_record as CSV (column names once; seq and t_ms in every row, so a missing frame shows as a gap in seq). "
+    "{\"name\":\"camera_get_recording\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The rows of the last camera_record as CSV (column names once; seq and t_ms in every row, so a missing frame shows as a gap in seq). "
     "Headings are world degrees, forward = (-sin h, -cos h). offset and first row with limit (default 500, at most 2000).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"offset\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"}}}},"
-    "{\"name\":\"game_get_state\",\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
+    "{\"name\":\"game_get_state\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
     "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
     "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). Walls, pedestrians and power-ups are not in this version. "
     "Says so when no race is running.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"brief\",\"json\"]}}}},"
-    "{\"name\":\"game_get_map\",\"description\":\"The road network and checkpoints of the current race (fetch once per race; race_id changes with each race): path nodes "
+    "{\"name\":\"game_wait\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Returns when a condition becomes true, or after timeout seconds (default 10, at most 60); the game keeps running while it waits. Conditions (any of them ends the wait): "
+    "checkpoint_passed, collision (a new crash), stopped (speed below 1 mph), race_finished, speed_above (mph), speed_below (mph), wall_closer_than (game units, in the cone ahead, ahead-left and ahead-right). "
+    "Answers with the reason (or timeout) and the brief state.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"checkpoint_passed\":{\"type\":\"boolean\"},\"collision\":{\"type\":\"boolean\"},\"stopped\":{\"type\":\"boolean\"},"
+    "\"race_finished\":{\"type\":\"boolean\"},\"speed_above\":{\"type\":\"number\"},\"speed_below\":{\"type\":\"number\"},\"wall_closer_than\":{\"type\":\"number\"},\"timeout\":{\"type\":\"number\"}}}},"
+    "{\"name\":\"game_get_map\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The road network and checkpoints of the current race (fetch once per race; race_id changes with each race): path nodes "
     "(x, y, z), path sections (node a, node b, width, length, one_way, type) and the checkpoints in order (centre and size), as compact JSON with header rows. Large maps come in pages: "
     "first_node and max_nodes (default 400); sections and checkpoints are in the first page.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"first_node\":{\"type\":\"integer\"},\"max_nodes\":{\"type\":\"integer\"}}}},"
-    "{\"name\":\"game_files\",\"description\":\"Hands out the screenshots, gifs and videos that the game saved (the game may run as another user, so the client cannot read the folder). "
+    "{\"name\":\"game_files\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Hands out the screenshots, gifs and videos that the game saved (the game may run as another user, so the client cannot read the folder). "
     "list=true: the recent files, newest first (name, size, age). name=<file> (default: the newest): one chunk of that file as base64 in a text answer, with offset (default 0) and length "
     "(default 262144, at most 393216); call again with next_offset until eof is true. A file that is still being written is refused. Only files the game saved itself are served.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
-    "{\"name\":\"game_info\",\"description\":\"The running game: version, platform, build date, developer mode, MCP port.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"game_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The running game: version, platform, build date, developer mode, MCP port.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
     "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
     "(a guard ends an open recording after 2 minutes for gif, 15 for video, or when the game ends). action=status tells what runs or the last result. "
     "scale 1 to 4 shrinks the picture (default 1; gif default 2). The files are also saved, the answer says where (game_files fetches them). save=false (image only): no file is written and no message is shown on the game screen.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"media\":{\"type\":\"string\",\"enum\":[\"image\",\"gif\",\"video\"]},"
     "\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"},\"scale\":{\"type\":\"integer\"},\"save\":{\"type\":\"boolean\"}}}},"
-    "{\"name\":\"camera_export_changes\",\"description\":\"Lists the parameters that differ from the factory default, and the lines to put into harness/wide_tuning.h: the old "
+    "{\"name\":\"camera_export_changes\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists the parameters that differ from the factory default, and the lines to put into harness/wide_tuning.h: the old "
     "#define commented out, the new value on a new line below.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
     "]";
 
@@ -461,6 +465,14 @@ static void TelemetryJson(tSb* sb) {
     SbNumber(sb, t->camera_yaw_deg);
     SbAppend(sb, ",\"swing_deg_per_frame\":");
     SbNumber(sb, t->swing_deg_per_frame);
+    SbAppend(sb, ",\"camera_live\":");
+    SbAppend(sb, gCamTune_idle_why == NULL ? "true" : "false");
+    if (gCamTune_idle_why != NULL) {
+        SbAppend(sb, ",\"camera_not_live_reason\":");
+        SbJsonString(sb, gCamTune_idle_why);
+    }
+    SbAppend(sb, ",\"target_heading_deg\":");
+    SbNumber(sb, t->target_heading_deg);
     SbAppend(sb, ",\"view_heading_deg\":");
     SbNumber(sb, t->view_heading_deg);
     SbAppend(sb, ",\"base_heading_deg\":");
@@ -478,6 +490,10 @@ static void TelemetryJson(tSb* sb) {
 
 /* A screenshot is taken from the next finished frame, so its answer comes a moment later: the request waits in its client */
 static int gDefer_requested;
+static int gDefer_wait;
+static unsigned gDefer_mask;
+static double gDefer_a, gDefer_b, gDefer_w;
+static unsigned gDefer_timeout;
 static unsigned gDefer_need;
 static char gDefer_id[64];
 
@@ -594,7 +610,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
             SbAppend(&text,
                 ",\"sample_columns\":[\"ago_ms\",\"speedo_speed\",\"align\",\"camera_yaw_offset_deg\",\"swing_deg_per_frame\",\"car_yaw_rate\",\"heading_error_deg\","
                 "\"flip_wait_ms\",\"flags(1=camera in front,2=spin guard,4=swing,8=flip pending,16=flying)\",\"view\",\"target\",\"base\",\"travel\",\"view_to_travel\","
-                "\"d_follow\",\"d_swing\",\"d_flip_swing\",\"d_crash\",\"d_collision\",\"d_external\",\"d_stick\",\"d_correction\",\"state(1=crash hold,2=turn capped,4=travel valid,bits4-7=mode+2)\"],"
+                "\"d_follow\",\"d_swing\",\"d_flip_swing\",\"d_crash\",\"d_collision\",\"d_external\",\"d_stick\",\"d_correction\",\"state(1=crash hold,2=turn capped,4=travel valid,bits4-7=mode+2)\",\"d_follow_auto\",\"d_follow_stick\",\"d_follow_corr\",\"d_unattributed\"],"
                 "\"sample_note\":\"the d_ columns are sums over all frames since the previous kept sample\",\"samples\":[");
             first = 1;
             for (i = 0; i < CamTune_SampleCount(); i += stride) {
@@ -605,9 +621,9 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
                 }
                 SbAppend(&text, first ? "\n" : ",\n");
                 first = 0;
-                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d]", now - sm->time_ms, sm->speedo_speed, sm->align,
+                SbPrintf(&text, "[%u,%.5f,%.3f,%.1f,%.2f,%.2f,%.1f,%.0f,%d,%.1f,%.1f,%.1f,%.1f,%.1f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%.2f,%.2f,%.2f,%.2f]", now - sm->time_ms, sm->speedo_speed, sm->align,
                     sm->camera_yaw_deg, sm->swing_deg_per_frame, sm->car_yaw_rate, sm->heading_error_deg, sm->flip_wait_ms, sm->flags, sm->view, sm->target, sm->base, sm->travel,
-                    sm->view_to_travel, sm->d_follow, sm->d_swing, sm->d_flip_swing, sm->d_crash, sm->d_collision, sm->d_external, sm->d_stick, sm->d_correction, sm->state);
+                    sm->view_to_travel, sm->d_follow, sm->d_swing, sm->d_flip_swing, sm->d_crash, sm->d_collision, sm->d_external, sm->d_stick, sm->d_correction, sm->state, sm->d_follow_auto, sm->d_follow_stick, sm->d_follow_corr, sm->d_unattributed);
             }
             SbAppend(&text, "\n]");
         }
@@ -700,15 +716,15 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         if (lim < 1 || lim > 2000) {
             lim = lim < 1 ? 1 : 2000;
         }
-        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason\n",
+        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed\n",
             total, off, CamTune_RecordActive() ? "ACTIVE" : "stopped");
         for (k = off; k < total && k < off + lim; k++) {
             const tCam_frame* f = CamTune_RecordAt(k);
 
-            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n", f->seq, f->time_ms, f->view, f->target, f->base,
+            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f\n", f->seq, f->time_ms, f->view, f->target, f->base,
                 f->travel, f->view_to_travel, f->d_follow, f->d_swing, f->d_flip_swing, f->d_crash, f->d_collision, f->d_external, f->d_stick, f->d_correction, f->offset, f->swing_dpf,
                 f->stick_x, f->stick_y, f->mode, f->flags & 1, (f->flags >> 1) & 1, (f->flags >> 2) & 1, (f->flags >> 3) & 1, (f->flags >> 4) & 1, (f->flags >> 5) & 1, (f->flags >> 6) & 1,
-                (f->flags >> 7) & 1, f->spin_reason);
+                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed);
         }
         if (off + lim < total) {
             SbPrintf(&text, "(more: next offset %d)\n", off + lim);
@@ -723,6 +739,45 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         } else {
             SbAppend(&text, r);
             free(r);
+        }
+    } else if (strcmp(name, "game_wait") == 0) {
+        static const char* flags[] = { "checkpoint_passed", "collision", "stopped", "race_finished" };
+        int k;
+        int n;
+
+        gDefer_mask = 0;
+        for (k = 0; k < 4; k++) {
+            n = JGet(j, args, flags[k]);
+            if (n >= 0 && j->nodes[n].type == J_BOOL && j->nodes[n].num != 0.0) {
+                gDefer_mask |= 1u << k;
+            }
+        }
+        n = JGet(j, args, "speed_above");
+        if (n >= 0 && j->nodes[n].type == J_NUM) {
+            gDefer_mask |= 16u;
+            gDefer_a = j->nodes[n].num;
+        }
+        n = JGet(j, args, "speed_below");
+        if (n >= 0 && j->nodes[n].type == J_NUM) {
+            gDefer_mask |= 32u;
+            gDefer_b = j->nodes[n].num;
+        }
+        n = JGet(j, args, "wall_closer_than");
+        if (n >= 0 && j->nodes[n].type == J_NUM) {
+            gDefer_mask |= 64u;
+            gDefer_w = j->nodes[n].num;
+        }
+        n = JGet(j, args, "timeout");
+        gDefer_timeout = (unsigned)(((n >= 0 && j->nodes[n].type == J_NUM) ? j->nodes[n].num : 10.0) * 1000.0);
+        if (gDefer_timeout > 60000u) {
+            gDefer_timeout = 60000u;
+        }
+        if (gDefer_mask == 0 || !gGame_state.valid) {
+            SbAppend(&text, gDefer_mask == 0 ? "Give at least one condition (checkpoint_passed, collision, stopped, race_finished, speed_above, speed_below, wall_closer_than)." : "No race is running.");
+            is_error = 1;
+        } else {
+            gDefer_requested = 1;
+            gDefer_wait = 1;
         }
     } else if (strcmp(name, "game_get_map") == 0) {
         int fn = JGet(j, args, "first_node");
@@ -817,6 +872,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         } else if (strcmp(media, "image") == 0) {
             int sv = JGet(j, args, "save");
 
+            gDefer_wait = 0;
             gDefer_need = Capture_RequestShot(scale < 1 ? 1 : scale, !(sv >= 0 && j->nodes[sv].type == J_BOOL && j->nodes[sv].num == 0.0));
             gDefer_requested = 1;
             free(text.data);
@@ -933,7 +989,11 @@ typedef struct {
     mcp_socket fd;
     char* buf;
     size_t len;
-    int pending; /* waiting for a screenshot */
+    int pending; /* waiting for a screenshot (1) or for game_wait (2) */
+    unsigned wait_mask;
+    double wait_speed_above, wait_speed_below, wait_wall;
+    unsigned wait_timeout_ms;
+    int wait_cp, wait_coll;
     unsigned pending_need;
     unsigned pending_since;
     char pending_id[64];
@@ -1093,6 +1153,54 @@ static void AnswerPending(tClient* c) {
     unsigned now = CamTune_Now();
     tSb out = { 0, 0, 0 };
 
+    if (c->pending == 2) {
+        const tGame_state* g = &gGame_state;
+        const char* why = NULL;
+        double front = 99.0;
+
+        if (g->walls_valid) {
+            front = g->wall[0] < g->wall[1] ? g->wall[0] : g->wall[1];
+            front = front < g->wall[7] ? front : g->wall[7];
+        }
+        if (!g->valid) {
+            why = "no race is running any more";
+        } else if ((c->wait_mask & 1u) && g->cp_serial != c->wait_cp) {
+            why = "checkpoint passed";
+        } else if ((c->wait_mask & 2u) && g->collisions != c->wait_coll) {
+            why = "collision";
+        } else if ((c->wait_mask & 4u) && g->speed_mph < 1.0) {
+            why = "stopped";
+        } else if ((c->wait_mask & 8u) && g->finished) {
+            why = "race finished";
+        } else if ((c->wait_mask & 16u) && g->speed_mph > c->wait_speed_above) {
+            why = "speed above the value";
+        } else if ((c->wait_mask & 32u) && g->speed_mph < c->wait_speed_below) {
+            why = "speed below the value";
+        } else if ((c->wait_mask & 64u) && front < c->wait_wall) {
+            why = "wall closer than the value";
+        } else if (now - c->pending_since > c->wait_timeout_ms) {
+            why = "timeout";
+        }
+        if (why == NULL) {
+            return;
+        }
+        {
+            tSb text = { 0, 0, 0 };
+            char* brief = GameState_Brief();
+
+            SbPrintf(&text, "reason: %s\n%s", why, brief ? brief : "No race is running.");
+            free(brief);
+            SbPrintf(&out, "{\"jsonrpc\":\"2.0\",\"id\":%s,\"result\":{\"content\":[{\"type\":\"text\",\"text\":", c->pending_id);
+            SbJsonString(&out, text.data ? text.data : "");
+            SbAppend(&out, "}],\"isError\":false}}");
+            free(text.data);
+        }
+        Reply(c->fd, "200 OK", "application/json", out.data, out.len);
+        free(out.data);
+        c->pending = 0;
+        return;
+    }
+
     if (Capture_ShotSerial() >= c->pending_need) {
         size_t len = 0;
         const char* path = NULL;
@@ -1180,7 +1288,14 @@ static int ServeClient(tClient* c) {
             reply = HandleRpc(body);
             free(body);
             if (reply == kDeferredReply) {
-                c->pending = 1;
+                c->pending = gDefer_wait ? 2 : 1;
+                c->wait_mask = gDefer_mask;
+                c->wait_speed_above = gDefer_a;
+                c->wait_speed_below = gDefer_b;
+                c->wait_wall = gDefer_w;
+                c->wait_timeout_ms = gDefer_timeout;
+                c->wait_cp = gGame_state.cp_serial;
+                c->wait_coll = gGame_state.collisions;
                 c->pending_need = gDefer_need;
                 c->pending_since = CamTune_Now();
                 snprintf(c->pending_id, sizeof(c->pending_id), "%s", gDefer_id);

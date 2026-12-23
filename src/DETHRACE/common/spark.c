@@ -1,3 +1,4 @@
+#include "harness/camtune.h"
 #include "spark.h"
 #include "brender.h"
 #include "car.h"
@@ -2969,6 +2970,7 @@ void DisposeKevStuffCar(tCar_spec* pCar) {
     if (gCar_to_view == pCar) {
         gCamera_yaw = 0;
         gCar_to_view = &gProgram_state.current_car;
+        CAM_WHY("the viewed car was removed (spark.c): offset set to 0");
         InitialiseExternalCamera();
         PositionExternalCamera(gCar_to_view, 200);
         gCar_to_view = &gProgram_state.current_car;

@@ -1,3 +1,4 @@
+#include "harness/camtune.h"
 #include "network.h"
 #include "brender.h"
 #include "car.h"
@@ -1579,6 +1580,7 @@ void ReceivedStartRace(tNet_contents* pContents) {
                 CancelPendingCunningStunt();
                 gProgram_state.credits_earned = gInitial_net_credits[gCurrent_net_game->options.starting_money_index];
                 gProgram_state.credits_lost = 0;
+                CAM_WHY("network game restart");
                 InitialiseExternalCamera();
             }
             gNet_players[index].last_waste_message = 0;

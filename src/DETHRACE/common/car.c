@@ -559,6 +559,7 @@ void InitialiseCarsEtc(tRace_info* pThe_race) {
         }
     }
     gCamera_yaw = 0;
+    CAM_WHY("InitialiseCars: new race, offset set to 0");
     InitialiseExternalCamera();
     gLast_mechanics_time = 0;
 }
@@ -4823,6 +4824,7 @@ void ViewNetPlayer(void) {
             gCar_to_view = GetRaceLeader();
         }
         gCamera_yaw = 0;
+        CAM_WHY("ViewNetPlayer: another player viewed, offset set to 0");
         InitialiseExternalCamera();
         PositionExternalCamera(gCar_to_view, 200u);
     }
@@ -4849,6 +4851,7 @@ void ViewOpponent(void) {
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_GREENHED, gViewable_car_list[n]->driver_name);
     }
     gCamera_yaw = 0;
+    CAM_WHY("ViewOpponent: another car viewed, offset set to 0");
     InitialiseExternalCamera();
     PositionExternalCamera(gCar_to_view, 200);
 }
@@ -4964,6 +4967,7 @@ void PositionExternalCamera(tCar_spec* c, tU32 pTime) {
         camera_ptr->field_of_view = BrDegreeToAngle(gCamera_angle);
         old_camera_mode = -1;
     }
+    gCamTune_idle_why = gProgram_state.cockpit_on ? "cockpit view" : NULL;
     if (gProgram_state.cockpit_on) {
     } else {
         if (gOpponent_viewing_mode && gAction_replay_mode) {
@@ -4972,7 +4976,11 @@ void PositionExternalCamera(tCar_spec* c, tU32 pTime) {
             c = gCar_to_view;
         }
         if (c->car_master_actor->t.t.translate.t.v[0] > 500.0f) {
+            gCamTune_idle_why = "no camera update: the viewed car's x is above 500";
         } else {
+            if (gAction_replay_camera_mode * gAction_replay_mode != eAction_replay_standard) {
+                gCamTune_idle_why = "replay camera (not the normal outside camera)";
+            }
             switch (gAction_replay_camera_mode * gAction_replay_mode) {
             case eAction_replay_standard:
                 NormalPositionExternalCamera(c, pTime);
@@ -5494,12 +5502,20 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
     // last frame (the camera was initialised or repositioned elsewhere) is reported as external.
     double v_start = gView_direction.v[0] != 0.0f || gView_direction.v[2] != 0.0f ? CamHeading(gView_direction.v[0], gView_direction.v[2]) : 0.0;
     static double prev_s1 = 0.0;
+    static double prev_final = 0.0;
+    static double prev_ov = 0.0;
+    float ps;
+    float pc;
     static double prev_push = 0.0;
     static int prev_valid = 0;
     double s1_h = v_start;
     int turn_capped = 0;
 
     memset(&gCamFrame.d_follow, 0, sizeof(float) * 8);
+    gCamFrame.d_follow_auto = gCamFrame.d_follow_stick = gCamFrame.d_follow_corr = gCamFrame.d_unattributed = 0.0f;
+    gCamTelemetry.swung_now = 0;
+    ps = gCamPending_stick;
+    pc = gCamPending_correction;
     gCamFrame.d_stick = gCamPending_stick;
     gCamFrame.d_correction = gCamPending_correction;
     gCamPending_stick = 0.0f;
@@ -5513,6 +5529,9 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
 
     if (!gProgram_state.cockpit_on) {
         if (swoop) {
+            if (gCamera_yaw != 0) {
+                CamTune_Event("offset set to 0: start countdown swoop");
+            }
             gCamera_yaw = 0;
             manual_swing = 1;
         }
@@ -5611,13 +5630,24 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
 
             if (gCamera_mode == 1) {
                 gCamFrame.d_crash = turned;
-            } else if (gCamTelemetry.swinging && gCamTelemetry.flip_swinging) {
+            } else if (gCamTelemetry.swung_now && gCamTelemetry.flip_swinging) {
                 gCamFrame.d_flip_swing = turned;
-            } else if (gCamTelemetry.swinging) {
+            } else if (gCamTelemetry.swung_now) {
                 gCamFrame.d_swing = turned;
             } else {
+                // the view follows the target directly; the part that comes from the player's offset is split from the automatic part
+                double ov = gCamTelemetry.offset_view_deg;
+                double d_ov = prev_valid ? CamAngDiff(prev_ov, ov) : 0.0;
+                double tot = fabs(ps) + fabs(pc);
+                double stick_part = tot > 0.0 ? d_ov * fabs(ps) / tot : 0.0;
+                double corr_part = tot > 0.0 ? d_ov - stick_part : 0.0;
+
                 gCamFrame.d_follow = turned;
+                gCamFrame.d_follow_stick = (float)stick_part;
+                gCamFrame.d_follow_corr = (float)corr_part;
+                gCamFrame.d_follow_auto = (float)(turned - stick_part - corr_part);
             }
+            prev_ov = gCamTelemetry.offset_view_deg;
         }
 #endif
         height_inc = gCamera_zoom * gCamera_zoom + 0.3f;
@@ -5687,6 +5717,19 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             f->d_collision = prev_valid ? (float)CamAngDiff(prev_push, push) : 0.0f;
             prev_push = push;
         }
+        if (fabs(f->d_external) > 0.1f) {
+            CamTune_Event("view jumped %.1f deg outside the camera update: %s", f->d_external, gCamTune_why ? gCamTune_why : "unknown (not named)");
+        }
+        gCamTune_why = NULL;
+        if (prev_valid) {
+            double sum = (double)f->d_follow + f->d_swing + f->d_flip_swing + f->d_crash + f->d_collision + f->d_external;
+
+            f->d_unattributed = (float)CamAngDiff(sum, CamAngDiff(prev_final, final_h));
+            if (fabs(f->d_unattributed) > 0.1f) {
+                CamTune_Event("UNATTRIBUTED %.1f deg of view turn (mode %d)", f->d_unattributed, (int)gCamera_mode);
+            }
+        }
+        prev_final = final_h;
         prev_s1 = s1_h;
         prev_valid = 1;
         f->view = (float)final_h;
@@ -6088,6 +6131,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     gCamTelemetry.frame_ms = pTime;
     gCamTelemetry.target_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
     gCamTelemetry.flip_swinging = flip_swing;
+    gCamTelemetry.offset_view_deg = CamAngDiff(gCamTelemetry.base_heading_deg, gCamTelemetry.target_heading_deg);
     gCamTelemetry.crash_hold = crash_hold;
     gCamTelemetry.spin_reason = spin_hold ? spin_reason : 0;
 #endif
@@ -6096,6 +6140,13 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
             && (ts = (br_scalar)sin(BrAngleToRadian(BrRadianToAngle(BrVector3Length(&c->omega) * t_turn * pTime / 1000.0f))) + (br_scalar)t_deadzone, 1)
             && fabs(sin_dtheta) > ts)) {
         if (!gCar_flying) {
+#ifdef DETHRACE_FIX_BUGS
+            gCamTelemetry.swung_now = 1;
+            if (!gCamTelemetry.swinging) {
+                CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", flip_swing ? "flip" : gCamera_reset ? "camera reset" : (c->speed < t_stationary && !manual_swing) ? "standstill" : gCamera_mode == -1 ? "mode -1" : "follow threshold",
+                    atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979, gCamTelemetry.target_heading_deg);
+            }
+#endif
             alpha = BrRadianToAngle(asin(ts > 1.0 ? 1.0 : ts));
             if (omega < alpha) {
                 omega = alpha;
@@ -6127,7 +6178,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 }
                 return;
             }
-            if (omega != 0) {
+            if (gCamTelemetry.swinging) {
                 CamTune_Event("swing finished: camera is on the wanted heading");
             }
             omega = 0;

@@ -48,6 +48,8 @@ typedef struct {
     int walls_valid;
     double wall[8]; /* distance to the nearest obstacle in 8 directions: 0 = ahead, then every 45 degrees clockwise (2 = right, 4 = behind, 6 = left); 99 = nothing within range */
     int drop_ahead; /* the ground ends a few units ahead of the car */
+    int collisions;     /* counted since the race started */
+    int cp_serial;      /* changes every time a checkpoint is passed */
     int nbpeds;
     struct { double dist, bearing; } peds[5];
     int ncars;
@@ -65,6 +67,7 @@ typedef struct {
         int a, b;
         double width, length;
         int one_way, type;
+        int min_speed[2], max_speed[2];
     } * sections;
     int ncp;
     double cp[10][5]; /* x, y, z of the centre, then the size */

@@ -213,9 +213,10 @@ char* GameState_MapJson(int pFirst_node, int pMax_nodes) {
     }
     Put(&b, "],\"next_node\":%d,", end < m->nnodes ? end : -1);
     if (pFirst_node == 0) {
-        Put(&b, "\"section_columns\":[\"a\",\"b\",\"width\",\"length\",\"one_way\",\"type\"],\"sections\":[");
+        Put(&b, "\"section_columns\":[\"a\",\"b\",\"width\",\"length\",\"one_way\",\"type\",\"min_speed_ab\",\"max_speed_ab\",\"min_speed_ba\",\"max_speed_ba\"],\"speed_note\":\"min/max speed are the game's own opponent path values (raw units, 0 = none given), a to b and b to a\",\"sections\":[");
         for (i = 0; i < m->nsections; i++) {
-            Put(&b, "%s[%d,%d,%.1f,%.1f,%d,%d]", i ? "," : "", m->sections[i].a, m->sections[i].b, m->sections[i].width, m->sections[i].length, m->sections[i].one_way, m->sections[i].type);
+            Put(&b, "%s[%d,%d,%.1f,%.1f,%d,%d,%d,%d,%d,%d]", i ? "," : "", m->sections[i].a, m->sections[i].b, m->sections[i].width, m->sections[i].length, m->sections[i].one_way, m->sections[i].type,
+                m->sections[i].min_speed[0], m->sections[i].max_speed[0], m->sections[i].min_speed[1], m->sections[i].max_speed[1]);
         }
         Put(&b, "],\"checkpoint_columns\":[\"x\",\"y\",\"z\",\"size\"],\"checkpoints\":[");
         for (i = 0; i < m->ncp; i++) {

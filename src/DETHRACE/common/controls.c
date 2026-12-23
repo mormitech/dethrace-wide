@@ -1109,6 +1109,7 @@ void ToggleCockpit(void) {
             gCamera = gProgram_state.cockpit_on ? gCamera_list[0] : gCamera_list[1];
 
             if (!gProgram_state.cockpit_on) {
+                CAM_WHY("cockpit toggled to the outside camera");
                 InitialiseExternalCamera();
                 PositionExternalCamera(&gProgram_state.current_car, 1);
             }
@@ -1869,6 +1870,7 @@ void FlipUpCar(tCar_spec* car) {
     car->gear = 0;
     car->auto_special_volume = 0;
     if (car->driver == eDriver_local_human) {
+        CAM_WHY("car repositioned (race start or reset)");
         InitialiseExternalCamera();
         PositionExternalCamera(car, 100u);
     }
@@ -2048,6 +2050,10 @@ static void GameStateUpdate(tCar_spec* c) {
                 m->sections[i].length = sec->length;
                 m->sections[i].one_way = sec->one_way;
                 m->sections[i].type = sec->type;
+                m->sections[i].min_speed[0] = sec->min_speed[0];
+                m->sections[i].min_speed[1] = sec->min_speed[1];
+                m->sections[i].max_speed[0] = sec->max_speed[0];
+                m->sections[i].max_speed[1] = sec->max_speed[1];
             }
             m->ncp = gCurrent_race.check_point_count > 10 ? 10 : gCurrent_race.check_point_count;
             for (i = 0; i < m->ncp; i++) {
@@ -2164,6 +2170,21 @@ static void GameStateUpdate(tCar_spec* c) {
             g->drop_ahead = !(mat != NULL && t > 0.0f && t < 2.0f);
         }
         g->walls_valid = 1;
+    }
+    {
+        static int prev_coll;
+        static int prev_race = -1;
+
+        if (g->race_id != prev_race) {
+            prev_race = g->race_id;
+            g->collisions = 0;
+            prev_coll = 0;
+        }
+        if (c->frame_collision_flag && !prev_coll) {
+            g->collisions++;
+        }
+        prev_coll = c->frame_collision_flag != 0;
+        g->cp_serial = g->lap * 1000 + g->checkpoint;
     }
     // the 5 nearest live pedestrians (every fourth frame)
     if ((frame & 3) == 1 && gPedestrian_array != NULL) {
@@ -2499,6 +2520,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                 gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
             }
             if (flag) {
+                CamTune_Event("offset set to 0 and camera reset: both camera keys pressed");
                 gCamera_yaw = 0;
                 gCamera_reset = 1;
             }
