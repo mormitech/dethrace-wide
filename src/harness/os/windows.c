@@ -1050,14 +1050,21 @@ static void run_crash_test(void) {
         HeapFree(GetProcessHeap(), 0, a);
     } else if (strcmp(kind, "heapfree") == 0) {
         // overruns a block into the header of the next one, then frees the next one: the damage is found inside free, with the heap locked
-        char* a = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
-        char* b = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
+        char* blocks[8];
         int i;
-        for (i = 0; i < 160; i++) {
-            a[i] = (char)0xcd;
+        for (i = 0; i < 8; i++) {
+            blocks[i] = (char*)HeapAlloc(GetProcessHeap(), 0, 64);
         }
-        HeapFree(GetProcessHeap(), 0, b);
-        HeapFree(GetProcessHeap(), 0, a);
+        for (i = 0; i < 400; i++) {
+            blocks[0][i] = (char)0xcd;
+        }
+        for (i = 7; i >= 1; i--) {
+            HeapFree(GetProcessHeap(), 0, blocks[i]);
+        }
+        HeapFree(GetProcessHeap(), 0, blocks[0]);
+        // if the heap did not notice, a double free does
+        HeapFree(GetProcessHeap(), 0, blocks[0]);
+        HeapFree(GetProcessHeap(), 0, blocks[0]);
     } else if (strcmp(kind, "heapthreads") == 0) {
         // other threads keep using the heap while the damage is found
         int t;
