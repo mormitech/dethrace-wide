@@ -140,7 +140,7 @@ char* GameState_Brief(void) {
     if (alerts[0]) {
         Put(&b, "alerts: %s\n", alerts);
     }
-    Put(&b, "(not in this version: pedestrians, power-ups; distances in game units)\n");
+    Put(&b, "(not in this version: power-ups; distances in game units)\n");
     return b.d;
 }
 
@@ -182,7 +182,11 @@ char* GameState_Json(void) {
     } else {
         Put(&b, "\"walls\":null,");
     }
-    Put(&b, "\"peds\":null,\"powerups\":null,\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
+    Put(&b, "\"peds\":[");
+    for (i = 0; i < s->nbpeds; i++) {
+        Put(&b, "%s{\"dist\":%.1f,\"bearing\":%.1f}", i ? "," : "", s->peds[i].dist, s->peds[i].bearing);
+    }
+    Put(&b, "],\"powerups\":null,\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
     return b.d;
 }
 

@@ -48,6 +48,8 @@ typedef struct {
     int walls_valid;
     double wall[8]; /* distance to the nearest obstacle in 8 directions: 0 = ahead, then every 45 degrees clockwise (2 = right, 4 = behind, 6 = left); 99 = nothing within range */
     int drop_ahead; /* the ground ends a few units ahead of the car */
+    int nbpeds;
+    struct { double dist, bearing; } peds[5];
     int ncars;
     tGs_car cars[GS_MAX_CARS];
 } tGame_state;

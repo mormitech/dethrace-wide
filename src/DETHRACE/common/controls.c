@@ -2165,6 +2165,41 @@ static void GameStateUpdate(tCar_spec* c) {
         }
         g->walls_valid = 1;
     }
+    // the 5 nearest live pedestrians (every fourth frame)
+    if ((frame & 3) == 1 && gPedestrian_array != NULL) {
+        int pi;
+
+        g->nbpeds = 0;
+        for (pi = 0; pi < gTotal_peds; pi++) {
+            tPedestrian_data* pd = &gPedestrian_array[pi];
+            double dx;
+            double dz;
+            double dist;
+            int k;
+
+            if (pd->actor == NULL || !pd->active || pd->hit_points <= 0) {
+                continue;
+            }
+            dx = pd->pos.v[0] - g->x;
+            dz = pd->pos.v[2] - g->z;
+            dist = sqrt(dx * dx + dz * dz);
+            if (dist > 80.0) {
+                continue;
+            }
+            for (k = g->nbpeds; k > 0 && g->peds[k - 1].dist > dist; k--) {
+                if (k < 5) {
+                    g->peds[k] = g->peds[k - 1];
+                }
+            }
+            if (k < 5) {
+                g->peds[k].dist = dist;
+                g->peds[k].bearing = GsBearing(dx, dz, heading);
+                if (g->nbpeds < 5) {
+                    g->nbpeds++;
+                }
+            }
+        }
+    }
     // the nearest other cars
     g->ncars = 0;
     for (i = 0; i < gNum_active_cars; i++) {
