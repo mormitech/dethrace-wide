@@ -5416,6 +5416,8 @@ void RestoreCameraPosition(int i) {
     }
     gCamera_zoom = gSave_camera[i].zoom;
     gCamera_yaw = gSave_camera[i].yaw;
+    CamTune_Event("offset restored to %.1f deg (saved camera position)", (double)(short)gCamera_yaw * 360.0 / 65536.0);
+    CAM_SYNC();
     gSave_camera[i].saved = 0;
 }
 
@@ -5575,7 +5577,7 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             BrVector3Copy(&vn, &c->direction);
             CAM_CHECK("before MoveWithWheels");
             MoveWithWheels(c, &vn, manual_swing);
-            CAM_SYNC();
+            CAM_CHECK("after MoveWithWheels");
             vn.v[1] = 0.0f;
             BrVector3Normalise(&vn, &vn);
             if (gCar_flying) {
@@ -5781,10 +5783,14 @@ void MoveWithWheels(tCar_spec* c, br_vector3* vn, int manual_swing) {
             if (yaw > BR_ANGLE_DEG(45) && yaw < BR_ANGLE_DEG(135)) {
                 if (move_with_wheels) {
                     gCamera_yaw += (-2 * gCamera_sign + 1) * BrRadianToAngle(atan2(c->wpos[0].v[2] * c->curvature, 1.0f));
+                    CamTune_Event("offset moved with the wheels (keyboard, standstill)");
+                    CAM_SYNC();
                     move_with_wheels = 0;
                 }
             } else if (!move_with_wheels) {
                 gCamera_yaw -= (-2 * gCamera_sign + 1) * BrRadianToAngle(atan2(c->wpos[0].v[2] * c->curvature, 1.0f));
+                CamTune_Event("offset moved back with the wheels (keyboard, standstill)");
+                CAM_SYNC();
                 move_with_wheels = 1;
             }
         }
@@ -5982,6 +5988,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 } else if (yaw > BR_ANGLE_DEG(45) && yaw < BR_ANGLE_DEG(135)) {
                     gCamera_yaw = BR_ANGLE_DEG(180) - gCamera_yaw;
                 }
+                CAM_SYNC(); // named by the FLIP event above
             } else {
                 BrVector3Negate(vn, vn);
             }
@@ -5997,6 +6004,8 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
             if (yaw > BR_ANGLE_DEG(45) && yaw < BR_ANGLE_DEG(135)) {
                 gCamera_yaw = -gCamera_yaw;
             }
+            CamTune_Event("FLIP (keyboard, instant): camera goes %s the car", gCamera_sign ? "IN FRONT OF" : "BEHIND");
+            CAM_SYNC();
         } else {
             if (elapsed_time < 0) {
                 elapsed_time = 0;
@@ -6017,6 +6026,8 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                     } else if (yaw > BR_ANGLE_DEG(45) && yaw < BR_ANGLE_DEG(135)) {
                         gCamera_yaw = BR_ANGLE_DEG(180) - gCamera_yaw;
                     }
+                    CamTune_Event("FLIP (keyboard, after the wait): camera goes %s the car", gCamera_sign ? "IN FRONT OF" : "BEHIND");
+                    CAM_SYNC();
                 } else {
                     BrVector3Negate(vn, vn);
                 }
@@ -6034,7 +6045,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
 #endif
     }
 #ifdef DETHRACE_FIX_BUGS
-    CAM_SYNC(); // the flips (gamepad and keyboard) rewrite the side and the offset
+    CAM_CHECK("after the flips");
     if (!spin_hold) {
         BrVector3Copy(&hold_vn, vn);
     }
@@ -6093,12 +6104,13 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 CamTune_Event("view kept (%s): base jumped %.0f deg, offset %.0f -> %.0f deg, nothing swings", request ? "crash camera ended" : "heading jump", jump,
                     (double)(short)gCamera_yaw * 360.0 / 65536.0, (double)(short)(gCamera_sign ? (br_angle)(-a) : a) * 360.0 / 65536.0);
                 gCamera_yaw = gCamera_sign ? (br_angle)(-a) : a;
+                CAM_SYNC(); // named by the "view kept" event above
                 omega = 0;
                 flip_swing = 0;
             }
         }
     }
-    CAM_SYNC(); // view kept
+    CAM_CHECK("after view kept");
     gCamTelemetry.base_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
     {
         // the automatic heading is the car's direction (or its opposite while waiting to flip), or the held heading in a slide

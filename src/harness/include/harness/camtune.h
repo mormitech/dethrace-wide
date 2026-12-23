@@ -160,7 +160,7 @@ typedef struct tCam_frame {
     /* added at the end: d_follow split in VIEW degrees (same sign as the view; the three add up to d_follow in a follow frame), and the check */
     float d_follow_auto, d_follow_stick, d_follow_corr;
     float d_follow_jump; /* the part of the view turn that came from the offset, but not from the stick or the correction (a flip, view kept, ...) */
-    float d_unattributed; /* view change this frame minus the sum of all causes; should be 0 */
+    float d_unattributed; /* offset, side and base changes that no code branch named (shadow check, see CAM_CHECK); should be 0 */
 } tCam_frame;
 
 /* "camera live": the outside camera runs when this is NULL, otherwise the reason it does not (set by the game every frame) */
@@ -180,7 +180,17 @@ void CamTune_Accept(int pYaw, int pSign);
 double CamTune_TakeUnattributed(void);
 void CamTune_UnattributedBase(double pDeg, const char* pPoint);
 #define CAM_CHECK(point) CamTune_Shadow((point), (int)gCamera_yaw, gCamera_sign)
+/* RULE: call CAM_SYNC only inside the branch that made the change, together with an event or a reported degree count (never after a block that
+   "might" have changed something, that would hide it from the check). A new place that writes gCamera_yaw or gCamera_sign does the same. */
 #define CAM_SYNC() CamTune_Accept((int)gCamera_yaw, gCamera_sign)
+/* the player's stick or key moved the offset: report the degrees (not during the circling after the race, then it only accepts itself) */
+#define CAM_APPLIED(y0, circling) \
+    do { \
+        if (!(circling)) { \
+            gCamPending_stick += (float)((short)(unsigned short)((br_angle)gCamera_yaw - (br_angle)(y0)) * 360.0 / 65536.0); \
+        } \
+        CAM_SYNC(); \
+    } while (0)
 #define CAM_WHY(s) (gCamTune_why = (s))
 
 /* recording of every frame, for the MCP server */

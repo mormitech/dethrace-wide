@@ -2511,17 +2511,24 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
 #endif
         if ((gCamera_sign ? left : right)) {
             if (!gCamera_reset) {
+                br_angle y0 = gCamera_yaw;
+
                 gCamera_yaw += BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
+                CAM_APPLIED(y0, swirl_mode); // stick or camera key (or the circling after the race)
             }
             flag = 1;
         }
         if ((gCamera_sign ? right : left)) {
             if (!gCamera_reset) {
+                br_angle y0 = gCamera_yaw;
+
                 gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
+                CAM_APPLIED(y0, swirl_mode);
             }
             if (flag) {
                 CamTune_Event("offset set to 0 and camera reset: both camera keys pressed");
                 gCamera_yaw = 0;
+                CAM_SYNC(); // named by the event above
                 gCamera_reset = 1;
             }
         } else if (!flag) {
@@ -2570,6 +2577,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                 // practically lined up already: nothing to correct
                 gCamPending_correction -= (float)((short)gCamera_yaw * 360.0 / 65536.0);
                 gCamera_yaw = 0;
+                CAM_SYNC(); // the correction drops a leftover under correct_ignore_deg (reported just above)
                 if (correcting) {
                     CamTune_Event("correction END: leftover %.1f deg ignored", off_deg);
                     correcting = 0;
@@ -2605,12 +2613,15 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                 if (offset > step) {
                     gCamera_yaw -= step;
                     gCamPending_correction -= (float)(step * 360.0 / 65536.0);
+                    CAM_SYNC(); // correction step, reported above
                 } else if (offset < -step) {
                     gCamera_yaw += step;
                     gCamPending_correction += (float)(step * 360.0 / 65536.0);
+                    CAM_SYNC(); // correction step, reported above
                 } else {
                     gCamPending_correction -= (float)(offset * 360.0 / 65536.0);
                     gCamera_yaw = 0;
+                    CAM_SYNC(); // the last bit of the correction, reported above
                 }
                 if (gCamera_yaw == 0) {
                     CamTune_Event("correction END: arrived after %.0f ms", correct_ms);
@@ -2682,15 +2693,9 @@ void PollCameraControls(tU32 pTime_difference) {
     swirl = gRace_finished && !gAction_replay_mode;
     {
         // telemetry: how far the player's offset moved this poll, and how much of that was the gentle correction
-        br_angle yaw_before = gCamera_yaw;
-        float corr_before = gCamPending_correction;
-        float total;
-
         CAM_CHECK("start of PollCameraControls");
         PollCameraControlsOriginal(pTime_difference);
-        CAM_SYNC(); // the player (stick, camera keys, circling after the race) and the gentle correction are reported below
-        total = (float)((short)(br_angle)(gCamera_yaw - yaw_before) * 360.0 / 65536.0);
-        gCamPending_stick += total - (gCamPending_correction - corr_before);
+        CAM_CHECK("end of PollCameraControls"); // the stick, the keys, the circling and the correction accepted themselves where they were applied
     }
     // only the player's own changes count: not the swirl after the race, not a replay
     if (!swirl && !gAction_replay_mode && gCamera_zoom != zoom_before) {
