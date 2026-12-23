@@ -106,8 +106,8 @@ jobs:
           fail=0
           for kind in read heap abort stack param exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
-            ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 150 "$exe" > "$RUNNER_TEMP/out-$kind.txt" 2>&1
-            code=$?
+            ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 150 "$exe" > "$RUNNER_TEMP/out-$kind.txt" 2>&1 && code=0 || code=$?
+            tail -n 5 "$RUNNER_TEMP/out-$kind.txt"
             dirs=$(ls "$RUNNER_TEMP/pd/dethrace/crashes" 2>/dev/null | wc -l)
             echo "== $kind: exit code $code, report folders: $dirs"
             if [ "$kind" = "exit" ]; then
