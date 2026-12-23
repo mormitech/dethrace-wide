@@ -14,6 +14,7 @@
 #include <windows.h> // only after winsock2.h
 
 #include <dbghelp.h>
+#include <tlhelp32.h>
 
 #include "harness/config.h"
 #include "harness/os.h"
@@ -32,6 +33,7 @@
 
 #pragma comment(lib, "iphlpapi.lib")
 #pragma comment(lib, "ws2_32.lib")
+#pragma comment(lib, "advapi32.lib")
 
 #ifndef F_OK
 #define F_OK 0
@@ -53,16 +55,36 @@ static LPTOP_LEVEL_EXCEPTION_FILTER prevUnhandledExceptionFilter;
 static FILE* s_crash_log = NULL;
 static char s_exe_dir[MAX_PATH];
 
+// The same report also goes to a folder every local account can read (C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\), and a copy of the
+// first part (what the crash was and where) goes into the Windows Application event log.
+static FILE* s_crash_log_shared = NULL;
+static char s_report_dir[MAX_PATH + 96]; // with a trailing backslash, empty when the folder could not be made
+static char s_report_text[16384];        // the text written so far, for the event log
+static size_t s_report_len = 0;
+
 static void crash_printf(const char* fmt, ...) {
     va_list ap;
+    static char line[2048]; // static: after a stack overflow there is hardly any stack left
+    size_t n;
+
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);
+    va_start(ap, fmt);
+    vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    n = strlen(line);
+    if (s_report_len + n < sizeof(s_report_text)) {
+        memcpy(s_report_text + s_report_len, line, n + 1);
+        s_report_len += n;
+    }
     if (s_crash_log != NULL) {
-        va_start(ap, fmt);
-        vfprintf(s_crash_log, fmt, ap);
-        va_end(ap);
+        fputs(line, s_crash_log);
         fflush(s_crash_log);
+    }
+    if (s_crash_log_shared != NULL) {
+        fputs(line, s_crash_log_shared);
+        fflush(s_crash_log_shared);
     }
 }
 
@@ -257,12 +279,213 @@ static void print_stacktrace(CONTEXT* context) {
     }
 }
 
+static const char* program_data_dir(void) {
+    const char* pd = getenv("ProgramData");
+
+    return (pd != NULL && pd[0] != '\0') ? pd : "C:\\ProgramData";
+}
+
+// Makes ...\dethrace\crashes\<time>-<version>-<pid>\ (the folders inherit the permissions of ProgramData: every user can read them).
+static void make_report_dir(void) {
+    char base[MAX_PATH + 32];
+    char ver[40];
+    const char* v = Harness_CrashVersion();
+    size_t i;
+    size_t n = 0;
+    SYSTEMTIME st;
+
+    s_report_dir[0] = '\0';
+    for (i = 0; v != NULL && v[i] != '\0' && n < sizeof(ver) - 1; i++) {
+        char c = v[i];
+        ver[n++] = ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '.' || c == '-') ? c : '_';
+    }
+    ver[n] = '\0';
+    GetLocalTime(&st);
+    snprintf(base, sizeof(base), "%s\\dethrace", program_data_dir());
+    CreateDirectoryA(base, NULL);
+    snprintf(base, sizeof(base), "%s\\dethrace\\crashes", program_data_dir());
+    CreateDirectoryA(base, NULL);
+    snprintf(s_report_dir, sizeof(s_report_dir), "%s\\%04d%02d%02d-%02d%02d%02d-%s-%lu", base, st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, ver,
+        (unsigned long)GetCurrentProcessId());
+    if (!CreateDirectoryA(s_report_dir, NULL)) {
+        s_report_dir[0] = '\0';
+        return;
+    }
+    strcat(s_report_dir, "\\");
+}
+
+// Keeps the 10 newest report folders (the names start with the time).
+static void prune_reports(void) {
+    char pattern[MAX_PATH + 40];
+    char names[128][64];
+    int count = 0;
+    int i;
+    int j;
+    WIN32_FIND_DATAA fd;
+    HANDLE h;
+
+    snprintf(pattern, sizeof(pattern), "%s\\dethrace\\crashes\\*", program_data_dir());
+    h = FindFirstFileA(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    do {
+        if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != '.' && strlen(fd.cFileName) < sizeof(names[0]) && count < 128) {
+            strcpy(names[count++], fd.cFileName);
+        }
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+    for (i = 0; i < count; i++) {
+        for (j = i + 1; j < count; j++) {
+            if (strcmp(names[j], names[i]) < 0) {
+                char t[64];
+                strcpy(t, names[i]);
+                strcpy(names[i], names[j]);
+                strcpy(names[j], t);
+            }
+        }
+    }
+    for (i = 0; i < count - 10; i++) {
+        char dir[MAX_PATH + 120];
+        char file[MAX_PATH + 160];
+
+        snprintf(dir, sizeof(dir), "%s\\dethrace\\crashes\\%s", program_data_dir(), names[i]);
+        snprintf(file, sizeof(file), "%s\\*", dir);
+        h = FindFirstFileA(file, &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                    snprintf(file, sizeof(file), "%s\\%s", dir, fd.cFileName);
+                    DeleteFileA(file);
+                }
+            } while (FindNextFileA(h, &fd));
+            FindClose(h);
+        }
+        RemoveDirectoryA(dir);
+    }
+}
+
+// The bytes at an address, if they can be read: for a look at what the code or a pointer register points to.
+static void report_bytes(const char* label, DWORD64 addr, int before, int count) {
+    MEMORY_BASIC_INFORMATION mbi;
+    DWORD64 start = addr >= (DWORD64)before ? addr - (DWORD64)before : addr;
+    int i;
+
+    if (addr < 0x10000 || VirtualQuery((LPCVOID)(ULONG_PTR)start, &mbi, sizeof(mbi)) != sizeof(mbi) || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) {
+        return;
+    }
+    {
+        DWORD64 end = (DWORD64)(ULONG_PTR)mbi.BaseAddress + mbi.RegionSize;
+
+        if (start + (DWORD64)count > end) {
+            count = (int)(end - start);
+        }
+    }
+    crash_printf("%s %016llx:", label, (unsigned long long)start);
+    for (i = 0; i < count; i++) {
+        crash_printf(" %02x", ((const unsigned char*)(ULONG_PTR)start)[i]);
+    }
+    crash_printf("\n");
+}
+
+static void report_modules(void) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetCurrentProcessId());
+    MODULEENTRY32 me;
+
+    crash_printf("--- Modules (base, size, path) ---\n");
+    if (snap == INVALID_HANDLE_VALUE) {
+        crash_printf("(module list not available)\n");
+        return;
+    }
+    memset(&me, 0, sizeof(me));
+    me.dwSize = sizeof(me);
+    if (Module32First(snap, &me)) {
+        do {
+            crash_printf("%016llx %8lx %s\n", (unsigned long long)(ULONG_PTR)me.modBaseAddr, (unsigned long)me.modBaseSize, me.szExePath);
+        } while (Module32Next(snap, &me));
+    }
+    CloseHandle(snap);
+}
+
+// Every region of the address space: base, size, state, protection, type; and where the faulting address falls.
+static void report_memory_map(DWORD64 fault) {
+    MEMORY_BASIC_INFORMATION mbi;
+    ULONG_PTR addr = 0;
+    DWORD64 before_end = 0;
+    DWORD64 before_start = 0;
+    DWORD64 after_start = 0;
+    DWORD64 after_end = 0;
+    int rows = 0;
+
+    crash_printf("--- Memory map (base, size, state, protect, type) ---\n");
+    while (rows < 30000 && VirtualQuery((LPCVOID)addr, &mbi, sizeof(mbi)) == sizeof(mbi)) {
+        DWORD64 b = (DWORD64)(ULONG_PTR)mbi.BaseAddress;
+        DWORD64 e = b + mbi.RegionSize;
+
+        if (mbi.State != MEM_FREE) {
+            crash_printf("%016llx %10llx %s prot=%03lx %s\n", (unsigned long long)b, (unsigned long long)mbi.RegionSize, mbi.State == MEM_COMMIT ? "commit " : "reserve",
+                (unsigned long)mbi.Protect, mbi.Type == MEM_IMAGE ? "image" : (mbi.Type == MEM_MAPPED ? "mapped" : "private"));
+            if (e <= fault) {
+                before_start = b;
+                before_end = e;
+            } else if (b > fault && after_start == 0) {
+                after_start = b;
+                after_end = e;
+            }
+        }
+        rows++;
+        if (e <= (DWORD64)addr) {
+            break;
+        }
+        addr = (ULONG_PTR)e;
+    }
+    crash_printf("--- Faulting address 0x%llx ---\n", (unsigned long long)fault);
+    if (VirtualQuery((LPCVOID)(ULONG_PTR)fault, &mbi, sizeof(mbi)) == sizeof(mbi)) {
+        crash_printf("lies in a region %016llx..%016llx, state %s, protect %03lx\n", (unsigned long long)(ULONG_PTR)mbi.BaseAddress,
+            (unsigned long long)((ULONG_PTR)mbi.BaseAddress + mbi.RegionSize), mbi.State == MEM_FREE ? "FREE (not mapped)" : (mbi.State == MEM_COMMIT ? "commit" : "reserve"), (unsigned long)mbi.Protect);
+    }
+    if (before_end != 0) {
+        crash_printf("nearest mapped region below: %016llx..%016llx (%llu bytes before the address)\n", (unsigned long long)before_start, (unsigned long long)before_end,
+            (unsigned long long)(fault - before_end));
+    }
+    if (after_start != 0) {
+        crash_printf("nearest mapped region above: %016llx..%016llx (%llu bytes after the address)\n", (unsigned long long)after_start, (unsigned long long)after_end,
+            (unsigned long long)(after_start - fault));
+    }
+}
+
+static void report_to_event_log(DWORD code) {
+    HANDLE h = RegisterEventSourceA(NULL, "dethrace");
+    static char msg[9000];
+    const char* strings[1];
+
+    if (h == NULL) {
+        return;
+    }
+    snprintf(msg, sizeof(msg), "dethrace %s crashed (exception 0x%08lx).\r\nFull report, dump and memory map: %s\r\n\r\n%s", Harness_CrashVersion(), (unsigned long)code,
+        s_report_dir[0] ? s_report_dir : "(shared folder could not be created, see dethrace-crash.log next to the program)", s_report_text);
+    msg[sizeof(msg) - 1] = '\0';
+    strings[0] = msg;
+    ReportEventA(h, EVENTLOG_ERROR_TYPE, 0, 1000, NULL, 1, 0, strings, NULL);
+    DeregisterEventSource(h);
+}
+
 static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) {
     HANDLE hProcess;
     char log_path[MAX_PATH + 32];
     snprintf(log_path, sizeof(log_path), "%sdethrace-crash.log", s_exe_dir);
     s_crash_log = fopen(log_path, "w");
+    make_report_dir();
+    if (s_report_dir[0] != '\0') {
+        char shared_log[MAX_PATH + 160];
+
+        snprintf(shared_log, sizeof(shared_log), "%sdethrace-crash.log", s_report_dir);
+        s_crash_log_shared = fopen(shared_log, "w");
+    }
     crash_printf("dethrace crash report\n");
+    if (s_report_dir[0] != '\0') {
+        crash_printf("Report folder: %s\n", s_report_dir);
+    }
     crash_printf("Version: %s\n", Harness_CrashVersion());
     crash_printf("Command line: %s\n", GetCommandLineA());
     {
@@ -398,21 +621,71 @@ static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) 
     }
     cleanup_dbghelp(hProcess);
 
-    // A minidump next to the log (threads, stacks, registers, modules), for a debugger
+    report_to_event_log(ExceptionInfo->ExceptionRecord->ExceptionCode);
     {
-        char dump_path[MAX_PATH + 32];
+        // more for whoever reads the report: bytes around the code and the registers, the modules, the whole memory map
+        DWORD64 fault = ExceptionInfo->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && ExceptionInfo->ExceptionRecord->NumberParameters >= 2
+            ? (DWORD64)ExceptionInfo->ExceptionRecord->ExceptionInformation[1]
+            : (DWORD64)(ULONG_PTR)ExceptionInfo->ExceptionRecord->ExceptionAddress;
+
+        crash_printf("--- Memory around the code and the registers ---\n");
+#if defined(DETHRACE_CPU_X64)
+        {
+            const CONTEXT* c = ExceptionInfo->ContextRecord;
+            int k;
+
+            report_bytes("code ", c->Rip, 16, 48);
+            report_bytes("rsp  ", c->Rsp, 0, 128);
+            report_bytes("rax  ", c->Rax, 0, 32);
+            report_bytes("rbx  ", c->Rbx, 0, 32);
+            report_bytes("rcx  ", c->Rcx, 0, 32);
+            report_bytes("rdx  ", c->Rdx, 0, 32);
+            report_bytes("rsi  ", c->Rsi, 0, 32);
+            report_bytes("rdi  ", c->Rdi, 0, 32);
+            report_bytes("rbp  ", c->Rbp, 0, 32);
+            crash_printf("r8=%016llx r9=%016llx r10=%016llx r11=%016llx\nr12=%016llx r13=%016llx r14=%016llx r15=%016llx eflags=%08lx\n", (unsigned long long)c->R8,
+                (unsigned long long)c->R9, (unsigned long long)c->R10, (unsigned long long)c->R11, (unsigned long long)c->R12, (unsigned long long)c->R13, (unsigned long long)c->R14,
+                (unsigned long long)c->R15, (unsigned long)c->EFlags);
+            for (k = 0; k < 16; k++) {
+                crash_printf("xmm%d=%016llx%016llx\n", k, (unsigned long long)c->FltSave.XmmRegisters[k].High, (unsigned long long)c->FltSave.XmmRegisters[k].Low);
+            }
+        }
+#elif defined(DETHRACE_CPU_X86)
+        report_bytes("code ", (DWORD64)ExceptionInfo->ContextRecord->Eip, 16, 48);
+        report_bytes("esp  ", (DWORD64)ExceptionInfo->ContextRecord->Esp, 0, 128);
+#endif
+        report_modules();
+        report_memory_map(fault);
+    }
+
+    // A minidump (threads and their stacks, registers, modules, memory regions, the data of the program), in the shared folder and next to the log
+    {
+        char dump_path[MAX_PATH + 160];
+        char dump_copy[MAX_PATH + 32];
         HANDLE dump_file;
-        snprintf(dump_path, sizeof(dump_path), "%sdethrace-crash.dmp", s_exe_dir);
+        snprintf(dump_copy, sizeof(dump_copy), "%sdethrace-crash.dmp", s_exe_dir);
+        if (s_report_dir[0] != '\0') {
+            snprintf(dump_path, sizeof(dump_path), "%sdethrace-crash.dmp", s_report_dir);
+        } else {
+            snprintf(dump_path, sizeof(dump_path), "%s", dump_copy);
+        }
         dump_file = CreateFileA(dump_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         if (dump_file != INVALID_HANDLE_VALUE) {
             MINIDUMP_EXCEPTION_INFORMATION mei;
             mei.ThreadId = GetCurrentThreadId();
             mei.ExceptionPointers = ExceptionInfo;
             mei.ClientPointers = FALSE;
-            MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file, MiniDumpNormal, &mei, NULL, NULL);
+            MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file, (MINIDUMP_TYPE)(MiniDumpWithDataSegs | MiniDumpWithFullMemoryInfo | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory), &mei, NULL, NULL);
             CloseHandle(dump_file);
             crash_printf("Wrote %s\n", dump_path);
+            if (strcmp(dump_path, dump_copy) != 0) {
+                CopyFileA(dump_path, dump_copy, FALSE);
+            }
         }
+    }
+    if (s_crash_log_shared != NULL) {
+        fclose(s_crash_log_shared);
+        s_crash_log_shared = NULL;
     }
     if (s_crash_log != NULL) {
         fclose(s_crash_log);
@@ -445,6 +718,7 @@ void OS_InstallSignalHandler(char* program_name) {
             slash[1] = '\0';
         }
     }
+    prune_reports();
     prevUnhandledExceptionFilter = SetUnhandledExceptionFilter(windows_exception_handler);
 }
 

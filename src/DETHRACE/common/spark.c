@@ -1012,6 +1012,16 @@ void DrMatrix34Rotate(br_matrix34* mat, br_angle r, br_vector3* a) {
     mat->m[2][2] = a->v[2] * a->v[2] * t + c;
 }
 
+#if defined(DETHRACE_FIX_BUGS)
+// dethrace-wide: the buffers SmokeCircle draws into, so that no line can run outside them (v1.0.26 crashed reading far past the back screen)
+static tU8* gSmoke_scr_lo;
+static tU8* gSmoke_scr_hi;
+static tU16* gSmoke_dep_lo;
+static tU16* gSmoke_dep_hi;
+static int gSmoke_shade_max_offset = 0x7fffffff;
+static int gSmoke_rejected;
+#endif
+
 // IDA: void __usercall SmokeLine(int l@<EAX>, int x@<EDX>, br_scalar zbuff, int r_squared, tU8 *scr_ptr, tU16 *depth_ptr, tU8 *shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset)
 // FUNCTION: CARM95 0x00469fc0
 void SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset) {
@@ -1037,6 +1047,7 @@ void SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16*
             offset = ((shade_offset_int - r_squared * r_multiplier_int) >> 8) & 0xffffff00;
             /* Prevent buffer underflows by capping negative offsets. */
             offset = MAX(0, offset);
+            offset = MIN(offset, gSmoke_shade_max_offset); /* and past the end of the shade table */
             *scr_ptr = shade_ptr[*scr_ptr + offset];
 #else
             *scr_ptr = shade_ptr[*scr_ptr + (((shade_offset_int - r_squared * r_multiplier_int) >> 8) & 0xffffff00)];
@@ -1049,6 +1060,26 @@ void SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16*
         r_squared += x;
     }
 }
+
+#if defined(DETHRACE_FIX_BUGS)
+// dethrace-wide: SmokeLine, but a line that would leave the screen or depth buffer is dropped (and reported once per run of bad frames)
+static void SmokeLineSafe(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset) {
+    tU8* s = scr_ptr + gOffset;
+    tU16* d = depth_ptr + (gProgram_state.cockpit_on ? gOffset : 0);
+
+    if (l <= 0) {
+        return;
+    }
+    if (s < gSmoke_scr_lo || s + l > gSmoke_scr_hi || depth_ptr < gSmoke_dep_lo || depth_ptr + l > gSmoke_dep_hi || d < gSmoke_dep_lo || d + l > gSmoke_dep_hi) {
+        if (gSmoke_rejected++ == 0) {
+            CamTune_Event("smoke line outside the buffers dropped: l %d, x %d, screen offset %lld of %lld, depth offset %lld of %lld", l, x, (long long)(s - gSmoke_scr_lo),
+                (long long)(gSmoke_scr_hi - gSmoke_scr_lo), (long long)(d - gSmoke_dep_lo), (long long)(gSmoke_dep_hi - gSmoke_dep_lo));
+        }
+        return;
+    }
+    SmokeLine(l, x, zbuff, r_squared, scr_ptr, depth_ptr, shade_ptr, r_multiplier, z_multiplier, shade_offset);
+}
+#endif
 
 // IDA: void __usercall SmokeCircle(br_vector3 *o@<EAX>, br_scalar r, br_scalar extra_z, br_scalar strength, br_scalar pAspect, br_pixelmap *pRender_screen, br_pixelmap *pDepth_buffer, br_pixelmap *pShade_table)
 // FUNCTION: CARM95 0x0046969c
@@ -1081,6 +1112,18 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
     br_scalar aspect_squared;
     void (*line)(int, int, br_scalar, int, tU8*, tU16*, tU8*, br_scalar, br_scalar, br_scalar);
 
+#if defined(DETHRACE_FIX_BUGS)
+    // dethrace-wide: a position, radius or aspect that is not a sane number (behind the camera, infinite) must not turn into a wild pointer
+    if (!isfinite(o->v[0]) || !isfinite(o->v[1]) || !isfinite(o->v[2]) || !isfinite(r) || !isfinite(pAspect) || !isfinite(strength) || !isfinite(extra_z) || fabsf(o->v[0]) > 100000.0f
+        || fabsf(o->v[1]) > 100000.0f || fabsf(r) > 100000.0f) {
+        return;
+    }
+    gSmoke_scr_lo = (tU8*)pRender_screen->pixels;
+    gSmoke_scr_hi = gSmoke_scr_lo + (size_t)pRender_screen->row_bytes * (size_t)(pRender_screen->base_y + pRender_screen->height);
+    gSmoke_dep_lo = (tU16*)pDepth_buffer->pixels;
+    gSmoke_dep_hi = gSmoke_dep_lo + (size_t)pDepth_buffer->row_bytes / 2 * (size_t)pDepth_buffer->height;
+    gSmoke_shade_max_offset = pShade_table->height > 2 ? (pShade_table->height - 2) * 256 : 0;
+#endif
     scr_ptr = (tU8*)pRender_screen->pixels + pRender_screen->base_x + pRender_screen->base_y * pRender_screen->row_bytes;
     depth_ptr = (tU16*)pDepth_buffer->pixels;
     ox = ((int)o->v[0] * 1) + pRender_screen->width / 2;
@@ -1089,7 +1132,11 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
     zbuff = o->v[2];
     aspect_squared = pAspect * pAspect;
     if (pRender_screen->width / 4 > r) {
+#if defined(DETHRACE_FIX_BUGS)
+        line = SmokeLineSafe;
+#else
         line = SmokeLine;
+#endif
     } else {
         return;
     }
