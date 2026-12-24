@@ -15,6 +15,8 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - **AddressSanitizer version** on Windows x64: `dethrace-asan.exe` in the same zip checks every memory access and reports the exact cause of a crash. Slower; for finding bugs.
 - **Snow and rain** (developer mode, hold LB; RB switches between them): they fall in the 3D world and stream past you as you drive.
 - **Every number of the right stick camera** (developer mode, over MCP): speed, dead zone, response curve and easing, separately for sideways and up/down.
+- **Cheats and car tuning from outside** (developer mode, over MCP): turn on any power-up or cheat by name, read every detail of your car, change its values while you drive, compare it with other cars, and get information about the race, the opponents and the map.
+- **Map in widescreen**: the blinking marker of the next checkpoint and the race timer are in their right places on the map.
 
 ### Fixed from the original game
 - The original analog joystick brake rounded every pull below full to zero. Analog brakes now work.
