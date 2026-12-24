@@ -84,8 +84,8 @@ async function main() {
     const [aw, ah] = aspect.includes(':') ? aspect.split(':').map(Number) : [Number(aspect), 1];
     canvas.style.aspectRatio = `${aw} / ${ah}`;
     args.push('--window', `--aspect=${aspect}`); // full screen is done by the page, not by SDL
-    if (q.has('developer')) args.push('--developer'); // roster and quick start (no MCP on the web)
-    if (q.has('quickstart')) args.push('-quickstart'); // skip the menus: random track and car, instant start
+    if (q.has('developer')) args.push('--developer'); // the roster (no MCP on the web)
+    if (q.has('quickstart')) args.push('--quickstart'); // skip the menus: random track and car, instant start
     mod.callMain(args);
   };
 }

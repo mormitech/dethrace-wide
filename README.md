@@ -51,10 +51,10 @@ In the cockpit, pushing the left stick hard also looks into the corner. Keyboard
 Only in developer mode (`--developer`, or `--dev`): hold **LB** for half a second in a race and a translucent wheel of developer items fades in (a shorter LB press does nothing, it is kept free for another action). Move the right stick and a bloody hand (the game's own cursor) points at a slot on the ring, in the direction of the stick, like the GTA and RDR wheels; even a slight push picks a slot. **Let go of LB with the pointer on an item to run it** (an empty slot, or letting go in a menu, cancels). The pointer starts at the slot of the last opening (slot 0 the first time). While the wheel is open, the right stick does not move the camera and A does not handbrake. Items: **Snow** (on and off: flakes in the 3D world around the camera, so they come towards you as you drive, are hidden by what is in front of them, and do not fall under bridges or in tunnels; the number of flakes is fixed, whatever the size of the map, see `weather.c`) and **Record**. **RB** changes the highlighted item's option: Record is *video* (default), *gif* or *screenshot*; while a recording runs the item reads **STOP**. The wheel is gone before a screenshot or recording starts.
 
 ### Quick start
-`-quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual.
+`--quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual. Developer mode does not switch it on: `--developer` alone starts the game normally, with its menus; add `--quickstart` for both.
 
 ```
-dethrace -quickstart
+dethrace --quickstart
 ```
 
 On the web build use `?quickstart`.
