@@ -119,6 +119,15 @@ jobs:
       - name: "AddressSanitizer test"
         if: ${{ matrix.platform.asan }}
         run: |
+          # DIAG
+          export DETHRACE_CRASH_TEST=asan ProgramData="$(cygpath -w "$RUNNER_TEMP/pdx")"; mkdir -p "$RUNNER_TEMP/pdx"
+          for o in "symbolize=0" "external_symbolizer_path=" "halt_on_error=1" "symbolize=0:halt_on_error=1"; do
+            echo "== DIAG $o"; ASAN_OPTIONS="$o" timeout 60 build-asan/dethrace-asan.exe 2>&1 | head -c 3000 || true; ls "$RUNNER_TEMP"/pdx/dethrace/crashes || true
+          done
+          cdb="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"; ls "$cdb" || true
+          "$cdb" -lines -y build-asan -c "sxd av;g;.lastevent;r;kn 60;q" build-asan/dethrace-asan.exe 2>&1 | tail -n 120 || true
+          unset DETHRACE_CRASH_TEST ProgramData
+          # DIAG END
           fail=0
           for kind in asan exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
