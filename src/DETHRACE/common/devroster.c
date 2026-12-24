@@ -8,6 +8,7 @@
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/camtune.h"
 #include "harness/capture.h"
 #include "harness/config.h"
 #include "harness/os.h"
@@ -45,7 +46,6 @@ int gQuickstart_instant = 0;
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
 #define ROSTER_FADE_MS 130 // fade in and fade out
 
-#define ROSTER_PUSH 0.15f // how far the right stick must be pushed for the pointer to appear; less than this and it is gone again
 
 static int gRoster_selected = -1; // the slot the pointer is at, -1 = no pointer (the stick is not touched): releasing LB then does nothing
 static float gRoster_rest_x = 0.0f; // where the untouched stick rests: a worn one is a few percent off the middle
@@ -161,7 +161,7 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
     }
     // The pointer is only there while the stick is pushed: it follows the stick's direction (like the GTA and RDR wheels) and disappears
     // when the stick is let go. The stick snapping back to the middle overshoots a little to the other side: that is ignored.
-    if (mag < ROSTER_PUSH) {
+    if (mag < gCamTune.roster_pointer_from) {
         gRoster_selected = -1;
     } else if (!(mag < 0.35f && gRoster_strong_time != 0 && now - gRoster_strong_time < 150)) {
         float angle = atan2f(pStick_x, -pStick_y);

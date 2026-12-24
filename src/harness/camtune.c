@@ -105,6 +105,7 @@ tCam_tune gCamTune = {
     WIDE_VIBRATE_CRASH_STRONGEST,
     WIDE_VIBRATE_CRASH_LIGHT_SHARE,
     WIDE_VIBRATE_CRASH_MS,
+    WIDE_ROSTER_POINTER_FROM,
 };
 
 tCam_telemetry gCamTelemetry;
@@ -321,6 +322,9 @@ static tCam_param gParams[] = {
         "How strong the light motor runs compared to the heavy one in a crash."),
     P(vibrate_crash_ms, "vibration", "ms", WIDE_VIBRATE_CRASH_MS, WIDE_VIBRATE_CRASH_MS, 0, 2000,
         "How long the hardest crash vibrates; the lightest takes 40 percent of it."),
+    /* ---- the developer wheel ---- */
+    P(roster_pointer_from, "roster", "0..1 of stick travel", WIDE_ROSTER_POINTER_FROM, WIDE_ROSTER_POINTER_FROM, 0.01, 0.9,
+        "The developer wheel (hold LB): how far the right stick must be pushed for the pointer to appear. Below this it is hidden and nothing is selected (0.15 = 15% of the way)."),
 };
 
 int CamTune_Count(void) {

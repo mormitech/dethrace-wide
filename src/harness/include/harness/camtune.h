@@ -114,6 +114,8 @@ typedef struct tCam_tune {
     double vibrate_crash_strongest;
     double vibrate_crash_light_share;
     double vibrate_crash_ms;
+    /* the developer wheel (LB), see common/devroster.c */
+    double roster_pointer_from;
 } tCam_tune;
 
 extern tCam_tune gCamTune;

@@ -105,6 +105,9 @@
 #define WIDE_SPIN_YAW_RATE 2.5                 /* was 1.6. turning faster than this counts as a spin (radians a second; 2.5 = 143 degrees a second) */
 #define WIDE_SPIN_CALM_MS 150                  /* was 400. the car must be calm this long before the camera follows it again */
 
+/* ---- Developer wheel (hold LB, common/devroster.c) ---- */
+#define WIDE_ROSTER_POINTER_FROM 0.15         /* was 0.05. how far the right stick must be pushed (0..1) for the pointer to appear; less than this and it is gone again */
+
 /* ---- Frame time recorder (I key) ---- */
 #define WIDE_PERF_FRAME_RING 600              /* frames kept in memory */
 #define WIDE_PERF_EVENT_RING 256              /* file and loading events kept */
