@@ -256,7 +256,13 @@ void PedModelUpdate(br_model* pModel, br_scalar x0, br_scalar y0, br_scalar x1, 
     BrVector2Set(&pModel->vertices[1].p, x1, y1);
     BrVector2Set(&pModel->vertices[2].p, x2, y2);
     BrVector2Set(&pModel->vertices[3].p, x3, y3);
+#if defined(DETHRACE_FIX_BUGS)
+    // The original passes a material flag, which leaves the model's bounds as they were first. BRender draws a model whose bounds are on
+    // the screen without clipping it, so a body part at the edge of the screen was drawn past the end of the screen and depth buffers.
+    BrModelUpdate(pModel, BR_MODU_ALL);
+#else
     BrModelUpdate(pModel, BR_MATF_I_FROM_U);
+#endif
 }
 
 // IDA: int __usercall ActorIsPedestrian@<EAX>(br_actor *pActor@<EAX>)

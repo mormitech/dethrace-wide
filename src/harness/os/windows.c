@@ -245,6 +245,8 @@ static void print_address_location(HANDLE hProcess, DWORD64 address) {
 #ifdef DETHRACE_ASAN
 void __asan_set_error_report_callback(void (*callback)(const char*));
 static void asan_report(const char* text);
+void __sanitizer_set_death_callback(void (*callback)(void));
+static void asan_death(void);
 #endif
 
 static void print_stacktrace(CONTEXT* context, HANDLE hThread) {
@@ -993,13 +995,19 @@ static void write_report_rest(void) {
     }
 }
 
-// Ends the program without the C runtime's and the heap's help.
-static void end_after_report(void) {
-    if (s_essentials_done && s_session_h != INVALID_HANDLE_VALUE) {
-        // the report exists, so no marker: deleted by handle when the program ends (DeleteFile needs the heap)
+// The report exists, so no marker of a lost run: deleted by handle when the program ends (DeleteFile needs the heap).
+static void session_end_with_program(void) {
+    if (s_session_h != INVALID_HANDLE_VALUE) {
         FILE_DISPOSITION_INFO del;
         del.DeleteFile = TRUE;
         SetFileInformationByHandle(s_session_h, FileDispositionInfo, &del, sizeof(del));
+    }
+}
+
+// Ends the program without the C runtime's and the heap's help.
+static void end_after_report(void) {
+    if (s_essentials_done) {
+        session_end_with_program();
     }
     TerminateProcess(GetCurrentProcess(), s_rec.ExceptionCode);
 }
@@ -1451,6 +1459,11 @@ static void run_crash_test(void) {
         a[1000 + (GetTickCount() & 1)] = 1;
         a[1002 + (GetTickCount() & 1)] = 2;
         exit(0);
+    } else if (strcmp(kind, "asanfatal") == 0) {
+        // a read of memory that does not exist: AddressSanitizer reports it and ends the program; the next start must not call this run lost
+        volatile char* a = (volatile char*)VirtualAlloc(NULL, 65536, MEM_RESERVE, PAGE_NOACCESS);
+        session_write();
+        exit(a[GetTickCount() & 1]);
     } else if (strcmp(kind, "newmemory") == 0) {
         // a lot of memory used for the first time, by this thread and others: nothing is wrong, so there must be no crash and no report
         HANDLE t[4];
@@ -1518,6 +1531,7 @@ void OS_InstallSignalHandler(char* program_name) {
     }
 #ifdef DETHRACE_ASAN
     __asan_set_error_report_callback(asan_report);
+    __sanitizer_set_death_callback(asan_death);
 #endif
     prevUnhandledExceptionFilter = SetUnhandledExceptionFilter(windows_exception_handler);
 #ifdef DETHRACE_ASAN
@@ -1629,6 +1643,13 @@ static void asan_report(const char* text) {
         asan_printf("%s\n", line);
     }
     asan_printf("--- End of report ---\n");
+}
+
+// AddressSanitizer ends the program itself after an access that cannot go on; its report is written by then
+static void asan_death(void) {
+    if (s_asan_h != INVALID_HANDLE_VALUE) {
+        session_end_with_program();
+    }
 }
 #endif
 

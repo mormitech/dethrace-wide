@@ -285,7 +285,7 @@ tCursor_giblet gCursor_giblets[45];
 tTransient_bm gTransient_bitmaps[50];
 
 // GLOBAL: CARM95 0x0054ff30
-float gCosine_array[64];
+float gCosine_array[65]; // the original has 64, but an angle of exactly 90 degrees reads entry 64
 
 // GLOBAL: CARM95 0x0054b300
 br_pixelmap* gCursors[8];

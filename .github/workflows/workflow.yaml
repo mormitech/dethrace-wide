@@ -138,6 +138,15 @@ jobs:
             grep -q "heap-buffer-overflow" "$d/dethrace-crash.log" || { echo "FAIL: wrong kind of error"; fail=1; }
             grep -q "run_crash_test.*windows.c:" "$d/dethrace-crash.log" || { echo "FAIL: no source line"; fail=1; }
           done
+          # a bad access that ends the program: its report must be there, and the next start must not call the run lost
+          rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
+          for kind in asanfatal exit; do
+            ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/out-asan-$kind.txt" 2>&1 && code=0 || code=$?
+            echo "== $kind: exit code $code"; ls "$RUNNER_TEMP/pd/dethrace/crashes" "$RUNNER_TEMP/pd/dethrace/sessions" || true
+            if [ "$kind" = "asanfatal" ] && [ "$code" = "0" ]; then echo "FAIL: the bad access did not end the program"; fail=1; fi
+          done
+          grep -E "Bad access|access-violation" "$RUNNER_TEMP"/pd/dethrace/crashes/*-asan/dethrace-crash.log || { echo "FAIL: no report of the bad access"; fail=1; }
+          if ls -d "$RUNNER_TEMP"/pd/dethrace/crashes/*-lost 2>/dev/null; then echo "FAIL: a run with a report was called lost"; fail=1; fi
           # the real start as well (platform, window, game folder); without the game's files it stops at a message box (exit code 124 here), it must not crash
           mkdir -p "$RUNNER_TEMP/nogame/DATA/64X48X8" "$RUNNER_TEMP/nogame/DATA/32X20X8"
           for more in "" "--developer"; do
