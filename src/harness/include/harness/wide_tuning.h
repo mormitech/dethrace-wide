@@ -51,7 +51,7 @@
    (so it eases in) and never exceeds max * frame ms degrees a frame. All in degrees per millisecond of frame time. */
 #define WIDE_CAM_SWING_START_DEG_PER_MS 0.002  /* was 0.03. the first step of a swing: 0.03 = 30 degrees a second */
 #define WIDE_CAM_SWING_ACCEL_DEG_PER_MS 0.0016  /* was 0.03. how fast the swing speeds up (in the original: 0.03) */
-#define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.05     /* was 0.1. the fastest a swing may get: 0.1 = 100 degrees a second (in the original: 0.1) */
+#define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.15     /* was 0.05, before that 0.1. the fastest a swing may get: 0.15 = 150 degrees a second (in the original: 0.1) */
 
 /* ---- Following the car in everyday driving (game controller only) ---- */
 #define WIDE_CAM_FOLLOW_DEADZONE 0.05         /* was 0.1. sine of the angle between camera and wanted heading that is ignored: 0.05 = 2.9 degrees. Bigger = looser camera */
@@ -78,10 +78,10 @@
 #define WIDE_CAM_MAX_TURN_RAD_PER_S 1.6       /* was 2.8. radians a second; 2.8 = 160 degrees a second */
 
 /* ---- Spinning car: the camera must not flip and chase while the car is out of control (game controller only) ---- */
-#define WIDE_SPIN_MIN_ALIGN 0.95               /* was 0.7. car moving along its own axis less than this (cosine of the slip angle, 0.7 = 45 degrees) counts as sliding */
+#define WIDE_SPIN_MIN_ALIGN 0.75               /* was 0.95, before that 0.7. car moving along its own axis less than this (cosine of the slip angle, 0.75 = 41 degrees) counts as sliding */
 #define WIDE_SPIN_MIN_SPEED 0.0002            /* was 0.0006. the slide test only applies above this speed (speedo units) */
-#define WIDE_SPIN_YAW_RATE 1.6                /* was 2.5. turning faster than this counts as a spin (radians a second; 2.5 = 143 degrees a second) */
-#define WIDE_SPIN_CALM_MS 400                 /* the car must be calm this long before the camera follows it again */
+#define WIDE_SPIN_YAW_RATE 2.5                 /* was 1.6. turning faster than this counts as a spin (radians a second; 2.5 = 143 degrees a second) */
+#define WIDE_SPIN_CALM_MS 150                  /* was 400. the car must be calm this long before the camera follows it again */
 
 /* ---- Frame time recorder (I key) ---- */
 #define WIDE_PERF_FRAME_RING 600              /* frames kept in memory */
