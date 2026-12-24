@@ -4249,6 +4249,11 @@ void GetPlaneNormal(br_vector3* n, int p) {
 
     d = (p - 1) & 3;
     BrVector3Set(n, 0.f, 0.f, 0.f);
+#if defined(DETHRACE_FIX_BUGS)
+    if (d == 3) {
+        return; // 0 (no side was hit) or 8 (inside the box): there is no such side, the original writes past the vector
+    }
+#endif
     if ((p & 4) != 0) {
         n->v[d] = 1.0f;
     } else {
@@ -4268,6 +4273,22 @@ int GetBoundsEdge(br_vector3* pos, br_vector3* edge, br_bounds* pB, int plane1, 
 
     d1 = (plane1 - 1) & 3;
     d2 = (plane2 - 1) & 3;
+#if defined(DETHRACE_FIX_BUGS)
+    if (d1 == d2 || d1 == 3 || d2 == 3) {
+        // The same or opposite sides (or no side at all) have no common edge. The original then works with component 3 or -1 of the vectors and
+        // writes past them. Take the middle of the two hit points, put onto the side that is known, and an edge along the next axis.
+        BrVector3Add(pos, b, c);
+        BrVector3Scale(pos, pos, 0.5f);
+        if (d1 != 3) {
+            pos->v[d1] = (plane1 & 4) != 0 ? pB->min.v[d1] : pB->max.v[d1];
+        } else if (d2 != 3) {
+            pos->v[d2] = (plane2 & 4) != 0 ? pB->min.v[d2] : pB->max.v[d2];
+        }
+        BrVector3Set(edge, 0.f, 0.f, 0.f);
+        edge->v[d1 != 3 ? (d1 + 1) % 3 : d2 != 3 ? (d2 + 1) % 3 : 0] = 1.f;
+        return 1;
+    }
+#endif
     BrVector3Sub(&p, b, a);
     BrVector3Sub(&q, c, a);
     BrVector3Cross(&n, &p, &q);

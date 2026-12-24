@@ -62,18 +62,32 @@ static char s_report_text[65536];        // the text written so far: for the fil
 static HANDLE s_hlog_session = INVALID_HANDLE_VALUE; // the marker file of this run, open since the start: gets the text first
 static size_t s_report_len = 0;
 
+// The report files always end properly, whatever stops the report: after every piece of text this end is written too, and the next piece goes over it.
+// (With a damaged heap Windows may end the program in the middle of the symbols or the dump, without running any more code of it.)
+static const char kCutShort[] = "\n(the program ended here, while this report was being written; the rest is missing)\n--- End of report ---\n";
+
+static void crash_write_file(HANDLE h, const char* text, size_t n) {
+    DWORD written;
+
+    if (h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    WriteFile(h, text, (DWORD)n, &written, NULL);
+    if (n >= 24 && strstr(text, "--- End of report ---") != NULL) {
+        SetEndOfFile(h); // the real end: nothing of the other one is left behind it
+    } else if (WriteFile(h, kCutShort, (DWORD)(sizeof(kCutShort) - 1), &written, NULL)) {
+        SetFilePointer(h, -(LONG)written, NULL, FILE_CURRENT);
+    }
+}
+
 static void crash_write(const char* text, size_t n) {
     DWORD written;
 
     if (s_hlog_session != INVALID_HANDLE_VALUE) {
         WriteFile(s_hlog_session, text, (DWORD)n, &written, NULL);
     }
-    if (s_hlog != INVALID_HANDLE_VALUE) {
-        WriteFile(s_hlog, text, (DWORD)n, &written, NULL);
-    }
-    if (s_hlog_shared != INVALID_HANDLE_VALUE) {
-        WriteFile(s_hlog_shared, text, (DWORD)n, &written, NULL);
-    }
+    crash_write_file(s_hlog, text, n);
+    crash_write_file(s_hlog_shared, text, n);
     {
         HANDLE err = GetStdHandle(STD_ERROR_HANDLE);
 
@@ -546,6 +560,7 @@ static volatile LONG s_report_started;
 static volatile LONG s_essentials_done; // the text and the dump are on disk
 static HANDLE s_session_h = INVALID_HANDLE_VALUE; // the marker file of this run, see below
 static void session_end(void);
+static void session_end_with_program(void);
 static void session_breadcrumb(const EXCEPTION_RECORD* rec, DWORD tid);
 static const DWORD kReportTimeoutMs = 60000;
 // A part of the report that does not finish in its time (DbgHelp waiting for a heap lock that the crashed code still holds, say) ends the program:
@@ -896,7 +911,6 @@ static void write_report_rest(void) {
     HANDLE hCrashThread;
     const EXCEPTION_RECORD* rec = &s_rec;
     const CONTEXT* c = &s_ctx;
-    DWORD written;
 
     begin_stage("report files", 5000);
     snprintf(log_path, sizeof(log_path), "%sdethrace-crash.log", s_exe_dir);
@@ -909,12 +923,8 @@ static void write_report_rest(void) {
         s_hlog_shared = CreateFileA(shared_log, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     }
     // the files get what has been written so far
-    if (s_hlog != INVALID_HANDLE_VALUE) {
-        WriteFile(s_hlog, s_report_text, (DWORD)s_report_len, &written, NULL);
-    }
-    if (s_hlog_shared != INVALID_HANDLE_VALUE) {
-        WriteFile(s_hlog_shared, s_report_text, (DWORD)s_report_len, &written, NULL);
-    }
+    crash_write_file(s_hlog, s_report_text, s_report_len);
+    crash_write_file(s_hlog_shared, s_report_text, s_report_len);
     if (s_report_dir[0] != '\0') {
         crash_printf("Report folder: %s\n", s_report_dir);
     }
@@ -938,6 +948,7 @@ static void write_report_rest(void) {
     }
     CRASH_EXCEPT("dump")
     s_essentials_done = 1;
+    session_end_with_program(); // from here on the report is good enough, even if Windows ends the program before its end
     begin_stage("event log entry", 4000);
     CRASH_TRY {
         report_to_event_log(rec->ExceptionCode);
