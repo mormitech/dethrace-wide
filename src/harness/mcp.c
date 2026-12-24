@@ -6,6 +6,7 @@
 #include "harness/crashreports.h"
 #include "harness/drive.h"
 #include "harness/gamestate.h"
+#include "harness/gametools.h"
 #include "harness/os.h"
 #include "harness/config.h"
 
@@ -390,7 +391,7 @@ static const char* kToolsJson =
     "Headings are world degrees, forward = (-sin h, -cos h). offset and first row with limit (default 500, at most 2000).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"offset\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"}}}},"
     "{\"name\":\"game_get_state\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
     "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
-    "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). Walls, pedestrians and power-ups are not in this version. "
+    "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). "
     "Says so when no race is running.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"brief\",\"json\"]}}}},"
     "{\"name\":\"game_wait\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Returns when a condition becomes true, or after timeout seconds (default 10, at most 60); the game keeps running while it waits. Conditions (any of them ends the wait): "
     "checkpoint_passed, collision (a new crash), stopped (speed below 1 mph), race_finished, speed_above (mph), speed_below (mph), wall_closer_than (game units, in the cone ahead, ahead-left and ahead-right). "
@@ -419,7 +420,41 @@ static const char* kToolsJson =
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"media\":{\"type\":\"string\",\"enum\":[\"image\",\"gif\",\"video\"]},"
     "\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"},\"scale\":{\"type\":\"integer\"},\"save\":{\"type\":\"boolean\"}}}},"
     "{\"name\":\"camera_export_changes\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists the parameters that differ from the factory default, and the lines to put into harness/wide_tuning.h: the old "
-    "#define commented out, the new value on a new line below.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
+    "#define commented out, the new value on a new line below.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}";
+
+/* the tools of the game itself (gametools.h); their own text because compilers limit the length of one */
+static const char kGameToolsJson[] =
+    ",{\"name\":\"cheat_list\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists every cheat and power-up of the game with its name, number a"
+    "nd how long it lasts, and what runs now. For the cheat tool.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
+    ",{\"name\":\"cheat\",\"description\":\"Turns on a cheat or power-up in the running race, for example electro ray, invulnerability, hot_rod, credits, t"
+    "ime, freeze_timer, god_mode, fly, repair, waste_opponents. name = a name or number from cheat_list; part of a name is enough when only one fits. on=fa"
+    "lse ends it. seconds = how long a timed power-up lasts (default: as in the game, usually 30). value = amount for credits and time. car = which car for"
+    " waste. Not in network games.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"on\":{\"type\":\"boolean\"},\"se"
+    "conds\":{\"type\":\"number\"},\"value\":{\"type\":\"number\"},\"car\":{\"type\":\"string\"}},\"required\":[\"name\"]}}"
+    ",{\"name\":\"car_get\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Every detail of a car: engine, brakes, tyres, steering, suspension, b"
+    "ody, fighting values, damage and what it does now (speed, position, gear). car: default the player's car; else a driver's name, a number from opponent"
+    "s_info or 'cop 1'. group: only body, engine, brakes, tyres, steering, suspension, fight or damage. describe=true adds units, allowed ranges and explan"
+    "ations: read that once before changing values. changed_from shows the original value of what was changed.\",\"inputSchema\":{\"type\":\"object\",\"pro"
+    "perties\":{\"car\":{\"type\":\"string\"},\"group\":{\"type\":\"string\"},\"describe\":{\"type\":\"boolean\"}}}}"
+    ",{\"name\":\"car_set\",\"description\":\"Changes attributes of a car while the race runs, felt at once. One: name and value. Several: values, an objec"
+    "t of attribute name to number, applied in that order. Yes/no attributes take 1 and 0. Values outside the allowed range are limited. reset=true puts ba"
+    "ck the original values (not the damage). car: default the player's car. Changes to the car itself last until another car is loaded or the game closes;"
+    " multipliers, invulnerable, electro_ray_range and the like last for the race at most. Not in network games.\",\"inputSchema\":{\"type\":\"object\",\"p"
+    "roperties\":{\"name\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"},\"values\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"numbe"
+    "r\"}},\"reset\":{\"type\":\"boolean\"},\"car\":{\"type\":\"string\"}}}}"
+    ",{\"name\":\"car_compare\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Compares the attributes of cars side by side. Default: the player"
+    "'s car and every opponent of this race. cars: an array of names instead (me, drivers, car files; cars that are not in the race are read from the game'"
+    "s files). all=true: the player's car and every car of the game. group: only one group, see car_get.\",\"inputSchema\":{\"type\":\"object\",\"propertie"
+    "s\":{\"cars\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"all\":{\"type\":\"boolean\"},\"group\":{\"type\":\"string\"}}}}"
+    ",{\"name\":\"race_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The current race: name, lap, checkpoint, time left, skill, bonuses,"
+    " the player's rank and credits, opponents, cops and pedestrians left, weather, gravity and the running power-ups.\",\"inputSchema\":{\"type\":\"object"
+    "\",\"properties\":{}}}"
+    ",{\"name\":\"opponents_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Every opponent and cop of the race: name, car, position, dista"
+    "nce and direction from the player, speed, damage, strength, aggression, what it is doing now, wasted or not. car: only this one.\",\"inputSchema\":{\""
+    "type\":\"object\",\"properties\":{\"car\":{\"type\":\"string\"}}}}"
+    ",{\"name\":\"map_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The current map: size, road totals, start, checkpoints, cop start po"
+    "ints, special areas (water and the like) and where the power-ups still are. game_get_map has the road network itself.\",\"inputSchema\":{\"type\":\"ob"
+    "ject\",\"properties\":{}}}"
     "]";
 
 static void SbBase64(tSb* sb, const unsigned char* d, size_t n);
@@ -536,12 +571,138 @@ static unsigned gDefer_timeout;
 static unsigned gDefer_need;
 static char gDefer_id[64];
 
+static const char* ArgText(tJson* j, int args, const char* key, char* number, size_t size) {
+    int n = JGet(j, args, key);
+
+    if (n >= 0 && j->nodes[n].type == J_STR) {
+        return j->nodes[n].str;
+    }
+    if (n >= 0 && j->nodes[n].type == J_NUM) {
+        snprintf(number, size, "%.0f", j->nodes[n].num);
+        return number;
+    }
+    return NULL;
+}
+
+static int ArgFlag(tJson* j, int args, const char* key, int def) {
+    int n = JGet(j, args, key);
+
+    return n >= 0 && (j->nodes[n].type == J_BOOL || j->nodes[n].type == J_NUM) ? j->nodes[n].num != 0.0 : def;
+}
+
+static int ArgNumber(tJson* j, int args, const char* key, double* value) {
+    int n = JGet(j, args, key);
+
+    if (n < 0 || (j->nodes[n].type != J_NUM && j->nodes[n].type != J_BOOL)) {
+        return 0;
+    }
+    *value = j->nodes[n].num;
+    return 1;
+}
+
+static int IsGameTool(const char* name) {
+    static const char* names[] = { "cheat_list", "cheat", "car_get", "car_set", "car_compare", "race_info", "opponents_info", "map_info" };
+    size_t i;
+
+    for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
+        if (strcmp(names[i], name) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int GameTool(const char* name, const tGame_tool_args* a, tSb* text) {
+    int error = 1;
+    char* r;
+
+    if (gGame_tool == NULL) {
+        SbAppend(text, "No race is running.");
+        return 1;
+    }
+    r = gGame_tool(name, a, &error);
+    if (r != NULL) {
+        SbAppend(text, r);
+        free(r);
+    }
+    return error;
+}
+
+/* the tools that the game itself answers, see gametools.h */
+static int CallGameTool(tJson* j, int args, const char* name, tSb* text) {
+    tGame_tool_args a;
+    tSb cars = { 0, 0, 0 };
+    char name_number[32];
+    char car_number[32];
+    char cars_number[32];
+    int n;
+    int c;
+    int error = 0;
+    int done = 0;
+
+    memset(&a, 0, sizeof(a));
+    a.name = ArgText(j, args, "name", name_number, sizeof(name_number));
+    a.car = ArgText(j, args, "car", car_number, sizeof(car_number));
+    a.cars = ArgText(j, args, "cars", cars_number, sizeof(cars_number));
+    a.group = ArgText(j, args, "group", cars_number, sizeof(cars_number));
+    a.has_value = ArgNumber(j, args, "value", &a.value);
+    a.has_seconds = ArgNumber(j, args, "seconds", &a.seconds);
+    a.on = ArgFlag(j, args, "on", 1);
+    a.all = ArgFlag(j, args, "all", 0);
+    a.describe = ArgFlag(j, args, "describe", 0);
+    n = JGet(j, args, "cars");
+    if (n >= 0 && j->nodes[n].type == J_ARR) {
+        for (c = j->nodes[n].child; c >= 0; c = j->nodes[c].next) {
+            if (j->nodes[c].type == J_STR) {
+                SbAppend(&cars, j->nodes[c].str);
+                SbAppend(&cars, ",");
+            } else if (j->nodes[c].type == J_NUM) {
+                SbPrintf(&cars, "%.0f,", j->nodes[c].num);
+            }
+        }
+        a.cars = cars.data;
+    }
+    if (strcmp(name, "car_set") == 0) {
+        if (ArgFlag(j, args, "reset", 0)) {
+            tGame_tool_args reset = a;
+
+            reset.name = "reset";
+            error = GameTool(name, &reset, text);
+            done = 1;
+        }
+        if (!error && a.name != NULL) {
+            error = GameTool(name, &a, text);
+            done = 1;
+        }
+        n = JGet(j, args, "values");
+        if (!error && n >= 0 && j->nodes[n].type == J_OBJ) {
+            for (c = j->nodes[n].child; c >= 0; c = j->nodes[c].next) {
+                a.name = j->nodes[c].key;
+                a.has_value = j->nodes[c].type == J_NUM || j->nodes[c].type == J_BOOL;
+                a.value = j->nodes[c].num;
+                error |= GameTool(name, &a, text);
+                done = 1;
+            }
+        }
+        if (!done) {
+            SbAppend(text, "Give name and value, values, or reset=true.");
+            error = 1;
+        }
+    } else {
+        error = GameTool(name, &a, text);
+    }
+    free(cars.data);
+    return error;
+}
+
 static void CallTool(tJson* j, int args, const char* name, tSb* out) {
     tSb text = { 0, 0, 0 };
     int is_error = 0;
     int i;
 
-    if (strcmp(name, "camera_help") == 0) {
+    if (IsGameTool(name)) {
+        is_error = CallGameTool(j, args, name, &text);
+    } else if (strcmp(name, "camera_help") == 0) {
         SbAppend(&text, CamTune_Algorithm());
     } else if (strcmp(name, "camera_list_params") == 0) {
         int g = JGet(j, args, "group");
@@ -1204,13 +1365,14 @@ static char* HandleRpc(char* body) {
         SbAppend(&out,
             "},"
             "\"instructions\":\"Live tuning of the automatic outside camera in Carmageddon (dethrace-wide). Start with camera_help, then camera_list_params. "
-            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. The drive tool steers the car for a few seconds at a time. game_get_state and game_get_map give the race as data (road, cars, checkpoints); game_info tells the game version; game_files hands out saved screenshots, gifs and videos. "
+            "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. The drive tool steers the car for a few seconds at a time. game_get_state and game_get_map give the race as data (road, cars, checkpoints); race_info, opponents_info and map_info tell about the race, cheat_list and cheat turn on cheats and power-ups, car_get, car_set and car_compare read, change and compare cars; game_info tells the game version; game_files hands out saved screenshots, gifs and videos. "
             "When the feel is right, camera_export_changes gives the lines for wide_tuning.h.\"}}");
     } else if (strcmp(m, "ping") == 0) {
         SbAppend(&out, "\"result\":{}}");
     } else if (strcmp(m, "tools/list") == 0) {
         SbAppend(&out, "\"result\":{\"tools\":");
         SbAppend(&out, kToolsJson);
+        SbAppend(&out, kGameToolsJson);
         SbAppend(&out, "}}");
     } else if (strcmp(m, "tools/call") == 0) {
         int params = JGet(j, root, "params");

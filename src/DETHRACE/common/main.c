@@ -1,4 +1,5 @@
 #include "main.h"
+#include "mcpgame.h"
 #include <stdlib.h>
 
 #include "controls.h"
@@ -124,7 +125,9 @@ void ServiceGame(void) {
 // FUNCTION: CARM95 0x004a9ff9
 void ServiceGameInRace(void) {
 
+    McpGameEnter();
     ServiceTheGame(1);
+    McpGameLeave();
     CheckKevKeys();
 }
 

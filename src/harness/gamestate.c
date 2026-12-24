@@ -1,6 +1,7 @@
 #include "harness/gamestate.h"
 
 #include "harness/camtune.h"
+#include "harness/gametools.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -10,6 +11,7 @@
 
 tGame_state gGame_state;
 tGame_map gGame_map;
+char* (*gGame_tool)(const char* pTool, const tGame_tool_args* pArgs, int* pError);
 
 typedef struct {
     char* d;
@@ -140,7 +142,7 @@ char* GameState_Brief(void) {
     if (alerts[0]) {
         Put(&b, "alerts: %s\n", alerts);
     }
-    Put(&b, "(not in this version: power-ups; distances in game units)\n");
+    Put(&b, "(distances in game units; race_info: power-ups, opponents_info: every car, map_info: the map)\n");
     return b.d;
 }
 
@@ -186,7 +188,7 @@ char* GameState_Json(void) {
     for (i = 0; i < s->nbpeds; i++) {
         Put(&b, "%s{\"dist\":%.1f,\"bearing\":%.1f}", i ? "," : "", s->peds[i].dist, s->peds[i].bearing);
     }
-    Put(&b, "],\"powerups\":null,\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
+    Put(&b, "],\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
     return b.d;
 }
 

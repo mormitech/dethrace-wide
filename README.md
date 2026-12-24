@@ -80,6 +80,18 @@ The text log has the exception and registers (also xmm), values on the stack tha
 
 Reported: access violations and other exceptions, heap corruption (0xc0000374, seen by a vectored handler), `abort()` and assert failures, invalid parameters passed to the C runtime, stack overflow. A true fail-fast (`__fastfail`, 0xc0000409) and some heap corruptions are ended by Windows without running any code of the program, so no report can be written at that moment. For those the running game keeps a small marker file `C:\ProgramData\dethrace\sessions\<pid>.txt` (game state and the last log lines, rewritten every 5 seconds, deleted on a normal exit or after a finished report); the next start turns the marker of a run that is gone into a report folder ending in `-lost` (at most 5 per start), so such a crash is not silent. It shows the state up to 5 seconds before the end, no stack and no dump.
 
+With developer mode these MCP tools work on the running race:
+
+| Tool | What it does |
+| --- | --- |
+| `cheat_list`, `cheat` | lists and turns on every power-up and cheat (`electro ray`, `hot_rod`, `credits`, `time`, `freeze_timer`, `god_mode`, `fly`, `repair`, `waste_opponents`...), with an own duration if wanted |
+| `car_get` | every detail of the player's car, an opponent or a cop; `describe=true` adds units, ranges and explanations |
+| `car_set` | changes attributes one by one or several at once, felt immediately; `reset=true` restores the original car |
+| `car_compare` | cars side by side: the opponents, named cars or every car of the game |
+| `race_info`, `opponents_info`, `map_info` | the race, every opponent and cop, and the map with checkpoints, special areas and power-ups |
+
+Changes are refused in network games, menus and the action replay.
+
 With developer mode the MCP tools `crash_reports` (list, with every file's path, size and type) and `crash_report_file` (the text log by section or in parts; the dump in base64 parts with SHA-256) read the reports; they only answer while the game runs, so the files are the main route. Anyone who reaches the MCP server (127.0.0.1 only) can read a dump.
 
 Test: the environment variable `DETHRACE_CRASH_TEST` (`read`, `heap`, `heapfree`, `heaplock`, `heapthreads`, `abort`, `stack`, `param`, `asan`, `newmemory`, `exit`, `failfast`) makes the game crash on purpose at start-up; the Windows CI builds run each one and check for exactly one report with a log and a dump (none for `exit`).
