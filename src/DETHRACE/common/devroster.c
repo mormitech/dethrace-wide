@@ -38,9 +38,10 @@ int gQuickstart_instant = 0;
 // ---------------------------------------------------------------------------------------------------------------------
 
 #define ROSTER_SLOTS 8
-#define ROSTER_ITEM_COUNT 2
+#define ROSTER_ITEM_COUNT 3
 #define ROSTER_ITEM_WEATHER 0
 #define ROSTER_ITEM_RECORD 1
+#define ROSTER_ITEM_FPS 2
 
 #define ROSTER_PI 3.14159265358979f
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
@@ -63,11 +64,12 @@ static int gRoster_pending = -1; // an item chosen by releasing LB, run once the
 #define ROSTER_OPTION_COUNT 3
 static int gRoster_record_option = 0; // 0 video, 1 gif, 2 screenshot (RB cycles it)
 static int gRoster_weather_option = 0; // 0 snow, 1 rain (RB cycles it)
+static int gFps_shown = 0; // the frames per second in the top right corner
 static const char* gRoster_weather_names[2] = { "SNOW", "RAIN" };
 static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD" };
-static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE" };
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS" };
+static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS" };
 
 static void RosterRunItem(int pIndex) {
     char msg[300];
@@ -95,6 +97,9 @@ static void RosterRunItem(int pIndex) {
         } else {
             NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, "Cannot record here");
         }
+        break;
+    case ROSTER_ITEM_FPS:
+        gFps_shown = !gFps_shown;
         break;
     }
 }
@@ -324,6 +329,47 @@ static void DrawRainIcon(int pCx, int pCy, int pSize, int pThickness, int pColou
         float y = pCy + at[i][1] * pSize;
 
         DrawLine(x + pSize * 0.09f, y - pSize * 0.24f, x - pSize * 0.09f, y + pSize * 0.24f, pThickness, pColour);
+    }
+}
+
+// A rev counter with "FPS" under it, made of big pixels. The letters are grey while the counter is off.
+static void DrawFpsIcon(int pCx, int pCy, int pSize, int pOn) {
+    static const char* const rows[15] = {
+        ".....ggyyyrr.....",
+        "...ggggyyyrrrr...",
+        "..ggg.......rrr..",
+        ".ggg.......o.rrr.",
+        ".gg.......oo..rr.",
+        "ggg......oo...rrr",
+        "gg......oo.....rr",
+        "gg.....www.....rr",
+        ".......www.......",
+        ".................",
+        "...ttt.ttt.ttt...",
+        "...t...t.t.t.....",
+        "...tt..ttt.ttt...",
+        "...t...t.....t...",
+        "...t...t...ttt...",
+    };
+    int cell = pSize / 17 > 0 ? pSize / 17 : 1;
+    int c_green = NearestColour(60, 200, 60);
+    int c_yellow = NearestColour(250, 220, 50);
+    int c_red = NearestColour(235, 30, 30);
+    int c_needle = NearestColour(255, 170, 40);
+    int c_white = NearestColour(255, 255, 255);
+    int c_text = pOn ? c_white : NearestColour(130, 130, 130);
+    int x;
+    int y;
+
+    for (y = 0; y < 15; y++) {
+        for (x = 0; x < 17; x++) {
+            char c = rows[y][x];
+
+            if (c != '.') {
+                FillBox(pCx - 17 * cell / 2 + x * cell, pCy - 15 * cell / 2 + y * cell, cell, cell,
+                    c == 'g' ? c_green : c == 'y' ? c_yellow : c == 'r' ? c_red : c == 'o' ? c_needle : c == 't' ? c_text : c_white);
+            }
+        }
     }
 }
 
@@ -688,6 +734,8 @@ static void DrawRoster(void) {
                 group = gRoster_option_names[gRoster_record_option];
                 hint = "RB";
             }
+        } else if (gRoster_selected == ROSTER_ITEM_FPS) {
+            group = gFps_shown ? "NOW ON" : "NOW OFF";
         }
         nw = TextWidth(kFont_ORANGHED, name);
         gw = TextWidth(kFont_BLUEHEAD, group);
@@ -722,6 +770,8 @@ static void DrawRoster(void) {
             } else {
                 DrawSnowflakeIcon(bx, by, br * 68 / 100, s + 1, NearestColour(255, 255, 255));
             }
+        } else if (i == ROSTER_ITEM_FPS) {
+            DrawFpsIcon(bx, by, br * 134 / 100, gFps_shown);
         } else if (i == ROSTER_ITEM_RECORD) {
             // a red dot while idle, a red square (stop) while recording
             int red = NearestColour(235, 30, 30);
@@ -784,6 +834,16 @@ static void DrawRosterFaded(void) {
     }
 }
 
+// The frames per second, and nothing else, in the top right corner. The same number and the same font as the display of the I key.
+// The corner is free: the credits end well before it and the armour, power and offence bars start below it.
+static void DrawFps(void) {
+    char text[16];
+    int margin = gBack_screen->height >= 480 ? 6 : 3;
+
+    snprintf(text, sizeof(text), "%d", (gFrame_rate + 5) / 10);
+    DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text), margin, text);
+}
+
 void DevRosterDraw(void) {
     static tU32 last_time = 0;
     tU32 now = PDGetTotalTime();
@@ -795,6 +855,9 @@ void DevRosterDraw(void) {
         gRoster_alpha = 0.0f;
         gRoster_pending = -1;
         return;
+    }
+    if (gFps_shown && !gAction_replay_mode) {
+        DrawFps(); // before the wheel, which goes on top of everything
     }
     if (step > 1.0f || step < 0.0f) {
         step = 1.0f;
