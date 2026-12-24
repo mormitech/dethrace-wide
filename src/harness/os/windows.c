@@ -1014,14 +1014,14 @@ static void watch_stages(HANDLE done) {
     }
 }
 
-static DWORD WINAPI report_thread(LPVOID unused) {
-    (void)unused;
+static DWORD WINAPI report_thread(LPVOID ready) {
     s_worker_tid = GetCurrentThreadId();
     {
         // the C runtime takes memory for a thread the first time it formats text there: now, not when the heap may be locked for ever
         char warm[64];
         snprintf(warm, sizeof(warm), "%s %d %g %llx", "x", 1, 0.5, 1ull);
     }
+    SetEvent((HANDLE)ready);
     WaitForSingleObject(s_req_event, INFINITE);
     write_report_text();
     if (s_rec.ExceptionCode == EXCEPTION_STACK_OVERFLOW) {
@@ -1461,7 +1461,13 @@ void OS_InstallSignalHandler(char* program_name) {
     s_text_event = CreateEventA(NULL, TRUE, FALSE, NULL);
     cache_modules();
     if (s_req_event != NULL && s_text_event != NULL && s_done_event != NULL) {
-        s_worker = CreateThread(NULL, 1024 * 1024, report_thread, NULL, 0, NULL);
+        HANDLE ready = CreateEventA(NULL, TRUE, FALSE, NULL);
+
+        s_worker = CreateThread(NULL, 1024 * 1024, report_thread, ready, 0, NULL);
+        // a crash from here on must find the thread warmed up: a damaged heap may be locked, and its first steps need the heap
+        if (s_worker != NULL && ready != NULL) {
+            WaitForSingleObject(ready, 5000); // the event stays open: the thread may still set it after a time-out
+        }
     }
     {
         // room for the handler to run after a stack overflow
