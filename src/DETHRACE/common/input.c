@@ -72,6 +72,7 @@ float gGamepad_acc;
 float gGamepad_dec;
 float gGamepad_camera_yaw;
 int gGamepad_look_back;
+int gGamepad_go_ahead;
 
 // GLOBAL: CARM95 0x0053a450
 char gCurrent_typing[110];

@@ -32,7 +32,7 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 | Right trigger | Gas pedal: the pull asks for a speed (pull x the car's top speed); the car accelerates to it and holds it. From about 95% of the pull it is full power |
 | Left trigger | Brake, and reverse when stopped (analog, holds at your pull) |
 | Left stick | Steer (analog, gentler at high speed) |
-| A | Handbrake (menus: select) |
+| A | Handbrake (menus: select; after the race: skip the bonus count and go on to the summary) |
 | X | Switch between outside view and cockpit |
 | B | Mirror (menus: back) |
 | Y | Recover the car |

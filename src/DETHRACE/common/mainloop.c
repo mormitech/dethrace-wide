@@ -563,6 +563,11 @@ int MungeRaceFinished(void) {
         gTime_bonus_start = GetTotalTime();
         gTime_bonus_state = eTime_bonus_initial_pause;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (gGamepad_go_ahead) {
+        return 1; // the controller's A does the same as Return
+    }
+#endif
     return PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER);
 }
 
@@ -798,6 +803,12 @@ tRace_result MainGameLoop(void) {
         gTime_bonus += gTimer / 1000 * gPoints_per_second[gProgram_state.skill_level];
         gProgram_state.credits_earned += gTime_bonus;
     }
+#ifdef DETHRACE_FIX_BUGS
+    else if (result == eRace_completed && gNet_mode == eNet_mode_none) {
+        // Skipped before the bonus count started: the original paid the race bonus then, but forgot the time bonus
+        gProgram_state.credits_earned += gTimer / 1000 * gPoints_per_second[gProgram_state.skill_level];
+    }
+#endif
     if (gTime_bonus_state < eTime_bonus_race_bonus) {
         // FIXME: gRace_over_reason can be -1 eRace_not_over_yet (=-1) when aborting a race
         bonus = gCurrent_race.bonus_score[gRace_over_reason][gProgram_state.skill_level];

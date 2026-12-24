@@ -290,6 +290,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     static float prev_axis[6];
     static tU32 prev_keys;
     static int pad_active;
+    static int go_ahead_ready;
     float axis[6];
     int pad_moved = 0;
     int key_pressed;
@@ -302,6 +303,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     gGamepad_dec = 0.0f;
     gGamepad_camera_yaw = 0.0f;
     gGamepad_look_back = 0;
+    gGamepad_go_ahead = 0;
     key_pressed = gKeys_pressed != 0 && (tU32)gKeys_pressed != prev_keys;
     prev_keys = (tU32)gKeys_pressed;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
@@ -331,6 +333,13 @@ static void PollGamepad(int* pKeys, int pMark) {
     } else if (pad_moved) {
         pad_active = 1;
     }
+    // A skips the bonus count after the race. It is also the handbrake and the menus' "OK", so an A that is still held
+    // from before does not count: it must be let go first.
+    if (!gRace_finished || !gProgram_state.racing || gInterface_within_race_mode || gAction_replay_mode) {
+        go_ahead_ready = 0;
+    } else if (!(pad.buttons & eGamepad_a)) {
+        go_ahead_ready = 1;
+    }
     if (!pad_active) {
         return;
     }
@@ -343,6 +352,10 @@ static void PollGamepad(int* pKeys, int pMark) {
         gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
         gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);
         gGamepad_dec = PadDeadZone(pad.left_trigger, WIDE_PAD_DEADZONE_TRIGGER);
+        if (gDev_roster_open) {
+            go_ahead_ready = 0;
+        }
+        gGamepad_go_ahead = (b & eGamepad_a) && go_ahead_ready;
         if ((b & eGamepad_a) && !gDev_roster_open) {
             PressAction(pKeys, pMark, 53); // handbrake
         }

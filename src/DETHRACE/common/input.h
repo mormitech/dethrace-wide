@@ -36,6 +36,7 @@ extern float gGamepad_steer;
 extern float gGamepad_acc;
 extern float gGamepad_dec;
 extern float gGamepad_camera_yaw;
+extern int gGamepad_go_ahead; // A was pressed after the race ended: go on to the race summary
 extern int gGamepad_look_back; // the right stick is pressed in
 extern char gCurrent_typing[110];
 
