@@ -104,7 +104,7 @@ jobs:
           exe=$(find build -name dethrace.exe | head -1)
           echo "program: $exe"
           fail=0
-          for kind in read heap heapfree heapthreads abort stack param exit; do
+          for kind in read heap heapfree heaplock heapthreads abort stack param exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
             ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 150 "$exe" > "$RUNNER_TEMP/out-$kind.txt" 2>&1 && code=0 || code=$?
             tail -n 5 "$RUNNER_TEMP/out-$kind.txt"

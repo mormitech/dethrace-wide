@@ -842,6 +842,13 @@ void SetBRenderScreenAndBuffers(int pX_offset, int pY_offset, int pWidth, int pH
     gY_offset = pY_offset;
     gWidth = pWidth;
     gHeight = pHeight;
+#ifdef DETHRACE_FIX_BUGS
+    // The original centres the canvas on the physical screen by moving the start of gScreen. BrPixelmapFill starts there but still fills the whole
+    // size, so on a widescreen screen (856x480: base_x 108) every ClearEntireScreen wrote 108 bytes past the end of the screen's memory and
+    // damaged the heap. The game is centred by WsScreenOffsetX here, nothing else uses this offset.
+    gScreen->base_x = 0;
+    gScreen->base_y = 0;
+#else
     if (gGraf_specs[gGraf_spec_index].doubled) {
         gScreen->base_x = (gGraf_specs[gGraf_spec_index].phys_width - 2 * gGraf_specs[gGraf_spec_index].total_width) / 2;
         gScreen->base_y = (gGraf_specs[gGraf_spec_index].phys_height - 2 * gGraf_specs[gGraf_spec_index].total_height) / 2;
@@ -849,6 +856,7 @@ void SetBRenderScreenAndBuffers(int pX_offset, int pY_offset, int pWidth, int pH
         gScreen->base_x = (gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width) / 2;
         gScreen->base_y = (gGraf_specs[gGraf_spec_index].phys_height - gGraf_specs[gGraf_spec_index].total_height) / 2;
     }
+#endif
 
     gScreen->origin_x = 0;
     gScreen->origin_y = 0;

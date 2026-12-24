@@ -78,7 +78,7 @@ Reported: access violations and other exceptions, heap corruption (0xc0000374, s
 
 With developer mode the MCP tools `crash_reports` (list, with every file's path, size and type) and `crash_report_file` (the text log by section or in parts; the dump in base64 parts with SHA-256) read the reports; they only answer while the game runs, so the files are the main route. Anyone who reaches the MCP server (127.0.0.1 only) can read a dump.
 
-Test: the environment variable `DETHRACE_CRASH_TEST` (`read`, `heap`, `heapfree`, `heapthreads`, `abort`, `stack`, `param`, `exit`, `failfast`) makes the game crash on purpose at start-up; the Windows CI builds run each one and check for exactly one report with a log and a dump (none for `exit`).
+Test: the environment variable `DETHRACE_CRASH_TEST` (`read`, `heap`, `heapfree`, `heaplock`, `heapthreads`, `abort`, `stack`, `param`, `exit`, `failfast`) makes the game crash on purpose at start-up; the Windows CI builds run each one and check for exactly one report with a log and a dump (none for `exit`).
 
 ## Heap guard (finding memory that is written outside its block)
 
