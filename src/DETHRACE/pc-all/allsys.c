@@ -291,6 +291,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     static tU32 prev_keys;
     static int pad_active;
     static int go_ahead_ready;
+    static int repair_ready;
     float axis[6];
     int pad_moved = 0;
     int key_pressed;
@@ -340,6 +341,12 @@ static void PollGamepad(int* pKeys, int pMark) {
     } else if (!(pad.buttons & eGamepad_a)) {
         go_ahead_ready = 1;
     }
+    // B repairs the car, which costs credits. In the menus it is "back": a B that is still held from there does not count.
+    if (!gProgram_state.racing || gInterface_within_race_mode || gAction_replay_mode) {
+        repair_ready = 0;
+    } else if (!(pad.buttons & eGamepad_b)) {
+        repair_ready = 1;
+    }
     if (!pad_active) {
         return;
     }
@@ -366,8 +373,8 @@ static void PollGamepad(int* pKeys, int pMark) {
         if ((b & eGamepad_x) && !gGamepad_look_back) {
             PressAction(pKeys, pMark, KEYMAP_COCKPIT); // outside / cockpit view
         }
-        if (b & eGamepad_b) {
-            PressAction(pKeys, pMark, KEYMAP_MIRROR);
+        if ((b & eGamepad_b) && repair_ready) {
+            PressAction(pKeys, pMark, KEYMAP_REPAIR); // held = repairs while held, two quick presses = repairs everything
         }
         if (b & eGamepad_y) {
             PressAction(pKeys, pMark, KEYMAP_RECOVERY);

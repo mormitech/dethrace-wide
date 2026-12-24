@@ -34,7 +34,7 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 | Left stick | Steer (analog, gentler at high speed) |
 | A | Handbrake (menus: select; after the race: skip the bonus count and go on to the summary) |
 | X | Switch between outside view and cockpit |
-| B | Mirror (menus: back) |
+| B | Repair the car, like Backspace: hold it, or press it twice quickly to repair everything (menus: back) |
 | Y | Recover the car |
 | Back (small left button) | Map |
 | Start (small right button) | Menu, same as Esc |
