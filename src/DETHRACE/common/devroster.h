@@ -15,7 +15,7 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y);
 // Called when the pad is not driving the race (menus, no pad): closes the wheel.
 void DevRosterClose(void);
 
-// Draws the wheel and the active items (snow) on top of the finished frame.
+// Draws the wheel on top of the finished frame.
 void DevRosterDraw(void);
 
 // -quickstart: skips the intro, menus and the grid screen, see DoProgram and DoGame

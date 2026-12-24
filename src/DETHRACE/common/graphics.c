@@ -34,6 +34,7 @@
 #include "spark.h"
 #include "trig.h"
 #include "utility.h"
+#include "weather.h"
 #include "world.h"
 #include <limits.h>
 #include <stdlib.h>
@@ -2167,6 +2168,9 @@ void RenderAFrame(int pDepth_mask_on) {
 #endif
     gRendering_mirror = 0;
     DoSpecialCameraEffect(gCamera, &gCamera_to_world);
+#ifdef DETHRACE_FIX_BUGS
+    WeatherUpdate(&gCamera_to_world);
+#endif
 
 #ifdef DETHRACE_3DFX_PATCH
     if (!ConditionallyFillWithSky(gRender_screen->width == gBack_screen->width ? gBack_screen : gRender_screen)
@@ -2213,6 +2217,11 @@ void RenderAFrame(int pDepth_mask_on) {
         RenderSmoke(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, gFrame_period);
         RenderSparks(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, gFrame_period);
         RenderProximityRays(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, gFrame_period);
+#ifdef DETHRACE_FIX_BUGS
+        if (!gMap_mode) {
+            WeatherRender(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world);
+        }
+#endif
         BrZbSceneRenderEnd();
     }
 #ifdef DETHRACE_3DFX_PATCH

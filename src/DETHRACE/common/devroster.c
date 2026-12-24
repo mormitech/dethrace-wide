@@ -19,6 +19,7 @@
 #include "sound.h"
 #include "structur.h"
 #include "utility.h"
+#include "weather.h"
 #include "world.h"
 
 #include <math.h>
@@ -55,8 +56,6 @@ static float gRoster_angle = 0.0f; // where the pointer is on the ring: 0 = up, 
 static int gRoster_prev_rb = 0;
 static tU32 gRoster_strong_time = 0; // when the stick was last pushed clearly (>= 0.5)
 static int gRoster_pending = -1; // an item chosen by releasing LB, run once the wheel has faded out (it must not be in a screenshot)
-static int gRoster_snow_on = 0;
-static int gSnow_width; // defined with the snow code below
 
 #define ROSTER_OPTION_COUNT 3
 static int gRoster_record_option = 0; // 0 video, 1 gif, 2 screenshot (RB cycles it)
@@ -70,9 +69,8 @@ static void RosterRunItem(int pIndex) {
 
     switch (pIndex) {
     case ROSTER_ITEM_SNOW:
-        gRoster_snow_on = !gRoster_snow_on;
-        gSnow_width = 0; // a new fall every time it is switched on
-        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gRoster_snow_on ? "Snow on" : "Snow off");
+        WeatherSetSnow(!gWeather_snow);
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gWeather_snow ? "Snow on" : "Snow off");
         break;
     case ROSTER_ITEM_RECORD:
         if (Capture_Active()) {
@@ -697,159 +695,6 @@ static void DrawRoster(void) {
     DrawPointer(cx, cy, radius * 80 / 100, s);
 }
 
-// ---------------------------------------------------------------------------------------------------------------------
-// snow: a drifting cloud along the top of the screen and falling flakes
-// ---------------------------------------------------------------------------------------------------------------------
-
-#define SNOW_FLAKES 360
-
-// Everything is drawn on the game's own pixel grid: one "game pixel" is pHeight / 480 screen pixels (the original hires mode is
-// 640x480), flakes are whole game pixels, only palette colours of the running game are used, no blending.
-typedef struct {
-    float x;
-    float y;
-    float vy;
-    float sway;
-    float phase;
-    int layer; // 0 far, 1 middle, 2 near
-} tSnowflake;
-
-static tSnowflake gSnowflakes[SNOW_FLAKES];
-static int gSnow_width = 0;
-static int gSnow_height = 0;
-static tU32 gSnow_last_time = 0;
-static tU32 gSnow_seed = 12345u;
-
-// a private random generator, so the game's own rand() sequence stays untouched
-static float SnowRandom(void) {
-
-    gSnow_seed = gSnow_seed * 1664525u + 1013904223u;
-    return (float)((gSnow_seed >> 8) & 0xffff) / 65535.0f;
-}
-
-static void SnowInit(int pWidth, int pHeight, int pUnit) {
-    int i;
-
-    gSnow_width = pWidth;
-    gSnow_height = pHeight;
-    for (i = 0; i < SNOW_FLAKES; i++) {
-        float r = SnowRandom();
-        tSnowflake* f = &gSnowflakes[i];
-
-        f->layer = r < 0.50f ? 0 : (r < 0.82f ? 1 : 2);
-        f->x = SnowRandom() * pWidth;
-        f->y = SnowRandom() * pHeight;
-        // far flakes are slow and small, near flakes are fast and big (in game pixels per second)
-        f->vy = (f->layer == 0 ? 14.0f : (f->layer == 1 ? 26.0f : 46.0f)) * (0.85f + 0.3f * SnowRandom()) * pUnit;
-        f->sway = (f->layer == 0 ? 3.0f : (f->layer == 1 ? 6.0f : 10.0f)) * (0.7f + 0.6f * SnowRandom()) * pUnit;
-        f->phase = SnowRandom() * 6.28f;
-    }
-}
-
-static void SnowBlock(int pX, int pY, int pSize, int pColour) {
-    int dx;
-    int dy;
-
-    for (dy = 0; dy < pSize; dy++) {
-        for (dx = 0; dx < pSize; dx++) {
-            PutPixel(pX + dx, pY + dy, pColour);
-        }
-    }
-}
-
-// a soft cloud along the top edge, ordered-dither on the game pixel grid
-static void DrawSnowCloud(int pWidth, int pHeight, int pUnit, tU32 pTime) {
-    static const int bayer[4][4] = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
-    int light = NearestColour(225, 230, 240);
-    int mid = NearestColour(150, 155, 170);
-    float drift = pTime * 0.00025f;
-    int band = (pHeight / pUnit) * 15 / 100;
-    int gx;
-    int gy;
-    int gw = pWidth / pUnit + 1;
-
-    for (gx = 0; gx < gw; gx++) {
-        float fx = (float)gx * 640.0f / (pWidth / pUnit);
-        float shape = 0.5f * sinf(fx * 0.011f + drift) + 0.3f * sinf(fx * 0.027f + drift * 1.7f) + 0.2f * sinf(fx * 0.061f - drift * 0.7f);
-        int depth = (int)(band * (0.62f + 0.38f * shape));
-
-        if (depth < 2) {
-            depth = 2;
-        }
-        for (gy = 0; gy < depth; gy++) {
-            float density = 1.0f - (float)gy / depth;
-
-            if (density * 17.0f > bayer[gy & 3][gx & 3] + 1) {
-                SnowBlock(gx * pUnit, gy * pUnit, pUnit, density > 0.55f ? light : mid);
-            }
-        }
-    }
-}
-
-static void DrawSnow(void) {
-    int width = gBack_screen->width;
-    int height = gBack_screen->height;
-    int unit = (height + 240) / 480; // screen pixels per game pixel
-    tU32 now = PDGetTotalTime();
-    float dt;
-    float wind;
-    int white;
-    int grey;
-    int dim;
-    int i;
-
-    if (unit < 1) {
-        unit = 1;
-    }
-    if (width != gSnow_width || height != gSnow_height) {
-        gSnow_seed ^= (tU32)time(NULL);
-        SnowInit(width, height, unit);
-        gSnow_last_time = now;
-    }
-    dt = (now - gSnow_last_time) / 1000.0f;
-    if (dt > 0.1f) {
-        dt = 0.1f;
-    }
-    gSnow_last_time = now;
-    white = NearestColour(255, 255, 255);
-    grey = NearestColour(205, 210, 222);
-    dim = NearestColour(150, 156, 170);
-    // a slow, gentle gust that comes and goes, in game pixels per second
-    wind = (6.0f * sinf(now * 0.00031f) + 4.0f * sinf(now * 0.00079f + 1.3f)) * unit;
-
-    DrawSnowCloud(width, height, unit, now);
-    for (i = 0; i < SNOW_FLAKES; i++) {
-        tSnowflake* f = &gSnowflakes[i];
-        int size = f->layer == 2 ? 2 : 1; // in game pixels
-        int colour = f->layer == 0 ? dim : (f->layer == 1 ? grey : white);
-        int ix;
-        int iy;
-
-        f->y += f->vy * dt;
-        f->x += (sinf(now * 0.0013f + f->phase) * f->sway + wind * (0.4f + 0.3f * f->layer)) * dt;
-        if (f->y >= height) {
-            f->y = -(float)(size * unit);
-            f->x = SnowRandom() * width;
-        }
-        if (f->x < 0.0f) {
-            f->x += width;
-        } else if (f->x >= width) {
-            f->x -= width;
-        }
-        // snapped to the game pixel grid
-        ix = ((int)f->x / unit) * unit;
-        iy = ((int)f->y / unit) * unit;
-        SnowBlock(ix, iy, size * unit, colour);
-        if (f->layer == 2) {
-            // the near flakes get a small plus shape, like a bigger flake
-            SnowBlock(ix - unit, iy, unit, grey);
-            SnowBlock(ix + 2 * unit, iy, unit, grey);
-            SnowBlock(ix, iy - unit, unit, grey);
-            SnowBlock(ix, iy + 2 * unit, unit, grey);
-        }
-    }
-}
-
 // 0..63, the ordered-dither threshold of a pixel
 static int Bayer8(int pX, int pY) {
     int xc = (pX ^ pY) & 7;
@@ -921,9 +766,6 @@ void DevRosterDraw(void) {
         if (gRoster_alpha < 0.0f) {
             gRoster_alpha = 0.0f;
         }
-    }
-    if (gRoster_snow_on) {
-        DrawSnow();
     }
     if (gRoster_alpha > 0.0f) {
         DrawRosterFaded();
