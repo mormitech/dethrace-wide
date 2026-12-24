@@ -15,6 +15,7 @@
 #include "grafdata.h"
 #include "graphics.h"
 #include "harness/trace.h"
+#include "harness/camstick.h"
 #include "harness/camtune.h"
 #include "harness/drive.h"
 #include "harness/gamestate.h"
@@ -2462,6 +2463,78 @@ static float gYaw_idle_ms;
 static float gPitch_idle_ms;
 #endif
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the right stick, sideways. Right swings the camera the way the right key does.
+static void PollStickYaw(tU32 pTime_difference, int pSwirl_mode) {
+    static double rest; // the part of an angle unit left from the last poll, so slow movements are not rounded away
+    double step = CamStick_Step(eCamStick_yaw, gGamepad_camera_yaw, pTime_difference);
+    double limit = gCamTune.stick_yaw_max_deg;
+    double offset = (short)gCamera_yaw * 360.0 / 65536.0;
+    double units;
+    br_angle y0 = gCamera_yaw;
+
+    if (step == 0.0 || gCamera_reset) {
+        rest = 0.0;
+        return;
+    }
+    if (!gCamera_sign) {
+        step = -step;
+    }
+    if (limit < 180.0) {
+        // only outward movement is limited, so a camera that is already further out can still be brought back
+        if (step > 0.0 && offset + step > limit) {
+            step = offset < limit ? limit - offset : 0.0;
+        } else if (step < 0.0 && offset + step < -limit) {
+            step = offset > -limit ? -limit - offset : 0.0;
+        }
+    }
+    units = step * 65536.0 / 360.0 + rest;
+    rest = units - (int)units;
+    gCamera_yaw += (br_angle)(int)units;
+    CAM_APPLIED(y0, pSwirl_mode);
+}
+
+// dethrace-wide: the right stick, up and down, and the way back
+static void PollStickPitch(tU32 pTime_difference) {
+    static float return_ms;
+    float deg = gCamera_pitch * 57.29578f;
+    float off = fabsf(deg);
+    float step = (float)CamStick_Step(eCamStick_pitch, gGamepad_camera_tilt, pTime_difference);
+
+    if (CamStick_Moving(eCamStick_pitch)) {
+        gPitch_idle_ms = 0.0f;
+        return_ms = 0.0f;
+        deg -= step;
+        if (deg > gCamTune.stick_pitch_max_deg) {
+            deg = (float)gCamTune.stick_pitch_max_deg;
+        }
+        if (deg < gCamTune.stick_pitch_min_deg) {
+            deg = (float)gCamTune.stick_pitch_min_deg;
+        }
+    } else {
+        gPitch_idle_ms += pTime_difference;
+        if (deg != 0.0f && gPitch_idle_ms >= gCamTune.pitch_return_idle_ms && gCamTune.pitch_return_deg_per_s > 0.0
+            && fabs(gProgram_state.current_car.speedo_speed) >= gCamTune.pitch_return_min_speed) {
+            float back = (float)gCamTune.pitch_return_deg_per_s * pTime_difference / 1000.0f;
+
+            return_ms += pTime_difference;
+            if (return_ms < gCamTune.pitch_return_ease_in_ms) {
+                back *= return_ms / (float)gCamTune.pitch_return_ease_in_ms;
+            }
+            if (off < gCamTune.pitch_return_ease_out_deg) {
+                float part = off / (float)gCamTune.pitch_return_ease_out_deg;
+
+                back *= part < 0.1f ? 0.1f : part; // never so slow that it does not arrive
+            }
+            deg = off <= back ? 0.0f : deg > 0.0f ? deg - back : deg + back;
+        } else {
+            return_ms = 0.0f;
+        }
+    }
+    gCamera_pitch = deg / 57.29578f;
+}
+#endif
+
 // IDA: void __usercall PollCameraControls(tU32 pTime_difference@<EAX>)
 // FUNCTION: CARM95 0x004a4214
 static void PollCameraControlsOriginal(tU32 pTime_difference) {
@@ -2487,6 +2560,9 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
         last_swirl_mode = swirl_mode;
     }
     if (gMap_mode) {
+#ifdef DETHRACE_FIX_BUGS
+        CamStick_Stop();
+#endif
     } else if (!gProgram_state.cockpit_on && (!gAction_replay_mode || gAction_replay_camera_mode <= eAction_replay_standard)) {
         if (KeyIsDown(31) || (up_and_down_mode && !going_up)) {
             gCamera_zoom = pTime_difference * TIME_CONV_THING / (double)(2 * swirl_mode + 1) + gCamera_zoom;
@@ -2517,23 +2593,11 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             right = KeyIsDown(33);
         }
 
-        float yaw_scale = 1.0f;
-#ifdef DETHRACE_FIX_BUGS
-        if (gGamepad_connected && gGamepad_camera_yaw != 0.0f) {
-            // right stick, analog: further over means a faster swing. Right swings the camera the way the right key does.
-            yaw_scale = gGamepad_camera_yaw < 0.0f ? -gGamepad_camera_yaw : gGamepad_camera_yaw;
-            if (gGamepad_camera_yaw < 0.0f) {
-                right = 1;
-            } else {
-                left = 1;
-            }
-        }
-#endif
         if ((gCamera_sign ? left : right)) {
             if (!gCamera_reset) {
                 br_angle y0 = gCamera_yaw;
 
-                gCamera_yaw += BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
+                gCamera_yaw += BrDegreeToAngle(pTime_difference * 0.05f);
                 CAM_APPLIED(y0, swirl_mode); // stick or camera key (or the circling after the race)
             }
             flag = 1;
@@ -2542,7 +2606,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             if (!gCamera_reset) {
                 br_angle y0 = gCamera_yaw;
 
-                gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f * yaw_scale);
+                gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f);
                 CAM_APPLIED(y0, swirl_mode);
             }
             if (flag) {
@@ -2555,40 +2619,24 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             gCamera_reset = 0;
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide, game controller: right stick up orbits the camera up, down orbits it down, and it eases back when released
+        // dethrace-wide, game controller: the right stick swings the camera sideways and orbits it up or down (stick up = camera up);
+        // when released it eases back. All its numbers are live settings, see harness/camstick.h.
         if (gGamepad_connected) {
-            float dt = pTime_difference / 1000.0f;
-            gPitch_idle_ms = gGamepad_camera_tilt != 0.0f ? 0.0f : gPitch_idle_ms + pTime_difference;
-            if (gGamepad_camera_tilt != 0.0f) {
-                gCamera_pitch -= gGamepad_camera_tilt * WIDE_CAM_PITCH_SPEED * dt;
-                if (gCamera_pitch > WIDE_CAM_PITCH_MAX) {
-                    gCamera_pitch = WIDE_CAM_PITCH_MAX;
-                }
-                if (gCamera_pitch < WIDE_CAM_PITCH_MIN) {
-                    gCamera_pitch = WIDE_CAM_PITCH_MIN;
-                }
-            } else if (gCamera_pitch != 0.0f && gPitch_idle_ms >= gCamTune.override_idle_ms) {
-                float back = WIDE_CAM_PITCH_RETURN_SPEED * dt;
-                if (gCamera_pitch > back) {
-                    gCamera_pitch -= back;
-                } else if (gCamera_pitch < -back) {
-                    gCamera_pitch += back;
-                } else {
-                    gCamera_pitch = 0.0f;
-                }
-            }
+            PollStickYaw(pTime_difference, swirl_mode);
+            PollStickPitch(pTime_difference);
         } else {
+            CamStick_Stop();
             gCamera_pitch = 0.0f;
         }
         // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car
-        gYaw_idle_ms = (flag || left || right) ? 0.0f : gYaw_idle_ms + pTime_difference;
+        gYaw_idle_ms = (flag || left || right || CamStick_Moving(eCamStick_yaw)) ? 0.0f : gYaw_idle_ms + pTime_difference;
         {
             // The correction: waits a moment after the stick is released, then takes the shortest way back to the wanted heading, one gentle
             // movement that eases in, slows down towards the end (so it never passes the target) and follows the car's speed.
             static int correcting = 0;
             static float correct_ms = 0.0f;
-            int run = gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
+            int run = gGamepad_connected && !flag && !left && !right && !CamStick_Moving(eCamStick_yaw) && gCamTune.yaw_return_deg_per_ms > 0.0 && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
                 && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed
                 && !(gCamTune.keep_view != 0.0 && gCamTelemetry.spinning) // not during a slide
                 && !gCamera_swing_stale; // not on towards the side the car now drives away from
@@ -2655,6 +2703,11 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
         }
 #endif
     }
+#ifdef DETHRACE_FIX_BUGS
+    else {
+        CamStick_Stop();
+    }
+#endif
 }
 
 // dethrace-wide: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart
@@ -2699,6 +2752,26 @@ static void SaveCameraZoom(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: looking back from the cockpit borrows the outside camera while the right stick is pressed, then the cockpit comes back
+static void LookBackFromCockpit(void) {
+    static int borrowed = 0;
+
+    if (gMap_mode || gAction_replay_mode) {
+        return; // the switch does not work there: later
+    }
+    if (gGamepad_look_back && gProgram_state.cockpit_on && !borrowed) {
+        ToggleCockpit();
+        borrowed = !gProgram_state.cockpit_on;
+    } else if (!gGamepad_look_back && borrowed) {
+        borrowed = 0;
+        if (!gProgram_state.cockpit_on) {
+            ToggleCockpit();
+        }
+    }
+}
+#endif
+
 void PollCameraControls(tU32 pTime_difference) {
     static int zoom_loaded = 0;
     static int zoom_dirty = 0;
@@ -2706,6 +2779,9 @@ void PollCameraControls(tU32 pTime_difference) {
     float zoom_before;
     int swirl;
 
+#ifdef DETHRACE_FIX_BUGS
+    LookBackFromCockpit();
+#endif
     if (!zoom_loaded) {
         zoom_loaded = 1;
         LoadCameraZoom();

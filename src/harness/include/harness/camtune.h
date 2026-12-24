@@ -33,7 +33,6 @@ typedef struct tCam_tune {
     double spin_yaw_rate;
     double spin_calm_ms;
     /* the player takes over */
-    double camera_stick_deadzone;
     double override_idle_ms;
     double yaw_return_deg_per_ms;
     double yaw_return_min_speed;
@@ -47,6 +46,52 @@ typedef struct tCam_tune {
     double correct_ease_out_deg;
     double correct_speed_influence;
     double correct_full_speed;
+    /* the manual camera: right stick, see harness/camstick.h */
+    double stick_yaw_deadzone;
+    double stick_yaw_full_at;
+    double stick_yaw_curve;
+    double stick_yaw_curve_amount;
+    double stick_yaw_min_speed;
+    double stick_yaw_speed;
+    double stick_yaw_ease_in;
+    double stick_yaw_ease_in_ms;
+    double stick_yaw_ease_out;
+    double stick_yaw_ease_out_ms;
+    double stick_yaw_max_accel;
+    double stick_yaw_invert;
+    double stick_pitch_deadzone;
+    double stick_pitch_full_at;
+    double stick_pitch_curve;
+    double stick_pitch_curve_amount;
+    double stick_pitch_min_speed;
+    double stick_pitch_speed;
+    double stick_pitch_ease_in;
+    double stick_pitch_ease_in_ms;
+    double stick_pitch_ease_out;
+    double stick_pitch_ease_out_ms;
+    double stick_pitch_max_accel;
+    double stick_pitch_invert;
+    double stick_deadzone_shape;
+    double stick_axis_lock;
+    double stick_cockpit_look_at;
+    double stick_yaw_max_deg;
+    double stick_pitch_max_deg;
+    double stick_pitch_min_deg;
+    double pitch_return_idle_ms;
+    double pitch_return_deg_per_s;
+    double pitch_return_min_speed;
+    double pitch_return_ease_in_ms;
+    double pitch_return_ease_out_deg;
+    /* controller vibration (not the camera, but tuned the same way) */
+    double vibrate_ped_low;
+    double vibrate_ped_high;
+    double vibrate_ped_ms;
+    double vibrate_crash_from_mph;
+    double vibrate_crash_full_mph;
+    double vibrate_crash_weakest;
+    double vibrate_crash_strongest;
+    double vibrate_crash_light_share;
+    double vibrate_crash_ms;
 } tCam_tune;
 
 extern tCam_tune gCamTune;
@@ -80,6 +125,7 @@ typedef struct tCam_telemetry {
     double base_heading_deg;     /* the automatic heading before the player offset is applied */
     double stick_x;
     double stick_y;
+    double camera_pitch_deg;     /* how far the player raised (+) or lowered (-) the camera */
     double frame_ms;
     unsigned updated_ms;         /* game clock (ms) of the last update; old = the camera is not in use now */
 } tCam_telemetry;
@@ -160,6 +206,8 @@ typedef struct tCam_frame {
     /* added at the end: d_follow split in VIEW degrees (same sign as the view; the three add up to d_follow in a follow frame), and the check */
     float d_follow_auto, d_follow_stick, d_follow_corr;
     float d_follow_jump; /* the part of the view turn that came from the offset, but not from the stick or the correction (a flip, view kept, ...) */
+    float pitch;                 /* the player's up/down angle, degrees */
+    float stick_yaw_v, stick_pitch_v; /* how fast the stick turns the camera now, degrees a second */
     float d_unattributed; /* offset, side and base changes that no code branch named (shadow check, see CAM_CHECK); should be 0 */
 } tCam_frame;
 

@@ -5,10 +5,14 @@
 
 // Weather added by dethrace-wide. Particles live in the 3D world, in boxes that travel with the camera, see weather.c.
 
-extern int gWeather_snow; // 1 while it snows
+enum { eWeather_none,
+    eWeather_snow,
+    eWeather_rain };
 
-// Switches the snowfall on or off.
-void WeatherSetSnow(int pOn);
+extern int gWeather; // what falls now
+
+// Changes the weather.
+void WeatherSet(int pWeather);
 
 // Looks for roofs, bridges and tunnels around the camera, a few rays per frame. Call it once per frame, outside the scene rendering.
 void WeatherUpdate(br_matrix34* pCamera_to_world);

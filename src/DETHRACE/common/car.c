@@ -18,7 +18,9 @@
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/trace.h"
+#include "harness/camstick.h"
 #include "harness/camtune.h"
+#include "harness/vibrate.h"
 #include "harness/wide_tuning.h"
 #include "netgame.h"
 #include "network.h"
@@ -3132,6 +3134,11 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             noise_defeat = 0;
             BrVector3Add(&a, &friction_force, &normal_force);
             BrMatrix34ApplyV(&norm, &a, mat);
+#ifdef DETHRACE_FIX_BUGS
+            if (c->driver == eDriver_local_human && gGamepad_connected) {
+                Vibrate_Crash(BrVector3Length(&a) * WIDE_MPH_PER_MS); // the change of speed the wall gave the player's car
+            }
+#endif
             min_acc = dt * 90.0f / 10.0f;
             max_acc = dt * 110.0f / 10.0f;
             if (c->last_special_volume != NULL) {
@@ -5535,6 +5542,10 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
     float ps;
     float pc;
     static double prev_push = 0.0;
+    // look back (right stick pressed): the camera is only shown from the other side; everything it follows and remembers stays as it was
+    static int looked_back = 0;
+    static br_vector3 followed_pos;
+    int look_back = gGamepad_look_back && !gProgram_state.cockpit_on;
     static int prev_valid = 0;
     double s1_h = v_start;
     int turn_capped = 0;
@@ -5554,6 +5565,16 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
     swoop = gCountdown && c->pos.v[1] + 0.001 < gCamera_height;
     manual_swing = gOld_yaw__car != gCamera_yaw || swoop;
     manual_zoom = gOld_zoom != gCamera_zoom;
+#ifdef DETHRACE_FIX_BUGS
+    if (looked_back && !gProgram_state.cockpit_on) {
+        BrVector3Copy((br_vector3*)m2->m[3], &followed_pos);
+    }
+    look_back = look_back && !swoop;
+    if (look_back != looked_back) {
+        CamTune_Event(look_back ? "look back ON (right stick pressed)" : "look back OFF");
+        manual_zoom = 1; // the camera is put somewhere else at once, on purpose
+    }
+#endif
     BrVector3Copy(&old_camera_pos, (br_vector3*)m2->m[3]);
 
     if (!gProgram_state.cockpit_on) {
@@ -5734,6 +5755,31 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
         }
 #endif
         BrVector3Copy(&gCamera_pos_before_collide, (br_vector3*)m2->m[3]);
+#ifdef DETHRACE_FIX_BUGS
+        if (look_back) {
+            // on the far side of the car, on its own axis, at the same distance and height: looks back over the car
+            float dx = m2->m[3][0] - c->pos.v[0];
+            float dz = m2->m[3][2] - c->pos.v[2];
+            float d = sqrtf(dx * dx + dz * dz);
+            float ax = m1->m[2][0];
+            float az = m1->m[2][2];
+            float len = sqrtf(ax * ax + az * az);
+
+            BrVector3Copy(&followed_pos, (br_vector3*)m2->m[3]);
+            if (len > 0.1f) {
+                // the car's axis points to its rear; driving forwards the camera goes in front of the car, in reverse behind it
+                float k = (gCamera_sign ? d : -d) / len;
+
+                m2->m[3][0] = c->pos.v[0] + ax * k;
+                m2->m[3][2] = c->pos.v[2] + az * k;
+            } else {
+                // the car stands on its nose or tail: just the opposite side
+                m2->m[3][0] = c->pos.v[0] - dx;
+                m2->m[3][2] = c->pos.v[2] - dz;
+            }
+            manual_zoom = 1;
+        }
+#endif
         CollideCameraWithOtherCars(&c->pos, (br_vector3*)m2->m[3]);
         CollideCamera2(&c->pos, (br_vector3*)m2->m[3], &old_camera_pos, manual_swing || manual_zoom);
         if (gCamera_has_collided && swoop) {
@@ -5755,6 +5801,10 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             f->d_collision = prev_valid ? (float)CamAngDiff(prev_push, push) : 0.0f;
             prev_push = push;
         }
+        if (look_back || looked_back) {
+            f->d_collision = 0.0f; // the other side is not a push; the events say when it was on
+        }
+        looked_back = look_back;
         if (fabs(f->d_external) > 0.1f) {
             CamTune_Event("view jumped %.1f deg outside the camera update: %s", f->d_external, gCamTune_why ? gCamTune_why : "unknown (not named)");
         }
@@ -5773,6 +5823,9 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
         f->swing_dpf = (float)gCamTelemetry.swing_deg_per_frame;
         f->stick_x = gGamepad_camera_yaw;
         f->stick_y = gGamepad_camera_tilt;
+        f->pitch = gCamera_pitch * 57.29578f;
+        f->stick_yaw_v = (float)gCamStick.speed[eCamStick_yaw];
+        f->stick_pitch_v = (float)gCamStick.speed[eCamStick_pitch];
         f->mode = (signed char)gCamera_mode;
         f->spin_reason = (unsigned char)gCamTelemetry.spin_reason;
         f->flags = (unsigned char)((gCamera_sign ? 1 : 0) | (gCamTelemetry.spinning ? 2 : 0) | (gCamTelemetry.crash_hold ? 4 : 0) | (gCar_flying ? 8 : 0) | (turn_capped ? 16 : 0)
@@ -6202,6 +6255,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     gCamTelemetry.heading_error_deg = atan2(fabs(sin_dtheta), cos_dtheta) * 180.0 / 3.14159265358979;
     gCamTelemetry.stick_x = gGamepad_camera_yaw;
     gCamTelemetry.stick_y = gGamepad_camera_tilt;
+    gCamTelemetry.camera_pitch_deg = gCamera_pitch * 57.29578;
     gCamTelemetry.frame_ms = pTime;
     gCamTelemetry.target_heading_deg = atan2(-vn->v[0], -vn->v[2]) * 180.0 / 3.14159265358979;
     gCamTelemetry.flip_swinging = flip_swing;
@@ -7818,6 +7872,11 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
     }
     BrMatrix34ApplyP(&tv, &pos1, mat1);
     BrVector3InvScale(&tv, &tv, WORLD_SCALE);
+#ifdef DETHRACE_FIX_BUGS
+    if (gGamepad_connected && (car1->driver == eDriver_local_human || car2->driver == eDriver_local_human)) {
+        Vibrate_Crash(BrVector3Length(car1->driver == eDriver_local_human ? &f1 : &f2) * WIDE_MPH_PER_MS);
+    }
+#endif
     BrVector3Scale(&f1, &f1, 5.0f);
     CrashNoise(&f1, &tv, 0);
     BrVector3Add(&tv2, &car1->v, &car2->v);

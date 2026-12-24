@@ -36,6 +36,7 @@ extern float gGamepad_steer;
 extern float gGamepad_acc;
 extern float gGamepad_dec;
 extern float gGamepad_camera_yaw;
+extern int gGamepad_look_back; // the right stick is pressed in
 extern char gCurrent_typing[110];
 
 void SetJoystickArrays(int* pKeys, int pMark);

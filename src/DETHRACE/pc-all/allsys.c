@@ -9,6 +9,7 @@
 #include "globvrbm.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "harness/camstick.h"
 #include "harness/camtune.h"
 #include "harness/capture.h"
 #include "harness/config.h"
@@ -300,6 +301,7 @@ static void PollGamepad(int* pKeys, int pMark) {
     gGamepad_acc = 0.0f;
     gGamepad_dec = 0.0f;
     gGamepad_camera_yaw = 0.0f;
+    gGamepad_look_back = 0;
     key_pressed = gKeys_pressed != 0 && (tU32)gKeys_pressed != prev_keys;
     prev_keys = (tU32)gKeys_pressed;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
@@ -344,7 +346,11 @@ static void PollGamepad(int* pKeys, int pMark) {
         if ((b & eGamepad_a) && !gDev_roster_open) {
             PressAction(pKeys, pMark, 53); // handbrake
         }
-        if (b & eGamepad_x) {
+        if (b & eGamepad_left_stick) {
+            PressAction(pKeys, pMark, 58); // horn
+        }
+        gGamepad_look_back = (b & eGamepad_right_stick) && !gDev_roster_open && !gAction_replay_mode && !gMap_mode;
+        if ((b & eGamepad_x) && !gGamepad_look_back) {
             PressAction(pKeys, pMark, KEYMAP_COCKPIT); // outside / cockpit view
         }
         if (b & eGamepad_b) {
@@ -368,14 +374,17 @@ static void PollGamepad(int* pKeys, int pMark) {
             if (b & eGamepad_dpad_down) {
                 PressAction(pKeys, pMark, KEYMAP_MOVE_DOWN);
             }
-            gGamepad_camera_tilt = PadDeadZone(pad.right_y, (float)gCamTune.camera_stick_deadzone);
-            gGamepad_camera_yaw = PadDeadZone(pad.right_x, (float)gCamTune.camera_stick_deadzone);
+            if (gGamepad_look_back) {
+                pad.right_x = pad.right_y = 0.0f; // pressing the stick always moves it a little: that is not a wish to turn the camera
+            }
+            CamStick_ApplyCommand(&pad.right_x, &pad.right_y); // the camera_stick tool of the MCP server, unless the player moves the stick
+            CamStick_Filter(pad.right_x, pad.right_y, &gGamepad_camera_yaw, &gGamepad_camera_tilt);
         }
         // LB opens the developer roster now, so only the right stick looks left
-        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x < -stick) {
+        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x < -gCamTune.stick_cockpit_look_at) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
         }
-        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x > stick) {
+        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x > gCamTune.stick_cockpit_look_at) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
         }
     } else {

@@ -38,15 +38,18 @@ int gQuickstart_instant = 0;
 
 #define ROSTER_SLOTS 8
 #define ROSTER_ITEM_COUNT 2
-#define ROSTER_ITEM_SNOW 0
+#define ROSTER_ITEM_WEATHER 0
 #define ROSTER_ITEM_RECORD 1
 
 #define ROSTER_PI 3.14159265358979f
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
 #define ROSTER_FADE_MS 130 // fade in and fade out
 
-static int gRoster_selected = 0;
-static int gRoster_last_slot = 0; // the slot of the last opening: the pointer starts there next time (slot 0 at first)
+#define ROSTER_PUSH 0.05f // how far the right stick must be pushed for the pointer to appear; less than this and it is gone again
+
+static int gRoster_selected = -1; // the slot the pointer is at, -1 = no pointer (the stick is not touched): releasing LB then does nothing
+static float gRoster_rest_x = 0.0f; // where the untouched stick rests: a worn one is a few percent off the middle
+static float gRoster_rest_y = 0.0f;
 static int gRoster_session = 0; // 1 from the moment the wheel opened until LB is released (DevRosterClose leaves it alone)
 static int gRoster_lb_down = 0;
 static tU32 gRoster_lb_time = 0;
@@ -59,18 +62,27 @@ static int gRoster_pending = -1; // an item chosen by releasing LB, run once the
 
 #define ROSTER_OPTION_COUNT 3
 static int gRoster_record_option = 0; // 0 video, 1 gif, 2 screenshot (RB cycles it)
+static int gRoster_weather_option = 0; // 0 snow, 1 rain (RB cycles it)
+static const char* gRoster_weather_names[2] = { "SNOW", "RAIN" };
 static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "SNOW", "RECORD" };
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD" };
 static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE" };
 
 static void RosterRunItem(int pIndex) {
     char msg[300];
 
     switch (pIndex) {
-    case ROSTER_ITEM_SNOW:
-        WeatherSetSnow(!gWeather_snow);
-        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gWeather_snow ? "Snow on" : "Snow off");
+    case ROSTER_ITEM_WEATHER:
+        {
+            // the shown weather on, or off when it is already the one that falls; choosing the other one changes over
+            int chosen = gRoster_weather_option == 1 ? eWeather_rain : eWeather_snow;
+            int on = gWeather != chosen;
+
+            WeatherSet(on ? chosen : eWeather_none);
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED,
+                chosen == eWeather_rain ? (on ? "Rain on" : "Rain off") : (on ? "Snow on" : "Snow off"));
+        }
         break;
     case ROSTER_ITEM_RECORD:
         if (Capture_Active()) {
@@ -109,8 +121,8 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
         pLB = 0;
     }
     if (!pLB) {
-        if (gRoster_session && gRoster_selected < ROSTER_ITEM_COUNT) {
-            // releasing LB with the pointer on an item runs it (an empty slot cancels)
+        if (gRoster_session && gRoster_selected >= 0 && gRoster_selected < ROSTER_ITEM_COUNT) {
+            // releasing LB with the pointer on an item runs it (no pointer or an empty slot: nothing happens)
             gRoster_pending = gRoster_selected;
         }
         gDev_roster_open = 0;
@@ -133,19 +145,25 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
     if (!gRoster_session) {
         gRoster_session = 1;
         gRoster_pending = -1;
-        gRoster_selected = gRoster_last_slot;
-        gRoster_angle = gRoster_selected * 2.0f * ROSTER_PI / ROSTER_SLOTS;
+        gRoster_selected = -1;
+        mag = sqrtf(pStick_x * pStick_x + pStick_y * pStick_y);
+        gRoster_rest_x = mag < 0.15f ? pStick_x : 0.0f;
+        gRoster_rest_y = mag < 0.15f ? pStick_y : 0.0f;
         gRoster_strong_time = 0;
         // RB held when the wheel opens must not change anything: only a fresh press counts
         gRoster_prev_rb = 1;
     }
+    pStick_x -= gRoster_rest_x;
+    pStick_y -= gRoster_rest_y;
     mag = sqrtf(pStick_x * pStick_x + pStick_y * pStick_y);
     if (mag >= 0.5f) {
         gRoster_strong_time = now;
     }
-    // The pointer always sits on the ring and follows the stick's direction (like the GTA and RDR wheels); it moves from a
-    // slight push on. The stick snapping back to the middle on release overshoots a little: that is ignored.
-    if (mag >= 0.12f && !(mag < 0.35f && gRoster_strong_time != 0 && now - gRoster_strong_time < 150)) {
+    // The pointer is only there while the stick is pushed: it follows the stick's direction (like the GTA and RDR wheels) and disappears
+    // when the stick is let go. The stick snapping back to the middle overshoots a little to the other side: that is ignored.
+    if (mag < ROSTER_PUSH) {
+        gRoster_selected = -1;
+    } else if (!(mag < 0.35f && gRoster_strong_time != 0 && now - gRoster_strong_time < 150)) {
         float angle = atan2f(pStick_x, -pStick_y);
 
         if (angle < 0.0f) {
@@ -153,10 +171,13 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
         }
         gRoster_angle = angle;
         gRoster_selected = (int)(angle / (2.0f * ROSTER_PI / ROSTER_SLOTS) + 0.5f) % ROSTER_SLOTS;
-        gRoster_last_slot = gRoster_selected;
     }
     if (pRB && !gRoster_prev_rb && gRoster_selected == ROSTER_ITEM_RECORD && !Capture_Active()) {
         gRoster_record_option = (gRoster_record_option + 1) % ROSTER_OPTION_COUNT;
+        DRS3StartSound(gEffects_outlet, 3000);
+    }
+    if (pRB && !gRoster_prev_rb && gRoster_selected == ROSTER_ITEM_WEATHER) {
+        gRoster_weather_option = !gRoster_weather_option;
         DRS3StartSound(gEffects_outlet, 3000);
     }
     gRoster_prev_rb = pRB;
@@ -293,6 +314,19 @@ static void DrawSnowflakeIcon(int pCx, int pCy, int pSize, int pThickness, int p
     FillBox(pCx - pThickness, pCy - pThickness, pThickness * 2 + 1, pThickness * 2 + 1, pColour);
 }
 
+// Rain: slanted strokes in three rows
+static void DrawRainIcon(int pCx, int pCy, int pSize, int pThickness, int pColour) {
+    static const float at[7][2] = { { -0.35f, -0.62f }, { 0.35f, -0.62f }, { -0.70f, 0.0f }, { 0.0f, 0.0f }, { 0.70f, 0.0f }, { -0.35f, 0.62f }, { 0.35f, 0.62f } };
+    int i;
+
+    for (i = 0; i < 7; i++) {
+        float x = pCx + at[i][0] * pSize;
+        float y = pCy + at[i][1] * pSize;
+
+        DrawLine(x + pSize * 0.09f, y - pSize * 0.24f, x - pSize * 0.09f, y + pSize * 0.24f, pThickness, pColour);
+    }
+}
+
 static void DrawBadge(int pCx, int pCy, int pRadius, int pThickness, int pFill, int pBorder) {
     int x;
     int y;
@@ -393,7 +427,7 @@ static void DrawPointer(int pCx, int pCy, int pRadius, int pScale) {
     float cxv = cosf(theta);
     float tipx = pCx + sx * pRadius;
     float tipy = pCy - cxv * pRadius;
-    int on_item = gRoster_selected < ROSTER_ITEM_COUNT;
+    int on_item = gRoster_selected >= 0 && gRoster_selected < ROSTER_ITEM_COUNT;
     tU32 now = PDGetTotalTime();
     int i;
 
@@ -630,7 +664,7 @@ static void DrawRoster(void) {
         DrawText(kFont_GRYDK, cx - (w + vw + 8 * s) / 2 + w + 8 * s, py + 3 * s + (FontHeight(kFont_ORANGHED) - FontHeight(kFont_GRYDK)) / 2 + s, version);
     }
     // the chosen item's name and group in the middle of the wheel
-    if (gRoster_selected < ROSTER_ITEM_COUNT) {
+    if (gRoster_selected >= 0 && gRoster_selected < ROSTER_ITEM_COUNT) {
         const char* name = gRoster_names[gRoster_selected];
         const char* group = gRoster_groups[gRoster_selected];
         const char* hint = NULL;
@@ -642,7 +676,10 @@ static void DrawRoster(void) {
         int lines;
         int top;
 
-        if (gRoster_selected == ROSTER_ITEM_RECORD) {
+        if (gRoster_selected == ROSTER_ITEM_WEATHER) {
+            name = gRoster_weather_names[gRoster_weather_option];
+            hint = "RB";
+        } else if (gRoster_selected == ROSTER_ITEM_RECORD) {
             if (Capture_Active()) {
                 name = "STOP";
             } else {
@@ -663,7 +700,7 @@ static void DrawRoster(void) {
 
             DrawText(kFont_BLUEHEAD, cx - hw / 2, top + nh + gh + 8 * s, hint);
         }
-    } else {
+    } else if (gRoster_selected >= 0) {
         const char* empty = "EMPTY";
         int ew = TextWidth(kFont_BLUEHEAD, empty);
 
@@ -679,8 +716,12 @@ static void DrawRoster(void) {
         int sel = i == gRoster_selected;
 
         DrawBadge(bx, by, br, (sel ? 2 : 1) * s, c_navy, sel ? c_bright : c_dark);
-        if (i == ROSTER_ITEM_SNOW) {
-            DrawSnowflakeIcon(bx, by, br * 68 / 100, s + 1, NearestColour(255, 255, 255));
+        if (i == ROSTER_ITEM_WEATHER) {
+            if (gRoster_weather_option == 1) {
+                DrawRainIcon(bx, by, br * 68 / 100, s + 1, NearestColour(150, 190, 255));
+            } else {
+                DrawSnowflakeIcon(bx, by, br * 68 / 100, s + 1, NearestColour(255, 255, 255));
+            }
         } else if (i == ROSTER_ITEM_RECORD) {
             // a red dot while idle, a red square (stop) while recording
             int red = NearestColour(235, 30, 30);
@@ -692,7 +733,9 @@ static void DrawRoster(void) {
             }
         }
     }
-    DrawPointer(cx, cy, radius * 80 / 100, s);
+    if (gRoster_selected >= 0) {
+        DrawPointer(cx, cy, radius * 80 / 100, s);
+    }
 }
 
 // 0..63, the ordered-dither threshold of a pixel

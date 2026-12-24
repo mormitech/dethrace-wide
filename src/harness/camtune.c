@@ -28,7 +28,6 @@ tCam_tune gCamTune = {
     WIDE_SPIN_MIN_SPEED,
     WIDE_SPIN_YAW_RATE,
     WIDE_SPIN_CALM_MS,
-    WIDE_PAD_DEADZONE_CAMERA,
     WIDE_CAM_IDLE_MS,
     WIDE_CAM_YAW_RETURN_DEG_PER_MS,
     WIDE_CAM_YAW_RETURN_MIN_SPEED,
@@ -41,6 +40,50 @@ tCam_tune gCamTune = {
     WIDE_CAM_CORRECT_EASE_OUT_DEG,
     WIDE_CAM_CORRECT_SPEED_INFLUENCE,
     WIDE_CAM_CORRECT_FULL_SPEED,
+    WIDE_STICK_YAW_DEADZONE,
+    WIDE_STICK_YAW_FULL_AT,
+    WIDE_STICK_YAW_CURVE,
+    WIDE_STICK_YAW_CURVE_AMOUNT,
+    WIDE_STICK_YAW_MIN_SPEED,
+    WIDE_STICK_YAW_SPEED,
+    WIDE_STICK_YAW_EASE_IN,
+    WIDE_STICK_YAW_EASE_IN_MS,
+    WIDE_STICK_YAW_EASE_OUT,
+    WIDE_STICK_YAW_EASE_OUT_MS,
+    WIDE_STICK_YAW_MAX_ACCEL,
+    WIDE_STICK_YAW_INVERT,
+    WIDE_STICK_PITCH_DEADZONE,
+    WIDE_STICK_PITCH_FULL_AT,
+    WIDE_STICK_PITCH_CURVE,
+    WIDE_STICK_PITCH_CURVE_AMOUNT,
+    WIDE_STICK_PITCH_MIN_SPEED,
+    WIDE_STICK_PITCH_SPEED,
+    WIDE_STICK_PITCH_EASE_IN,
+    WIDE_STICK_PITCH_EASE_IN_MS,
+    WIDE_STICK_PITCH_EASE_OUT,
+    WIDE_STICK_PITCH_EASE_OUT_MS,
+    WIDE_STICK_PITCH_MAX_ACCEL,
+    WIDE_STICK_PITCH_INVERT,
+    WIDE_STICK_DEADZONE_SHAPE,
+    WIDE_STICK_AXIS_LOCK,
+    WIDE_STICK_COCKPIT_LOOK_AT,
+    WIDE_STICK_YAW_MAX_DEG,
+    WIDE_STICK_PITCH_MAX_DEG,
+    WIDE_STICK_PITCH_MIN_DEG,
+    WIDE_PITCH_RETURN_IDLE_MS,
+    WIDE_PITCH_RETURN_DEG_PER_S,
+    WIDE_PITCH_RETURN_MIN_SPEED,
+    WIDE_PITCH_RETURN_EASE_IN_MS,
+    WIDE_PITCH_RETURN_EASE_OUT_DEG,
+    WIDE_VIBRATE_PED_LOW,
+    WIDE_VIBRATE_PED_HIGH,
+    WIDE_VIBRATE_PED_MS,
+    WIDE_VIBRATE_CRASH_FROM_MPH,
+    WIDE_VIBRATE_CRASH_FULL_MPH,
+    WIDE_VIBRATE_CRASH_WEAKEST,
+    WIDE_VIBRATE_CRASH_STRONGEST,
+    WIDE_VIBRATE_CRASH_LIGHT_SHARE,
+    WIDE_VIBRATE_CRASH_MS,
 };
 
 tCam_telemetry gCamTelemetry;
@@ -99,12 +142,10 @@ static tCam_param gParams[] = {
     P(spin_calm_ms, "spin", "ms", WIDE_SPIN_CALM_MS, WIDE_SPIN_CALM_MS, 0, 5000,
         "The car must be calm this long before the camera follows it again after a spin or slide. While spinning the camera keeps its last heading."),
     /* ---- the player takes over ---- */
-    P(camera_stick_deadzone, "override", "0..1 of stick travel", WIDE_PAD_DEADZONE_CAMERA, WIDE_PAD_DEADZONE_CAMERA, 0, 0.9,
-        "How far the right stick must move before it counts as the player grabbing the camera (and so stops the automatic swing). Also the dead zone of the stick itself."),
     P(override_idle_ms, "override", "ms", WIDE_CAM_IDLE_MS, WIDE_CAM_IDLE_MS, 0, 10000,
-        "After the stick is released the camera waits this long before it drifts back by itself (also used by the up/down drift)."),
+        "After the stick is released the camera waits this long before it drifts back sideways by itself (up/down: pitch_return_idle_ms)."),
     P(yaw_return_deg_per_ms, "override", "deg per ms", WIDE_CAM_YAW_RETURN_DEG_PER_MS, WIDE_CAM_YAW_RETURN_DEG_PER_MS, 0, 1,
-        "How fast the sideways offset that the player set drifts back to behind/in front of the car (0.03 = 30 degrees a second)."),
+        "How fast the sideways offset that the player set drifts back to behind/in front of the car (0.03 = 30 degrees a second). 0 = never, it stays where the player put it."),
     P(yaw_return_min_speed, "override", "speedo units", WIDE_CAM_YAW_RETURN_MIN_SPEED, WIDE_CAM_YAW_RETURN_MIN_SPEED, 0, 0.01,
         "The offset only drifts back while the car moves faster than this."),
     P(override_cancels_wait, "override", "0 or 1", WIDE_CAM_OVERRIDE_CANCELS_WAIT, WIDE_CAM_OVERRIDE_CANCELS_WAIT, 0, 1,
@@ -126,6 +167,96 @@ static tCam_param gParams[] = {
         "How much the car's speed scales the correction: 0 = not at all, 1 = fully (a slow car corrects slowly). The top speed is yaw_return_deg_per_ms, reached at correct_full_speed."),
     P(correct_full_speed, "correct", "speedo units", WIDE_CAM_CORRECT_FULL_SPEED, WIDE_CAM_CORRECT_FULL_SPEED, 0.0001, 0.05,
         "The car speed at which the correction runs at its top speed (yaw_return_deg_per_ms)."),
+    /* ---- the manual camera (right stick) ---- */
+    P(stick_yaw_deadzone, "stick_yaw", "0..1 of stick travel", WIDE_STICK_YAW_DEADZONE, WIDE_STICK_YAW_DEADZONE, 0, 0.9,
+        "How far the right stick must move sideways before it moves the camera and counts as the player grabbing it."),
+    P(stick_yaw_full_at, "stick_yaw", "0..1 of stick travel", WIDE_STICK_YAW_FULL_AT, WIDE_STICK_YAW_FULL_AT, 0.1, 1,
+        "The stick travel sideways that already counts as fully pushed. Below 1 helps with a stick that does not reach its end."),
+    P(stick_yaw_curve, "stick_yaw", "method 0..3", WIDE_STICK_YAW_CURVE, WIDE_STICK_YAW_CURVE, 0, 3,
+        "Response curve sideways, stick travel to speed: 0 = linear, 1 = power (travel to the power of curve_amount), 2 = S shape (fine near the middle and near the end), 3 = exponential (strength curve_amount)."),
+    P(stick_yaw_curve_amount, "stick_yaw", "exponent / strength", WIDE_STICK_YAW_CURVE_AMOUNT, WIDE_STICK_YAW_CURVE_AMOUNT, 0.2, 8,
+        "Strength of curve 1 and 3 sideways. Above 1 = finer aiming near the middle, for curve 1 below 1 = quicker near the middle. Not used by curves 0 and 2."),
+    P(stick_yaw_min_speed, "stick_yaw", "deg/s", WIDE_STICK_YAW_MIN_SPEED, WIDE_STICK_YAW_MIN_SPEED, 0, 200,
+        "Turning speed sideways right at the edge of the dead zone; the curve runs from here to the full speed."),
+    P(stick_yaw_speed, "stick_yaw", "deg/s", WIDE_STICK_YAW_SPEED, WIDE_STICK_YAW_SPEED, 0, 1000,
+        "Turning speed sideways with the stick fully pushed."),
+    P(stick_yaw_ease_in, "stick_yaw", "method 0..6", WIDE_STICK_YAW_EASE_IN, WIDE_STICK_YAW_EASE_IN, 0, 6,
+        "How the camera gets up to speed sideways after the stick is pushed or reversed, over ease_in_ms: 0 = none (at once), 1 = linear, 2 = slow start (square), 3 = slower start (cube), 4 = fast start, soft end, 5 = soft at both ends, 6 = exponential (very fast start, long soft end)."),
+    P(stick_yaw_ease_in_ms, "stick_yaw", "ms", WIDE_STICK_YAW_EASE_IN_MS, WIDE_STICK_YAW_EASE_IN_MS, 0, 5000,
+        "How long that takes sideways. Only used when ease_in is not 0."),
+    P(stick_yaw_ease_out, "stick_yaw", "method 0..6", WIDE_STICK_YAW_EASE_OUT, WIDE_STICK_YAW_EASE_OUT, 0, 6,
+        "How the camera comes to a stop sideways after the stick is let go, over ease_out_ms: 0 = none (at once), 1 = linear, 2 = slow start (square), 3 = slower start (cube), 4 = fast start, soft end, 5 = soft at both ends, 6 = exponential (very fast start, long soft end)."),
+    P(stick_yaw_ease_out_ms, "stick_yaw", "ms", WIDE_STICK_YAW_EASE_OUT_MS, WIDE_STICK_YAW_EASE_OUT_MS, 0, 5000,
+        "How long that takes sideways. Only used when ease_out is not 0. The wait before the drift back starts after it."),
+    P(stick_yaw_max_accel, "stick_yaw", "deg/s per second", WIDE_STICK_YAW_MAX_ACCEL, WIDE_STICK_YAW_MAX_ACCEL, 0, 20000,
+        "The turning speed sideways never changes faster than this, on top of the easing (500 = from standing to 50 deg/s in 0.1 s). 0 = no limit."),
+    P(stick_yaw_invert, "stick_yaw", "0 or 1", WIDE_STICK_YAW_INVERT, WIDE_STICK_YAW_INVERT, 0, 1,
+        "1 = the stick works the other way round sideways."),
+    P(stick_pitch_deadzone, "stick_pitch", "0..1 of stick travel", WIDE_STICK_PITCH_DEADZONE, WIDE_STICK_PITCH_DEADZONE, 0, 0.9,
+        "How far the right stick must move up/down before it moves the camera and counts as the player grabbing it."),
+    P(stick_pitch_full_at, "stick_pitch", "0..1 of stick travel", WIDE_STICK_PITCH_FULL_AT, WIDE_STICK_PITCH_FULL_AT, 0.1, 1,
+        "The stick travel up/down that already counts as fully pushed. Below 1 helps with a stick that does not reach its end."),
+    P(stick_pitch_curve, "stick_pitch", "method 0..3", WIDE_STICK_PITCH_CURVE, WIDE_STICK_PITCH_CURVE, 0, 3,
+        "Response curve up/down, stick travel to speed: 0 = linear, 1 = power (travel to the power of curve_amount), 2 = S shape (fine near the middle and near the end), 3 = exponential (strength curve_amount)."),
+    P(stick_pitch_curve_amount, "stick_pitch", "exponent / strength", WIDE_STICK_PITCH_CURVE_AMOUNT, WIDE_STICK_PITCH_CURVE_AMOUNT, 0.2, 8,
+        "Strength of curve 1 and 3 up/down. Above 1 = finer aiming near the middle, for curve 1 below 1 = quicker near the middle. Not used by curves 0 and 2."),
+    P(stick_pitch_min_speed, "stick_pitch", "deg/s", WIDE_STICK_PITCH_MIN_SPEED, WIDE_STICK_PITCH_MIN_SPEED, 0, 200,
+        "Turning speed up/down right at the edge of the dead zone; the curve runs from here to the full speed."),
+    P(stick_pitch_speed, "stick_pitch", "deg/s", WIDE_STICK_PITCH_SPEED, WIDE_STICK_PITCH_SPEED, 0, 1000,
+        "Turning speed up/down with the stick fully pushed."),
+    P(stick_pitch_ease_in, "stick_pitch", "method 0..6", WIDE_STICK_PITCH_EASE_IN, WIDE_STICK_PITCH_EASE_IN, 0, 6,
+        "How the camera gets up to speed up/down after the stick is pushed or reversed, over ease_in_ms: 0 = none (at once), 1 = linear, 2 = slow start (square), 3 = slower start (cube), 4 = fast start, soft end, 5 = soft at both ends, 6 = exponential (very fast start, long soft end)."),
+    P(stick_pitch_ease_in_ms, "stick_pitch", "ms", WIDE_STICK_PITCH_EASE_IN_MS, WIDE_STICK_PITCH_EASE_IN_MS, 0, 5000,
+        "How long that takes up/down. Only used when ease_in is not 0."),
+    P(stick_pitch_ease_out, "stick_pitch", "method 0..6", WIDE_STICK_PITCH_EASE_OUT, WIDE_STICK_PITCH_EASE_OUT, 0, 6,
+        "How the camera comes to a stop up/down after the stick is let go, over ease_out_ms: 0 = none (at once), 1 = linear, 2 = slow start (square), 3 = slower start (cube), 4 = fast start, soft end, 5 = soft at both ends, 6 = exponential (very fast start, long soft end)."),
+    P(stick_pitch_ease_out_ms, "stick_pitch", "ms", WIDE_STICK_PITCH_EASE_OUT_MS, WIDE_STICK_PITCH_EASE_OUT_MS, 0, 5000,
+        "How long that takes up/down. Only used when ease_out is not 0. The wait before the drift back starts after it."),
+    P(stick_pitch_max_accel, "stick_pitch", "deg/s per second", WIDE_STICK_PITCH_MAX_ACCEL, WIDE_STICK_PITCH_MAX_ACCEL, 0, 20000,
+        "The turning speed up/down never changes faster than this, on top of the easing (500 = from standing to 50 deg/s in 0.1 s). 0 = no limit."),
+    P(stick_pitch_invert, "stick_pitch", "0 or 1", WIDE_STICK_PITCH_INVERT, WIDE_STICK_PITCH_INVERT, 0, 1,
+        "1 = the stick works the other way round up/down."),
+    P(stick_deadzone_shape, "stick", "0 or 1", WIDE_STICK_DEADZONE_SHAPE, WIDE_STICK_DEADZONE_SHAPE, 0, 1,
+        "0 = each axis has its own dead zone (easy to move along one axis only). 1 = round: the distance from the middle counts, so diagonals are smooth; each axis still uses its own dead zone value."),
+    P(stick_axis_lock, "stick", "0..1", WIDE_STICK_AXIS_LOCK, WIDE_STICK_AXIS_LOCK, 0, 1,
+        "An axis pushed less than this share of the other one is ignored, so a mostly sideways push does not also tilt the camera (0.3 = ignore below 30 percent). 0 = off, 1 = only ever one axis."),
+    P(stick_cockpit_look_at, "stick", "0..1 of stick travel", WIDE_STICK_COCKPIT_LOOK_AT, WIDE_STICK_COCKPIT_LOOK_AT, 0.05, 0.95,
+        "Cockpit view: how far the stick must go sideways to look left or right."),
+    P(stick_yaw_max_deg, "stick_yaw", "degrees", WIDE_STICK_YAW_MAX_DEG, WIDE_STICK_YAW_MAX_DEG, 5, 180,
+        "The furthest the stick can turn the camera sideways away from its automatic place. 180 = all the way round, no limit."),
+    P(stick_pitch_max_deg, "stick_pitch", "degrees", WIDE_STICK_PITCH_MAX_DEG, WIDE_STICK_PITCH_MAX_DEG, 0, 80,
+        "The highest the stick can raise the camera above its normal place."),
+    P(stick_pitch_min_deg, "stick_pitch", "degrees", WIDE_STICK_PITCH_MIN_DEG, WIDE_STICK_PITCH_MIN_DEG, -60, 0,
+        "The lowest the stick can bring it (negative = below its normal place)."),
+    P(pitch_return_idle_ms, "override", "ms", WIDE_PITCH_RETURN_IDLE_MS, WIDE_PITCH_RETURN_IDLE_MS, 0, 10000,
+        "After the stick is released up/down the camera waits this long before it drifts back to its normal height (sideways: override_idle_ms)."),
+    P(pitch_return_deg_per_s, "override", "deg/s", WIDE_PITCH_RETURN_DEG_PER_S, WIDE_PITCH_RETURN_DEG_PER_S, 0, 500,
+        "How fast the up/down angle drifts back. 0 = never, it stays where the player put it."),
+    P(pitch_return_min_speed, "override", "speedo units", WIDE_PITCH_RETURN_MIN_SPEED, WIDE_PITCH_RETURN_MIN_SPEED, 0, 0.01,
+        "The up/down angle only drifts back while the car is at least this fast. 0 = also when it stands."),
+    P(pitch_return_ease_in_ms, "override", "ms", WIDE_PITCH_RETURN_EASE_IN_MS, WIDE_PITCH_RETURN_EASE_IN_MS, 0, 5000,
+        "The up/down drift back reaches its full speed over this time. 0 = at once."),
+    P(pitch_return_ease_out_deg, "override", "degrees", WIDE_PITCH_RETURN_EASE_OUT_DEG, WIDE_PITCH_RETURN_EASE_OUT_DEG, 0, 90,
+        "Over the last this many degrees the up/down drift back slows down. 0 = no slowing down."),
+    /* ---- controller vibration ---- */
+    P(vibrate_ped_low, "vibration", "0..1", WIDE_VIBRATE_PED_LOW, WIDE_VIBRATE_PED_LOW, 0, 1,
+        "Controller vibration when your car hits a pedestrian: strength of the heavy motor (a dull thump). 0 = off."),
+    P(vibrate_ped_high, "vibration", "0..1", WIDE_VIBRATE_PED_HIGH, WIDE_VIBRATE_PED_HIGH, 0, 1,
+        "The same: strength of the light motor (a fine buzz). Both at 0 = no vibration."),
+    P(vibrate_ped_ms, "vibration", "ms", WIDE_VIBRATE_PED_MS, WIDE_VIBRATE_PED_MS, 0, 2000,
+        "The same: how long it lasts."),
+    P(vibrate_crash_from_mph, "vibration", "mph", WIDE_VIBRATE_CRASH_FROM_MPH, WIDE_VIBRATE_CRASH_FROM_MPH, 0, 100,
+        "Controller vibration when your car crashes into a wall, another car or an object: a crash that changes your speed by less than this is not felt."),
+    P(vibrate_crash_full_mph, "vibration", "mph", WIDE_VIBRATE_CRASH_FULL_MPH, WIDE_VIBRATE_CRASH_FULL_MPH, 1, 200,
+        "A crash that changes your speed by this much or more has the strongest vibration."),
+    P(vibrate_crash_weakest, "vibration", "0..1", WIDE_VIBRATE_CRASH_WEAKEST, WIDE_VIBRATE_CRASH_WEAKEST, 0, 1,
+        "Strength of the lightest crash that is felt. In between it grows with the crash."),
+    P(vibrate_crash_strongest, "vibration", "0..1", WIDE_VIBRATE_CRASH_STRONGEST, WIDE_VIBRATE_CRASH_STRONGEST, 0, 1,
+        "Strength of the hardest crash. Both strengths at 0 = no crash vibration."),
+    P(vibrate_crash_light_share, "vibration", "0..1", WIDE_VIBRATE_CRASH_LIGHT_SHARE, WIDE_VIBRATE_CRASH_LIGHT_SHARE, 0, 1,
+        "How strong the light motor runs compared to the heavy one in a crash."),
+    P(vibrate_crash_ms, "vibration", "ms", WIDE_VIBRATE_CRASH_MS, WIDE_VIBRATE_CRASH_MS, 0, 2000,
+        "How long the hardest crash vibrates; the lightest takes 40 percent of it."),
 };
 
 int CamTune_Count(void) {
@@ -153,7 +284,14 @@ const tCam_param* CamTune_Find(const char* pName) {
 }
 
 int CamTune_Set(const char* pName, double pValue, double* pApplied) {
-    const tCam_param* p = CamTune_Find(pName);
+    const tCam_param* p;
+
+    if (strcmp(pName, "camera_stick_deadzone") == 0) {
+        /* the name from before the axes were separate: sets both */
+        CamTune_Set("stick_pitch_deadzone", pValue, NULL);
+        pName = "stick_yaw_deadzone";
+    }
+    p = CamTune_Find(pName);
 
     if (p == NULL) {
         return 0;
@@ -226,13 +364,19 @@ const char* CamTune_Algorithm(void) {
         "   heading exceeds follow_deadzone plus the car's own turn this frame (times follow_turn_factor), or when the car is nearly stopped\n"
         "   (stationary_speed). Whatever the camera does, its heading never turns faster than max_turn_rad_per_s. After a crash the camera stays put\n"
         "   until the car is faster than collision_recover_speed.\n"
-        "5. THE PLAYER TAKES OVER (group 'override'). Moving the right stick past camera_stick_deadzone sets a manual offset (camera_yaw_deg). While the stick is\n"
+        "5. THE PLAYER TAKES OVER (group 'override'). Moving the right stick past stick_yaw_deadzone sets a manual offset (camera_yaw_deg). While the stick is\n"
         "   active nothing is automatic; after override_idle_ms of stick idleness the offset drifts back at yaw_return_deg_per_ms, but only while the car is\n"
         "   faster than yaw_return_min_speed. That drift is the CORRECTION (group 'correct'): it takes the shortest way, eases in over correct_ease_in_ms,\n"
         "   slows down over the last correct_ease_out_deg degrees (never passes the target), scales with car speed (correct_speed_influence, correct_full_speed),\n"
         "   its top speed is yaw_return_deg_per_ms, and a leftover below correct_ignore_deg is dropped. It does not run during a slide (spin guard).\n"
         "   keep_view: when the spin guard lets go after a slide the automatic heading jumps; the player's own offset is re-expressed so the camera keeps looking\n"
         "   the same way in the world, and only the real leftover is corrected. Events 'view kept', 'correction START' and 'correction END' (with the leftover angle) show it.\n"
+        "6. THE MANUAL CAMERA (groups 'stick', 'stick_yaw' = sideways, 'stick_pitch' = up/down; group=stick lists all three). Each axis has the same settings:\n"
+        "   dead zone (deadzone, full_at) -> response curve (curve, curve_amount) -> speed between min_speed and speed -> easing when pushed or reversed (ease_in,\n"
+        "   ease_in_ms) and when let go (ease_out, ease_out_ms) -> limit on the change of speed (max_accel) -> limits of the angle (stick_yaw_max_deg,\n"
+        "   stick_pitch_max_deg, stick_pitch_min_deg). A push that comes while the camera still moves starts from the speed it has. Both axes together: stick_deadzone_shape,\n"
+        "   stick_axis_lock. The way back: sideways see 5., up/down the pitch_return_ values in 'override'. camera_get_state shows the stick at every stage;\n"
+        "   the camera_stick tool holds the stick for a moment, to compare settings without touching the controller.\n"
         "\n"
         "TYPICAL COMPLAINTS AND WHICH VALUES TO TRY\n"
         "- Camera swings round too early when I reverse a little: raise flip_delay_reverse_ms, raise flip_min_speed.\n"
@@ -245,6 +389,9 @@ const char* CamTune_Algorithm(void) {
         "- After a drift the camera overcorrects / turns too far: keep_view must be 1; lower yaw_return_deg_per_ms, raise correct_ease_out_deg, raise correct_ignore_deg.\n"
         "- The correction is too abrupt: raise correct_ease_in_ms and correct_ease_out_deg, raise correct_speed_influence.\n"
         "- The camera fights me when I use the right stick: raise override_idle_ms, make sure override_stops_swing is 1.\n"
+        "- The stick is too slow or too fast: stick_yaw_speed, stick_pitch_speed. Too twitchy for small moves: curve 1 with curve_amount 1.5 to 2.5.\n"
+        "- The stick starts or stops too abruptly: ease_in / ease_out 5 with 100 to 300 ms. The camera drifts without touching it: raise the dead zones.\n"
+        "- Sideways pushes also tilt the camera: stick_axis_lock 0.2 to 0.4.\n"
         "Use camera_get_state and camera_get_recent to see what the camera actually did, then change values with camera_set_params.\n";
 }
 

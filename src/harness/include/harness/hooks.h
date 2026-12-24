@@ -25,6 +25,8 @@ enum {
     eGamepad_dpad_down = 1 << 9,
     eGamepad_dpad_left = 1 << 10,
     eGamepad_dpad_right = 1 << 11,
+    eGamepad_left_stick = 1 << 12, // the sticks pressed in
+    eGamepad_right_stick = 1 << 13,
 };
 typedef struct tHarness_gamepad {
     float left_x, left_y, right_x, right_y;
@@ -70,6 +72,8 @@ typedef struct tHarness_platform {
     void (*GetViewport)(int* x, int* y, float* width_multiplier, float* height_multiplier);
     // Fills in the state of the first connected controller and returns 1, or returns 0 when there is none. May be NULL.
     int (*GetGamepadState)(tHarness_gamepad* state);
+    // Vibrates the controller: heavy (low) and light (high) motor, 0..1, for some milliseconds. Does nothing without a controller that can. May be NULL.
+    void (*VibrateGamepad)(float low, float high, unsigned int ms);
 
 } tHarness_platform;
 

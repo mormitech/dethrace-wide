@@ -186,6 +186,12 @@ static void open_first_gamepad(void) {
     }
 }
 
+static void SDL2_Harness_VibrateGamepad(float low, float high, unsigned int ms) {
+    if (gamepad != NULL && SDL2_GameControllerGetAttached(gamepad)) {
+        SDL2_GameControllerRumble(gamepad, (Uint16)(low * 65535.0f), (Uint16)(high * 65535.0f), ms);
+    }
+}
+
 static int SDL2_Harness_GetGamepadState(tHarness_gamepad* out) {
     unsigned int b = 0;
     if (gamepad == NULL || !SDL2_GameControllerGetAttached(gamepad)) {
@@ -201,6 +207,8 @@ static int SDL2_Harness_GetGamepadState(tHarness_gamepad* out) {
     PAD_BTN(SDL_CONTROLLER_BUTTON_START, eGamepad_start);
     PAD_BTN(SDL_CONTROLLER_BUTTON_LEFTSHOULDER, eGamepad_left_shoulder);
     PAD_BTN(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, eGamepad_right_shoulder);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_LEFTSTICK, eGamepad_left_stick);
+    PAD_BTN(SDL_CONTROLLER_BUTTON_RIGHTSTICK, eGamepad_right_stick);
     PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_UP, eGamepad_dpad_up);
     PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_DOWN, eGamepad_dpad_down);
     PAD_BTN(SDL_CONTROLLER_BUTTON_DPAD_LEFT, eGamepad_dpad_left);
@@ -538,6 +546,7 @@ static int SDL2_Harness_Platform_Init(tHarness_platform* platform) {
     platform->GetMousePosition = SDL2_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL2_Harness_GetMouseButtons;
     platform->GetGamepadState = SDL2_Harness_GetGamepadState;
+    platform->VibrateGamepad = SDL2_Harness_VibrateGamepad;
     platform->ShowErrorMessage = SDL2_Harness_ShowErrorMessage;
 
     platform->CreateWindow_ = SDL2_Harness_CreateWindow;

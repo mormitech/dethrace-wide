@@ -10,7 +10,6 @@
 /* ---- Game controller: stick and trigger dead zones (0..1 of full travel) ---- */
 #define WIDE_PAD_DEADZONE_STEER 0.12f   /* left stick, steering */
 #define WIDE_PAD_DEADZONE_TRIGGER 0.05f /* accelerator and brake triggers */
-#define WIDE_PAD_DEADZONE_CAMERA 0.15f  /* right stick, camera */
 /* Which device is "in use": a stick must move more than this and be past the second value to count as the player using the pad */
 #define WIDE_PAD_ACTIVE_AXIS_DELTA 0.05f
 #define WIDE_PAD_ACTIVE_AXIS_MIN 0.25f
@@ -26,18 +25,15 @@
 #define WIDE_GAS_GAIN 5.0f       /* how hard the engine pushes toward the target speed: power = gain * (target - speed) / top speed, 0..1 */
 #define WIDE_GAS_TOP_DEFAULT 150 /* mph, when the car file gives no top speed */
 #define WIDE_MPH_PER_SPEEDO 15525.0f /* speedo_speed to mph */
+#define WIDE_MPH_PER_MS 2.23694 /* metres a second (the physics code) to mph */
 
 /* ---- Drifting: handbrake (A) and gas together, like the handbrake key and the accelerate key ---- */
 #define WIDE_DRIFT_GAS_MIN 0.15f              /* trigger pull (0..1) from which the gas counts as full power while the handbrake is held. Steering is also not softened at speed then */
 
 /* ---- Outside camera: right stick orbit and the way it drifts back (game controller only) ---- */
-#define WIDE_CAM_IDLE_MS 400.0f               /* was 600.0f, before that 1200.0f. wait after the stick is released before the camera drifts back (sideways, and up or down) */
+#define WIDE_CAM_IDLE_MS 400.0f               /* was 600.0f, before that 1200.0f. wait after the stick is released before the camera drifts back (sideways; up and down has WIDE_PITCH_RETURN_IDLE_MS) */
 #define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.05f  /* was 0.02f, before that 0.03f. sideways drift back: 0.05 = 50 degrees a second */
 #define WIDE_CAM_YAW_RETURN_MIN_SPEED 0.00015 /* was 0.0003. only drifts back while the car is moving (speedo units) */
-#define WIDE_CAM_PITCH_SPEED 1.0f             /* up/down orbit speed, radians a second at full stick */
-#define WIDE_CAM_PITCH_MAX 1.1f               /* highest the camera goes (radians) */
-#define WIDE_CAM_PITCH_MIN -0.4f              /* lowest (radians) */
-#define WIDE_CAM_PITCH_RETURN_SPEED 0.3f      /* up/down drift back, radians a second */
 
 /* ---- Reverse and forward camera (GTA style, game controller only) ---- */
 #define WIDE_CAM_FLIP_DELAY_REVERSE_MS 1   /* was 1300. going backwards this long before the camera swings round */
@@ -90,5 +86,57 @@
 #define WIDE_PERF_WARMUP_FRAMES 90            /* frames ignored after turning it on */
 #define WIDE_PERF_HITCH_FACTOR 1.11           /* a frame this much longer than typical is a hitch (1.11 = 10% fps drop) */
 #define WIDE_PERF_LOAD_FRAME_MS 400.0         /* a frame longer than this is loading, not a hitch */
+
+/* ---- The manual camera, right stick (harness/camstick.c). What each value means is in the texts in harness/camtune.c. Degrees, degrees a second ---- */
+/* sideways */
+#define WIDE_STICK_YAW_DEADZONE 0.15
+#define WIDE_STICK_YAW_FULL_AT 1.0
+#define WIDE_STICK_YAW_CURVE 0
+#define WIDE_STICK_YAW_CURVE_AMOUNT 2.0
+#define WIDE_STICK_YAW_MIN_SPEED 0.0
+#define WIDE_STICK_YAW_SPEED 50.0
+#define WIDE_STICK_YAW_EASE_IN 0
+#define WIDE_STICK_YAW_EASE_IN_MS 200
+#define WIDE_STICK_YAW_EASE_OUT 0
+#define WIDE_STICK_YAW_EASE_OUT_MS 200
+#define WIDE_STICK_YAW_MAX_ACCEL 0.0
+#define WIDE_STICK_YAW_INVERT 0
+/* up/down */
+#define WIDE_STICK_PITCH_DEADZONE 0.15
+#define WIDE_STICK_PITCH_FULL_AT 1.0
+#define WIDE_STICK_PITCH_CURVE 0
+#define WIDE_STICK_PITCH_CURVE_AMOUNT 2.0
+#define WIDE_STICK_PITCH_MIN_SPEED 0.0
+#define WIDE_STICK_PITCH_SPEED 57.3
+#define WIDE_STICK_PITCH_EASE_IN 0
+#define WIDE_STICK_PITCH_EASE_IN_MS 200
+#define WIDE_STICK_PITCH_EASE_OUT 0
+#define WIDE_STICK_PITCH_EASE_OUT_MS 200
+#define WIDE_STICK_PITCH_MAX_ACCEL 0.0
+#define WIDE_STICK_PITCH_INVERT 0
+/* both, limits, and the up/down drift back */
+#define WIDE_STICK_DEADZONE_SHAPE 0
+#define WIDE_STICK_AXIS_LOCK 0.0
+#define WIDE_STICK_COCKPIT_LOOK_AT 0.35
+#define WIDE_STICK_YAW_MAX_DEG 180.0
+#define WIDE_STICK_PITCH_MAX_DEG 63.0
+#define WIDE_STICK_PITCH_MIN_DEG -23.0
+#define WIDE_PITCH_RETURN_IDLE_MS 400
+#define WIDE_PITCH_RETURN_DEG_PER_S 17.2
+#define WIDE_PITCH_RETURN_MIN_SPEED 0.0
+#define WIDE_PITCH_RETURN_EASE_IN_MS 0
+#define WIDE_PITCH_RETURN_EASE_OUT_DEG 0.0
+
+/* ---- Controller vibration when the player's own car hits a pedestrian: light and short. Strengths 0..1 ---- */
+#define WIDE_VIBRATE_PED_LOW 0.12  /* the heavy motor */
+#define WIDE_VIBRATE_PED_HIGH 0.30 /* the light motor */
+#define WIDE_VIBRATE_PED_MS 120
+/* and when it crashes into a wall, a car or an object: the more speed the crash takes, the stronger and longer */
+#define WIDE_VIBRATE_CRASH_FROM_MPH 3.0
+#define WIDE_VIBRATE_CRASH_FULL_MPH 35.0
+#define WIDE_VIBRATE_CRASH_WEAKEST 0.35
+#define WIDE_VIBRATE_CRASH_STRONGEST 1.0
+#define WIDE_VIBRATE_CRASH_LIGHT_SHARE 0.6
+#define WIDE_VIBRATE_CRASH_MS 450
 
 #endif

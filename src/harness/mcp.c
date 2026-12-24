@@ -1,5 +1,6 @@
 #include "harness/mcp.h"
 
+#include "harness/camstick.h"
 #include "harness/camtune.h"
 #include "harness/capture.h"
 #include "harness/crashreports.h"
@@ -360,7 +361,7 @@ static const char* kToolsJson =
     "{\"name\":\"camera_help\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Explains how the automatic camera alignment works (reverse flip, swing, follow, spin guard, player override) "
     "and which parameters to try for typical complaints. Read this first.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"camera_list_params\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists every tunable camera parameter with its current value, factory default, allowed range, unit, group and a description. "
-    "Optionally only one group: flip, swing, follow, spin or override.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
+    "Optionally only one group: flip, swing, follow, spin, override, correct, or for the manual camera (right stick) stick_yaw, stick_pitch, or stick (all of the stick); vibration (controller, on pedestrian hits and crashes).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
     "{\"name\":\"camera_set_params\",\"description\":\"Changes camera parameters while the game runs. The change is felt at once. Values outside the allowed range are clamped. "
     "Example: {\\\"values\\\":{\\\"flip_delay_reverse_ms\\\":2000,\\\"flip_swing_scale\\\":0.6}}\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"values\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"}}},\"required\":[\"values\"]}},"
@@ -378,6 +379,10 @@ static const char* kToolsJson =
     "The player's own input always wins over the command. Works only while a race runs and the car can be driven.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
     "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
+    "{\"name\":\"camera_stick\",\"description\":\"Holds the right stick for a moment, to try the manual camera settings with exactly the same push every time. x -1..1 (sideways, + = right), y -1..1 (+ = down, as the "
+    "controller reports it, so up is negative), seconds = how long (default 1, at most 10; each call replaces the previous one). Goes through the dead zones, curve and easing like a real push. The player's own stick "
+    "always wins. Works only in the outside view with the controller as the active device. With no arguments it only reports the stick at every stage.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"seconds\":{\"type\":\"number\"}}}},"
     "{\"name\":\"camera_record\",\"description\":\"Records EVERY rendered frame of the outside camera (no thinning): view, target, base and travel headings, how many degrees each cause turned the view "
     "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's OFFSET changes (d_stick, d_correction: offset degrees, sign reversed when the camera is in front of the car). d_follow is the view turn while the view follows the target directly; d_follow_auto, d_follow_stick and d_follow_corr split it in VIEW degrees (same sign as the view, they add up to d_follow). d_follow_jump is the part of the offset change that was neither stick nor correction (a flip, view kept, ...). d_unattributed is the sum of offset and base changes that no code branch named (a shadow check of the offset, the side and the base at fixed points; events named UNATTRIBUTED offset, side or base, with the place where it was found); it should stay 0. d_follow, d_swing, d_flip_swing, d_crash, d_collision and d_external add up to the change in the final view heading. Also the camera state. action=start with seconds (1 to 60), "
     "stop, or status. Fetch the rows with camera_get_recording afterwards.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"}}}},"
@@ -447,6 +452,27 @@ static void ParamJson(tSb* sb, const tCam_param* p) {
     SbAppend(sb, "}");
 }
 
+/* the right stick at every stage, [sideways, up/down] */
+static void StickJson(tSb* sb) {
+    static const char* names[] = { "stick_raw", "after_dead_zone", "wanted_deg_per_s", "speed_deg_per_s" };
+    const double* v[4];
+    int i;
+
+    v[0] = gCamStick.raw;
+    v[1] = gCamStick.input;
+    v[2] = gCamStick.wanted;
+    v[3] = gCamStick.speed;
+    SbAppend(sb, "{");
+    for (i = 0; i < 4; i++) {
+        SbPrintf(sb, "\"%s\":[", names[i]);
+        SbNumber(sb, v[i][eCamStick_yaw]);
+        SbAppend(sb, ",");
+        SbNumber(sb, v[i][eCamStick_pitch]);
+        SbAppend(sb, "],");
+    }
+    SbPrintf(sb, "\"command_in_force\":%s}", CamStick_CommandActive() ? "true" : "false");
+}
+
 static void TelemetryJson(tSb* sb) {
     const tCam_telemetry* t = &gCamTelemetry;
     unsigned now = CamTune_Now();
@@ -492,7 +518,11 @@ static void TelemetryJson(tSb* sb) {
     SbNumber(sb, t->stick_x);
     SbAppend(sb, ",");
     SbNumber(sb, t->stick_y);
-    SbAppend(sb, "],\"frame_ms\":");
+    SbAppend(sb, "],\"camera_pitch_offset_deg\":");
+    SbNumber(sb, t->camera_pitch_deg);
+    SbAppend(sb, ",\"manual_camera\":");
+    StickJson(sb);
+    SbAppend(sb, ",\"frame_ms\":");
     SbNumber(sb, t->frame_ms);
     SbPrintf(sb, ",\"parameters_changed_from_default\":%d}", CamTune_Changed());
 }
@@ -522,7 +552,8 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         for (i = 0; i < CamTune_Count(); i++) {
             const tCam_param* p = CamTune_At(i);
 
-            if (group != NULL && strcmp(group, p->group) != 0) {
+            /* a group also lists its parts: stick = stick, stick_yaw and stick_pitch */
+            if (group != NULL && strcmp(group, p->group) != 0 && !(strncmp(group, p->group, strlen(group)) == 0 && p->group[strlen(group)] == '_')) {
                 continue;
             }
             SbAppend(&text, first ? "\n" : ",\n");
@@ -663,7 +694,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
                 SbPrintf(&text, "/* #define %s %.10g */   (factory)\n#define %s %.10g   /* tuned live */\n", p->macro, p->def, p->macro, *p->value);
             }
             SbAppend(&text,
-                "\nNote: camera_stick_deadzone maps to WIDE_PAD_DEADZONE_CAMERA and override_idle_ms to WIDE_CAM_IDLE_MS; some defaults are used in several places.\n");
+                "\nNote: override_idle_ms maps to WIDE_CAM_IDLE_MS; some defaults are used in several places.\n");
         }
     } else if (strcmp(name, "drive") == 0) {
         int th = JGet(j, args, "throttle");
@@ -700,6 +731,24 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         SbAppend(&text, "],\"heading_deg\":");
         SbNumber(&text, t->heading_deg);
         SbAppend(&text, "}");
+    } else if (strcmp(name, "camera_stick") == 0) {
+        int x = JGet(j, args, "x");
+        int y = JGet(j, args, "y");
+        int se = JGet(j, args, "seconds");
+        const tCam_telemetry* t = &gCamTelemetry;
+        int live = t->valid && CamTune_Now() - t->updated_ms < 500 && gCamTune_idle_why == NULL;
+
+        if (x >= 0 || y >= 0) {
+            if (!live || !t->gamepad_connected) {
+                SbAppend(&text, !live ? "No command was set: the outside camera is not in use now.\n" : "No command was set: the controller is not the active device (touch it once).\n");
+                is_error = 1;
+            } else {
+                CamStick_Command((x >= 0 && j->nodes[x].type == J_NUM) ? j->nodes[x].num : 0.0, (y >= 0 && j->nodes[y].type == J_NUM) ? j->nodes[y].num : 0.0,
+                    (se >= 0 && j->nodes[se].type == J_NUM) ? j->nodes[se].num : 1.0);
+                SbAppend(&text, "Command set.\n");
+            }
+        }
+        StickJson(&text);
     } else if (strcmp(name, "camera_record") == 0) {
         int a = JGet(j, args, "action");
         int sec = JGet(j, args, "seconds");
@@ -725,15 +774,15 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         if (lim < 1 || lim > 2000) {
             lim = lim < 1 ? 1 : 2000;
         }
-        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed,d_follow_jump\n",
+        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed,d_follow_jump,pitch,stick_yaw_deg_s,stick_pitch_deg_s\n",
             total, off, CamTune_RecordActive() ? "ACTIVE" : "stopped");
         for (k = off; k < total && k < off + lim; k++) {
             const tCam_frame* f = CamTune_RecordAt(k);
 
-            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f\n", f->seq, f->time_ms, f->view, f->target, f->base,
+            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.1f,%.1f\n", f->seq, f->time_ms, f->view, f->target, f->base,
                 f->travel, f->view_to_travel, f->d_follow, f->d_swing, f->d_flip_swing, f->d_crash, f->d_collision, f->d_external, f->d_stick, f->d_correction, f->offset, f->swing_dpf,
                 f->stick_x, f->stick_y, f->mode, f->flags & 1, (f->flags >> 1) & 1, (f->flags >> 2) & 1, (f->flags >> 3) & 1, (f->flags >> 4) & 1, (f->flags >> 5) & 1, (f->flags >> 6) & 1,
-                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed, f->d_follow_jump);
+                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed, f->d_follow_jump, f->pitch, f->stick_yaw_v, f->stick_pitch_v);
         }
         if (off + lim < total) {
             SbPrintf(&text, "(more: next offset %d)\n", off + lim);
