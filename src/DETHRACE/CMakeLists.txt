@@ -386,3 +386,7 @@ if(DETHRACE_INSTALL)
         endif()
     endif()
 endif()
+
+if(DETHRACE_ASAN AND WIN32)
+    set_target_properties(dethrace PROPERTIES OUTPUT_NAME "dethrace-asan")
+endif()

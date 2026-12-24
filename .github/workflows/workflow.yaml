@@ -35,6 +35,7 @@ jobs:
               arch: "x64",
               os: windows-latest,
               msvc-arch: "x64",
+              asan: true,
             }
     #          - { name: 'Windows',  arch: 'arm64',        os: windows-latest, msvc-arch: 'amd64_arm64', cross: true }
 
@@ -94,10 +95,49 @@ jobs:
             -DDETHRACE_PLATFORM_SDL3=ON \
             -DDETHRACE_PLATFORM_SDL_DYNAMIC=ON \
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            ${{ matrix.platform.asan && '-DDETHRACE_ASAN_BUILD_DIR=build-asan' || '' }} \
             ${{ matrix.platform.cmake-args }}
       - name: "Build (CMake)"
         run: |
           cmake --build build
+      # The same code once more with AddressSanitizer; it goes into the same zip as dethrace-asan.exe
+      - name: "Build with AddressSanitizer"
+        if: ${{ matrix.platform.asan }}
+        run: |
+          clang-cl --version
+          cmake -B build-asan -GNinja \
+            -DCMAKE_C_COMPILER=clang-cl \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DDETHRACE_ASAN=ON \
+            -DCMAKE_POLICY_DEFAULT_CMP0074=NEW \
+            -DDETHRACE_PLATFORM_SDL1=ON \
+            -DDETHRACE_PLATFORM_SDL2=ON \
+            -DDETHRACE_PLATFORM_SDL3=ON \
+            -DDETHRACE_PLATFORM_SDL_DYNAMIC=ON \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          cmake --build build-asan
+      - name: "AddressSanitizer test"
+        if: ${{ matrix.platform.asan }}
+        run: |
+          fail=0
+          for kind in asan exit; do
+            rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
+            ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/out-asan-$kind.txt" 2>&1 && code=0 || code=$?
+            echo "== $kind: exit code $code"
+            head -c 6000 "$RUNNER_TEMP/out-asan-$kind.txt"
+            d=$(ls -d "$RUNNER_TEMP"/pd/dethrace/crashes/*-asan 2>/dev/null | head -1)
+            if [ "$code" != "0" ]; then echo "FAIL: the program did not go on to its normal end"; fail=1; fi
+            if [ "$kind" = "exit" ]; then
+              if [ -n "$d" ]; then echo "FAIL: a report without a bad access"; fail=1; fi
+              continue
+            fi
+            if [ -z "$d" ]; then echo "FAIL: no report"; fail=1; continue; fi
+            cat "$d/dethrace-crash.log"
+            test "$(grep -c -- '--- Bad access' "$d/dethrace-crash.log")" = "2" || { echo "FAIL: expected two bad accesses"; fail=1; }
+            grep -q "heap-buffer-overflow" "$d/dethrace-crash.log" || { echo "FAIL: wrong kind of error"; fail=1; }
+            grep -q "run_crash_test.*windows.c:" "$d/dethrace-crash.log" || { echo "FAIL: no source line"; fail=1; }
+          done
+          exit $fail
       - name: "Crash report test (Windows)"
         if: runner.os == 'Windows'
         run: |

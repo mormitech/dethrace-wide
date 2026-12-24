@@ -45,6 +45,34 @@ option(DETHRACE_PLATFORM_SDL1 "Support SDL 1.2 platform driver" OFF)
 option(DETHRACE_PLATFORM_SDL2 "Support SDL 2 platform driver" ON)
 option(DETHRACE_PLATFORM_SDL3 "Support SDL 3 platform driver" OFF)
 
+option(DETHRACE_ASAN "Build with AddressSanitizer: finds bad memory accesses where they happen (slower; for finding bugs)" OFF)
+
+if(DETHRACE_ASAN)
+    add_compile_definitions(DETHRACE_ASAN=1)
+    # -fsanitize-recover: the program goes on after a report (with halt_on_error=0, set in src/harness/os/windows.c)
+    add_compile_options(-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer)
+
+    if(WIN32)
+        # clang-cl: CMake calls the linker directly, so the runtime has to be named here
+        if(NOT CMAKE_C_COMPILER_ID STREQUAL "Clang")
+            message(FATAL_ERROR "On Windows, DETHRACE_ASAN needs -DCMAKE_C_COMPILER=clang-cl")
+        endif()
+
+        execute_process(COMMAND "${CMAKE_C_COMPILER}" /clang:-print-resource-dir OUTPUT_VARIABLE asan_dir OUTPUT_STRIP_TRAILING_WHITESPACE)
+        file(TO_CMAKE_PATH "${asan_dir}/lib/windows" asan_dir)
+        message(STATUS "ASAN runtime: ${asan_dir}")
+        find_file(ASAN_DLL clang_rt.asan_dynamic-x86_64.dll PATHS "${asan_dir}" NO_DEFAULT_PATH REQUIRED)
+        find_file(ASAN_LIB clang_rt.asan_dynamic-x86_64.lib PATHS "${asan_dir}" NO_DEFAULT_PATH REQUIRED)
+        find_file(ASAN_THUNK clang_rt.asan_static_runtime_thunk-x86_64.lib PATHS "${asan_dir}" NO_DEFAULT_PATH REQUIRED)
+        string(REPLACE "/INCREMENTAL" "/INCREMENTAL:NO" CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "${CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO}")
+        add_link_options("/WHOLEARCHIVE:${ASAN_THUNK}")
+        link_libraries("${ASAN_LIB}" "${ASAN_THUNK}")
+        file(COPY "${ASAN_DLL}" DESTINATION "${CMAKE_BINARY_DIR}")
+    else()
+        add_link_options(-fsanitize=address)
+    endif()
+endif()
+
 option(MSVC_42_FOR_RECCMP "Build with MSVC 4.2 to match assembly" OFF)
 
 if(MSVC_42_FOR_RECCMP)

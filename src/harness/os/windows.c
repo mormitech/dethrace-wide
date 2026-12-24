@@ -242,6 +242,10 @@ static void print_address_location(HANDLE hProcess, DWORD64 address) {
     crash_printf("0x%llx (no module)\n", (unsigned long long)address);
 }
 
+#ifdef DETHRACE_ASAN
+static void asan_report(const char* text);
+#endif
+
 static void print_stacktrace(CONTEXT* context, HANDLE hThread) {
     HANDLE hProcess = GetCurrentProcess();
 
@@ -406,25 +410,6 @@ static void report_bytes(const char* label, DWORD64 addr, int before, int count)
     crash_printf("\n");
 }
 
-static void report_modules(void) {
-    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, GetCurrentProcessId());
-    MODULEENTRY32 me;
-
-    crash_printf("--- Modules (base, size, path) ---\n");
-    if (snap == INVALID_HANDLE_VALUE) {
-        crash_printf("(module list not available)\n");
-        return;
-    }
-    memset(&me, 0, sizeof(me));
-    me.dwSize = sizeof(me);
-    if (Module32First(snap, &me)) {
-        do {
-            crash_printf("%016llx %8lx %s\n", (unsigned long long)(ULONG_PTR)me.modBaseAddr, (unsigned long)me.modBaseSize, me.szExePath);
-        } while (Module32Next(snap, &me));
-    }
-    CloseHandle(snap);
-}
-
 // Every region of the address space: base, size, state, protection, type; and where the faulting address falls.
 static void report_memory_map(DWORD64 fault) {
     MEMORY_BASIC_INFORMATION mbi;
@@ -549,6 +534,8 @@ static HANDLE s_text_event; // part one of the report is written
 static HANDLE s_done_event;
 static HANDLE s_worker;
 static volatile LONG s_report_started;
+static volatile LONG s_essentials_done; // the text and the dump are on disk
+static HANDLE s_session_h = INVALID_HANDLE_VALUE; // the marker file of this run, see below
 static void session_end(void);
 static void session_breadcrumb(const EXCEPTION_RECORD* rec, DWORD tid);
 static const DWORD kReportTimeoutMs = 60000;
@@ -570,6 +557,7 @@ static struct {
     DWORD64 base;
     DWORD64 size;
     char name[64];
+    char path[MAX_PATH];
 } s_mods[256];
 static volatile LONG s_mod_count = 0;
 
@@ -588,11 +576,21 @@ static void cache_modules(void) {
             s_mods[n].base = (DWORD64)(ULONG_PTR)me.modBaseAddr;
             s_mods[n].size = me.modBaseSize;
             snprintf(s_mods[n].name, sizeof(s_mods[n].name), "%s", me.szModule);
+            snprintf(s_mods[n].path, sizeof(s_mods[n].path), "%s", me.szExePath);
             n++;
         } while (n < 256 && Module32Next(snap, &me));
     }
     CloseHandle(snap);
     s_mod_count = n;
+}
+
+static void report_modules(void) {
+    LONG i;
+
+    crash_printf("--- Modules (base, size, path; read when the program was healthy) ---\n");
+    for (i = 0; i < s_mod_count; i++) {
+        crash_printf("%016llx %8llx %s\n", (unsigned long long)s_mods[i].base, (unsigned long long)s_mods[i].size, s_mods[i].path);
+    }
 }
 
 // "module+0x123" without using the heap or the loader; 0 when the address is not in a module
@@ -917,18 +915,26 @@ static void write_report_rest(void) {
     }
     CRASH_EXCEPT("memory map")
 
-    // 3. the event log entry and the dump, then the call stack with function names and lines (those allocate memory: after the parts above, which are already on disk)
-    begin_stage("event log entry", 4000);
+    begin_stage("module list", 4000);
     CRASH_TRY {
-        report_to_event_log(rec->ExceptionCode);
+        report_modules();
     }
-    CRASH_EXCEPT("event log entry")
+    CRASH_EXCEPT("module list")
+
+    // 3. the dump, the event log entry, then the call stack with function names and lines. These allocate memory and may start threads that do; when one of them
+    // never comes back (heap corruption with the heap's lock held) watch_stages closes the report properly: everything above is already on disk
     begin_stage("dump", rec->ExceptionCode == 0xc0000374 ? 12000 : 30000);
     CRASH_TRY {
         write_dump();
     }
     CRASH_EXCEPT("dump")
-    begin_stage("call stack with symbols", 8000);
+    s_essentials_done = 1;
+    begin_stage("event log entry", 4000);
+    CRASH_TRY {
+        report_to_event_log(rec->ExceptionCode);
+    }
+    CRASH_EXCEPT("event log entry")
+    begin_stage("call stack with symbols", rec->ExceptionCode == 0xc0000374 ? 4000 : 8000);
     crash_printf("--- Call stack ---\n");
     CRASH_TRY {
         CONTEXT copy = s_ctx;
@@ -958,17 +964,12 @@ static void write_report_rest(void) {
     }
     CRASH_EXCEPT("call stack")
 
-    // 4. the other threads and the modules
+    // 4. the other threads
     begin_stage("other threads", 8000);
     CRASH_TRY {
         report_other_threads();
     }
     CRASH_EXCEPT("other threads")
-    begin_stage("module list", 4000);
-    CRASH_TRY {
-        report_modules();
-    }
-    CRASH_EXCEPT("module list")
     CRASH_TRY {
         cleanup_dbghelp(hProcess);
     }
@@ -991,10 +992,22 @@ static void watch_stages(HANDLE done) {
 
     while (WaitForSingleObject(done, 200) == WAIT_TIMEOUT) {
         if (GetTickCount() - s_stage_start > s_stage_limit_ms || GetTickCount() - start > kReportTimeoutMs) {
-            static char msg[200];
-            int n = snprintf(msg, sizeof(msg), "\n--- The part '%s' did not finish in %lu ms; the program is ended here ---\n", s_stage_name, (unsigned long)s_stage_limit_ms);
+            static char msg[300];
+            int n;
 
+            if (s_essentials_done) {
+                n = snprintf(msg, sizeof(msg), "\n(the part '%s' gave no answer in %lu ms: it and what follows it are left out)\n--- End of report ---\n", s_stage_name,
+                    (unsigned long)s_stage_limit_ms);
+            } else {
+                n = snprintf(msg, sizeof(msg), "\n--- The part '%s' did not finish in %lu ms; the program is ended here ---\n", s_stage_name, (unsigned long)s_stage_limit_ms);
+            }
             crash_write(msg, n > 0 ? (size_t)n : 0);
+            if (s_essentials_done && s_session_h != INVALID_HANDLE_VALUE) {
+                // the report exists, so no marker: deleted by handle when the program ends (DeleteFile needs the heap)
+                FILE_DISPOSITION_INFO del;
+                del.DeleteFile = TRUE;
+                SetFileInformationByHandle(s_session_h, FileDispositionInfo, &del, sizeof(del));
+            }
             TerminateProcess(GetCurrentProcess(), s_rec.ExceptionCode);
         }
     }
@@ -1003,6 +1016,11 @@ static void watch_stages(HANDLE done) {
 static DWORD WINAPI report_thread(LPVOID unused) {
     (void)unused;
     s_worker_tid = GetCurrentThreadId();
+    {
+        // the C runtime takes memory for a thread the first time it formats text there: now, not when the heap may be locked for ever
+        char warm[64];
+        snprintf(warm, sizeof(warm), "%s %d %g %llx", "x", 1, 0.5, 1ull);
+    }
     WaitForSingleObject(s_req_event, INFINITE);
     write_report_text();
     if (s_rec.ExceptionCode == EXCEPTION_STACK_OVERFLOW) {
@@ -1093,7 +1111,6 @@ static void invalid_parameter_handler(const wchar_t* expr, const wchar_t* func, 
 // At start a small file C:\ProgramData\dethrace\sessions\<pid>.txt is made and rewritten every 5 seconds with the game state and the last log lines. A normal exit (and a finished
 // crash report) deletes it. The next start finds the markers of runs that are gone and turns each into a report folder (-lost), so a crash that Windows ended without any report
 // (fail fast, killed, a report that could not run) is not silent.
-static HANDLE s_session_h = INVALID_HANDLE_VALUE;
 static char s_session_path[MAX_PATH + 96];
 static DWORD s_session_len = 0;
 static DWORD s_session_beat = 0;
@@ -1211,7 +1228,7 @@ static void session_start(void) {
     session_dir(dir, sizeof(dir));
     CreateDirectoryA(dir, NULL);
     snprintf(s_session_path, sizeof(s_session_path), "%s\\%lu.txt", dir, (unsigned long)GetCurrentProcessId());
-    s_session_h = CreateFileA(s_session_path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    s_session_h = CreateFileA(s_session_path, GENERIC_READ | GENERIC_WRITE | DELETE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (s_session_h != INVALID_HANDLE_VALUE) {
         session_write();
         atexit(session_end);
@@ -1395,6 +1412,12 @@ static void run_crash_test(void) {
         // ends the program at once, no handler of the program runs (like the heap corruption that left no report): only the marker of the run is left
         session_write();
         __fastfail(7);
+    } else if (strcmp(kind, "asan") == 0) {
+        // two bad writes just past a block, then a normal exit: only the AddressSanitizer version sees them
+        volatile char* a = (volatile char*)malloc(1000);
+        a[1000 + (GetTickCount() & 1)] = 1;
+        a[1002 + (GetTickCount() & 1)] = 2;
+        exit(0);
     } else if (strcmp(kind, "exit") == 0) {
         exit(0);
     }
@@ -1444,6 +1467,9 @@ void OS_InstallSignalHandler(char* program_name) {
         ULONG guarantee = 64 * 1024;
         SetThreadStackGuarantee(&guarantee);
     }
+#ifdef DETHRACE_ASAN
+    __asan_set_error_report_callback(asan_report);
+#endif
     prevUnhandledExceptionFilter = SetUnhandledExceptionFilter(windows_exception_handler);
     AddVectoredExceptionHandler(1, heap_corruption_handler);
     signal(SIGABRT, abort_signal_handler);
@@ -1485,6 +1511,72 @@ void OS_ReportNote(const char* title, const char* text) {
     WriteFile(h, footer, (DWORD)strlen(footer), &written, NULL);
     CloseHandle(h);
 }
+
+#ifdef DETHRACE_ASAN
+// ---- The AddressSanitizer version (dethrace-asan.exe): the same code, every memory access checked ----
+// Each bad access is written, at the moment it happens, to one report per run: ...\\crashes\\<time>-<version>-<pid>-asan\\dethrace-crash.log. The game goes on after it.
+void __asan_set_error_report_callback(void (*callback)(const char*));
+
+__declspec(dllexport) __attribute__((no_sanitize("address"))) const char* __asan_default_options(void) {
+    // the game mixes its own allocators and the C runtime's; the same bad line of code is reported once
+    return "halt_on_error=0:suppress_equal_pcs=1:alloc_dealloc_mismatch=0:detect_stack_use_after_return=0:malloc_context_size=16";
+}
+
+static HANDLE s_asan_h = INVALID_HANDLE_VALUE;
+static int s_asan_count = 0;
+
+static void asan_printf(const char* fmt, ...) {
+    static char line[2048];
+    DWORD written;
+    va_list ap;
+    int n;
+
+    va_start(ap, fmt);
+    n = vsnprintf(line, sizeof(line), fmt, ap);
+    va_end(ap);
+    if (n > 0 && s_asan_h != INVALID_HANDLE_VALUE) {
+        WriteFile(s_asan_h, line, (DWORD)((size_t)n < sizeof(line) ? n : sizeof(line) - 1), &written, NULL);
+    }
+}
+
+static void asan_report(const char* text) {
+    DWORD written;
+    const char* line;
+    int i;
+
+    if (++s_asan_count > 100) {
+        return;
+    }
+    if (s_asan_h == INVALID_HANDLE_VALUE) {
+        char path[MAX_PATH + 160];
+        char keep[sizeof(s_report_dir)];
+
+        strcpy(keep, s_report_dir);
+        s_dir_suffix = "-asan";
+        make_report_dir();
+        s_dir_suffix = "";
+        snprintf(path, sizeof(path), "%sdethrace-crash.log", s_report_dir[0] ? s_report_dir : s_exe_dir);
+        strcpy(s_report_dir, keep);
+        s_asan_h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        asan_printf("dethrace AddressSanitizer report (bad memory accesses, each written when it happened; the game goes on)\nVersion: %s\nError: AddressSanitizer found a bad memory access\nProcess %lu\nCommand line: %s\n",
+            Harness_CrashVersion(), (unsigned long)GetCurrentProcessId(), GetCommandLineA());
+    }
+    if (s_asan_h == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    asan_printf("\n--- Bad access %d, %lu s after the start ---\n", s_asan_count, (unsigned long)((GetTickCount() - s_session_start_tick) / 1000));
+    WriteFile(s_asan_h, text, (DWORD)strlen(text), &written, NULL);
+    if (OS_crash_context_hook != NULL) {
+        asan_printf("--- Game state ---\n");
+        OS_crash_context_hook(asan_printf);
+    }
+    asan_printf("--- Last log lines (oldest first) ---\n");
+    for (i = 0; (line = Harness_RecentLogLine(i)) != NULL; i++) {
+        asan_printf("%s\n", line);
+    }
+    asan_printf("--- End of report ---\n");
+}
+#endif
 
 int OS_CaptureStack(void** frames, int max) {
     return (int)RtlCaptureStackBackTrace(1, (DWORD)max, frames, NULL);

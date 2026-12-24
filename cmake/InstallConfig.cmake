@@ -8,6 +8,18 @@ else()
     )
 endif()
 
+# A folder with a second build with AddressSanitizer (see DETHRACE_ASAN): its program goes into the same package as dethrace-asan.exe
+set(DETHRACE_ASAN_BUILD_DIR "" CACHE PATH "Build folder of the AddressSanitizer version")
+
+if(DETHRACE_ASAN_BUILD_DIR)
+    install(FILES
+        "${DETHRACE_ASAN_BUILD_DIR}/dethrace-asan.exe"
+        "${DETHRACE_ASAN_BUILD_DIR}/dethrace-asan.pdb"
+        "${DETHRACE_ASAN_BUILD_DIR}/clang_rt.asan_dynamic-x86_64.dll"
+        DESTINATION "."
+    )
+endif()
+
 set(DETHRACE_PACKAGE_PLATFORM "" CACHE STRING "Dethrace binary package platform")
 set(DETHRACE_PACKAGE_ARCH "" CACHE STRING "Dethrace binary package architecture")
 

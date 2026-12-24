@@ -505,6 +505,10 @@ static void GuardRelease(tGuard* g) {
 }
 
 static int GuardEnabled(void) {
+#ifdef DETHRACE_ASAN
+    // AddressSanitizer checks every access itself; the guard's own bytes around a block would hide a write past its end from it
+    return 0;
+#endif
     if (gGuard_state < 0) {
         const char* e = getenv("DETHRACE_HEAP_GUARD");
 
