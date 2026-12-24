@@ -163,7 +163,7 @@ jobs:
           exe=$(find build -name dethrace.exe | head -1)
           echo "program: $exe"
           fail=0
-          for kind in read heap heapfree heaplock heaplock heaplock heaplock heapthreads abort stack param exit; do
+          for kind in read heap heapfree heaplock heaplock heaplock heaplock heapthreads dumplock dumplock dumplock abort stack param exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
             ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 150 "$exe" > "$RUNNER_TEMP/out-$kind.txt" 2>&1 && code=0 || code=$?
             tail -n 5 "$RUNNER_TEMP/out-$kind.txt"
@@ -188,6 +188,19 @@ jobs:
             head -c 4 "$d/dethrace-crash.dmp" | grep -q MDMP || { echo "FAIL: dump is not a minidump"; fail=1; }
             sed -n '1,60p' "$d/dethrace-crash.log"
             sed -n '/--- Call stack ---/,/--- /p' "$d/dethrace-crash.log" | head -30
+          done
+          # the dump freezes while Windows has stopped the other threads (most of the runs, not all): the program must end by itself every time
+          for i in 1 2 3 4; do
+            mkdir -p "$RUNNER_TEMP/fz$i"
+            { ProgramData="$(cygpath -w "$RUNNER_TEMP/fz$i")" DETHRACE_CRASH_TEST=dumpfreeze timeout 40 "$exe" > "$RUNNER_TEMP/fz$i/out" 2>&1 && code=0 || code=$?; echo "$code" > "$RUNNER_TEMP/fz$i/code"; } &
+          done
+          wait
+          for i in 1 2 3 4; do
+            code=$(cat "$RUNNER_TEMP/fz$i/code")
+            guard=$(cat "$RUNNER_TEMP/fz$i"/dethrace/crashes/*/dethrace-crash.log | grep -c "other threads were stopped" || true)
+            echo "== dumpfreeze: exit code $code, ended by the guard: $guard"
+            if [ "$code" = "124" ]; then echo "FAIL: a frozen dump kept the program from ending"; fail=1; fi
+            grep -q "End of report" "$RUNNER_TEMP/fz$i"/dethrace/crashes/*/dethrace-crash.log || { echo "FAIL: report not complete"; fail=1; }
           done
           # a run that is ended without any report (fail fast): the next start turns its marker into a "-lost" report
           rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"

@@ -561,6 +561,8 @@ static volatile LONG s_essentials_done; // the text and the dump are on disk
 static HANDLE s_session_h = INVALID_HANDLE_VALUE; // the marker file of this run, see below
 static void session_end(void);
 static void session_end_with_program(void);
+static void end_after_report(void);
+static void drop_debug_right(void);
 static void session_breadcrumb(const EXCEPTION_RECORD* rec, DWORD tid);
 static const DWORD kReportTimeoutMs = 60000;
 // A part of the report that does not finish in its time (DbgHelp waiting for a heap lock that the crashed code still holds, say) ends the program:
@@ -779,16 +781,130 @@ static void report_other_threads(void) {
     }
 }
 
+// While Windows writes the dump it stops every other thread of the program: also the one that keeps the time (watch_stages). When a stopped thread holds a lock
+// that the dump needs, nothing moves any more and nobody ends the program (seen once in the tests, v1.0.38). Two things against that:
+// 1. the locks are taken here first, while the other threads still run and can give them back; so no stopped thread has them.
+// 2. guard_thread, a thread that cannot be stopped from outside, ends the program when the dump still does not come back.
+typedef LONG(NTAPI* tLdrLockLoaderLock)(ULONG flags, ULONG* state, ULONG_PTR* cookie);
+typedef LONG(NTAPI* tLdrUnlockLoaderLock)(ULONG flags, ULONG_PTR cookie);
+static tLdrLockLoaderLock s_lock_loader; // found at the start: looking them up needs the loader's lock itself
+static tLdrUnlockLoaderLock s_unlock_loader;
+static HANDLE s_heaps[64];
+static DWORD s_heap_count;
+static ULONG_PTR s_loader_cookie;
+static int s_loader_locked;
+static HANDLE s_guard_event; // the dump starts
+static HANDLE s_guard_done;  // the dump is written
+static int s_dump_written;
+static int s_test_no_locks; // only for the test of the guard
+
+static void lock_for_dump(void) {
+    DWORD i;
+
+    // the loader's lock comes first, as in Windows itself (it takes memory while it holds that one). Only tried: without it the dump is made all the same
+    if (s_lock_loader != NULL && s_unlock_loader != NULL) {
+        for (i = 0; i < 100 && !s_loader_locked; i++) {
+            ULONG state = 0;
+
+            if (s_lock_loader(2 /* do not wait */, &state, &s_loader_cookie) == 0 && state == 1) {
+                s_loader_locked = 1;
+            } else {
+                Sleep(10);
+            }
+        }
+    }
+    s_heap_count = GetProcessHeaps(64, s_heaps);
+    if (s_heap_count > 64) {
+        s_heap_count = 64;
+    }
+    for (i = 0; i < s_heap_count; i++) {
+        if (!HeapLock(s_heaps[i])) {
+            s_heaps[i] = NULL;
+        }
+    }
+}
+
+static void unlock_after_dump(void) {
+    while (s_heap_count > 0) {
+        s_heap_count--;
+        if (s_heaps[s_heap_count] != NULL) {
+            HeapUnlock(s_heaps[s_heap_count]);
+        }
+    }
+    if (s_loader_locked) {
+        s_loader_locked = 0;
+        s_unlock_loader(0, s_loader_cookie);
+    }
+}
+
+static DWORD WINAPI guard_thread(LPVOID unused) {
+    (void)unused;
+    WaitForSingleObject(s_guard_event, INFINITE);
+    // a little more time than watch_stages gives: that one ends the program when it still can
+    if (WaitForSingleObject(s_guard_done, s_stage_limit_ms + 2000) == WAIT_TIMEOUT) {
+        static const char msg[] = "\n--- The dump did not finish in time and the other threads were stopped; the program is ended here ---\n--- End of report ---\n";
+
+        crash_write(msg, sizeof(msg) - 1);
+        end_after_report();
+    }
+    return 0;
+}
+
+static void start_guard(void) {
+    static ACL nobody;
+    static SECURITY_DESCRIPTOR sd;
+    SECURITY_ATTRIBUTES sa;
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    HANDLE h;
+
+    if (ntdll != NULL) {
+        s_lock_loader = (tLdrLockLoaderLock)(void*)GetProcAddress(ntdll, "LdrLockLoaderLock");
+        s_unlock_loader = (tLdrUnlockLoaderLock)(void*)GetProcAddress(ntdll, "LdrUnlockLoaderLock");
+    }
+    s_guard_event = CreateEventA(NULL, TRUE, FALSE, NULL);
+    s_guard_done = CreateEventA(NULL, TRUE, FALSE, NULL);
+    if (s_guard_event == NULL || s_guard_done == NULL) {
+        return;
+    }
+    // an empty access list: nobody may open this thread, so the dump writer cannot stop it
+    memset(&sa, 0, sizeof(sa));
+    sa.nLength = sizeof(sa);
+    if (InitializeAcl(&nobody, sizeof(nobody), ACL_REVISION) && InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION)
+        && SetSecurityDescriptorDacl(&sd, TRUE, &nobody, FALSE)) {
+        sa.lpSecurityDescriptor = &sd;
+    }
+    drop_debug_right();
+    h = CreateThread(&sa, 256 * 1024, guard_thread, NULL, 0, NULL);
+    if (h != NULL) {
+        CloseHandle(h);
+    }
+}
+
+// The dump writer opens the threads by their number to stop them. With the right to debug programs, which Windows gives to some administrators, the empty access list
+// of the guard would not count: this program does not need that right.
+static void drop_debug_right(void) {
+    HANDLE token;
+
+    if (OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
+        TOKEN_PRIVILEGES tp;
+
+        tp.PrivilegeCount = 1;
+        tp.Privileges[0].Attributes = 0;
+        if (LookupPrivilegeValueA(NULL, "SeDebugPrivilege", &tp.Privileges[0].Luid)) {
+            AdjustTokenPrivileges(token, FALSE, &tp, 0, NULL, NULL);
+        }
+        CloseHandle(token);
+    }
+}
+
 static void write_dump(void) {
     char dump_path[MAX_PATH + 160];
-    char dump_copy[MAX_PATH + 32];
     HANDLE dump_file;
 
-    snprintf(dump_copy, sizeof(dump_copy), "%sdethrace-crash.dmp", s_exe_dir);
     if (s_report_dir[0] != '\0') {
         snprintf(dump_path, sizeof(dump_path), "%sdethrace-crash.dmp", s_report_dir);
     } else {
-        snprintf(dump_path, sizeof(dump_path), "%s", dump_copy);
+        snprintf(dump_path, sizeof(dump_path), "%sdethrace-crash.dmp", s_exe_dir);
     }
     dump_file = CreateFileA(dump_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (dump_file == INVALID_HANDLE_VALUE) {
@@ -802,15 +918,36 @@ static void write_dump(void) {
         mei.ThreadId = s_crash_tid;
         mei.ExceptionPointers = &s_ptrs;
         mei.ClientPointers = FALSE;
+        if (!s_test_no_locks) {
+            lock_for_dump();
+        }
+        if (s_guard_event != NULL) {
+            SetEvent(s_guard_event);
+        }
         ok = MiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), dump_file,
             (MINIDUMP_TYPE)(MiniDumpWithDataSegs | MiniDumpWithFullMemoryInfo | MiniDumpWithThreadInfo | MiniDumpWithUnloadedModules | MiniDumpWithIndirectlyReferencedMemory), &mei,
             NULL, NULL);
+        if (s_guard_done != NULL) {
+            SetEvent(s_guard_done);
+        }
+        unlock_after_dump();
+        s_dump_written = ok;
         CloseHandle(dump_file);
         crash_printf(ok ? "Wrote %s\n" : "MiniDumpWriteDump failed, partial file %s\n", dump_path);
-        if (ok && strcmp(dump_path, dump_copy) != 0) {
-            CopyFileA(dump_path, dump_copy, FALSE);
-        }
     }
+}
+
+// A copy of the dump next to the program. Last of all: it needs the heap, and with a damaged one it may not come back
+static void copy_dump(void) {
+    char from[MAX_PATH + 160];
+    char to[MAX_PATH + 32];
+
+    if (!s_dump_written || s_report_dir[0] == '\0') {
+        return; // no dump, or it was written there
+    }
+    snprintf(from, sizeof(from), "%sdethrace-crash.dmp", s_report_dir);
+    snprintf(to, sizeof(to), "%sdethrace-crash.dmp", s_exe_dir);
+    CopyFileA(from, to, FALSE);
 }
 
 static DWORD64 fault_address(const EXCEPTION_RECORD* rec) {
@@ -994,6 +1131,11 @@ static void write_report_rest(void) {
         cleanup_dbghelp(hProcess);
     }
     CRASH_EXCEPT("symbol cleanup")
+    begin_stage("copy of the dump", 4000);
+    CRASH_TRY {
+        copy_dump();
+    }
+    CRASH_EXCEPT("copy of the dump")
     crash_printf("--- End of report ---\n");
     session_end(); /* the report exists: no marker of a lost run */
     if (s_hlog_shared != INVALID_HANDLE_VALUE) {
@@ -1384,6 +1526,17 @@ static DWORD WINAPI crash_test_heap_user(LPVOID unused) {
     }
 }
 
+// holds the heap's lock most of the time, so it nearly always has it when the dump writer stops the threads
+static DWORD WINAPI crash_test_heap_holder(LPVOID unused) {
+    (void)unused;
+    for (;;) {
+        HeapLock(GetProcessHeap());
+        Sleep(100);
+        HeapUnlock(GetProcessHeap());
+        Sleep(1);
+    }
+}
+
 static DWORD WINAPI crash_test_new_memory(LPVOID unused) {
     volatile char* a = (volatile char*)VirtualAlloc(NULL, 512 * 1024 * 1024, MEM_RESERVE, PAGE_READWRITE);
     size_t i;
@@ -1452,6 +1605,17 @@ static void run_crash_test(void) {
         free(a);
         free(a);
         Sleep(2000);
+    } else if (strcmp(kind, "dumplock") == 0) {
+        // another thread has the heap's lock when the dump writer stops it
+        CreateThread(NULL, 0, crash_test_heap_holder, NULL, 0, NULL);
+        Sleep(150);
+        RaiseException(0xc0000374, EXCEPTION_NONCONTINUABLE, 0, NULL);
+    } else if (strcmp(kind, "dumpfreeze") == 0) {
+        // the same without taking the locks first: the dump freezes with all other threads stopped, and the guard must end the program
+        s_test_no_locks = 1;
+        CreateThread(NULL, 0, crash_test_heap_holder, NULL, 0, NULL);
+        Sleep(150);
+        RaiseException(0xc0000374, EXCEPTION_NONCONTINUABLE, 0, NULL);
     } else if (strcmp(kind, "abort") == 0) {
         abort();
     } else if (strcmp(kind, "stack") == 0) {
@@ -1526,6 +1690,7 @@ void OS_InstallSignalHandler(char* program_name) {
     s_done_event = CreateEventA(NULL, TRUE, FALSE, NULL);
     s_text_event = CreateEventA(NULL, TRUE, FALSE, NULL);
     cache_modules();
+    start_guard();
     if (s_req_event != NULL && s_text_event != NULL && s_done_event != NULL) {
         HANDLE ready = CreateEventA(NULL, TRUE, FALSE, NULL);
 
