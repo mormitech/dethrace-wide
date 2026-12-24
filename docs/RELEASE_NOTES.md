@@ -15,7 +15,7 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - **AddressSanitizer version** on Windows x64: `dethrace-asan.exe` in the same zip checks every memory access and reports the exact cause of a crash. Slower; for finding bugs.
 - **Snow and rain** (developer mode, hold LB; RB switches between them): they fall in the 3D world and stream past you as you drive.
 - **Every number of the right stick camera** (developer mode, over MCP): speed, dead zone, response curve and easing, separately for sideways and up/down.
-- **Camera when you change direction**: the swing to the other side of the car is 40% faster. New live settings (developer mode, over MCP) make it a two-stage move: quickly through the first 80%, then the rest after the car has gone further, with a soft stop when the car stops. Off by default (`flip_two_stage`).
+- **Camera when you change direction**: it goes to the other side of the car in two stages: quickly through the first 80% as soon as the car moves the other way, then the rest once the car has gone 2 metres further, with a soft stop when the car stops. All of it is adjustable (developer mode, over MCP); `flip_two_stage` 0 gives the old turn in one go.
 - **Developer wheel**: the pointer appears from 15% of the stick's way, adjustable over MCP (`roster_pointer_from`).
 - **Cheats and car tuning from outside** (developer mode, over MCP): turn on any power-up or cheat by name, read every detail of your car, change its values while you drive, compare it with other cars, and get information about the race, the opponents and the map.
 - **Map in widescreen**: the blinking marker of the next checkpoint and the race timer are in their right places on the map.

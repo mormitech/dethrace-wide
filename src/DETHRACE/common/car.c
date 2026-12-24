@@ -6347,10 +6347,6 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
         if (!gCar_flying) {
 #ifdef DETHRACE_FIX_BUGS
             gCamTelemetry.swung_now = 1;
-            if (!gCamTelemetry.swinging) {
-                CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", flip_swing ? "flip" : gCamera_reset ? "camera reset" : (c->speed < t_stationary && !manual_swing) ? "standstill" : gCamera_mode == -1 ? "mode -1" : "follow threshold",
-                    atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979, gCamTelemetry.target_heading_deg);
-            }
 #endif
             alpha = BrRadianToAngle(asin(ts > 1.0 ? 1.0 : ts));
             if (omega < alpha) {
@@ -6360,6 +6356,13 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 omega = BrDegreeToAngle((int)pTime * t_start); // (__int64)((double)(int)pTime * 0.03 * 182.0444444444445);
             }
             if (cos(BrAngleToRadian(omega)) > cos_dtheta) {
+#ifdef DETHRACE_FIX_BUGS
+                // only when there is something to turn: a standing car comes here every frame
+                if (!gCamTelemetry.swinging) {
+                    CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", flip_swing ? "flip" : gCamera_reset ? "camera reset" : (c->speed < t_stationary && !manual_swing) ? "standstill" : gCamera_mode == -1 ? "mode -1" : "follow threshold",
+                        atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979, gCamTelemetry.target_heading_deg);
+                }
+#endif
                 if (sin_dtheta > 0.0f) {
                     vn->v[0] = cos(BrAngleToRadian(omega)) * gView_direction.v[0] + sin(BrAngleToRadian(omega)) * gView_direction.v[2];
                     vn->v[2] = cos(BrAngleToRadian(omega)) * gView_direction.v[2] - sin(BrAngleToRadian(omega)) * gView_direction.v[0];

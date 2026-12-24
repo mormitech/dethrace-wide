@@ -145,7 +145,7 @@ static tCam_param gParams[] = {
         "Multiplies the swing's acceleration and top speed while it is the reverse/forward flip (1.0 = like the original game, 0.4 = slower and calmer)."),
     /* ---- the way to the other side in two stages ---- */
     P(flip_two_stage, "flip", "0 or 1", WIDE_CAM_FLIP_TWO_STAGE, WIDE_CAM_FLIP_TWO_STAGE, 0, 1,
-        "1 = when the car starts to go the other way the camera goes quickly through the first part of the way round (flip_..._stage1_share), waits there until the car has gone further (flip_..._stage2_after_m) and then does the rest, with soft ends and a soft stop. 0 (default) = the swing in one go; the two-stage settings are then not used."),
+        "1 (default) = when the car starts to go the other way the camera goes quickly through the first part of the way round (flip_..._stage1_share), waits there until the car has gone further (flip_..._stage2_after_m) and then does the rest, with soft ends and a soft stop. 0 = the swing in one go, as before; the two-stage settings are then not used."),
     P(flip_start_speed, "flip", "speedo units", WIDE_CAM_FLIP_START_SPEED, WIDE_CAM_FLIP_START_SPEED, 2e-05, 0.01,
         "Two stages: the camera starts to go round once the car is faster than this the other way (0.0003 = 4.7 mph). Replaces flip_min_speed. Keep it above flip_pause_speed."),
     P(flip_start_distance_m, "flip", "metres", WIDE_CAM_FLIP_START_DISTANCE_M, WIDE_CAM_FLIP_START_DISTANCE_M, 0, 50,
@@ -428,7 +428,7 @@ const char* CamTune_Algorithm(void) {
         "   swing_stop_speed, or when the player touches the right stick (override_stops_swing); in the last two cases the camera stays exactly where it is.\n"
         "   What is left of a stopped swing is completed (by the correction, 5.) only while the car still goes that way. When the car sets off the other way\n"
         "   (faster than swing_stop_speed) the rest is dropped at once, event 'unfinished swing DROPPED', and the camera goes back from where it is.\n"
-        "   TWO STAGES (flip_two_stage 1; the default is 0) replaces the timer and the swing above for the change of side: the camera starts once the car goes the other\n"
+        "   TWO STAGES (flip_two_stage 1, the default) replaces the timer and the swing above for the change of side: the camera starts once the car goes the other\n"
         "   way faster than flip_start_speed for flip_start_distance_m (and flip_delay_..._ms). Each way has its own settings, flip_reverse_... and\n"
         "   flip_forward_...: stage 1 turns it through ..._stage1_share of the half turn, top speed ..._stage1_deg_per_s or, when that is 0,\n"
         "   swing_max_deg_per_ms * flip_swing_scale, not limited by max_turn_rad_per_s. There it waits, and only follows the car's own turning, until the car has gone\n"
@@ -454,8 +454,8 @@ const char* CamTune_Algorithm(void) {
         "   the camera_stick tool holds the stick for a moment, to compare settings without touching the controller.\n"
         "\n"
         "TYPICAL COMPLAINTS AND WHICH VALUES TO TRY\n"
-        "- Camera swings round too early when I reverse a little: raise flip_delay_reverse_ms, raise flip_min_speed.\n"
-        "- Camera is slow to show the road when I reverse for a long time: lower flip_delay_reverse_ms, raise swing_max_deg_per_ms / flip_swing_scale.\n"
+        "- Camera swings round too early when I reverse a little: raise flip_start_distance_m, flip_start_speed (with flip_two_stage 0: flip_delay_reverse_ms, flip_min_speed).\n"
+        "- Camera is slow to show the road when I reverse for a long time: raise flip_swing_scale, lower flip_reverse_stage2_after_m (with flip_two_stage 0: lower flip_delay_reverse_ms, flip_min_speed).\n"
         "- Two stages: faster first part: raise flip_swing_scale. The camera reacts to small bumps: raise flip_start_distance_m, flip_start_speed. The last part comes too\n"
         "  early or late: flip_reverse_stage2_after_m, flip_forward_stage2_after_m. Stops too hard or too soft when the car stops: the ..._stop_ms values.\n"
         "- The swing starts abruptly or feels jerky: lower swing_start_deg_per_ms or swing_accel_deg_per_ms.\n"
