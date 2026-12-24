@@ -35,6 +35,7 @@ typedef struct {
     unsigned io_ops;
     unsigned io_kb;
     unsigned faults;
+    float parts_ms[ePerf_part_count];
 } tFrame;
 
 typedef struct {
@@ -82,6 +83,25 @@ static double sum_dt, max_dt;
 static unsigned long frames_total, frames_load;
 static unsigned long buckets[5]; // <=5%, <=11%, <=25%, <=100%, more, over typical
 static double recent_dts[3];
+
+static const char* const part_names[ePerf_part_count] = {
+    "game logic and sound",
+    "sky and background",
+    "3D world",
+    "darkness and fog",
+    "smoke, sparks, weather",
+    "rear view mirror",
+    "cockpit and messages",
+    "picture to window colours",
+    "display (and waiting for it)",
+};
+static tPerf_part current_part;
+static double part_start_ms;
+static double frame_parts[ePerf_part_count]; // of the frame that is running
+static double sum_parts[ePerf_part_count];   // of all frames, without loading
+static double max_parts[ePerf_part_count];
+static double sum_parts_dt;
+static unsigned long frames_parts;
 
 double Perf_NowMs(void) {
 #ifdef _WIN32
@@ -162,7 +182,14 @@ static void reset_recording(void) {
     frames_load = 0;
     memset(buckets, 0, sizeof(buckets));
     memset(recent_dts, 0, sizeof(recent_dts));
+    memset(frame_parts, 0, sizeof(frame_parts));
+    memset(sum_parts, 0, sizeof(sum_parts));
+    memset(max_parts, 0, sizeof(max_parts));
+    sum_parts_dt = 0;
+    frames_parts = 0;
+    current_part = ePerf_game;
     start_ms = Perf_NowMs();
+    part_start_ms = start_ms;
     last_end_ms = 0;
     read_counters(&last_counters);
 }
@@ -192,10 +219,28 @@ void Perf_Event(const char* what, double duration_ms) {
     event_count++;
 }
 
+tPerf_part Perf_Part(tPerf_part part) {
+    tPerf_part before = current_part;
+    double now;
+    if (!enabled) {
+        return ePerf_game;
+    }
+    now = Perf_NowMs();
+    frame_parts[current_part] += now - part_start_ms;
+    part_start_ms = now;
+    current_part = part;
+    return before;
+}
+
 void Perf_SwapBegin(void) {
     if (enabled) {
-        swap_start_ms = Perf_NowMs();
+        Perf_Part(ePerf_convert);
+        swap_start_ms = part_start_ms;
     }
+}
+
+void Perf_SwapPresent(void) {
+    Perf_Part(ePerf_display);
 }
 
 static void record_hitch(const tFrame* f) {
@@ -233,13 +278,16 @@ void Perf_SwapEnd(void) {
     tCounters c;
     tFrame* f;
     double wall;
+    int i;
 
     if (!enabled) {
         return;
     }
-    now = Perf_NowMs();
+    Perf_Part(ePerf_game);
+    now = part_start_ms;
     if (last_end_ms == 0) {
         last_end_ms = now;
+        memset(frame_parts, 0, sizeof(frame_parts));
         read_counters(&last_counters);
         return;
     }
@@ -263,6 +311,18 @@ void Perf_SwapEnd(void) {
     f->io_ops = (unsigned)(c.io_ops - last_counters.io_ops);
     f->io_kb = (unsigned)((c.io_bytes - last_counters.io_bytes) / 1024);
     f->faults = (unsigned)(c.faults - last_counters.faults);
+    for (i = 0; i < ePerf_part_count; i++) {
+        f->parts_ms[i] = (float)frame_parts[i];
+        if (dt <= LOAD_FRAME_MS) {
+            sum_parts[i] += frame_parts[i];
+            max_parts[i] = fmax(max_parts[i], frame_parts[i]);
+        }
+        frame_parts[i] = 0;
+    }
+    if (dt <= LOAD_FRAME_MS) {
+        sum_parts_dt += dt;
+        frames_parts++;
+    }
     last_counters = c;
     last_end_ms = now;
     frame_count++;
@@ -337,6 +397,25 @@ static const char* cause_text(const tHitch* h, char* buf, size_t size) {
     return buf;
 }
 
+// Where the time of an average frame goes
+static void write_parts(FILE* f) {
+    double work = 0;
+    int i;
+    if (frames_parts == 0 || sum_parts_dt <= 0) {
+        return;
+    }
+    fprintf(f, "\nWhat an average frame costs (without loading frames):\n");
+    for (i = 0; i < ePerf_part_count; i++) {
+        fprintf(f, "  %-30s %7.2f ms  %5.1f%%   (longest %.1f ms)\n", part_names[i], sum_parts[i] / frames_parts, sum_parts[i] / sum_parts_dt * 100.0, max_parts[i]);
+        if (i != ePerf_display) {
+            work += sum_parts[i] / frames_parts;
+        }
+    }
+    if (work > 0) {
+        fprintf(f, "  All without the display: %.2f ms, which would be %.0f fps\n", work, 1000.0 / work);
+    }
+}
+
 void Perf_WriteReport(void) {
     char path[512], cause[512];
     FILE* f;
@@ -357,6 +436,7 @@ void Perf_WriteReport(void) {
     fprintf(f, "Average frame %.2f ms (%.1f fps), typical %.2f ms (%.1f fps), longest %.1f ms\n", avg, 1000.0 / avg, typical_ms, typical_ms > 0 ? 1000.0 / typical_ms : 0.0, max_dt);
     fprintf(f, "Hitches (frame more than 10%% longer than typical): %d%s\n", hitch_count, hitches_lost ? " (more were not kept)" : "");
     fprintf(f, "  by size over typical: up to 25%%: %lu, up to 50%%: %lu, up to 100%%: %lu, up to 300%%: %lu, more: %lu\n", buckets[0], buckets[1], buckets[2], buckets[3], buckets[4]);
+    write_parts(f);
     for (i = 0; i < hitch_count; i++) {
         const tHitch* h = &hitches[i];
         if (h->event_count > 0) with_file++;
@@ -386,6 +466,11 @@ void Perf_WriteReport(void) {
             i + 1, h->frame.t_ms / 1000.0, h->frame.dt_ms, h->typical_ms, h->frame.swap_ms, h->frame.thread_cpu, h->frame.proc_cpu, h->frame.sys_cpu,
             h->frame.io_kb, h->frame.io_ops, h->frame.faults, h->before_ms[0], h->before_ms[1], h->before_ms[2]);
         fprintf(f, "    likely: %s\n", cause_text(h, cause, sizeof(cause)));
+        fprintf(f, "    parts:");
+        for (k = 0; k < ePerf_part_count; k++) {
+            fprintf(f, "%s %s %.1f", k ? "," : "", part_names[k], h->frame.parts_ms[k]);
+        }
+        fprintf(f, " ms\n");
         if (h->context[0] != '\0') {
             fprintf(f, "    game: %s\n", h->context);
         }

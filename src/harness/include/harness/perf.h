@@ -11,8 +11,27 @@
 void Perf_SetEnabled(int enabled);
 int Perf_IsEnabled(void);
 
+// What the time of a frame goes to. The part that is being timed gets all the time until the next call
+// of Perf_Part, which returns the part before it.
+typedef enum tPerf_part {
+    ePerf_game,       // driving, physics, opponents, pedestrians, sound: all that is not drawing
+    ePerf_background, // sky, map, and clearing the depth buffer
+    ePerf_world,      // the 3D view: track, buildings, cars, pedestrians
+    ePerf_depth,      // darkness and fog
+    ePerf_effects,    // smoke, sparks, splashes, weather
+    ePerf_mirror,     // the whole rear view mirror
+    ePerf_hud,        // cockpit, instruments, messages
+    ePerf_convert,    // the finished picture to the window's colours
+    ePerf_display,    // showing it, and waiting for the display
+    ePerf_part_count
+} tPerf_part;
+
+tPerf_part Perf_Part(tPerf_part part);
+
 // Around the platform's buffer swap, once per frame
 void Perf_SwapBegin(void);
+// When the picture is ready, and only the display is left
+void Perf_SwapPresent(void);
 void Perf_SwapEnd(void);
 
 // A named event, with how long it took in milliseconds (for example a file opened)

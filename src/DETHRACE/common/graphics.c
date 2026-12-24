@@ -16,6 +16,7 @@
 #include "grafdata.h"
 #include "harness/hooks.h"
 #include "harness/os.h"
+#include "harness/perf.h"
 #include "harness/trace.h"
 #include "init.h"
 #include "input.h"
@@ -2007,6 +2008,9 @@ void RenderAFrame(int pDepth_mask_on) {
     gRender_screen->pixels = gBack_screen->pixels;
 #endif
 
+#ifdef DETHRACE_FIX_BUGS
+    Perf_Part(ePerf_background);
+#endif
     the_time = GetTotalTime();
     old_pixels = gRender_screen->pixels;
     cockpit_on = gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0 && !gMap_mode;
@@ -2220,17 +2224,29 @@ void RenderAFrame(int pDepth_mask_on) {
     for (i = 0; i < (gMap_mode && !gSmall_frames_are_slow ? 3 : 1); i++)
 #endif
     {
+#ifdef DETHRACE_FIX_BUGS
+        Perf_Part(ePerf_world);
+#endif
         RenderShadows(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world);
         BrZbSceneRenderBegin(gUniverse_actor, gCamera, gRender_screen, gDepth_buffer);
         ProcessNonTrackActors(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, &old_camera_matrix);
         ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, 0);
         RenderLollipops();
 
+#ifdef DETHRACE_FIX_BUGS
+        Perf_Part(ePerf_depth);
+#endif
         DepthEffectSky(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world);
         DepthEffect(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world);
+#ifdef DETHRACE_FIX_BUGS
+        Perf_Part(ePerf_world);
+#endif
         if (!gAusterity_mode) {
             ProcessTrack(gUniverse_actor, &gProgram_state.track_spec, gCamera, &gCamera_to_world, 1);
         }
+#ifdef DETHRACE_FIX_BUGS
+        Perf_Part(ePerf_effects);
+#endif
         RenderSplashes();
         RenderSmoke(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, gFrame_period);
         RenderSparks(gRender_screen, gDepth_buffer, gCamera, &gCamera_to_world, gFrame_period);
@@ -2246,6 +2262,9 @@ void RenderAFrame(int pDepth_mask_on) {
     PDLockRealBackScreen(1);
 #endif
 
+#ifdef DETHRACE_FIX_BUGS
+    Perf_Part(ePerf_hud);
+#endif
     gCamera->t.t.mat = old_camera_matrix;
 #ifdef DETHRACE_3DFX_PATCH
     if (cockpit_on) {
@@ -2280,6 +2299,9 @@ void RenderAFrame(int pDepth_mask_on) {
         gRearview_screen->base_y = gScreen_wobble_y + gProgram_state.current_car.mirror_top;
 #endif
 
+#endif
+#ifdef DETHRACE_FIX_BUGS
+        Perf_Part(ePerf_mirror);
 #endif
         BrPixelmapFill(gRearview_depth_buffer, 0xFFFFFFFF);
         gRendering_mirror = 1;
@@ -2319,6 +2341,9 @@ void RenderAFrame(int pDepth_mask_on) {
 #endif
         gRearview_camera->t.t.mat = old_mirror_cam_matrix;
         gRendering_mirror = 0;
+#ifdef DETHRACE_FIX_BUGS
+        Perf_Part(ePerf_hud);
+#endif
     }
     if (!gMap_mode) {
 #if !defined(DETHRACE_3DFX_PATCH)
@@ -2462,6 +2487,9 @@ void RenderAFrame(int pDepth_mask_on) {
     } else {
         PipeFrameFinish();
     }
+#ifdef DETHRACE_FIX_BUGS
+    Perf_Part(ePerf_game);
+#endif
     gRender_screen->pixels = old_pixels;
     if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500) {
         PDScreenBufferSwap(0);

@@ -472,6 +472,7 @@ static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
     SDL3_Harness_ProcessWindowMessages();
 
     if (gl_context != NULL) {
+        Perf_SwapPresent();
         SDL3_GL_SwapWindow(window);
     } else {
         uint8_t* src_pixels = back_buffer->pixels;
@@ -489,6 +490,7 @@ static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
             }
         }
         SDL3_UnlockTexture(screen_texture);
+        Perf_SwapPresent();
         SDL3_RenderClear(renderer);
         SDL3_RenderTexture(renderer, screen_texture, NULL, NULL);
         SDL3_RenderPresent(renderer);

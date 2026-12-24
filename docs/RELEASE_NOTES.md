@@ -10,7 +10,8 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - **Sound volume sliders** work in Options on every system.
 - **Steady camera in a spin**: when the car slides or spins out of control the camera keeps its heading instead of flipping to the reverse view; it only swings round after steady reversing.
 - **Remembers its window**: position, size, maximized and full screen come back on the next start.
-- **Frame time recorder**: press I, and slow frames are recorded in memory with CPU, disk and file activity. Turn it off to write `dethrace-perf.txt`.
+- **Faster software renderer**: the drawing loops of the original renderer are rewritten and take much less time for the same picture.
+- **Frame time recorder**: press I, and slow frames are recorded in memory with CPU, disk and file activity, and also what each part of a frame costs. Turn it off to write `dethrace-perf.txt`.
 - **Crash reports** on Windows: `dethrace-crash.log` and a minidump next to the program.
 - **AddressSanitizer version** on Windows x64: `dethrace-asan.exe` in the same zip checks every memory access and reports the exact cause of a crash. Slower; for finding bugs.
 - **Snow and rain** (developer mode, hold LB; RB switches between them): they fall in the 3D world and stream past you as you drive.
