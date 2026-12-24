@@ -603,7 +603,11 @@ void InitialiseApplication(int pArgc, char** pArgv) {
         gAusterity_mode = 1;
     }
 
+#ifdef DETHRACE_PLATFORM_LAB
+    srand(1); // the same race every time
+#else
     srand(time(NULL));
+#endif
 #ifdef DETHRACE_FIX_BUGS
     // Before BRender starts, not only in InitializeBRenderEnvironment: the blocks BRender allocates while starting would come from its own
     // allocator and be handed to this one when the game quits (which the heap guard reported as a damaged block)

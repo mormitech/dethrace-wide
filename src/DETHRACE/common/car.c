@@ -1156,14 +1156,21 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         BrVector3Negate(&minus_k, (br_vector3*)car->car_master_actor->t.t.mat.m[2]);
         if (car->speed > 0.0001f) {
             if (gLast_mechanics_time > pLast_frame_time && gCar_to_view == car) {
-                BrVector3Sub(&car->old_v, &car->old_v, &car->v);
 #ifdef DETHRACE_FIX_BUGS
-                BrVector3Scale(&car->old_v, &car->old_v, (gLast_mechanics_time - pLast_frame_time) / (gDt * 1000.0f));
+                // dethrace-wide: old_v stays the velocity before the step. The original writes the mix back into it, so with more than one drawn
+                // frame per step every frame mixed the last mix again: the direction, and the camera with it, ran ahead and stopped in every step.
+                br_vector3 mix;
+
+                BrVector3Sub(&mix, &car->old_v, &car->v);
+                BrVector3Scale(&mix, &mix, (gLast_mechanics_time - pLast_frame_time) / (gDt * 1000.0f));
+                BrVector3Accumulate(&mix, &car->v);
+                BrVector3Normalise(&car->direction, &mix);
 #else
+                BrVector3Sub(&car->old_v, &car->old_v, &car->v);
                 BrVector3Scale(&car->old_v, &car->old_v, (gLast_mechanics_time - pLast_frame_time) / (float)PHYSICS_STEP_TIME);
-#endif
                 BrVector3Accumulate(&car->old_v, &car->v);
                 BrVector3Normalise(&car->direction, &car->old_v);
+#endif
             } else {
                 BrVector3Normalise(&car->direction, &car->v);
             }
@@ -5575,6 +5582,41 @@ static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double 
 }
 #endif
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the camera follows the way the car goes. When a wheel hits a kerb that direction flickers by a degree or two from one step of
+// the physics to the next, and the whole picture shook with it. So the camera turns with the car itself, without any delay, and only the
+// angle between the car and the way it goes is evened out, by WIDE_CAM_SLIP_MAX_DEG at most: in slides and spins it follows as before.
+static void SteadyTravelDirection(tCar_spec* c, br_matrix34* pCar_mat, br_vector3* pDirection, tU32 pTime) {
+    static tCar_spec* last_car;
+    static double slip;
+    double car_h;
+    double now;
+    double off;
+
+    if (BR_LENGTH2(pCar_mat->m[2][0], pCar_mat->m[2][2]) < 0.3f || BR_LENGTH2(pDirection->v[0], pDirection->v[2]) < 0.3f) {
+        last_car = NULL; // on its nose or tail, or falling: there is no heading
+        return;
+    }
+    car_h = CamHeading(-pCar_mat->m[2][0], -pCar_mat->m[2][2]);
+    now = CamAngDiff(car_h, CamHeading(pDirection->v[0], pDirection->v[2]));
+    if (last_car != c || gCamera_reset || gCar_flying || pTime >= 1000) {
+        slip = now;
+        last_car = c;
+    }
+    off = CamAngDiff(now, slip) * exp(-(double)pTime / WIDE_CAM_SLIP_MS);
+    if (off > WIDE_CAM_SLIP_MAX_DEG) {
+        off = WIDE_CAM_SLIP_MAX_DEG;
+    } else if (off < -WIDE_CAM_SLIP_MAX_DEG) {
+        off = -WIDE_CAM_SLIP_MAX_DEG;
+    }
+    slip = now + off;
+    car_h = (car_h + slip) * 3.14159265358979 / 180.0;
+    pDirection->v[0] = (br_scalar)-sin(car_h);
+    pDirection->v[1] = 0.0f;
+    pDirection->v[2] = (br_scalar)-cos(car_h);
+}
+#endif
+
 // IDA: void __usercall NormalPositionExternalCamera(tCar_spec *c@<EAX>, tU32 pTime@<EDX>)
 // FUNCTION: CARM95 0x00489553
 void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
@@ -5693,6 +5735,9 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
         dist = (br_scalar)sqrt(gCamera_zoom) + 4.f / WORLD_SCALE;
         if (!gCamera_mode || gCamera_mode == -1) {
             BrVector3Copy(&vn, &c->direction);
+#ifdef DETHRACE_FIX_BUGS
+            SteadyTravelDirection(c, m1, &vn, pTime);
+#endif
             CAM_CHECK("before MoveWithWheels");
             MoveWithWheels(c, &vn, manual_swing);
             CAM_CHECK("after MoveWithWheels");

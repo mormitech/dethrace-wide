@@ -2673,6 +2673,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             // The correction: waits a moment after the stick is released, then takes the shortest way back to the wanted heading, one gentle
             // movement that eases in, slows down towards the end (so it never passes the target) and follows the car's speed.
             static int correcting = 0;
+            static int reported = 0;
             static float correct_ms = 0.0f;
             static float step_rest = 0.0f; // the part of an angle unit left from the last frame
             int run = gGamepad_connected && !flag && !left && !right && !CamStick_Moving(eCamStick_yaw) && gCamTune.yaw_return_deg_per_ms > 0.0 && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
@@ -2681,16 +2682,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                 && !gCamera_swing_stale; // not on towards the side the car now drives away from
             float off_deg = fabsf((float)(short)gCamera_yaw) * 360.0f / 65536.0f;
 
-            if (run && off_deg <= gCamTune.correct_ignore_deg) {
-                // practically lined up already: nothing to correct
-                gCamPending_correction -= (float)((short)gCamera_yaw * 360.0 / 65536.0);
-                gCamera_yaw = 0;
-                CAM_SYNC(); // the correction drops a leftover under correct_ignore_deg (reported just above)
-                if (correcting) {
-                    CamTune_Event("correction END: leftover %.1f deg ignored", off_deg);
-                    correcting = 0;
-                }
-            } else if (run) {
+            if (run) {
                 float speed_part = (float)(fabs(gProgram_state.current_car.speedo_speed) / gCamTune.correct_full_speed);
                 float f_speed;
                 float left_deg = off_deg;
@@ -2702,7 +2694,12 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                     correcting = 1;
                     correct_ms = 0.0f;
                     step_rest = 0.0f;
-                    CamTune_Event("correction START: leftover %.1f deg", off_deg);
+                    // A leftover up to correct_ignore_deg is not worth an event. It is eased away like any other: dropping it at once, also at
+                    // the end of a longer correction, was a visible jump of the picture.
+                    reported = off_deg > gCamTune.correct_ignore_deg;
+                    if (reported) {
+                        CamTune_Event("correction START: leftover %.1f deg", off_deg);
+                    }
                 }
                 speed_part = speed_part > 1.0f ? 1.0f : speed_part;
                 f_speed = (1.0f - (float)gCamTune.correct_speed_influence) + (float)gCamTune.correct_speed_influence * speed_part;
@@ -2736,11 +2733,15 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                     CAM_SYNC(); // the last bit of the correction, reported above
                 }
                 if (gCamera_yaw == 0) {
-                    CamTune_Event("correction END: arrived after %.0f ms", correct_ms);
+                    if (reported) {
+                        CamTune_Event("correction END: arrived after %.0f ms", correct_ms);
+                    }
                     correcting = 0;
                 }
             } else if (correcting) {
-                CamTune_Event("correction END: interrupted, %.1f deg left", off_deg);
+                if (reported) {
+                    CamTune_Event("correction END: interrupted, %.1f deg left", off_deg);
+                }
                 correcting = 0;
             }
         }

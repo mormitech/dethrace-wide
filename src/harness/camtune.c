@@ -224,7 +224,7 @@ static tCam_param gParams[] = {
     P(legacy_crash_camera, "correct", "0 or 1", WIDE_CAM_LEGACY_CRASH_CAMERA, WIDE_CAM_LEGACY_CRASH_CAMERA, 0, 1,
         "With a controller: 1 = the original crash camera (after a collision the camera stays where it is, then re-aligns) is used again. 0 (default) = the crash camera is off and the camera simply keeps following the car; its re-alignment was the source of overturning after slides."),
     P(correct_ignore_deg, "correct", "degrees", WIDE_CAM_CORRECT_IGNORE_DEG, WIDE_CAM_CORRECT_IGNORE_DEG, 0, 30,
-        "A leftover angle between the camera and the wanted heading smaller than this is not corrected (the offset is dropped at once)."),
+        "A leftover angle between the camera and the wanted heading smaller than this is eased away without a correction event."),
     P(correct_ease_in_ms, "correct", "ms", WIDE_CAM_CORRECT_EASE_IN_MS, WIDE_CAM_CORRECT_EASE_IN_MS, 0, 5000,
         "The correction after the stick is let go starts slowly and reaches its full speed over this time."),
     P(correct_ease_out_deg, "correct", "degrees", WIDE_CAM_CORRECT_EASE_OUT_DEG, WIDE_CAM_CORRECT_EASE_OUT_DEG, 0, 180,
@@ -447,7 +447,7 @@ const char* CamTune_Algorithm(void) {
         "   active nothing is automatic; after override_idle_ms of stick idleness the offset drifts back at yaw_return_deg_per_ms, but only while the car is\n"
         "   faster than yaw_return_min_speed. That drift is the CORRECTION (group 'correct'): it takes the shortest way, eases in over correct_ease_in_ms,\n"
         "   slows down over the last correct_ease_out_deg degrees (never passes the target), scales with car speed (correct_speed_influence, correct_full_speed),\n"
-        "   its top speed is yaw_return_deg_per_ms, and a leftover below correct_ignore_deg is dropped. It does not run during a slide (spin guard).\n"
+        "   its top speed is yaw_return_deg_per_ms, and a leftover below correct_ignore_deg is eased away without an event. It does not run during a slide (spin guard).\n"
         "   keep_view: when the spin guard lets go after a slide the automatic heading jumps; the player's own offset is re-expressed so the camera keeps looking\n"
         "   the same way in the world, and only the real leftover is corrected. Events 'view kept', 'correction START' and 'correction END' (with the leftover angle) show it.\n"
         "6. THE MANUAL CAMERA (groups 'stick', 'stick_yaw' = sideways, 'stick_pitch' = up/down; group=stick lists all three). Each axis has the same settings:\n"
@@ -467,7 +467,7 @@ const char* CamTune_Algorithm(void) {
         "- The camera lags too much behind in corners: lower follow_deadzone, raise max_turn_rad_per_s.\n"
         "- The camera is too nervous (always correcting): raise follow_deadzone and follow_turn_factor.\n"
         "- The camera chases a spinning car: lower spin_yaw_rate, raise spin_min_align, raise spin_calm_ms (all make the spin guard engage sooner and stay longer).\n"
-        "- After a drift the camera overcorrects / turns too far: keep_view must be 1; lower yaw_return_deg_per_ms, raise correct_ease_out_deg, raise correct_ignore_deg.\n"
+        "- After a drift the camera overcorrects / turns too far: keep_view must be 1; lower yaw_return_deg_per_ms, raise correct_ease_out_deg.\n"
         "- The correction is too abrupt: raise correct_ease_in_ms and correct_ease_out_deg, raise correct_speed_influence.\n"
         "- The camera fights me when I use the right stick: raise override_idle_ms, make sure override_stops_swing is 1.\n"
         "- The stick is too slow or too fast: stick_yaw_speed, stick_pitch_speed. Too twitchy for small moves: curve 1 with curve_amount 1.5 to 2.5.\n"

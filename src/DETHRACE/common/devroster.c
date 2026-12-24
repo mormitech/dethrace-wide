@@ -1,3 +1,6 @@
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
 #include "devroster.h"
 
 #include "brender.h"
@@ -912,6 +915,9 @@ int QuickStartNewGame(void) {
             car_index = c;
         }
     }
+#ifdef DETHRACE_PLATFORM_LAB
+    car_index = Lab_Pick("LAB_CAR", gNumber_of_racers);
+#endif
     if (car_index < 0) {
         return 0;
     }
@@ -934,6 +940,9 @@ int QuickStartNewGame(void) {
     }
     gProgram_state.cars_available[0] = car_index;
     gProgram_state.current_race_index = (int)QuickRandom((unsigned)gNumber_of_races);
+#ifdef DETHRACE_PLATFORM_LAB
+    gProgram_state.current_race_index = Lab_Pick("LAB_RACE", gNumber_of_races);
+#endif
     gQuickstart_active = 1;
     gQuickstart_instant = 1;
     return 1;

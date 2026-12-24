@@ -44,6 +44,7 @@ option(DETHRACE_NET_ENABLED "Include net support" ON)
 option(DETHRACE_PLATFORM_SDL1 "Support SDL 1.2 platform driver" OFF)
 option(DETHRACE_PLATFORM_SDL2 "Support SDL 2 platform driver" ON)
 option(DETHRACE_PLATFORM_SDL3 "Support SDL 3 platform driver" OFF)
+option(DETHRACE_PLATFORM_LAB "The lab: no window, simulated time, for development (docs/LAB.md)" OFF)
 
 option(DETHRACE_ASAN "Build with AddressSanitizer: finds bad memory accesses where they happen (slower; for finding bugs)" OFF)
 
@@ -164,6 +165,10 @@ if(DETHRACE_PLATFORM_SDL3)
     find_package(SDL3 CONFIG REQUIRED)
     list(APPEND DETHRACE_PLATFORMS SDL3)
     math(EXPR count_sdl_platforms "${count_sdl_platforms} + 1")
+endif()
+
+if(DETHRACE_PLATFORM_LAB)
+    list(APPEND DETHRACE_PLATFORMS LAB)
 endif()
 
 if(count_sdl_platforms GREATER 1)

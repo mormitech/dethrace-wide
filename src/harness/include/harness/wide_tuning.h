@@ -25,6 +25,8 @@
 #define WIDE_GAS_GAIN 5.0f       /* how hard the engine pushes toward the target speed: power = gain * (target - speed) / top speed, 0..1 */
 #define WIDE_GAS_TOP_DEFAULT 150 /* mph, when the car file gives no top speed */
 #define WIDE_MPH_PER_SPEEDO 15525.0f /* speedo_speed to mph */
+#define WIDE_CAM_SLIP_MS 150.0 /* how slowly the camera takes over small changes of the angle between the car and the way it goes */
+#define WIDE_CAM_SLIP_MAX_DEG 3.0 /* and how far it may be behind */
 #define WIDE_MPH_PER_MS 2.23694 /* metres a second (the physics code) to mph */
 
 /* ---- Drifting: handbrake (A) and gas together, like the handbrake key and the accelerate key ---- */
@@ -89,7 +91,7 @@
 /* ---- Keeping the player's view, and the way the camera comes back after the player let go of the stick (game controller only) ---- */
 #define WIDE_CAM_KEEP_VIEW 1                  /* 1 = when the automatic heading jumps (a slide ends), the player's own view direction stays where it is instead of swinging round with the jump */
 #define WIDE_CAM_LEGACY_CRASH_CAMERA 0       /* 1 = with a controller the original "crash camera" (camera stays put after a collision, then aligns) is used again. 0 = the camera just keeps following the car */
-#define WIDE_CAM_CORRECT_IGNORE_DEG 1.5       /* a leftover angle smaller than this is not corrected at all (degrees) */
+#define WIDE_CAM_CORRECT_IGNORE_DEG 1.5       /* a leftover angle smaller than this is eased away without an event (degrees) */
 #define WIDE_CAM_CORRECT_EASE_IN_MS 250       /* was 400. the correction speeds up over this time */
 #define WIDE_CAM_CORRECT_EASE_OUT_DEG 18      /* was 25. and slows down over the last this many degrees, so it never overshoots */
 #define WIDE_CAM_CORRECT_SPEED_INFLUENCE 0.25 /* was 0.5. 0 = the correction speed does not depend on the car's speed, 1 = it is proportional to it (up to WIDE_CAM_CORRECT_FULL_SPEED) */

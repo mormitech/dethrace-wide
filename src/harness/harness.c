@@ -27,6 +27,7 @@ extern void Harness_Platform_Init(tHarness_platform* platform);
 extern const tPlatform_bootstrap SDL1_bootstrap;
 extern const tPlatform_bootstrap SDL2_bootstrap;
 extern const tPlatform_bootstrap SDL3_bootstrap;
+extern const tPlatform_bootstrap LAB_bootstrap;
 
 static const tPlatform_bootstrap* platform_bootstraps[] = {
 #if defined(DETHRACE_PLATFORM_SDL3)
@@ -39,6 +40,10 @@ static const tPlatform_bootstrap* platform_bootstraps[] = {
 #endif
 #if defined(DETHRACE_PLATFORM_SDL1)
     &SDL1_bootstrap,
+#define HAS_PLATFORM_BOOTSTRAP
+#endif
+#if defined(DETHRACE_PLATFORM_LAB)
+    &LAB_bootstrap,
 #define HAS_PLATFORM_BOOTSTRAP
 #endif
 #ifndef HAS_PLATFORM_BOOTSTRAP

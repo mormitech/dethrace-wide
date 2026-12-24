@@ -8,6 +8,7 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - **Same game at every frame rate**, with vsync on or off: steering with the keys, camera, opponents, pedestrians, damage, repairs and effects go by time, not by frames. 60, 120 and 500 fps play the same. Cars turn smoothly in every frame, not in 25 steps per second. Replays run at the right speed too, also when the race was recorded at a higher frame rate.
 - **Game controller support**, GTA style and fully analog: right trigger accelerates, left trigger brakes and reverses, left stick steers, A handbrake, X cockpit/outside view, B repair (hold, or press twice for everything), Y recover, Back map, Start menu. Right stick swings the outside camera (it drifts back behind the car on its own) and raises or lowers it. D-pad zooms. Press the left stick for the horn, hold the right stick pressed to look back. Menus work with the stick or D-pad. After a race, A skips the bonus count and goes on to the summary.
 - **Controller vibration**: a light tap when you hit a pedestrian, and stronger the harder you crash into a wall, a car or an object.
+- **No stutter in turns**: the outside camera turns evenly in every frame, also at low speed, and no longer shakes when a wheel touches a kerb.
 - **Sound volume sliders** work in Options on every system.
 - **Steady camera in a spin**: when the car slides or spins out of control the camera keeps its heading instead of flipping to the reverse view; it only swings round after steady reversing.
 - **Remembers its window**: position, size, maximized and full screen come back on the next start.
@@ -25,6 +26,7 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 
 ### Fixed from the original game
 - The original analog joystick brake rounded every pull below full to zero. Analog brakes now work.
+- The direction the camera follows was mixed wrongly between two physics steps at more than 25 fps, so in a turn the camera ran ahead and stopped 25 times per second. It moves evenly now.
 - Skipping the end of a race before the bonus count started lost the time bonus. It is paid now.
 
 ### Install

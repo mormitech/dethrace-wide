@@ -120,6 +120,11 @@ if(MINGW)
     target_compile_options(dethrace PRIVATE -Wno-error=incompatible-pointer-types)
 endif()
 
+if(DETHRACE_PLATFORM_LAB)
+    target_sources(dethrace PRIVATE lab.c)
+    target_compile_definitions(dethrace PRIVATE DETHRACE_PLATFORM_LAB)
+endif()
+
 target_sources(dethrace PRIVATE
     common/devroster.c
     common/mcpgame.c
