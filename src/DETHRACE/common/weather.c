@@ -54,13 +54,13 @@ static const tSnow_box gSnow_boxes[SNOW_BOXES] = {
 
 // Rain uses the same places as the snow, but falls fast and is drawn as streaks: where the drop was a moment ago, seen from the moving
 // camera, to where it is now. Driving therefore leans it towards you.
-#define RAIN_SHUTTER 0.030f   // seconds a drop is "exposed": the length of the streak
-#define RAIN_WIDTH 0.0035f    // of a streak; at least one pixel of the original mode, at most three
+#define RAIN_SHUTTER 0.045f   // seconds a drop is "exposed": the length of the streak
+#define RAIN_WIDTH 0.0024f    // of a streak; at least one pixel of the original mode, at most three
 
 static const tSnow_box gRain_boxes[SNOW_BOXES] = {
-    { 0, 420, 2.6f, 0.40f, RAIN_WIDTH, 1.45f },
-    { 800, 1700, 7.5f, 0.42f, RAIN_WIDTH, 1.55f },
-    { 3200, 2600, 17.0f, 0.44f, RAIN_WIDTH, 1.65f },
+    { 0, 500, 2.6f, 0.40f, RAIN_WIDTH, 1.45f },
+    { 800, 2300, 7.5f, 0.42f, RAIN_WIDTH, 1.55f },
+    { 3200, 3200, 17.0f, 0.44f, RAIN_WIDTH, 1.65f },
 };
 
 int gWeather = eWeather_none;
