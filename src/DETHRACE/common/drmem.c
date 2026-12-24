@@ -568,6 +568,36 @@ static void* GuardAllocate(size_t size, br_uint_8 type) {
     return (unsigned char*)g + GUARD_HEADER;
 }
 
+/* A pointer whose header is not valid: a live block with an overwritten header, or not a block (any more), like one freed twice with a long time
+ * between. The table of live blocks tells which; who freed it is in the call stack. */
+static void GuardReportBadFree(const tGuard* g, const void* mem) {
+    char detail[900];
+    void* stack[GUARD_FRAMES];
+    size_t n = 0;
+    size_t i;
+    int count;
+    int live = 0;
+
+    for (i = 0; i < gGuard_count && !live; i++) {
+        live = gGuard_tab[i] == g;
+    }
+    n = (size_t)snprintf(detail, sizeof(detail), "%s\npointer %p, header now:",
+        live ? "the header of a live block was overwritten, found when it was freed: something wrote before the start of this block"
+             : "freed a pointer that is not a live block: freed earlier already, or never allocated here",
+        mem);
+    for (i = 0; i < 32; i++) {
+        n += (size_t)snprintf(detail + n, sizeof(detail) - n, " %02x", ((const unsigned char*)g)[i]);
+    }
+    count = OS_CaptureStack(stack, GUARD_FRAMES);
+    for (i = 0; i < (size_t)count && n + 1 < sizeof(detail); i++) {
+        char where[300];
+
+        OS_DescribeAddress(stack[i], where, sizeof(where));
+        n += (size_t)snprintf(detail + n, sizeof(detail) - n, "\nfreed by %d: %p %.60s", (int)i, stack[i], where);
+    }
+    GuardReport(live ? "heap guard: block header overwritten" : "heap guard: freed a pointer that is not a block", NULL, detail);
+}
+
 static void GuardFree(void* mem) {
     tGuard* g = (tGuard*)((unsigned char*)mem - GUARD_HEADER);
 
@@ -576,8 +606,8 @@ static void GuardFree(void* mem) {
         return;
     }
     if (g->magic != GUARD_MAGIC) {
-        /* not a block of this allocator, or its header was overwritten: leak it rather than hand a wrong pointer to free */
-        GuardCheckLive(g, "when it was freed");
+        /* leak it rather than hand a wrong pointer to free */
+        GuardReportBadFree(g, mem);
         return;
     }
     GuardCheckLive(g, "when it was freed");

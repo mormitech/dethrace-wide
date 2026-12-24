@@ -121,14 +121,14 @@ jobs:
         if: ${{ matrix.platform.asan }}
         run: |
           fail=0
-          for kind in asan asan asan asan asan asan asan asan exit; do
+          for kind in asan asan asan asan asan asan asan asan newmemory newmemory exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
             ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/out-asan-$kind.txt" 2>&1 && code=0 || code=$?
             echo "== $kind: exit code $code"
             tail -n 5 "$RUNNER_TEMP/out-asan-$kind.txt"
             d=$(ls -d "$RUNNER_TEMP"/pd/dethrace/crashes/*-asan 2>/dev/null | head -1)
             if [ "$code" != "0" ]; then echo "FAIL: the program did not go on to its normal end"; fail=1; fi
-            if [ "$kind" = "exit" ]; then
+            if [ "$kind" = "exit" ] || [ "$kind" = "newmemory" ]; then
               if [ -n "$d" ]; then echo "FAIL: a report without a bad access"; fail=1; fi
               continue
             fi
@@ -137,6 +137,15 @@ jobs:
             test "$(grep -c -- '--- Bad access' "$d/dethrace-crash.log")" = "2" || { echo "FAIL: expected two bad accesses"; fail=1; }
             grep -q "heap-buffer-overflow" "$d/dethrace-crash.log" || { echo "FAIL: wrong kind of error"; fail=1; }
             grep -q "run_crash_test.*windows.c:" "$d/dethrace-crash.log" || { echo "FAIL: no source line"; fail=1; }
+          done
+          # the real start as well (platform, window, game folder); without the game's files it stops at a message box (exit code 124 here), it must not crash
+          mkdir -p "$RUNNER_TEMP/nogame/DATA/64X48X8" "$RUNNER_TEMP/nogame/DATA/32X20X8"
+          for more in "" "--developer"; do
+            rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
+            ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" timeout 20 build-asan/dethrace-asan.exe --dir "$(cygpath -w "$RUNNER_TEMP/nogame")" -hires --width=3840 --height=2160 $more > "$RUNNER_TEMP/start.txt" 2>&1 < /dev/null && code=0 || code=$?
+            echo "== start $more: exit code $code"; tail -n 15 "$RUNNER_TEMP/start.txt"
+            if [ "$code" = "139" ] || [ "$code" = "5" ]; then echo "FAIL: crashed at the start"; fail=1; fi
+            cat "$RUNNER_TEMP"/pd/dethrace/crashes/*/dethrace-crash.log 2>/dev/null | head -n 60
           done
           exit $fail
       - name: "Crash report test (Windows)"

@@ -604,6 +604,11 @@ void InitialiseApplication(int pArgc, char** pArgv) {
     }
 
     srand(time(NULL));
+#ifdef DETHRACE_FIX_BUGS
+    // Before BRender starts, not only in InitializeBRenderEnvironment: the blocks BRender allocates while starting would come from its own
+    // allocator and be handed to this one when the game quits (which the heap guard reported as a damaged block)
+    InstallDRMemCalls();
+#endif
     BrV1dbBeginWrapper_Float();
     CreateStainlessClasses();
     InitWobbleStuff();

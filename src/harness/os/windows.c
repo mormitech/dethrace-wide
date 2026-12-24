@@ -337,8 +337,10 @@ static void make_report_dir(void) {
     strcat(s_report_dir, "\\");
 }
 
-// Keeps the 10 newest report folders (the names start with the time).
+// Keeps the 10 newest report folders and the 5 newest about lost runs (the names start with the time).
 static void prune_reports(void) {
+    int real = 0;
+    int lost = 0;
     char pattern[MAX_PATH + 40];
     char names[128][64];
     int count = 0;
@@ -368,10 +370,14 @@ static void prune_reports(void) {
             }
         }
     }
-    for (i = 0; i < count - 10; i++) {
+    // counted from the newest: the small "-lost" ones must not push out real reports with a dump
+    for (i = count - 1; i >= 0; i--) {
         char dir[MAX_PATH + 120];
         char file[MAX_PATH + 160];
 
+        if (strstr(names[i], "-lost") != NULL ? ++lost <= 5 : ++real <= 10) {
+            continue;
+        }
         snprintf(dir, sizeof(dir), "%s\\dethrace\\crashes\\%s", program_data_dir(), names[i]);
         snprintf(file, sizeof(file), "%s\\*", dir);
         h = FindFirstFileA(file, &fd);
@@ -1071,6 +1077,9 @@ static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) 
 }
 
 // A damaged heap (0xc0000374) does not always reach the unhandled exception filter, but a vectored handler sees it first. Only that code is reported here.
+#ifdef DETHRACE_ASAN
+__attribute__((no_sanitize("address")))
+#endif
 static LONG CALLBACK heap_corruption_handler(EXCEPTION_POINTERS* ExceptionInfo) {
     if (ExceptionInfo->ExceptionRecord->ExceptionCode == 0xc0000374) {
         report_crash(ExceptionInfo->ExceptionRecord, ExceptionInfo->ContextRecord);
@@ -1345,6 +1354,18 @@ static DWORD WINAPI crash_test_heap_user(LPVOID unused) {
     }
 }
 
+static DWORD WINAPI crash_test_new_memory(LPVOID unused) {
+    volatile char* a = (volatile char*)VirtualAlloc(NULL, 512 * 1024 * 1024, MEM_RESERVE, PAGE_READWRITE);
+    size_t i;
+
+    (void)unused;
+    for (i = 0; a != NULL && i < 512; i++) {
+        VirtualAlloc((LPVOID)(a + i * 1024 * 1024), 4096, MEM_COMMIT, PAGE_READWRITE);
+        a[i * 1024 * 1024] = 1;
+    }
+    return 0;
+}
+
 static void run_crash_test(void) {
     const char* kind = getenv("DETHRACE_CRASH_TEST");
 
@@ -1419,6 +1440,16 @@ static void run_crash_test(void) {
         a[1000 + (GetTickCount() & 1)] = 1;
         a[1002 + (GetTickCount() & 1)] = 2;
         exit(0);
+    } else if (strcmp(kind, "newmemory") == 0) {
+        // a lot of memory used for the first time, by this thread and others: nothing is wrong, so there must be no crash and no report
+        HANDLE t[4];
+        int i;
+        for (i = 0; i < 4; i++) {
+            t[i] = CreateThread(NULL, 4 * 1024 * 1024, crash_test_new_memory, NULL, 0, NULL);
+        }
+        crash_test_new_memory(NULL);
+        WaitForMultipleObjects(4, t, TRUE, 30000);
+        exit(0);
     } else if (strcmp(kind, "exit") == 0) {
         exit(0);
     }
@@ -1478,7 +1509,13 @@ void OS_InstallSignalHandler(char* program_name) {
     __asan_set_error_report_callback(asan_report);
 #endif
     prevUnhandledExceptionFilter = SetUnhandledExceptionFilter(windows_exception_handler);
+#ifdef DETHRACE_ASAN
+    // AddressSanitizer gets the memory for its own bookkeeping on demand, by an access violation that its vectored handler puts right.
+    // This handler must come after that one: it is checked code too, so running first it could cause the same fault again, for ever.
+    AddVectoredExceptionHandler(0, heap_corruption_handler);
+#else
     AddVectoredExceptionHandler(1, heap_corruption_handler);
+#endif
     signal(SIGABRT, abort_signal_handler);
     _set_invalid_parameter_handler(invalid_parameter_handler);
     run_crash_test();
