@@ -993,6 +993,17 @@ static void write_report_rest(void) {
     }
 }
 
+// Ends the program without the C runtime's and the heap's help.
+static void end_after_report(void) {
+    if (s_essentials_done && s_session_h != INVALID_HANDLE_VALUE) {
+        // the report exists, so no marker: deleted by handle when the program ends (DeleteFile needs the heap)
+        FILE_DISPOSITION_INFO del;
+        del.DeleteFile = TRUE;
+        SetFileInformationByHandle(s_session_h, FileDispositionInfo, &del, sizeof(del));
+    }
+    TerminateProcess(GetCurrentProcess(), s_rec.ExceptionCode);
+}
+
 // Waits for an event; ends the program when a part of the report takes longer than its limit. Returns when the event is set.
 static void watch_stages(HANDLE done) {
     DWORD start = GetTickCount();
@@ -1009,13 +1020,7 @@ static void watch_stages(HANDLE done) {
                 n = snprintf(msg, sizeof(msg), "\n--- The part '%s' did not finish in %lu ms; the program is ended here ---\n", s_stage_name, (unsigned long)s_stage_limit_ms);
             }
             crash_write(msg, n > 0 ? (size_t)n : 0);
-            if (s_essentials_done && s_session_h != INVALID_HANDLE_VALUE) {
-                // the report exists, so no marker: deleted by handle when the program ends (DeleteFile needs the heap)
-                FILE_DISPOSITION_INFO del;
-                del.DeleteFile = TRUE;
-                SetFileInformationByHandle(s_session_h, FileDispositionInfo, &del, sizeof(del));
-            }
-            TerminateProcess(GetCurrentProcess(), s_rec.ExceptionCode);
+            end_after_report();
         }
     }
 }
@@ -1051,6 +1056,12 @@ static void report_crash(const EXCEPTION_RECORD* rec, const CONTEXT* ctx) {
         // another report is being written (or this thread crashed again): do not write a second one
         if (tid != s_crash_tid) {
             WaitForSingleObject(s_done_event, kReportTimeoutMs);
+        } else if (rec->ExceptionCode == 0xc0000374 && s_essentials_done) {
+            // the report itself ran into the damaged heap (the symbols need memory). Windows ends the program after this, so close the report now.
+            static const char msg[] = "\n(the damaged heap was hit again here: the rest is left out)\n--- End of report ---\n";
+
+            crash_write(msg, sizeof(msg) - 1);
+            end_after_report();
         }
         return;
     }
