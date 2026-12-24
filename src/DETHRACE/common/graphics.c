@@ -1356,7 +1356,12 @@ void DrawMapBlip(tCar_spec* pCar, tU32 pTime, br_matrix34* pTrans, br_vector3* p
         }
     }
     // Draw a rectangle around the fox
+#ifdef DETHRACE_FIX_BUGS
+    // (pTime & period) is 0 or 256, which is outside the two colours
+    colour = colours[(pTime & period) != 0];
+#else
     colour = colours[pTime & period];
+#endif
     if (gNet_mode != eNet_mode_none && gCurrent_net_game->type == eNet_game_type_foxy && gNet_players[gIt_or_fox].car == pCar) {
         BrPixelmapLine(gBack_screen, map_pos.v[0] - 8.f, map_pos.v[1] - 8.f, map_pos.v[0] + 8.f, map_pos.v[1] - 8.f, colour);
         BrPixelmapLine(gBack_screen, map_pos.v[0] - 8.f, map_pos.v[1] + 8.f, map_pos.v[0] + 8.f, map_pos.v[1] + 8.f, colour);
@@ -1900,22 +1905,27 @@ void FlashyMapCheckpoint(int pIndex, tU32 pTime) {
     static tU32 last_flash;
     // GLOBAL: CARM95 0x5209f4
     static int flash_state;
+    int ws_x = 0;
 
+#ifdef DETHRACE_FIX_BUGS
+    // widescreen: the map picture sits in the middle of the wider screen
+    ws_x = WsScreenOffsetX();
+#endif
     if (pIndex >= 0 && pIndex < gCurrent_race.check_point_count && gRace_file_version > 0) {
         if (Flash(300, &last_flash, &flash_state)) {
             cp = &gCurrent_race.checkpoints[pIndex];
             if (gGraf_data_index != 0) {
                 DimRectangle(gBack_screen,
-                    2 * cp->map_left[0],
+                    2 * cp->map_left[0] + ws_x,
                     2 * cp->map_top[0] + HIRES_Y_OFFSET,
-                    2 * cp->map_right[0],
+                    2 * cp->map_right[0] + ws_x,
                     2 * cp->map_bottom[0] + HIRES_Y_OFFSET,
                     0);
             } else {
                 DimRectangle(gBack_screen,
-                    cp->map_left[0],
+                    cp->map_left[0] + ws_x,
                     cp->map_top[0],
-                    cp->map_right[0],
+                    cp->map_right[0] + ws_x,
                     cp->map_bottom[0],
                     0);
             }
@@ -2353,6 +2363,10 @@ void RenderAFrame(int pDepth_mask_on) {
             GetTimerString(the_text, 0);
             map_timer_width = DRTextWidth(&gFonts[kFont_BLUEHEAD], the_text);
             map_timer_x = gCurrent_graf_data->map_timer_text_x - map_timer_width;
+#ifdef DETHRACE_FIX_BUGS
+            // widescreen: the timer belongs to the centred map picture
+            map_timer_x += WsScreenOffsetX();
+#endif
             BrPixelmapRectangleFill(
                 gBack_screen,
                 map_timer_x - gCurrent_graf_data->map_timer_border_x,
