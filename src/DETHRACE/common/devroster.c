@@ -45,7 +45,7 @@ int gQuickstart_instant = 0;
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
 #define ROSTER_FADE_MS 130 // fade in and fade out
 
-#define ROSTER_PUSH 0.05f // how far the right stick must be pushed for the pointer to appear; less than this and it is gone again
+#define ROSTER_PUSH 0.15f // how far the right stick must be pushed for the pointer to appear; less than this and it is gone again
 
 static int gRoster_selected = -1; // the slot the pointer is at, -1 = no pointer (the stick is not touched): releasing LB then does nothing
 static float gRoster_rest_x = 0.0f; // where the untouched stick rests: a worn one is a few percent off the middle
