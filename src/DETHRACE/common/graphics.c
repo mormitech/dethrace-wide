@@ -1825,6 +1825,14 @@ void ProcessShadow(tCar_spec* pCar, br_actor* pWorld, tTrack_spec* pTrack_spec, 
         }
     }
     gShadow_actor->render_style = BR_RSTYLE_NONE;
+#if defined(DETHRACE_FIX_BUGS)
+    // The lists are on this function's stack, but the model stays in the world: the next track load goes through the faces of every model there
+    // (CalcProximities, AddProximities) and would read, and count from, whatever is on the stack by then.
+    gShadow_model->vertices = NULL;
+    gShadow_model->faces = NULL;
+    gShadow_model->nvertices = 0;
+    gShadow_model->nfaces = 0;
+#endif
     for (i = 0; i < gShadow_clip_plane_count; i++) {
         BrClipPlaneDisable(gShadow_clip_planes[i].clip);
     }
