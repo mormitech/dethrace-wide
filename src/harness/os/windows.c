@@ -1523,8 +1523,9 @@ void OS_ReportNote(const char* title, const char* text) {
 // ---- The AddressSanitizer version (dethrace-asan.exe): the same code, every memory access checked ----
 // Each bad access is written, at the moment it happens, to one report per run: ...\\crashes\\<time>-<version>-<pid>-asan\\dethrace-crash.log. The game goes on after it.
 __declspec(dllexport) __attribute__((no_sanitize("address"))) const char* __asan_default_options(void) {
+    // no other program is started to look up names (external_symbolizer_path): dbghelp does it, with the pdb next to the program.
     // the game mixes its own allocators and the C runtime's; the same bad line of code is reported once
-    return "halt_on_error=0:suppress_equal_pcs=1:alloc_dealloc_mismatch=0:detect_stack_use_after_return=0:malloc_context_size=16";
+    return "halt_on_error=0:suppress_equal_pcs=1:alloc_dealloc_mismatch=0:detect_stack_use_after_return=0:malloc_context_size=16:external_symbolizer_path=";
 }
 
 static HANDLE s_asan_h = INVALID_HANDLE_VALUE;

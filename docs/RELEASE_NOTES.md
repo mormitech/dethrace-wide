@@ -11,6 +11,8 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - **Remembers its window**: position, size, maximized and full screen come back on the next start.
 - **Frame time recorder**: press I, and slow frames are recorded in memory with CPU, disk and file activity. Turn it off to write `dethrace-perf.txt`.
 - **Crash reports** on Windows: `dethrace-crash.log` and a minidump next to the program.
+- **AddressSanitizer version** on Windows x64: `dethrace-asan.exe` in the same zip checks every memory access and reports the exact cause of a crash. Slower; for finding bugs.
+- **Snow** (developer mode, hold LB): snowfall in the 3D world that streams past you as you drive.
 
 ### Fixed from the original game
 - The original analog joystick brake rounded every pull below full to zero. Analog brakes now work.
