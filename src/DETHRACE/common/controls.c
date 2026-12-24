@@ -2590,7 +2590,8 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             static float correct_ms = 0.0f;
             int run = gGamepad_connected && !flag && !left && !right && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
                 && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed
-                && !(gCamTune.keep_view != 0.0 && gCamTelemetry.spinning); // not during a slide
+                && !(gCamTune.keep_view != 0.0 && gCamTelemetry.spinning) // not during a slide
+                && !gCamera_swing_stale; // not on towards the side the car now drives away from
             float off_deg = fabsf((float)(short)gCamera_yaw) * 360.0f / 65536.0f;
 
             if (run && off_deg <= gCamTune.correct_ignore_deg) {

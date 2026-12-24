@@ -31,9 +31,9 @@
 #define WIDE_DRIFT_GAS_MIN 0.15f              /* trigger pull (0..1) from which the gas counts as full power while the handbrake is held. Steering is also not softened at speed then */
 
 /* ---- Outside camera: right stick orbit and the way it drifts back (game controller only) ---- */
-#define WIDE_CAM_IDLE_MS 600.0f              /* was 1200.0f. wait after the stick is released before the camera drifts back */
-#define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.02f  /* was 0.03f. sideways drift back: 0.03 = 30 degrees a second */
-#define WIDE_CAM_YAW_RETURN_MIN_SPEED 0.0003  /* only drifts back while the car is moving (speedo units) */
+#define WIDE_CAM_IDLE_MS 400.0f               /* was 600.0f, before that 1200.0f. wait after the stick is released before the camera drifts back (sideways, and up or down) */
+#define WIDE_CAM_YAW_RETURN_DEG_PER_MS 0.05f  /* was 0.02f, before that 0.03f. sideways drift back: 0.05 = 50 degrees a second */
+#define WIDE_CAM_YAW_RETURN_MIN_SPEED 0.00015 /* was 0.0003. only drifts back while the car is moving (speedo units) */
 #define WIDE_CAM_PITCH_SPEED 1.0f             /* up/down orbit speed, radians a second at full stick */
 #define WIDE_CAM_PITCH_MAX 1.1f               /* highest the camera goes (radians) */
 #define WIDE_CAM_PITCH_MIN -0.4f              /* lowest (radians) */
@@ -54,7 +54,7 @@
 #define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.05     /* was 0.1. the fastest a swing may get: 0.1 = 100 degrees a second (in the original: 0.1) */
 
 /* ---- Following the car in everyday driving (game controller only) ---- */
-#define WIDE_CAM_FOLLOW_DEADZONE 0.1          /* sine of the angle between camera and wanted heading that is ignored: 0.1 = 5.7 degrees. Bigger = looser camera */
+#define WIDE_CAM_FOLLOW_DEADZONE 0.05         /* was 0.1. sine of the angle between camera and wanted heading that is ignored: 0.05 = 2.9 degrees. Bigger = looser camera */
 #define WIDE_CAM_FOLLOW_TURN_FACTOR 1.0       /* how much of the car's own turn rate counts on top of the dead zone (0 = none) */
 #define WIDE_CAM_STATIONARY_SPEED 0.0001      /* a car slower than this lets the camera settle straight behind it (speedo units) */
 #define WIDE_CAM_FLIP_DIRECTION_TOLERANCE 0.0 /* 0 = a flip is considered as soon as the car points the other way. Above 0 the car must go this far (cosine of the angle to its own axis) past sideways before it counts as going the other way */
@@ -68,9 +68,9 @@
 #define WIDE_CAM_KEEP_VIEW 1                  /* 1 = when the automatic heading jumps (a slide ends), the player's own view direction stays where it is instead of swinging round with the jump */
 #define WIDE_CAM_LEGACY_CRASH_CAMERA 0       /* 1 = with a controller the original "crash camera" (camera stays put after a collision, then aligns) is used again. 0 = the camera just keeps following the car */
 #define WIDE_CAM_CORRECT_IGNORE_DEG 1.5       /* a leftover angle smaller than this is not corrected at all (degrees) */
-#define WIDE_CAM_CORRECT_EASE_IN_MS 400       /* the correction speeds up over this time */
-#define WIDE_CAM_CORRECT_EASE_OUT_DEG 25      /* and slows down over the last this many degrees, so it never overshoots */
-#define WIDE_CAM_CORRECT_SPEED_INFLUENCE 0.5  /* 0 = the correction speed does not depend on the car's speed, 1 = it is proportional to it (up to WIDE_CAM_CORRECT_FULL_SPEED) */
+#define WIDE_CAM_CORRECT_EASE_IN_MS 250       /* was 400. the correction speeds up over this time */
+#define WIDE_CAM_CORRECT_EASE_OUT_DEG 18      /* was 25. and slows down over the last this many degrees, so it never overshoots */
+#define WIDE_CAM_CORRECT_SPEED_INFLUENCE 0.25 /* was 0.5. 0 = the correction speed does not depend on the car's speed, 1 = it is proportional to it (up to WIDE_CAM_CORRECT_FULL_SPEED) */
 #define WIDE_CAM_CORRECT_FULL_SPEED 0.003     /* the car speed (speedo units) at which the correction runs at its top speed (WIDE_CAM_YAW_RETURN_DEG_PER_MS) */
 
 /* ---- Camera heading speed limit (game controller only) ---- */

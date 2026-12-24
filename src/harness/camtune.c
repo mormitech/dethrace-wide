@@ -220,6 +220,8 @@ const char* CamTune_Algorithm(void) {
         "   swing_accel_deg_per_ms * frame ms every frame (ease-in, so it is frame rate dependent), and is capped at swing_max_deg_per_ms * frame ms.\n"
         "   For a flip swing these are scaled by flip_swing_scale. The swing stops when the camera reaches the wanted heading, when the car slows below\n"
         "   swing_stop_speed, or when the player touches the right stick (override_stops_swing); in the last two cases the camera stays exactly where it is.\n"
+        "   What is left of a stopped swing is completed (by the correction, 5.) only while the car still goes that way. When the car sets off the other way\n"
+        "   (faster than swing_stop_speed) the rest is dropped at once, event 'unfinished swing DROPPED', and the camera goes back from where it is.\n"
         "4. EVERYDAY FOLLOW (group 'follow'). Without a swing the camera starts to follow when the sine of the angle between its heading and the wanted\n"
         "   heading exceeds follow_deadzone plus the car's own turn this frame (times follow_turn_factor), or when the car is nearly stopped\n"
         "   (stationary_speed). Whatever the camera does, its heading never turns faster than max_turn_rad_per_s. After a crash the camera stays put\n"

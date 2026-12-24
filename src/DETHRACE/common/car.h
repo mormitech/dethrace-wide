@@ -60,6 +60,9 @@ extern int gCamera_frozen;
 extern int gMaterial_index;
 extern int gInTheSea;
 extern int gCamera_mode;
+#ifdef DETHRACE_FIX_BUGS
+extern int gCamera_swing_stale;
+#endif
 extern br_scalar gOur_yaw__car;            // suffix added to avoid duplicate symbol
 extern br_scalar gGravity__car;            // suffix added to avoid duplicate symbol
 extern br_vector3 gNew_ground_normal__car; // suffix added to avoid duplicate symbol
