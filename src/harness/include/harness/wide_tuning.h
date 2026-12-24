@@ -39,7 +39,7 @@
 #define WIDE_CAM_FLIP_DELAY_REVERSE_MS 1   /* was 1300. going backwards this long before the camera swings round */
 #define WIDE_CAM_FLIP_DELAY_FORWARD_MS 1    /* was 700. going forward again this long before it swings back */
 #define WIDE_CAM_FLIP_MIN_SPEED 0.0012        /* was 0.0006. slower than this does not count as going anywhere (speedo units) */
-#define WIDE_CAM_FLIP_SWING_SCALE 0.6         /* was 0.4. speed of that swing compared to the original (1.0) */
+#define WIDE_CAM_FLIP_SWING_SCALE 0.84        /* was 0.6, before that 0.4. speed of that swing compared to the original (1.0) */
 #define WIDE_CAM_SWING_STOP_SPEED 0.0004      /* the car slower than this (speedo units) stops a swing in progress where it is */
 
 /* ---- How the swing itself moves (game controller only; the keyboard keeps the original numbers) ---- */
@@ -48,6 +48,32 @@
 #define WIDE_CAM_SWING_START_DEG_PER_MS 0.002  /* was 0.03. the first step of a swing: 0.03 = 30 degrees a second */
 #define WIDE_CAM_SWING_ACCEL_DEG_PER_MS 0.0016  /* was 0.03. how fast the swing speeds up (in the original: 0.03) */
 #define WIDE_CAM_SWING_MAX_DEG_PER_MS 0.15     /* was 0.05, before that 0.1. the fastest a swing may get: 0.15 = 150 degrees a second (in the original: 0.1) */
+
+/* ---- Reverse and forward camera in two stages (harness/camflip.c) ----
+   The top speed of the first stage is WIDE_CAM_SWING_MAX_DEG_PER_MS * WIDE_CAM_FLIP_SWING_SCALE. */
+#define WIDE_CAM_FLIP_TWO_STAGE 0 /* 1 = the camera goes round in two stages, 0 = in one go like before (flip_min_speed, swing_accel, swing_stop_speed) */
+#define WIDE_CAM_FLIP_START_SPEED 0.0003 /* the car must be faster than this for the first stage to start or go on: 0.0003 = 4.7 mph (speedo units) */
+#define WIDE_CAM_FLIP_START_DISTANCE_M 0.5 /* and must have gone this far the other way, so a little bump backwards does nothing (metres) */
+#define WIDE_CAM_FLIP_PAUSE_SPEED 0.00015 /* slower than this the car counts as stopped and the camera stops softly: 0.00015 = 2.3 mph (speedo units) */
+#define WIDE_CAM_FLIP_STAGE2_MIN_SPEED 0.0 /* the car must be faster than this for the second stage to start (speedo units), 0 = any speed */
+/* forward to reverse */
+#define WIDE_CAM_FLIP_REVERSE_STAGE1_SHARE 0.8 /* how much of the half turn the first stage does. 0.8 = it stops 36 degrees before the new side. 1 = all of it, no second stage */
+#define WIDE_CAM_FLIP_REVERSE_STAGE1_DEG_PER_S 0 /* top speed of the first stage. 0 = swing_max_deg_per_ms * flip_swing_scale (0.15 * 0.84 = 126 degrees a second) */
+#define WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_M 6.0 /* the second stage starts when the car has gone this much further after the end of the first. 0 = distance does not matter. Distance, time (stage2_after_ms) and speed (flip_stage2_min_speed) must all be reached */
+#define WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_MS 0 /* and when it has driven on for this long after the end of the first stage. 0 = time does not matter */
+#define WIDE_CAM_FLIP_REVERSE_STAGE2_DEG_PER_S 45.0 /* top speed of the second stage */
+#define WIDE_CAM_FLIP_REVERSE_EASE_IN_MS 500 /* time to get from standing to the top speed, both stages */
+#define WIDE_CAM_FLIP_REVERSE_EASE_OUT_MS 400 /* time to slow down from the top speed to standing, at the end of the first stage and of the full turn */
+#define WIDE_CAM_FLIP_REVERSE_STOP_MS 400 /* soft stop: time from the top speed to standing when the car stops during the switch */
+/* reverse to forward */
+#define WIDE_CAM_FLIP_FORWARD_STAGE1_SHARE 0.8 /* how much of the half turn the first stage does. 0.8 = it stops 36 degrees before the new side. 1 = all of it, no second stage */
+#define WIDE_CAM_FLIP_FORWARD_STAGE1_DEG_PER_S 0 /* top speed of the first stage. 0 = swing_max_deg_per_ms * flip_swing_scale (0.15 * 0.84 = 126 degrees a second) */
+#define WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_M 6.0 /* the second stage starts when the car has gone this much further after the end of the first. 0 = distance does not matter. Distance, time (stage2_after_ms) and speed (flip_stage2_min_speed) must all be reached */
+#define WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_MS 0 /* and when it has driven on for this long after the end of the first stage. 0 = time does not matter */
+#define WIDE_CAM_FLIP_FORWARD_STAGE2_DEG_PER_S 45.0 /* top speed of the second stage */
+#define WIDE_CAM_FLIP_FORWARD_EASE_IN_MS 500 /* time to get from standing to the top speed, both stages */
+#define WIDE_CAM_FLIP_FORWARD_EASE_OUT_MS 400 /* time to slow down from the top speed to standing, at the end of the first stage and of the full turn */
+#define WIDE_CAM_FLIP_FORWARD_STOP_MS 400 /* soft stop: time from the top speed to standing when the car stops during the switch */
 
 /* ---- Following the car in everyday driving (game controller only) ---- */
 #define WIDE_CAM_FOLLOW_DEADZONE 0.05         /* was 0.1. sine of the angle between camera and wanted heading that is ignored: 0.05 = 2.9 degrees. Bigger = looser camera */
@@ -71,7 +97,7 @@
 
 /* ---- Camera heading speed limit (game controller only) ---- */
 /* The camera heading never turns faster than this, so a sudden change of the car's direction (a slide) is a quick turn, not a jump */
-#define WIDE_CAM_MAX_TURN_RAD_PER_S 1.6       /* was 2.8. radians a second; 2.8 = 160 degrees a second */
+#define WIDE_CAM_MAX_TURN_RAD_PER_S 2.24      /* was 1.6, before that 2.8. radians a second; 2.24 = 128 degrees a second */
 
 /* ---- Spinning car: the camera must not flip and chase while the car is out of control (game controller only) ---- */
 #define WIDE_SPIN_MIN_ALIGN 0.75               /* was 0.95, before that 0.7. car moving along its own axis less than this (cosine of the slip angle, 0.75 = 41 degrees) counts as sliding */

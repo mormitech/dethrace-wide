@@ -21,6 +21,28 @@ typedef struct tCam_tune {
     double swing_accel_deg_per_ms;
     double swing_max_deg_per_ms;
     double flip_swing_scale;
+    /* the way to the other side in two stages, see harness/camflip.h */
+    double flip_two_stage;
+    double flip_start_speed;
+    double flip_start_distance_m;
+    double flip_pause_speed;
+    double flip_stage2_min_speed;
+    double flip_reverse_stage1_share;
+    double flip_reverse_stage1_deg_per_s;
+    double flip_reverse_stage2_after_m;
+    double flip_reverse_stage2_after_ms;
+    double flip_reverse_stage2_deg_per_s;
+    double flip_reverse_ease_in_ms;
+    double flip_reverse_ease_out_ms;
+    double flip_reverse_stop_ms;
+    double flip_forward_stage1_share;
+    double flip_forward_stage1_deg_per_s;
+    double flip_forward_stage2_after_m;
+    double flip_forward_stage2_after_ms;
+    double flip_forward_stage2_deg_per_s;
+    double flip_forward_ease_in_ms;
+    double flip_forward_ease_out_ms;
+    double flip_forward_stop_ms;
     /* everyday following */
     double follow_deadzone;
     double follow_turn_factor;
@@ -116,6 +138,7 @@ typedef struct tCam_telemetry {
     double swing_deg_per_frame;  /* current swing step */
     double heading_error_deg;    /* angle between where the camera looks and where it wants to look */
     double target_heading_deg;   /* where the automatic camera wants to look, player offset included */
+    int flip_stage;              /* 0 none, 1 first stage, 2 waiting for the car to go further, 3 second stage (harness/camflip.h) */
     int flip_swinging;           /* the running swing is the slow flip swing */
     int swung_now;               /* this frame a swing turned the view (also its first frame) */
     double offset_view_deg;      /* what the player offset adds to the view heading (target minus base) */
@@ -179,6 +202,7 @@ typedef struct tCam_sample {
     float view, target, base, travel, view_to_travel;
     float d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external, d_stick, d_correction;
     float d_follow_auto, d_follow_stick, d_follow_corr, d_unattributed, d_follow_jump;
+    unsigned char flip_stage; /* as in tCam_telemetry */
     unsigned char state; /* 1 crash hold, 2 turn capped, 4 travel direction valid; bits 4-7 = camera mode + 2 */
 } tCam_sample;
 
@@ -208,6 +232,7 @@ typedef struct tCam_frame {
     float d_follow_jump; /* the part of the view turn that came from the offset, but not from the stick or the correction (a flip, view kept, ...) */
     float pitch;                 /* the player's up/down angle, degrees */
     float stick_yaw_v, stick_pitch_v; /* how fast the stick turns the camera now, degrees a second */
+    unsigned char flip_stage;    /* as in tCam_telemetry */
     float d_unattributed; /* offset, side and base changes that no code branch named (shadow check, see CAM_CHECK); should be 0 */
 } tCam_frame;
 

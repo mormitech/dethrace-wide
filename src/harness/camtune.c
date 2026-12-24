@@ -19,6 +19,27 @@ tCam_tune gCamTune = {
     WIDE_CAM_SWING_ACCEL_DEG_PER_MS,
     WIDE_CAM_SWING_MAX_DEG_PER_MS,
     WIDE_CAM_FLIP_SWING_SCALE,
+    WIDE_CAM_FLIP_TWO_STAGE,
+    WIDE_CAM_FLIP_START_SPEED,
+    WIDE_CAM_FLIP_START_DISTANCE_M,
+    WIDE_CAM_FLIP_PAUSE_SPEED,
+    WIDE_CAM_FLIP_STAGE2_MIN_SPEED,
+    WIDE_CAM_FLIP_REVERSE_STAGE1_SHARE,
+    WIDE_CAM_FLIP_REVERSE_STAGE1_DEG_PER_S,
+    WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_M,
+    WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_MS,
+    WIDE_CAM_FLIP_REVERSE_STAGE2_DEG_PER_S,
+    WIDE_CAM_FLIP_REVERSE_EASE_IN_MS,
+    WIDE_CAM_FLIP_REVERSE_EASE_OUT_MS,
+    WIDE_CAM_FLIP_REVERSE_STOP_MS,
+    WIDE_CAM_FLIP_FORWARD_STAGE1_SHARE,
+    WIDE_CAM_FLIP_FORWARD_STAGE1_DEG_PER_S,
+    WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_M,
+    WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_MS,
+    WIDE_CAM_FLIP_FORWARD_STAGE2_DEG_PER_S,
+    WIDE_CAM_FLIP_FORWARD_EASE_IN_MS,
+    WIDE_CAM_FLIP_FORWARD_EASE_OUT_MS,
+    WIDE_CAM_FLIP_FORWARD_STOP_MS,
     WIDE_CAM_FOLLOW_DEADZONE,
     WIDE_CAM_FOLLOW_TURN_FACTOR,
     WIDE_CAM_STATIONARY_SPEED,
@@ -121,6 +142,49 @@ static tCam_param gParams[] = {
         "The fastest a swing may get (0.1 = 100 degrees a second)."),
     P(flip_swing_scale, "swing", "factor", WIDE_CAM_FLIP_SWING_SCALE, WIDE_CAM_FLIP_SWING_SCALE, 0.05, 3.0,
         "Multiplies the swing's acceleration and top speed while it is the reverse/forward flip (1.0 = like the original game, 0.4 = slower and calmer)."),
+    /* ---- the way to the other side in two stages ---- */
+    P(flip_two_stage, "flip", "0 or 1", WIDE_CAM_FLIP_TWO_STAGE, WIDE_CAM_FLIP_TWO_STAGE, 0, 1,
+        "1 = when the car starts to go the other way the camera goes quickly through the first part of the way round (flip_..._stage1_share), waits there until the car has gone further (flip_..._stage2_after_m) and then does the rest, with soft ends and a soft stop. 0 (default) = the swing in one go; the two-stage settings are then not used."),
+    P(flip_start_speed, "flip", "speedo units", WIDE_CAM_FLIP_START_SPEED, WIDE_CAM_FLIP_START_SPEED, 2e-05, 0.01,
+        "Two stages: the camera starts to go round once the car is faster than this the other way (0.0003 = 4.7 mph). Replaces flip_min_speed. Keep it above flip_pause_speed."),
+    P(flip_start_distance_m, "flip", "metres", WIDE_CAM_FLIP_START_DISTANCE_M, WIDE_CAM_FLIP_START_DISTANCE_M, 0, 50,
+        "Two stages: and once the car has gone this far the other way, so a small bump backwards does not move the camera."),
+    P(flip_pause_speed, "flip", "speedo units", WIDE_CAM_FLIP_PAUSE_SPEED, WIDE_CAM_FLIP_PAUSE_SPEED, 0, 0.01,
+        "Two stages: when the car gets slower than this the camera stops softly where it is; it goes on from there when the car drives on. Replaces swing_stop_speed."),
+    P(flip_stage2_min_speed, "flip", "speedo units", WIDE_CAM_FLIP_STAGE2_MIN_SPEED, WIDE_CAM_FLIP_STAGE2_MIN_SPEED, 0, 0.01,
+        "Two stages: the car must be faster than this for the second stage to start (0.0006 = 9 mph). 0 = any speed."),
+    P(flip_reverse_stage1_share, "flip", "0..1", WIDE_CAM_FLIP_REVERSE_STAGE1_SHARE, WIDE_CAM_FLIP_REVERSE_STAGE1_SHARE, 0, 1,
+        "Two stages, forward to reverse: how much of the half turn the first stage does. 0.8 = it stops 36 degrees before the new side. 1 = all of it, no second stage."),
+    P(flip_reverse_stage1_deg_per_s, "flip", "deg/s", WIDE_CAM_FLIP_REVERSE_STAGE1_DEG_PER_S, WIDE_CAM_FLIP_REVERSE_STAGE1_DEG_PER_S, 0, 1000,
+        "Two stages, forward to reverse: top speed of the first stage. 0 = swing_max_deg_per_ms * flip_swing_scale (0.15 * 0.84 = 126 degrees a second)."),
+    P(flip_reverse_stage2_after_m, "flip", "metres", WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_M, WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_M, 0, 500,
+        "Two stages, forward to reverse: the second stage starts when the car has gone this much further after the end of the first. 0 = distance does not matter. Distance, time (flip_reverse_stage2_after_ms) and speed (flip_stage2_min_speed) must all be reached."),
+    P(flip_reverse_stage2_after_ms, "flip", "ms", WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_MS, WIDE_CAM_FLIP_REVERSE_STAGE2_AFTER_MS, 0, 60000,
+        "Two stages, forward to reverse: and when it has driven on for this long after the end of the first stage. 0 = time does not matter."),
+    P(flip_reverse_stage2_deg_per_s, "flip", "deg/s", WIDE_CAM_FLIP_REVERSE_STAGE2_DEG_PER_S, WIDE_CAM_FLIP_REVERSE_STAGE2_DEG_PER_S, 1, 1000,
+        "Two stages, forward to reverse: top speed of the second stage."),
+    P(flip_reverse_ease_in_ms, "flip", "ms", WIDE_CAM_FLIP_REVERSE_EASE_IN_MS, WIDE_CAM_FLIP_REVERSE_EASE_IN_MS, 0, 5000,
+        "Two stages, forward to reverse: time to get from standing to the top speed, both stages."),
+    P(flip_reverse_ease_out_ms, "flip", "ms", WIDE_CAM_FLIP_REVERSE_EASE_OUT_MS, WIDE_CAM_FLIP_REVERSE_EASE_OUT_MS, 0, 5000,
+        "Two stages, forward to reverse: time to slow down from the top speed to standing, at the end of the first stage and of the full turn."),
+    P(flip_reverse_stop_ms, "flip", "ms", WIDE_CAM_FLIP_REVERSE_STOP_MS, WIDE_CAM_FLIP_REVERSE_STOP_MS, 0, 5000,
+        "Two stages, forward to reverse: soft stop: time from the top speed to standing when the car stops during the switch."),
+    P(flip_forward_stage1_share, "flip", "0..1", WIDE_CAM_FLIP_FORWARD_STAGE1_SHARE, WIDE_CAM_FLIP_FORWARD_STAGE1_SHARE, 0, 1,
+        "Two stages, reverse to forward: how much of the half turn the first stage does. 0.8 = it stops 36 degrees before the new side. 1 = all of it, no second stage."),
+    P(flip_forward_stage1_deg_per_s, "flip", "deg/s", WIDE_CAM_FLIP_FORWARD_STAGE1_DEG_PER_S, WIDE_CAM_FLIP_FORWARD_STAGE1_DEG_PER_S, 0, 1000,
+        "Two stages, reverse to forward: top speed of the first stage. 0 = swing_max_deg_per_ms * flip_swing_scale (0.15 * 0.84 = 126 degrees a second)."),
+    P(flip_forward_stage2_after_m, "flip", "metres", WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_M, WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_M, 0, 500,
+        "Two stages, reverse to forward: the second stage starts when the car has gone this much further after the end of the first. 0 = distance does not matter. Distance, time (flip_forward_stage2_after_ms) and speed (flip_stage2_min_speed) must all be reached."),
+    P(flip_forward_stage2_after_ms, "flip", "ms", WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_MS, WIDE_CAM_FLIP_FORWARD_STAGE2_AFTER_MS, 0, 60000,
+        "Two stages, reverse to forward: and when it has driven on for this long after the end of the first stage. 0 = time does not matter."),
+    P(flip_forward_stage2_deg_per_s, "flip", "deg/s", WIDE_CAM_FLIP_FORWARD_STAGE2_DEG_PER_S, WIDE_CAM_FLIP_FORWARD_STAGE2_DEG_PER_S, 1, 1000,
+        "Two stages, reverse to forward: top speed of the second stage."),
+    P(flip_forward_ease_in_ms, "flip", "ms", WIDE_CAM_FLIP_FORWARD_EASE_IN_MS, WIDE_CAM_FLIP_FORWARD_EASE_IN_MS, 0, 5000,
+        "Two stages, reverse to forward: time to get from standing to the top speed, both stages."),
+    P(flip_forward_ease_out_ms, "flip", "ms", WIDE_CAM_FLIP_FORWARD_EASE_OUT_MS, WIDE_CAM_FLIP_FORWARD_EASE_OUT_MS, 0, 5000,
+        "Two stages, reverse to forward: time to slow down from the top speed to standing, at the end of the first stage and of the full turn."),
+    P(flip_forward_stop_ms, "flip", "ms", WIDE_CAM_FLIP_FORWARD_STOP_MS, WIDE_CAM_FLIP_FORWARD_STOP_MS, 0, 5000,
+        "Two stages, reverse to forward: soft stop: time from the top speed to standing when the car stops during the switch."),
     /* ---- everyday following ---- */
     P(follow_deadzone, "follow", "sine of angle", WIDE_CAM_FOLLOW_DEADZONE, WIDE_CAM_FOLLOW_DEADZONE, 0, 0.9,
         "How far the camera may be off the wanted heading before it starts to follow (sine of the angle: 0.1 = 5.7 degrees, 0.3 = 17 degrees, 0.5 = 30 degrees). Bigger = a looser, lazier camera."),
@@ -360,6 +424,13 @@ const char* CamTune_Algorithm(void) {
         "   swing_stop_speed, or when the player touches the right stick (override_stops_swing); in the last two cases the camera stays exactly where it is.\n"
         "   What is left of a stopped swing is completed (by the correction, 5.) only while the car still goes that way. When the car sets off the other way\n"
         "   (faster than swing_stop_speed) the rest is dropped at once, event 'unfinished swing DROPPED', and the camera goes back from where it is.\n"
+        "   TWO STAGES (flip_two_stage 1; the default is 0) replaces the timer and the swing above for the change of side: the camera starts once the car goes the other\n"
+        "   way faster than flip_start_speed for flip_start_distance_m (and flip_delay_..._ms). Each way has its own settings, flip_reverse_... and\n"
+        "   flip_forward_...: stage 1 turns it through ..._stage1_share of the half turn, top speed ..._stage1_deg_per_s or, when that is 0,\n"
+        "   swing_max_deg_per_ms * flip_swing_scale, not limited by max_turn_rad_per_s. There it waits, and only follows the car's own turning, until the car has gone\n"
+        "   ..._stage2_after_m further, ..._stage2_after_ms have passed and it is faster than flip_stage2_min_speed; stage 2 does the rest at ..._stage2_deg_per_s.\n"
+        "   Speeds change over ..._ease_in_ms and ..._ease_out_ms. When the car gets\n"
+        "   slower than flip_pause_speed the camera stops softly (..._stop_ms) and goes on from there; when it drives the other way again the camera goes back.\n"
         "4. EVERYDAY FOLLOW (group 'follow'). Without a swing the camera starts to follow when the sine of the angle between its heading and the wanted\n"
         "   heading exceeds follow_deadzone plus the car's own turn this frame (times follow_turn_factor), or when the car is nearly stopped\n"
         "   (stationary_speed). Whatever the camera does, its heading never turns faster than max_turn_rad_per_s. After a crash the camera stays put\n"
@@ -381,6 +452,8 @@ const char* CamTune_Algorithm(void) {
         "TYPICAL COMPLAINTS AND WHICH VALUES TO TRY\n"
         "- Camera swings round too early when I reverse a little: raise flip_delay_reverse_ms, raise flip_min_speed.\n"
         "- Camera is slow to show the road when I reverse for a long time: lower flip_delay_reverse_ms, raise swing_max_deg_per_ms / flip_swing_scale.\n"
+        "- Two stages: faster first part: raise flip_swing_scale. The camera reacts to small bumps: raise flip_start_distance_m, flip_start_speed. The last part comes too\n"
+        "  early or late: flip_reverse_stage2_after_m, flip_forward_stage2_after_m. Stops too hard or too soft when the car stops: the ..._stop_ms values.\n"
         "- The swing starts abruptly or feels jerky: lower swing_start_deg_per_ms or swing_accel_deg_per_ms.\n"
         "- The camera flickers between front and back while the car slides sideways: raise flip_direction_tolerance, raise spin_min_align (more slides count as out of control), raise spin_calm_ms.\n"
         "- The camera lags too much behind in corners: lower follow_deadzone, raise max_turn_rad_per_s.\n"
@@ -539,6 +612,7 @@ void CamTune_Sample(void) {
     s->align = (float)gCamTelemetry.align;
     s->camera_yaw_deg = (float)gCamTelemetry.camera_yaw_deg;
     s->swing_deg_per_frame = (float)gCamTelemetry.swing_deg_per_frame;
+    s->flip_stage = (unsigned char)gCamTelemetry.flip_stage;
     s->car_yaw_rate = (float)gCamTelemetry.car_yaw_rate;
     s->heading_error_deg = (float)gCamTelemetry.heading_error_deg;
     s->flip_wait_ms = (float)gCamTelemetry.flip_wait_ms;

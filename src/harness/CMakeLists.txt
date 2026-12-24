@@ -49,6 +49,7 @@ target_sources(harness PRIVATE
 
     ascii_tables.h
     harness_trace.c
+    camflip.c
     camstick.c
     vibrate.c
     camtune.c
