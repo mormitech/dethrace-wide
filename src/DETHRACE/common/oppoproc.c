@@ -365,6 +365,12 @@ tFollow_path_result ProcessFollowPath(tOpponent_spec* pOpponent_spec, tProcess_o
             data->last_distance = 0.0f;
         }
         not_our_dir = (br_vector3*)&car_spec->car_master_actor->t.t.mat.m[2];
+#ifdef DETHRACE_FIX_BUGS
+        if (pOpponent_spec->physics_me) {
+            // dethrace-wide: they steer by the car's heading in the physics, not by the in-between one that is drawn
+            not_our_dir = (br_vector3*)&car_spec->oldmat.m[2];
+        }
+#endif
 
         BrVector3Cross(&wank, &goal_dir, not_our_dir);
 

@@ -1176,6 +1176,9 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
             BrMatrix34ApplyV(&car->direction, &minus_k, &car->car_master_actor->t.t.mat);
         }
         if (car->driver > eDriver_non_car) {
+#ifdef DETHRACE_FIX_BUGS
+            BrVector3Negate(&minus_k, (br_vector3*)car->oldmat.m[2]); // v belongs to the physics' heading, not to the drawn one
+#endif
             car->speedo_speed = BrVector3Dot(&minus_k, &car->v) / (WORLD_SCALE * 1000.0f);
 
             car->steering_angle = BrRadianToDegree(atan((car->wpos[0].v[2] - car->wpos[2].v[2]) * car->curvature));
@@ -1193,6 +1196,28 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the physics moves the cars in steps of 40 ms, ahead of the time that is drawn. The original draws where a car is between two
+// steps, but not how far it has turned: SimpleRotate ignores negative angles, so cars turned in 25 jumps per second. This turns the car back
+// by pTime seconds, around its centre of mass like RotateCar. Only for drawing: PrepareCars puts the matrix of the physics back.
+static void TurnBackForDrawing(tCar_spec* car, br_scalar pTime) {
+    br_vector3 axis;
+    br_matrix34 m;
+    br_scalar rad_rate = BrVector3Length(&car->omega);
+    br_scalar rad = rad_rate * pTime;
+
+    // not for cars that the step did not turn
+    if (rad < 0.0001f || car->disabled || car->doing_nothing_flag || (gCar_flying && car == &gProgram_state.current_car)) {
+        return;
+    }
+    BrVector3InvScale(&axis, &car->omega, rad_rate);
+    BrMatrix34Rotate(&m, BrRadianToAngle(-rad), &axis);
+    BrMatrix34PreTranslate(&m, -car->cmpos.v[0], -car->cmpos.v[1], -car->cmpos.v[2]);
+    BrMatrix34PostTranslate(&m, car->cmpos.v[0], car->cmpos.v[1], car->cmpos.v[2]);
+    BrMatrix34Pre(&car->car_master_actor->t.t.mat, &m);
+}
+#endif
+
 // IDA: void __usercall InterpolateCars(tU32 pLast_frame_time@<EAX>, tU32 pTime@<EDX>)
 // FUNCTION: CARM95 0x00478928
 void InterpolateCars(tU32 pLast_frame_time, tU32 pTime) {
@@ -1209,7 +1234,11 @@ void InterpolateCars(tU32 pLast_frame_time, tU32 pTime) {
     for (i = 0; i < gNum_cars_and_non_cars; i++) {
         car = gActive_car_list[i];
         BrMatrix34Copy(&car->oldmat, &car->car_master_actor->t.t.mat);
+#ifdef DETHRACE_FIX_BUGS
+        TurnBackForDrawing(car, dt);
+#else
         SimpleRotate((tCollision_info*)car, -dt);
+#endif
         TranslateCar((tCollision_info*)car, -dt);
         BrMatrix34ApplyP(&car->pos, &car->cmpos, &car->car_master_actor->t.t.mat);
         BrVector3InvScale(&car->pos, &car->pos, WORLD_SCALE);
