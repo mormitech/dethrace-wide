@@ -243,6 +243,7 @@ static void print_address_location(HANDLE hProcess, DWORD64 address) {
 }
 
 #ifdef DETHRACE_ASAN
+void __asan_set_error_report_callback(void (*callback)(const char*));
 static void asan_report(const char* text);
 #endif
 
@@ -1515,8 +1516,6 @@ void OS_ReportNote(const char* title, const char* text) {
 #ifdef DETHRACE_ASAN
 // ---- The AddressSanitizer version (dethrace-asan.exe): the same code, every memory access checked ----
 // Each bad access is written, at the moment it happens, to one report per run: ...\\crashes\\<time>-<version>-<pid>-asan\\dethrace-crash.log. The game goes on after it.
-void __asan_set_error_report_callback(void (*callback)(const char*));
-
 __declspec(dllexport) __attribute__((no_sanitize("address"))) const char* __asan_default_options(void) {
     // the game mixes its own allocators and the C runtime's; the same bad line of code is reported once
     return "halt_on_error=0:suppress_equal_pcs=1:alloc_dealloc_mismatch=0:detect_stack_use_after_return=0:malloc_context_size=16";
