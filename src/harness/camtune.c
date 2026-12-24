@@ -106,6 +106,7 @@ tCam_tune gCamTune = {
     WIDE_VIBRATE_CRASH_LIGHT_SHARE,
     WIDE_VIBRATE_CRASH_MS,
     WIDE_ROSTER_POINTER_FROM,
+    WIDE_VSYNC,
 };
 
 tCam_telemetry gCamTelemetry;
@@ -138,7 +139,7 @@ static tCam_param gParams[] = {
     P(swing_start_deg_per_ms, "swing", "deg per ms of frame time", WIDE_CAM_SWING_START_DEG_PER_MS, WIDE_CAM_SWING_START_DEG_PER_MS, 0.001, 0.5,
         "Size of the first step of a swing (0.03 = 30 degrees a second at the start)."),
     P(swing_accel_deg_per_ms, "swing", "deg per ms of frame time", WIDE_CAM_SWING_ACCEL_DEG_PER_MS, WIDE_CAM_SWING_ACCEL_DEG_PER_MS, 0, 0.5,
-        "How fast the swing speeds up: every frame the step grows by this times the frame time. 0 = a constant speed, higher = snappier ease-in. Note: this works per frame, so it also depends on the frame rate."),
+        "How fast the swing speeds up: every 10 ms the step grows by this times the frame time, at every frame rate. 0 = a constant speed, higher = snappier ease-in."),
     P(swing_max_deg_per_ms, "swing", "deg per ms of frame time", WIDE_CAM_SWING_MAX_DEG_PER_MS, WIDE_CAM_SWING_MAX_DEG_PER_MS, 0.001, 1.0,
         "The fastest a swing may get (0.1 = 100 degrees a second)."),
     P(flip_swing_scale, "swing", "factor", WIDE_CAM_FLIP_SWING_SCALE, WIDE_CAM_FLIP_SWING_SCALE, 0.05, 3.0,
@@ -325,6 +326,9 @@ static tCam_param gParams[] = {
     /* ---- the developer wheel ---- */
     P(roster_pointer_from, "roster", "0..1 of stick travel", WIDE_ROSTER_POINTER_FROM, WIDE_ROSTER_POINTER_FROM, 0.01, 0.9,
         "The developer wheel (hold LB): how far the right stick must be pushed for the pointer to appear. Below this it is hidden and nothing is selected (0.15 = 15% of the way)."),
+    /* ---- the display ---- */
+    P(vsync, "display", "0 or 1", WIDE_VSYNC, WIDE_VSYNC, 0, 1,
+        "Vertical sync. 1 = the display paces the game (120 Hz = 120 fps), no tearing. 0 = as many frames as the computer can draw, up to 500 fps; the picture can tear. Works at once."),
 };
 
 int CamTune_Count(void) {
@@ -423,7 +427,7 @@ const char* CamTune_Algorithm(void) {
         "   or flip_delay_forward_ms (going forwards again) the camera flips side and a swing starts. If the car goes the right way again the timer resets.\n"
         "   Any camera movement by the player resets the timer (override_cancels_wait) and a flying car never flips.\n"
         "3. THE SWING (group 'swing'). The camera turns round at a small angle per frame: it starts at swing_start_deg_per_ms * frame ms, grows by\n"
-        "   swing_accel_deg_per_ms * frame ms every frame (ease-in, so it is frame rate dependent), and is capped at swing_max_deg_per_ms * frame ms.\n"
+        "   swing_accel_deg_per_ms * frame ms for every 10 ms (ease-in, the same at every frame rate), and is capped at swing_max_deg_per_ms * frame ms.\n"
         "   For a flip swing these are scaled by flip_swing_scale. The swing stops when the camera reaches the wanted heading, when the car slows below\n"
         "   swing_stop_speed, or when the player touches the right stick (override_stops_swing); in the last two cases the camera stays exactly where it is.\n"
         "   What is left of a stopped swing is completed (by the correction, 5.) only while the car still goes that way. When the car sets off the other way\n"

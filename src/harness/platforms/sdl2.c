@@ -4,10 +4,12 @@
 #endif
 
 #include "harness.h"
+#include "harness/camtune.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
+#include "harness/wide_tuning.h"
 #include "harness/winstate.h"
 #include "sdl2_scancode_map.h"
 #include "sdl2_syms.h"
@@ -337,6 +339,48 @@ static int SDL2_Harness_GetMousePosition(int* pX, int* pY) {
     return 0;
 }
 
+static int vsync_applied = -1;
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+// Not in the list of required functions: SDL 2 before 2.0.18 does not have it, vsync is then only chosen at the start
+static int(SDLCALL* render_set_vsync)(SDL_Renderer*, int);
+#endif
+
+// Vsync can be changed while the game runs (MCP parameter vsync). Only called from the thread that draws.
+static void apply_vsync(void) {
+#ifndef __EMSCRIPTEN__ // the browser paces the web version
+    int want = gCamTune.vsync >= 0.5;
+    int result = -1;
+
+    if (want == vsync_applied) {
+        return;
+    }
+    vsync_applied = want;
+    if (gl_context != NULL) {
+        result = SDL2_GL_SetSwapInterval(want);
+    } else {
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+        if (render_set_vsync != NULL) {
+            result = render_set_vsync(renderer, want);
+        }
+#endif
+    }
+    if (result != 0) {
+        LOG_WARN2("Could not change vsync: %s", SDL2_GetError());
+    }
+#endif
+}
+
+#ifndef __EMSCRIPTEN__
+// Without vsync: never faster than the game's clock can follow, see WIDE_NO_VSYNC_MIN_FRAME_MS
+static void limit_unsynced(void) {
+    static Uint32 last;
+
+    while ((Uint32)SDL2_GetTicks() - last < WIDE_NO_VSYNC_MIN_FRAME_MS) {
+    }
+    last = (Uint32)SDL2_GetTicks();
+}
+#endif
+
 static void limit_fps(void) {
     Uint32 now = SDL2_GetTicks();
     if (last_frame_time != 0) {
@@ -435,7 +479,8 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
         if (gl_context == NULL) {
             LOG_PANIC2("Failed to create OpenGL context: %s", SDL2_GetError());
         }
-        SDL2_GL_SetSwapInterval(1);
+        vsync_applied = -1;
+        apply_vsync();
 
     } else {
         window = SDL2_CreateWindow(title,
@@ -447,7 +492,12 @@ static void SDL2_Harness_CreateWindow(const char* title, int width, int height, 
             LOG_PANIC2("Failed to create window: %s", SDL2_GetError());
         }
 
-        renderer = SDL2_CreateRenderer(window, -1, SDL_RENDERER_PRESENTVSYNC);
+#ifdef __EMSCRIPTEN__
+        vsync_applied = 1;
+#else
+        vsync_applied = gCamTune.vsync >= 0.5;
+#endif
+        renderer = SDL2_CreateRenderer(window, -1, vsync_applied ? SDL_RENDERER_PRESENTVSYNC : 0);
         if (renderer == NULL) {
             LOG_PANIC2("Failed to create renderer: %s", SDL2_GetError());
         }
@@ -482,6 +532,7 @@ static void SDL2_Harness_Swap(br_pixelmap* back_buffer) {
 
     SDL2_Harness_ProcessWindowMessages();
 
+    apply_vsync();
     if (gl_context != NULL) {
         Perf_SwapPresent();
         SDL2_GL_SwapWindow(window);
@@ -509,6 +560,11 @@ static void SDL2_Harness_Swap(br_pixelmap* back_buffer) {
     if (harness_game_config.fps != 0) {
         limit_fps();
     }
+#ifndef __EMSCRIPTEN__
+    if (gCamTune.vsync < 0.5) {
+        limit_unsynced();
+    }
+#endif
 #ifdef __EMSCRIPTEN__
     // web build: give the control back to the browser once a frame, so it can show the picture and deliver input
     emscripten_sleep(0);
@@ -537,6 +593,13 @@ static int SDL2_Harness_Platform_Init(tHarness_platform* platform) {
     if (SDL2_LoadSymbols() != 0) {
         return 1;
     }
+#if SDL_VERSION_ATLEAST(2, 0, 18)
+#ifdef DETHRACE_SDL_DYNAMIC
+    render_set_vsync = Harness_LoadFunction(OBJECT_NAME, "SDL_RenderSetVSync");
+#else
+    render_set_vsync = SDL_RenderSetVSync;
+#endif
+#endif
     platform->ProcessWindowMessages = SDL2_Harness_ProcessWindowMessages;
     platform->Sleep = SDL2_Delay;
     platform->GetTicks = SDL2_GetTicks;

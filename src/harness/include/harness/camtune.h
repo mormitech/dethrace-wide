@@ -116,6 +116,8 @@ typedef struct tCam_tune {
     double vibrate_crash_ms;
     /* the developer wheel (LB), see common/devroster.c */
     double roster_pointer_from;
+    /* 1 = wait for the display. The platform code applies a change at the next frame */
+    double vsync;
 } tCam_tune;
 
 extern tCam_tune gCamTune;

@@ -321,21 +321,22 @@ static void MoveWeather(const br_matrix34* pCamera_to_world, const tSnow_box* pB
         }
     }
     // the camera's speed, for the streaks; a cut to another camera is not a movement
-    if (dt > 0.001f) {
+    if (dt > 0.0005f) {
         float v[3];
         float sq = 0.0f;
+        float keep = powf(0.6f, dt * 120.0f); // smoothed over the same time at every frame rate
 
         for (i = 0; i < 3; i++) {
             v[i] = (pCamera_to_world->m[3][i] - gSnow_last_camera.v[i]) / dt;
             sq += v[i] * v[i];
         }
         for (i = 0; i < 3; i++) {
-            gSnow_camera_speed[i] = sq < 40.0f * 40.0f ? gSnow_camera_speed[i] * 0.6f + v[i] * 0.4f : 0.0f;
+            gSnow_camera_speed[i] = sq < 40.0f * 40.0f ? gSnow_camera_speed[i] * keep + v[i] * (1.0f - keep) : 0.0f;
         }
     } else if (!gSnow_have_camera) {
         memset(gSnow_camera_speed, 0, sizeof(gSnow_camera_speed));
     }
-    if (dt > 0.001f || !gSnow_have_camera) {
+    if (dt > 0.0005f || !gSnow_have_camera) {
         for (i = 0; i < 3; i++) {
             gSnow_last_camera.v[i] = pCamera_to_world->m[3][i];
         }

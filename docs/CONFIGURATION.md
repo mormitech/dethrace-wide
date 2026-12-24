@@ -22,6 +22,9 @@ GoreCheck = 0
 ; set to 0 to disable
 FPSLimit = 60
 
+; Wait for the display. 0 = as many frames as the computer can draw, up to 500 fps
+VSync = 1
+
 ; Full screen or window
 Windowed = 1
 

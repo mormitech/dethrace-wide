@@ -3323,6 +3323,7 @@ void FunkThoseTronics(void) {
     float f_the_time;
     float rot_amount;
     float f_time_diff;
+    float flic_time;
     static br_vector2 tmp_v2;
     br_pixelmap* old_colour_map;
 
@@ -3452,7 +3453,22 @@ void FunkThoseTronics(void) {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       : (the_funk->texture_animation_data.frames_info.period != 0.f ? BR_SIN(BrDegreeToAngle((fmod(f_the_time, the_funk->texture_animation_data.frames_info.period) / the_funk->texture_animation_data.frames_info.period) * 360)) * the_funk->texture_animation_data.frames_info.texture_count : 0.f))))))];
                             } else {
                                 if (the_funk->texture_animation_data.frames_info.period <= f_time_diff) {
-                                    the_funk->last_frame = f_the_time;
+#ifdef DETHRACE_FIX_BUGS
+                                    // dethrace-wide: counts from when the picture was due, not from the frame that showed it
+                                    if (the_funk->texture_animation_data.frames_info.period >= 1.f) {
+                                        float rest = fmodf(f_time_diff, the_funk->texture_animation_data.frames_info.period);
+                                        int pictures = (int)((f_time_diff - rest) / the_funk->texture_animation_data.frames_info.period + 0.5f);
+
+                                        the_funk->last_frame = the_time < the_funk->last_frame ? f_the_time + rest : f_the_time - rest;
+                                        the_funk->texture_animation_data.frames_info.current_frame += (pictures - 1) % the_funk->texture_animation_data.frames_info.texture_count;
+                                        if (the_funk->texture_animation_data.frames_info.current_frame >= the_funk->texture_animation_data.frames_info.texture_count) {
+                                            the_funk->texture_animation_data.frames_info.current_frame -= the_funk->texture_animation_data.frames_info.texture_count;
+                                        }
+                                    } else
+#endif
+                                    {
+                                        the_funk->last_frame = f_the_time;
+                                    }
                                     the_funk->texture_animation_data.frames_info.current_frame++;
                                     if (the_funk->texture_animation_data.frames_info.current_frame >= the_funk->texture_animation_data.frames_info.texture_count) {
                                         the_funk->texture_animation_data.frames_info.current_frame = 0;
@@ -3484,6 +3500,21 @@ void FunkThoseTronics(void) {
                                     iteration_count = 0;
                                 }
                             }
+#ifdef DETHRACE_FIX_BUGS
+                            if (iteration_count > 0 && old_last_time != 0 && the_time - old_last_time < 1000) {
+                                // dethrace-wide: counts from when the picture was due, not from the frame that showed it
+                                int rest = (the_time - old_last_time) % the_funk->texture_animation_data.flic_info.flic_descriptor.frame_period;
+
+                                if (the_funk->time_mode != eTime_mode_accurate) {
+                                    iteration_count = (the_time - old_last_time) / the_funk->texture_animation_data.flic_info.flic_descriptor.frame_period;
+                                }
+                                flic_time = f_the_time < the_funk->last_frame ? f_the_time + rest : f_the_time - rest;
+                            } else {
+                                flic_time = f_the_time;
+                            }
+#else
+                            flic_time = f_the_time;
+#endif
                             for (j = 0; j < iteration_count; j++) {
                                 finished = PlayNextFlicFrame(&the_funk->texture_animation_data.flic_info.flic_descriptor);
                                 BrMapUpdate(the_funk->material->colour_map, BR_MAPU_ALL);
@@ -3498,7 +3529,7 @@ void FunkThoseTronics(void) {
                                         (tS8*)the_funk->texture_animation_data.flic_info.flic_data,
                                         the_material->colour_map, 0, 0, 0);
                                 }
-                                the_funk->last_frame = f_the_time;
+                                the_funk->last_frame = flic_time;
                             }
                         }
                         break;

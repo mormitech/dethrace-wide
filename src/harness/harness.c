@@ -5,6 +5,7 @@
 #include "include/harness/hooks.h"
 #include "include/harness/os.h"
 #include "ini.h"
+#include "harness/camtune.h"
 #include "harness/mcp.h"
 #include "harness/perf.h"
 #include "version.h"
@@ -407,6 +408,10 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             harness_game_config.fps = atoi(s + 1);
             LOG_INFO2("FPS limiter set to %f", harness_game_config.fps);
             consumed = 1;
+        } else if (strcasecmp(argv[i], "--no-vsync") == 0) {
+            gCamTune.vsync = 0;
+            LOG_INFO("Vsync off");
+            consumed = 1;
         } else if (strcasecmp(argv[i], "--freeze-timer") == 0) {
             LOG_INFO("Timer frozen");
             harness_game_config.freeze_timer = 1;
@@ -548,6 +553,8 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
     } else if (MATCH("General", "FPSLimit")) {
         i = atoi(value);
         harness_game_config.fps = i;
+    } else if (MATCH("General", "VSync")) {
+        gCamTune.vsync = (value[0] != '0');
     } else if (MATCH("General", "DemoTimeout")) {
         i = atoi(value);
         harness_game_config.demo_timeout = i * 1000;

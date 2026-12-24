@@ -10,6 +10,7 @@
 #include "displays.h"
 #include "finteray.h"
 #include "globvars.h"
+#include "mainloop.h"
 #include "input.h"
 #include "globvrkm.h"
 #include "globvrme.h"
@@ -905,6 +906,13 @@ void RememberSafePosition(tCar_spec* car, tU32 pTime) {
     time_count = 0;
 }
 
+// dethrace-wide: the chance is a whole percentage. For short frames it was rounded to 0 and the damage never had an effect
+#ifdef DETHRACE_FIX_BUGS
+#define DAMAGE_PERIOD gTick_period
+#else
+#define DAMAGE_PERIOD pTime_difference
+#endif
+
 // IDA: void __usercall ControlOurCar(tU32 pTime_difference@<EAX>)
 // FUNCTION: CARM95 0x00476d09
 void ControlOurCar(tU32 pTime_difference) {
@@ -934,7 +942,7 @@ void ControlOurCar(tU32 pTime_difference) {
                 } else {
                     car->end_steering_damage_effect = 0;
                 }
-            } else if (PercentageChance(pTime_difference * (car->damage_units[eDamage_steering].damage_level - 40) * 0.0045) && fabs(car->velocity_car_space.v[2]) > 0.0001) {
+            } else if (PercentageChance(DAMAGE_PERIOD * (car->damage_units[eDamage_steering].damage_level - 40) * 0.0045) && fabs(car->velocity_car_space.v[2]) > 0.0001) {
                 if (car->keys.left == 0 && car->keys.right == 0) {
                     if (PercentageChance(50)) {
                         car->false_key_left = 1;
@@ -958,12 +966,25 @@ void ControlOurCar(tU32 pTime_difference) {
                     car->end_trans_damage_effect = 0;
                 }
             } else {
-                if (PercentageChance(pTime_difference * (car->damage_units[eDamage_transmission].damage_level - 40) * 0.006) != 0) {
+                if (PercentageChance(DAMAGE_PERIOD * (car->damage_units[eDamage_transmission].damage_level - 40) * 0.006) != 0) {
                     car->end_trans_damage_effect = FRandomBetween(0.f, 50 * (car->damage_units[eDamage_transmission].damage_level - 40)) + time;
                 }
             }
         }
+#ifdef DETHRACE_FIX_BUGS
+        {
+            // dethrace-wide: always in steps of 1 ms, so a key held for the same time turns the wheels the same at every frame rate
+            tCar_controls keys = car->keys;
+            tU32 ms;
+
+            for (ms = 0; ms < pTime_difference; ms++) {
+                car->keys = keys;
+                ControlCar[gControl__car](car, 0.001f);
+            }
+        }
+#else
         ControlCar[gControl__car](car, pTime_difference / 1000.0f);
+#endif
         RememberSafePosition(car, pTime_difference);
         if (gCamera_reset) {
             BrVector3SetFloat(&minus_k, 0.0f, 0.0f, -1.0f);
@@ -1435,7 +1456,12 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     InterpolateCars(frame_end_time, pTime_difference);
     FinishCars(frame_end_time, pTime_difference);
     gDoing_physics = 0;
+#ifdef DETHRACE_FIX_BUGS
+    // only called when the physics moved, so count the time the physics moved
+    CheckForDeAttachmentOfNonCars(step_number * time_step);
+#else
     CheckForDeAttachmentOfNonCars(pTime_difference);
+#endif
 }
 
 // IDA: void __usercall MungeSpecialVolume(tCollision_info *pCar@<EAX>)
@@ -1688,6 +1714,16 @@ void ToggleControls(void) {
     }
 }
 
+// dethrace-wide: turn_speed was added once per frame, so the keys steered twice as fast at twice the frame rate. Now it is per time,
+// as it was at 120 frames per second. STEER_DT is for what happens once when a key goes down, not in every frame.
+#ifdef DETHRACE_FIX_BUGS
+#define STEER_FRAMES(dt) ((br_scalar)((dt) / (WIDE_TUNED_FRAME_MS / 1000.0)))
+#define STEER_DT(dt) ((br_scalar)(WIDE_TUNED_FRAME_MS / 1000.0))
+#else
+#define STEER_FRAMES(dt) 1.f
+#define STEER_DT(dt) (dt)
+#endif
+
 // IDA: void __usercall ControlCar2(tCar_spec *c@<EAX>, br_scalar dt)
 // FUNCTION: CARM95 0x00479c6d
 void ControlCar2(tCar_spec* c, br_scalar dt) {
@@ -1722,7 +1758,7 @@ void ControlCar2(tCar_spec* c, br_scalar dt) {
     if (!c->keys.left && !c->keys.right) {
         c->turn_speed = 0.f;
     }
-    c->curvature += c->turn_speed;
+    c->curvature += c->turn_speed * STEER_FRAMES(dt);
     if (c->curvature > c->maxcurve) {
         c->curvature = c->maxcurve;
     }
@@ -1759,7 +1795,7 @@ void ControlCar3(tCar_spec* c, br_scalar dt) {
     if (!c->keys.left && !c->keys.right) {
         c->turn_speed = 0.f;
     }
-    c->curvature += c->turn_speed;
+    c->curvature += c->turn_speed * STEER_FRAMES(dt);
     if (c->curvature > c->maxcurve) {
         c->curvature = c->maxcurve;
     }
@@ -1780,9 +1816,9 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
         if (c->velocity_car_space.v[2] > 0.f) {
             c->turn_speed += dt * 0.01 / (PHYSICS_STEP_TIME / 1000.0) / 2.0 * 2.0;
         } else if ((c->curvature < 0.f || c->omega.v[1] < -.001) && c->turn_speed == 0.f) {
-            c->turn_speed = dt / (PHYSICS_STEP_TIME / 1000.0f) * (.05f / (BrVector3Length(&c->v) + 5.f)) * 4.f / 2.f * .5;
+            c->turn_speed = STEER_DT(dt) / (PHYSICS_STEP_TIME / 1000.0f) * (.05f / (BrVector3Length(&c->v) + 5.f)) * 4.f / 2.f * .5;
             if (c->omega.v[1] < -.01) {
-                c->turn_speed -= dt * .01 / (PHYSICS_STEP_TIME / 1000.0) / 2.0 * c->omega.v[1] * 2.0;
+                c->turn_speed -= STEER_DT(dt) * .01 / (PHYSICS_STEP_TIME / 1000.0) / 2.0 * c->omega.v[1] * 2.0;
             }
         } else {
             c->turn_speed += dt / (PHYSICS_STEP_TIME / 1000.0f) * (0.05f / (BrVector3Length(&c->v) + 5.f)) / 2.f * .5;
@@ -1795,9 +1831,9 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
         if (c->velocity_car_space.v[2] > 0.f) {
             c->turn_speed -= dt * .01 / (PHYSICS_STEP_TIME / 1000.0) / 2.0 * 2.0;
         } else if ((c->curvature > 0.f || c->omega.v[1] > .001) && c->turn_speed == 0.f) {
-            c->turn_speed = dt / (PHYSICS_STEP_TIME / 1000.0f) * (.05f / (BrVector3Length(&c->v) + 5.f)) * -4.f / 2.f * .5;
+            c->turn_speed = STEER_DT(dt) / (PHYSICS_STEP_TIME / 1000.0f) * (.05f / (BrVector3Length(&c->v) + 5.f)) * -4.f / 2.f * .5;
             if (c->omega.v[1] < -.01) {
-                c->turn_speed -= dt * .01 / (PHYSICS_STEP_TIME / 1000.0) / 2.0 * c->omega.v[1] * 2.0;
+                c->turn_speed -= STEER_DT(dt) * .01 / (PHYSICS_STEP_TIME / 1000.0) / 2.0 * c->omega.v[1] * 2.0;
             }
         } else {
             c->turn_speed -= dt / (PHYSICS_STEP_TIME / 1000.0f) * (.05f / (BrVector3Length(&c->v) + 5.f)) / 2.f * .5;
@@ -1805,10 +1841,10 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
     }
     if (!c->keys.left && !c->keys.right) {
         c->turn_speed = 0.f;
-    } else if (fabs(c->turn_speed) < fabs(c->curvature * (dt * 2.f)) && c->curvature * c->turn_speed < 0.f) {
-        c->turn_speed = -(c->curvature * (dt * 2.f));
+    } else if (fabs(c->turn_speed) < fabs(c->curvature * (STEER_DT(dt) * 2.f)) && c->curvature * c->turn_speed < 0.f) {
+        c->turn_speed = -(c->curvature * (STEER_DT(dt) * 2.f));
     }
-    c->curvature += c->turn_speed;
+    c->curvature += c->turn_speed * STEER_FRAMES(dt);
 #ifdef DETHRACE_FIX_BUGS
     if (c->joystick.left >= 0 || c->joystick.right >= 0) {
         // dethrace-wide, analog steering (game controller): the original sets the wheel straight to the stick's position,
@@ -1889,7 +1925,7 @@ void ControlCar5(tCar_spec* c, br_scalar dt) {
             }
         }
     }
-    c->curvature += c->turn_speed;
+    c->curvature += c->turn_speed * STEER_FRAMES(dt);
     if (c->curvature > c->maxcurve) {
         c->curvature = c->maxcurve;
     }
@@ -4532,11 +4568,18 @@ void MungeCarGraphics(tU32 pFrame_period) {
         }
         if (the_car->driver < eDriver_net_human && (!gAction_replay_mode || !ReplayIsPaused())) {
             if (gCountdown) {
-                rev_angle = frac(FRandomBetween(0.4f, 1.6f) * (GetTotalTime() / ((float)gCountdown * 100.0f))) * 360.0;
-                sine_angle = FastScalarSin(rev_angle);
-                raw_revs = the_car->red_line * fabs(sine_angle);
-                rev_reducer = (11.0 - (double)gCountdown) / 10.0;
-                the_car->revs = rev_reducer * raw_revs;
+#ifdef DETHRACE_FIX_BUGS
+                if (gTick_period == 0) {
+                    // a new random value for every step, not for every frame
+                } else
+#endif
+                {
+                    rev_angle = frac(FRandomBetween(0.4f, 1.6f) * (GetTotalTime() / ((float)gCountdown * 100.0f))) * 360.0;
+                    sine_angle = FastScalarSin(rev_angle);
+                    raw_revs = the_car->red_line * fabs(sine_angle);
+                    rev_reducer = (11.0 - (double)gCountdown) / 10.0;
+                    the_car->revs = rev_reducer * raw_revs;
+                }
             } else {
                 the_car->revs = (the_car->speedo_speed / 0.003
                                     - (double)(int)(the_car->speedo_speed / 0.003))
@@ -5486,22 +5529,20 @@ static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double 
     double cross = from->v[0] * heading->v[2] - from->v[2] * heading->v[0];
     double dotv = from->v[0] * heading->v[0] + from->v[2] * heading->v[2];
     double ang = atan2(fabs(cross), dotv);
-    br_vector3 t1, t2;
-    br_angle step;
-    double d1, d2;
+    double x, z;
 
     if (ang <= max_rad) {
         return;
     }
-    step = BrRadianToAngle(max_rad);
-    BrVector3Copy(&t1, from);
-    DrVector3RotateY(&t1, step);
-    BrVector3Copy(&t2, from);
-    DrVector3RotateY(&t2, (br_angle)(-step));
-    d1 = t1.v[0] * heading->v[0] + t1.v[2] * heading->v[2];
-    d2 = t2.v[0] * heading->v[0] + t2.v[2] * heading->v[2];
-    BrVector3Copy(heading, d1 >= d2 ? &t1 : &t2);
+    // exact, the angle units are too coarse for the small steps of short frames
+    if (cross < 0.0) {
+        max_rad = -max_rad;
+    }
+    x = from->v[0] * cos(max_rad) - from->v[2] * sin(max_rad);
+    z = from->v[0] * sin(max_rad) + from->v[2] * cos(max_rad);
+    heading->v[0] = (br_scalar)x;
     heading->v[1] = 0.0f;
+    heading->v[2] = (br_scalar)z;
 }
 #endif
 
@@ -5672,7 +5713,11 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
             BrVector3Scale(&vn, &vn, -dist);
             BrVector3Accumulate(&tv, &vn);
             ts2 = BrVector3Length(&tv);
+#ifdef DETHRACE_FIX_BUGS
+            ts = (ts2 + 1.0f) * (1.0f - expf(-(float)pTime / 1000.0f)); // the same way in the same time, however many frames it takes
+#else
             ts = (ts2 + 1.0f) * ((float)pTime / 1000.0f);
+#endif
             ts /= ts2;
             if (ts < 1.0f && BrVector3Dot(&tv, &vn) > 0.0f) {
                 BrVector3Scale(&tv, &tv, (ts - 1.f));
@@ -5724,8 +5769,13 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
                     gCamera_height = c->pos.v[1];
                 }
             } else {
+#ifdef DETHRACE_FIX_BUGS
+                // the original's formula for WIDE_CAM_FRAME_MS, for any time
+                gCamera_height = c->pos.v[1] + (gCamera_height - c->pos.v[1]) * powf(1.0f + 5.0f * WIDE_CAM_FRAME_MS / 1000.0f, -(float)pTime / WIDE_CAM_FRAME_MS);
+#else
                 gCamera_height += c->pos.v[1] * (time * 5.0f);
                 gCamera_height = gCamera_height / (time * 5.0f + 1.0f);
+#endif
             }
         }
         ts = c->direction.v[1] * dist;
@@ -5916,6 +5966,14 @@ static void StartTwoStageFlip(tCar_spec* c, const br_vector3* pTravel, double pA
     CamFlip_Start(!gCamera_sign, CamAngDiff(CamHeading(gView_direction.v[0], gView_direction.v[2]), CamHeading(pTravel->v[0], pTravel->v[2])));
     CamTune_Event("FLIP in two stages: camera goes %s the car, %.0f deg (speed %.4f)", gCamera_sign ? "IN FRONT OF" : "BEHIND", gCamFlip.left, c->speedo_speed);
 }
+#endif
+
+// dethrace-wide: the swing's speed (omega) was an angle per frame. Now it is the angle per WIDE_CAM_FRAME_MS and the way it turns in a
+// frame is added up ms by ms, so the same swing takes the same time and the same course at every frame rate.
+#ifdef DETHRACE_FIX_BUGS
+#define SWING_MS WIDE_CAM_FRAME_MS
+#else
+#define SWING_MS (int)pTime
 #endif
 
 // IDA: void __usercall SwingCamera(tCar_spec *c@<EAX>, br_matrix34 *m1@<EDX>, br_matrix34 *m2@<EBX>, br_vector3 *vn@<ECX>, tU32 pTime)
@@ -6118,7 +6176,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 CamTune_Event("FLIP: camera goes %s the car after %d ms (align %.2f, speed %.4f)", gCamera_sign ? "BEHIND" : "IN FRONT OF", pad_flip_ms, align_now, c->speedo_speed);
                 pad_flip_ms = 0;
                 gCamera_sign = gCamera_sign == 0;
-                omega = BrDegreeToAngle((int)pTime * t_start);
+                omega = BrDegreeToAngle(WIDE_CAM_FRAME_MS * t_start);
                 flip_swing = 1;
                 if (gCamera_yaw > BR_ANGLE_DEG(180)) {
                     yaw = gCamera_yaw - BR_ANGLE_DEG(180);
@@ -6157,7 +6215,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                 elapsed_time = 500;
                 if (fabs(c->speedo_speed) > (ts <= 0.0f ? 0.0006 : 0.0001) && !gCar_flying) {
                     gCamera_sign = gCamera_sign == 0;
-                    omega = BrDegreeToAngle((int)pTime * 0.03);
+                    omega = BrDegreeToAngle(SWING_MS * 0.03);
                     if (gCamera_yaw > BR_ANGLE_DEG(180)) {
                         yaw = gCamera_yaw - BR_ANGLE_DEG(180);
                     } else {
@@ -6305,7 +6363,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     gCamTelemetry.align = align_now;
     gCamTelemetry.car_yaw_rate = BrVector3Length(&c->omega);
     gCamTelemetry.camera_yaw_deg = (double)(br_angle)gCamera_yaw * 360.0 / 65536.0;
-    gCamTelemetry.swing_deg_per_frame = (double)omega * 360.0 / 65536.0;
+    gCamTelemetry.swing_deg_per_frame = (double)omega * 360.0 / 65536.0 * pTime / WIDE_CAM_FRAME_MS;
     gCamTelemetry.heading_error_deg = atan2(fabs(sin_dtheta), cos_dtheta) * 180.0 / 3.14159265358979;
     gCamTelemetry.stick_x = gGamepad_camera_yaw;
     gCamTelemetry.stick_y = gGamepad_camera_tilt;
@@ -6348,21 +6406,67 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
 #ifdef DETHRACE_FIX_BUGS
             gCamTelemetry.swung_now = 1;
 #endif
+#ifdef DETHRACE_FIX_BUGS
+            {
+                static double burst;    // degrees per WIDE_CAM_FRAME_MS: a swing that starts because the view is too far off starts fast
+                static double burst_ms; // for this long, two of the original's frames
+                static double rest;     // of the speed, less than one angle unit
+                double top = WIDE_CAM_FRAME_MS * t_max * swing_scale;
+                double speed;
+                double turn = 0.0;
+                tU32 ms;
+
+                if (omega == 0) {
+                    rest = 0.0;
+                    burst_ms = 0.0;
+                    if (ts > 0.0f) {
+                        double sine = sin(BrVector3Length(&c->omega) * t_turn * WIDE_CAM_FRAME_MS / 1000.0) + t_deadzone;
+
+                        burst = asin(sine > 1.0 ? 1.0 : sine) * 180.0 / 3.14159265358979;
+                        burst_ms = 2.0 * WIDE_CAM_FRAME_MS;
+                        omega = BrDegreeToAngle(top);
+                    } else {
+                        omega = BrDegreeToAngle(WIDE_CAM_FRAME_MS * t_start);
+                    }
+                }
+                speed = omega * 360.0 / 65536.0 + rest;
+                for (ms = 0; ms < pTime && turn < 180.0; ms++) {
+                    turn += (burst_ms > 0.0 && burst > speed ? burst : speed) / WIDE_CAM_FRAME_MS;
+                    burst_ms -= 1.0;
+                    speed += t_accel * swing_scale;
+                    if (speed > top) {
+                        speed = top;
+                    }
+                }
+                turn *= 3.14159265358979 / 180.0;
+                if (turn < 3.14159265358979 && cos(turn) > cos_dtheta) {
+                    // only when there is something to turn: a standing car comes here every frame
+                    if (!gCamTelemetry.swinging) {
+                        CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", flip_swing ? "flip" : gCamera_reset ? "camera reset" : (c->speed < t_stationary && !manual_swing) ? "standstill" : gCamera_mode == -1 ? "mode -1" : "follow threshold",
+                            atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979, gCamTelemetry.target_heading_deg);
+                    }
+                    if (sin_dtheta <= 0.0f) {
+                        turn = -turn;
+                    }
+                    vn->v[0] = (br_scalar)(cos(turn) * gView_direction.v[0] + sin(turn) * gView_direction.v[2]);
+                    vn->v[2] = (br_scalar)(cos(turn) * gView_direction.v[2] - sin(turn) * gView_direction.v[0]);
+                    omega = BrDegreeToAngle(speed);
+                    if (omega == 0) {
+                        omega = 1; // 0 means that there is no swing
+                    }
+                    rest = speed - omega * 360.0 / 65536.0;
+                    return;
+                }
+            }
+#else
             alpha = BrRadianToAngle(asin(ts > 1.0 ? 1.0 : ts));
             if (omega < alpha) {
                 omega = alpha;
             }
             if (!omega) {
-                omega = BrDegreeToAngle((int)pTime * t_start); // (__int64)((double)(int)pTime * 0.03 * 182.0444444444445);
+                omega = BrDegreeToAngle((int)pTime * 0.03); // (__int64)((double)(int)pTime * 0.03 * 182.0444444444445);
             }
             if (cos(BrAngleToRadian(omega)) > cos_dtheta) {
-#ifdef DETHRACE_FIX_BUGS
-                // only when there is something to turn: a standing car comes here every frame
-                if (!gCamTelemetry.swinging) {
-                    CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", flip_swing ? "flip" : gCamera_reset ? "camera reset" : (c->speed < t_stationary && !manual_swing) ? "standstill" : gCamera_mode == -1 ? "mode -1" : "follow threshold",
-                        atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979, gCamTelemetry.target_heading_deg);
-                }
-#endif
                 if (sin_dtheta > 0.0f) {
                     vn->v[0] = cos(BrAngleToRadian(omega)) * gView_direction.v[0] + sin(BrAngleToRadian(omega)) * gView_direction.v[2];
                     vn->v[2] = cos(BrAngleToRadian(omega)) * gView_direction.v[2] - sin(BrAngleToRadian(omega)) * gView_direction.v[0];
@@ -6370,22 +6474,16 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
                     vn->v[0] = cos(BrAngleToRadian(omega)) * gView_direction.v[0] - sin(BrAngleToRadian(omega)) * gView_direction.v[2];
                     vn->v[2] = (br_scalar)(sin(BrAngleToRadian(omega)) * gView_direction.v[0]) + cos(BrAngleToRadian(omega)) * gView_direction.v[2];
                 }
-#ifdef DETHRACE_FIX_BUGS
-                omega += BrDegreeToAngle((int)pTime * t_accel * swing_scale);
-                if (BrDegreeToAngle((int)pTime * t_max * swing_scale) < omega) {
-                    omega = BrDegreeToAngle((int)pTime * t_max * swing_scale);
-                }
-#else
                 omega += BrDegreeToAngle((int)pTime * 0.03);
                 if (BrDegreeToAngle((int)pTime * 0.1) < omega) {
                     omega = BrDegreeToAngle((int)pTime * 0.1);
                 }
-#endif
                 if (omega < alpha) {
                     omega = alpha;
                 }
                 return;
             }
+#endif
             if (gCamTelemetry.swinging) {
                 CamTune_Event("swing finished: camera is on the wanted heading");
             }

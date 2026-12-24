@@ -12,6 +12,8 @@
 #include "globvrkm.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/wide_tuning.h"
+#include "harness/camtune.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/perf.h"
@@ -126,6 +128,22 @@ void ToggleInfo(void) {
 // IDA: void __cdecl CalculateFrameRate()
 // FUNCTION: CARM95 0x004706fa
 void CalculateFrameRate(void) {
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: the frames of the last quarter of a second. The original averages the rate of single frames, which is wrong
+    // when they take 2 or 3 whole milliseconds, and changes too fast to be read.
+    static tU32 since;
+    static int frames;
+    tU32 now = PDGetTotalTime();
+
+    frames++;
+    if (now - since >= 250) {
+        if (now - since < 2000) {
+            gFrame_rate = (int)(frames * 10000u / (now - since));
+        }
+        since = now;
+        frames = 0;
+    }
+#else
     // GLOBAL: CARM95 0x53a0ec
     static tU32 last_time;
     tU32 new_time;
@@ -148,6 +166,7 @@ void CalculateFrameRate(void) {
         last_rates[29] = new_rate;
         last_time = new_time;
     }
+#endif
 }
 
 // IDA: void __cdecl LoseOldestWastedMassage()
@@ -257,6 +276,21 @@ void MungeHeadups(void) {
         ChangeHeadupText(gProgram_state.frame_rate_headup, "");
     }
     net_credits = gProgram_state.credits_earned - gProgram_state.credits_lost;
+#ifdef DETHRACE_FIX_BUGS
+    {
+        // whole numbers per frame: what is left is kept, so it counts as fast at every frame rate
+        static double rest;
+        double missing = net_credits - gLast_credit_headup__mainloop;
+        double step = (fabs(missing) + 1000.0) * gFrame_period * 1.2 / 1000.0 + rest;
+
+        if (fabs(missing) > step) {
+            rest = step - (int)step;
+            net_credits = gLast_credit_headup__mainloop + (missing > 0 ? (int)step : -(int)step);
+        } else {
+            rest = 0.0;
+        }
+    }
+#else
     if (fabs((double)net_credits - (double)gLast_credit_headup__mainloop) / (double)gFrame_period > 1.2) {
         if (net_credits - gLast_credit_headup__mainloop > 0) {
             net_credits = (net_credits - gLast_credit_headup__mainloop + 1000.0) * (double)gFrame_period * 1.2 / 1000.0 + (double)gLast_credit_headup__mainloop;
@@ -264,6 +298,7 @@ void MungeHeadups(void) {
             net_credits = (double)gLast_credit_headup__mainloop - ((double)(gLast_credit_headup__mainloop - net_credits) + 1000.0) * (double)gFrame_period * 1.2 / 1000.0;
         }
     }
+#endif
     gLast_credit_headup__mainloop = net_credits;
     if (gCountdown) {
         new_countdown = 7.5 - (double)GetRaceTime() / 1000.0;
@@ -382,7 +417,11 @@ void MungeHeadups(void) {
             if (gTime_bonus) {
                 if (the_time - last_rattle_time > 15) {
                     previous_time_bonus = gTime_bonus;
+#ifdef DETHRACE_FIX_BUGS
+                    gTime_bonus -= (the_time - last_rattle_time) / 15 * gPoints_per_second[gProgram_state.skill_level]; // the rest counts next time
+#else
                     gTime_bonus -= (the_time - last_rattle_time) * gPoints_per_second[gProgram_state.skill_level] / 15;
+#endif
                     if (gTime_bonus < 0) {
                         gTime_bonus = 0;
                     }
@@ -408,6 +447,41 @@ void MungeHeadups(void) {
         }
     }
 }
+
+#ifdef DETHRACE_FIX_BUGS
+tU32 gTick_period;
+
+// dethrace-wide: WIDE_TICK_MS for every step of the physics that this frame does, 0 in the frames in between. What the original did
+// once per frame, and what cannot be divided into parts of time, is done in these steps, so it does not depend on the frame rate.
+static void UpdateTick(void) {
+    static tU32 waiting;
+    tU32 start;
+
+    if (gAction_replay_mode) {
+        waiting += gFrame_period;
+        gTick_period = waiting / WIDE_TICK_MS * WIDE_TICK_MS;
+        waiting %= WIDE_TICK_MS;
+    } else {
+        // the same times at which ApplyPhysicsToCars makes its steps
+        start = gLast_tick_count - gRace_start + WIDE_TICK_MS - 1;
+        gTick_period = ((start + gFrame_period) / WIDE_TICK_MS - start / WIDE_TICK_MS) * WIDE_TICK_MS;
+        if (gTick_period > gFrame_period + WIDE_TICK_MS) {
+            gTick_period = WIDE_TICK_MS; // the time went through 0
+        }
+    }
+}
+
+// dethrace-wide: the original counts at least 10 ms per frame for the camera, so its speed depended on the frame rate. Its settings were
+// tuned like that at 120 frames per second. Now it runs at that speed at every frame rate; what is left of a millisecond is kept.
+static tU32 CameraPeriod(tU32 pPeriod) {
+    static double rest;
+    double ms = pPeriod * (WIDE_CAM_FRAME_MS / WIDE_TUNED_FRAME_MS) + rest;
+    tU32 whole = (tU32)(ms + 1e-6);
+
+    rest = ms - whole;
+    return whole;
+}
+#endif
 
 // IDA: void __usercall UpdateFramePeriod(tU32 *pCamera_period@<EAX>)
 // FUNCTION: CARM95 0x004712bd
@@ -469,6 +543,21 @@ void UpdateFramePeriod(tU32* pCamera_period) {
         } else {
             gFrame_period += error;
         }
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide: take the time that really passed. The average above is in whole milliseconds, so with short frames the game
+        // would run up to a quarter too slow, or too fast after a longer one. Never 0, the period is divided by.
+        // A long stop (over 500 ms) is handled above.
+        if (new_tick_count - gActual_last_tick_count <= 500) {
+            gFrame_period = new_tick_count - gActual_last_tick_count;
+            if (gFrame_period == 0) {
+                gFrame_period = 1;
+            }
+            gLast_tick_count = new_tick_count - gFrame_period;
+            gActual_last_tick_count = new_tick_count;
+            *pCamera_period = CameraPeriod(gFrame_period);
+            return;
+        }
+#endif
         *pCamera_period = gFrame_period;
         gActual_last_tick_count = new_tick_count;
     }
@@ -482,9 +571,14 @@ void UpdateFramePeriod(tU32* pCamera_period) {
         gFrame_period = 1000;
         gLast_tick_count = new_tick_count;
     }
+#ifdef DETHRACE_FIX_BUGS
+    *pCamera_period = CameraPeriod(*pCamera_period);
+#else
     if (*pCamera_period < 10) {
         *pCamera_period = 10;
-    } else if (*pCamera_period > 1000) {
+    }
+#endif
+    if (*pCamera_period > 1000) {
         *pCamera_period = 1000;
     }
 }
@@ -636,13 +730,22 @@ tRace_result MainGameLoop(void) {
         ServiceGameInRace();
         EnterUserMessage();
         UpdateFramePeriod(&camera_period);
+#ifdef DETHRACE_FIX_BUGS
+        UpdateTick();
+#endif
         if (!gAction_replay_mode) {
             DoPowerupPeriodics(gFrame_period);
         }
         ResetLollipopQueue();
         MungePalette();
         if (!gAction_replay_mode) {
+#ifdef DETHRACE_FIX_BUGS
+            if (gTick_period != 0) {
+                MungeOpponents(gTick_period);
+            }
+#else
             MungeOpponents(gFrame_period);
+#endif
             PollCarControls(gFrame_period);
         }
         PollCameraControls(camera_period);

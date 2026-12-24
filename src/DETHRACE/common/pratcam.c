@@ -541,7 +541,12 @@ void DoPratcam(tU32 pThe_time) {
             NextPratcamChunk();
             break;
         }
+#ifdef DETHRACE_FIX_BUGS
+        // the next picture counts from when this one was due, not from the frame that showed it
+        gLast_pratcam_frame_time = old_last_time != 0 ? old_last_time + (i + 1) * gPrat_flic.frame_period : pThe_time;
+#else
         gLast_pratcam_frame_time = pThe_time;
+#endif
     }
     EnableTranslationText();
     LetFlicFuckWithPalettes();

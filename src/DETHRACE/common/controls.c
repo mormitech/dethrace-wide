@@ -1432,7 +1432,17 @@ void CheckMapRenderMove(void) {
     old_x = gMap_render_x;
     old_y = gMap_render_y;
     if (gMap_mode) {
+#ifdef DETHRACE_FIX_BUGS
+        {
+            static tU32 rest; // whole pixels: what is left is kept, or the map does not move at all in short frames
+
+            rest += gFrame_period;
+            amount = rest / 10;
+            rest %= 10;
+        }
+#else
         amount = gFrame_period * .1;
+#endif
         shift_down = KeyIsDown(KEYMAP_SHIFT_ANY);
         if (KeyIsDown(KEYMAP_MOVE_UP)) {
             gMap_render_y -= amount;
@@ -1549,6 +1559,12 @@ void LoseSomePSPowerups(int pNumber) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+#define REPAIR_PERIOD gTick_period
+#else
+#define REPAIR_PERIOD gFrame_period
+#endif
+
 // IDA: void __cdecl CheckOtherRacingKeys()
 // FUNCTION: CARM95 0x004a2af6
 void CheckOtherRacingKeys(void) {
@@ -1593,7 +1609,12 @@ void CheckOtherRacingKeys(void) {
         }
         gLast_repair_time = GetTotalTime();
         gRepair_last_time = 1;
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide: damage and price are whole numbers. Repaired in steps of the same size at every frame rate, it takes as long and costs as much
+        if (!NeedToExpandBoundingBox && gTick_period != 0) {
+#else
         if (!NeedToExpandBoundingBox) {
+#endif
             if (!gFree_repairs
                 && gNet_mode != eNet_mode_none
                 && gProgram_state.credits_earned - gProgram_state.credits_lost < 1) {
@@ -1603,7 +1624,7 @@ void CheckOtherRacingKeys(void) {
                 gAuto_repair = 0;
                 stopped_repairing = 1;
             } else {
-                bodywork_repair_amount = RepairCar(gProgram_state.current_car.car_ID, gFrame_period, &amount);
+                bodywork_repair_amount = RepairCar(gProgram_state.current_car.car_ID, REPAIR_PERIOD, &amount);
                 NeedToExpandBoundingBox = bodywork_repair_amount > 0;
                 cost = 0;
                 for (i = 0; i < COUNT_OF(gProgram_state.current_car.damage_units); i++) {
@@ -2515,18 +2536,24 @@ static void PollStickPitch(tU32 pTime_difference) {
         gPitch_idle_ms += pTime_difference;
         if (deg != 0.0f && gPitch_idle_ms >= gCamTune.pitch_return_idle_ms && gCamTune.pitch_return_deg_per_s > 0.0
             && fabs(gProgram_state.current_car.speedo_speed) >= gCamTune.pitch_return_min_speed) {
-            float back = (float)gCamTune.pitch_return_deg_per_s * pTime_difference / 1000.0f;
+            tU32 ms;
 
-            return_ms += pTime_difference;
-            if (return_ms < gCamTune.pitch_return_ease_in_ms) {
-                back *= return_ms / (float)gCamTune.pitch_return_ease_in_ms;
-            }
-            if (off < gCamTune.pitch_return_ease_out_deg) {
-                float part = off / (float)gCamTune.pitch_return_ease_out_deg;
+            // in steps of 1 ms, so it goes the same way at every frame rate
+            for (ms = 0; ms < pTime_difference && off > 0.0f; ms++) {
+                float back = (float)gCamTune.pitch_return_deg_per_s / 1000.0f;
 
-                back *= part < 0.1f ? 0.1f : part; // never so slow that it does not arrive
+                return_ms += 1.0f;
+                if (return_ms < gCamTune.pitch_return_ease_in_ms) {
+                    back *= return_ms / (float)gCamTune.pitch_return_ease_in_ms;
+                }
+                if (off < gCamTune.pitch_return_ease_out_deg) {
+                    float part = off / (float)gCamTune.pitch_return_ease_out_deg;
+
+                    back *= part < 0.1f ? 0.1f : part; // never so slow that it does not arrive
+                }
+                off = off <= back ? 0.0f : off - back;
             }
-            deg = off <= back ? 0.0f : deg > 0.0f ? deg - back : deg + back;
+            deg = deg > 0.0f ? off : -off;
         } else {
             return_ms = 0.0f;
         }
@@ -2544,6 +2571,10 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
     int swirl_mode;
     int up_and_down_mode;
     int going_up;
+    br_angle key_step;
+#ifdef DETHRACE_FIX_BUGS
+    static float key_rest;
+#endif
     // GLOBAL: CARM95 0x51cf54
     static int last_swirl_mode = 0;
 
@@ -2593,11 +2624,18 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             right = KeyIsDown(33);
         }
 
+#ifdef DETHRACE_FIX_BUGS
+        key_rest += pTime_difference * 0.05f * 65536.0f / 360.0f; // what is left of an angle unit is kept
+        key_step = (br_angle)(int)key_rest;
+        key_rest -= (int)key_rest;
+#else
+        key_step = BrDegreeToAngle(pTime_difference * 0.05f);
+#endif
         if ((gCamera_sign ? left : right)) {
             if (!gCamera_reset) {
                 br_angle y0 = gCamera_yaw;
 
-                gCamera_yaw += BrDegreeToAngle(pTime_difference * 0.05f);
+                gCamera_yaw += key_step;
                 CAM_APPLIED(y0, swirl_mode); // stick or camera key (or the circling after the race)
             }
             flag = 1;
@@ -2606,7 +2644,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             if (!gCamera_reset) {
                 br_angle y0 = gCamera_yaw;
 
-                gCamera_yaw -= BrDegreeToAngle(pTime_difference * 0.05f);
+                gCamera_yaw -= key_step;
                 CAM_APPLIED(y0, swirl_mode);
             }
             if (flag) {
@@ -2636,6 +2674,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             // movement that eases in, slows down towards the end (so it never passes the target) and follows the car's speed.
             static int correcting = 0;
             static float correct_ms = 0.0f;
+            static float step_rest = 0.0f; // the part of an angle unit left from the last frame
             int run = gGamepad_connected && !flag && !left && !right && !CamStick_Moving(eCamStick_yaw) && gCamTune.yaw_return_deg_per_ms > 0.0 && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
                 && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed
                 && !(gCamTune.keep_view != 0.0 && gCamTelemetry.spinning) // not during a slide
@@ -2653,32 +2692,36 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
                 }
             } else if (run) {
                 float speed_part = (float)(fabs(gProgram_state.current_car.speedo_speed) / gCamTune.correct_full_speed);
-                float f_in = gCamTune.correct_ease_in_ms > 0.0 ? correct_ms / (float)gCamTune.correct_ease_in_ms : 1.0f;
-                float f_out = gCamTune.correct_ease_out_deg > 0.0 ? off_deg / (float)gCamTune.correct_ease_out_deg : 1.0f;
                 float f_speed;
-                float step_deg;
+                float left_deg = off_deg;
+                tU32 ms;
                 int step;
                 int offset = (short)gCamera_yaw;
 
                 if (!correcting) {
                     correcting = 1;
                     correct_ms = 0.0f;
-                    f_in = gCamTune.correct_ease_in_ms > 0.0 ? 0.0f : 1.0f;
+                    step_rest = 0.0f;
                     CamTune_Event("correction START: leftover %.1f deg", off_deg);
                 }
-                correct_ms += (float)pTime_difference;
-                f_in = f_in > 1.0f ? 1.0f : f_in < 0.1f ? 0.1f : f_in;
-                f_out = f_out > 1.0f ? 1.0f : f_out < 0.1f ? 0.1f : f_out;
                 speed_part = speed_part > 1.0f ? 1.0f : speed_part;
                 f_speed = (1.0f - (float)gCamTune.correct_speed_influence) + (float)gCamTune.correct_speed_influence * speed_part;
                 if (f_speed < 0.1f) {
                     f_speed = 0.1f;
                 }
-                step_deg = pTime_difference * (float)gCamTune.yaw_return_deg_per_ms * f_in * f_out * f_speed;
-                step = (int)(step_deg * 65536.0f / 360.0f + 0.5f);
-                if (step < 1) {
-                    step = 1;
+                // in steps of 1 ms, so it goes the same way at every frame rate
+                for (ms = 0; ms < pTime_difference && left_deg > 0.0f; ms++) {
+                    float f_in = gCamTune.correct_ease_in_ms > 0.0 ? correct_ms / (float)gCamTune.correct_ease_in_ms : 1.0f;
+                    float f_out = gCamTune.correct_ease_out_deg > 0.0 ? left_deg / (float)gCamTune.correct_ease_out_deg : 1.0f;
+
+                    f_in = f_in > 1.0f ? 1.0f : f_in < 0.1f ? 0.1f : f_in;
+                    f_out = f_out > 1.0f ? 1.0f : f_out < 0.1f ? 0.1f : f_out;
+                    left_deg -= (float)gCamTune.yaw_return_deg_per_ms * f_in * f_out * f_speed;
+                    correct_ms += 1.0f;
                 }
+                step_rest += (off_deg - left_deg) * 65536.0f / 360.0f;
+                step = (int)step_rest;
+                step_rest -= step;
                 if (offset > step) {
                     gCamera_yaw -= step;
                     gCamPending_correction -= (float)(step * 360.0 / 65536.0);

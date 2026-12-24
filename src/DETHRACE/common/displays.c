@@ -474,6 +474,17 @@ void DoHeadups(tU32 pThe_time) {
     int y_offset;
     tHeadup* the_headup;
     int time_factor;
+    int fancy_step;
+#ifdef DETHRACE_FIX_BUGS
+    // half a pixel per ms: keep the half that is left, or the big messages come in slower the shorter the frames are
+    static tU32 fancy_rest;
+
+    fancy_rest += 500 * gFrame_period;
+    fancy_step = fancy_rest / 1000;
+    fancy_rest %= 1000;
+#else
+    fancy_step = 500 * gFrame_period / 1000;
+#endif
 
     the_headup = &gHeadups[0];
     x_offset = 0;
@@ -567,7 +578,7 @@ void DoHeadups(tU32 pThe_time) {
                     case eHeadup_fancy:
                         switch (the_headup->data.fancy_info.fancy_stage) {
                         case eFancy_stage_incoming:
-                            the_headup->data.fancy_info.offset -= 500 * gFrame_period / 1000;
+                            the_headup->data.fancy_info.offset -= fancy_step;
                             if (the_headup->data.fancy_info.offset <= the_headup->data.fancy_info.shear_amount) {
                                 the_headup->data.fancy_info.offset = the_headup->data.fancy_info.shear_amount;
                                 the_headup->data.fancy_info.fancy_stage = eFancy_stage_halting;
@@ -656,7 +667,7 @@ void DoHeadups(tU32 pThe_time) {
                                     / the_headup->data.image_info.image->height);
                             break;
                         case eFancy_stage_leaving:
-                            the_headup->data.fancy_info.offset -= 500 * gFrame_period / 1000;
+                            the_headup->data.fancy_info.offset -= fancy_step;
                             if (the_headup->data.fancy_info.offset <= the_headup->data.fancy_info.end_offset) {
                                 ClearHeadup(i);
                             } else {

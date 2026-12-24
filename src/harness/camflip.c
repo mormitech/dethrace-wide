@@ -5,7 +5,7 @@
 #include <math.h>
 
 #define ARRIVED_DEG 0.3 /* closer than this counts as there */
-#define SUBSTEP_MS 4.0  /* the movement is worked out in steps of at most this, so it is the same at every frame rate */
+#define SUBSTEP_MS 1.0  /* the movement is worked out in steps of at most this, so it is the same at every frame rate */
 
 tCam_flip gCamFlip;
 

@@ -2,6 +2,7 @@
 #include "brender.h"
 #include "errors.h"
 #include "globvars.h"
+#include "harness/wide_tuning.h"
 #include "harness/trace.h"
 #include "opponent.h"
 #include "pd/sys.h"
@@ -461,7 +462,14 @@ tFollow_path_result ProcessFollowPath(tOpponent_spec* pOpponent_spec, tProcess_o
             // TODO: ?? corner_speed2[10] = v30;
             desired_speed = data->desired_speed * effective_speed_factor;
             error = desired_speed - speed;
-            if ((acc = data->prev_acc + (error + (error - data->prev_acc_error) * 1000.0f / gFrame_period_for_this_munging * 0.1f)) > max_acc) {
+#ifdef DETHRACE_FIX_BUGS
+            // dethrace-wide: the original adds the whole error once per frame, so opponents pushed the pedal harder at a higher frame rate
+            acc = data->prev_acc + error * (float)(gFrame_period_for_this_munging / WIDE_TUNED_FRAME_MS)
+                + (error - data->prev_acc_error) * (float)(1000.0 / WIDE_TUNED_FRAME_MS * 0.1);
+#else
+            acc = data->prev_acc + (error + (error - data->prev_acc_error) * 1000.0f / gFrame_period_for_this_munging * 0.1f);
+#endif
+            if (acc > max_acc) {
                 acc = max_acc;
             }
             if (acc < -max_acc) {

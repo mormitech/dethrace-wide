@@ -362,7 +362,7 @@ static const char* kToolsJson =
     "{\"name\":\"camera_help\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Explains how the automatic camera alignment works (reverse flip, swing, follow, spin guard, player override) "
     "and which parameters to try for typical complaints. Read this first.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"camera_list_params\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists every tunable camera parameter with its current value, factory default, allowed range, unit, group and a description. "
-    "Optionally only one group: flip, swing, follow, spin, override, correct, or for the manual camera (right stick) stick_yaw, stick_pitch, or stick (all of the stick); vibration (controller, on pedestrian hits and crashes); roster (the developer wheel).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
+    "Optionally only one group: flip, swing, follow, spin, override, correct, or for the manual camera (right stick) stick_yaw, stick_pitch, or stick (all of the stick); vibration (controller, on pedestrian hits and crashes); roster (the developer wheel); display (vsync on or off).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
     "{\"name\":\"camera_set_params\",\"description\":\"Changes camera parameters while the game runs. The change is felt at once. Values outside the allowed range are clamped. "
     "Example: {\\\"values\\\":{\\\"flip_delay_reverse_ms\\\":2000,\\\"flip_swing_scale\\\":0.6}}\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"values\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"}}},\"required\":[\"values\"]}},"

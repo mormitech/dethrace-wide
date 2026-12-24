@@ -6,6 +6,9 @@
 extern int gNasty_kludgey_cockpit_variable;
 extern tInfo_mode gInfo_mode;
 extern tU32 gLast_tick_count;
+#ifdef DETHRACE_FIX_BUGS
+extern tU32 gTick_period;
+#endif
 extern tU32 gActual_last_tick_count;
 extern tU32 gAverage_frame_period;
 extern tU32 gOld_camera_time;

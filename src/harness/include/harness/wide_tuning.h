@@ -168,4 +168,17 @@
 #define WIDE_VIBRATE_CRASH_LIGHT_SHARE 0.6
 #define WIDE_VIBRATE_CRASH_MS 450
 
+/* ---- Vertical sync. 1 = the display paces the game, 0 = as many frames as the computer can draw ---- */
+#define WIDE_VSYNC 1
+/* Shortest frame without vsync. The game counts time in whole milliseconds, and parts of it stand still at 1 ms */
+#define WIDE_NO_VSYNC_MIN_FRAME_MS 2
+/* Some things the game does once per frame (steering with the keys, the opponents' gas pedal, sparks, splashes, smoke). They are now
+   scaled with time, so that at every frame rate they are as strong as at 120 frames per second, where this version was tuned. */
+#define WIDE_TUNED_FRAME_MS (1000.0 / 120.0)
+/* Opponents, damage chances, repairs and other things made for whole rounds run once per step of the physics, 25 times a
+   second, at every frame rate (the original game ran at about that rate) */
+#define WIDE_TICK_MS 40
+/* The camera never counted less than this per frame, and its speeds were tuned like that at 120 frames per second */
+#define WIDE_CAM_FRAME_MS 10
+
 #endif

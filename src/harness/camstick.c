@@ -116,7 +116,7 @@ static double Ease(double pX, double pMethod) {
     }
 }
 
-double CamStick_Step(int pAxis, double pInput, double pMs) {
+static double StepOnce(int pAxis, double pInput, double pMs) {
     tSettings s = Settings(pAxis);
     tAxis* ax = &gAxis[pAxis];
     double before = gCamStick.speed[pAxis];
@@ -160,6 +160,17 @@ double CamStick_Step(int pAxis, double pInput, double pMs) {
     gCamStick.speed[pAxis] = speed;
     ax->moving = dir != 0 || speed != 0.0;
     return speed * pMs / 1000.0;
+}
+
+/* always in steps of 1 ms, so the camera makes the same movement at every frame rate */
+double CamStick_Step(int pAxis, double pInput, double pMs) {
+    double moved = 0.0;
+
+    do {
+        moved += StepOnce(pAxis, pInput, pMs > 1.0 ? 1.0 : pMs);
+        pMs -= 1.0;
+    } while (pMs > 0.0);
+    return moved;
 }
 
 int CamStick_Moving(int pAxis) {

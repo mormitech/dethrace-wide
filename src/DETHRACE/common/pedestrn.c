@@ -5,9 +5,11 @@
 #include "displays.h"
 #include "errors.h"
 #include "globvars.h"
+#include "mainloop.h"
 #include "globvrkm.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/wide_tuning.h"
 #include "harness/trace.h"
 #include "harness/vibrate.h"
 #include "input.h"
@@ -700,6 +702,10 @@ void MungePedGibs(tU32 pFrame_period) {
 
                 the_ped_gib->actor->t.t.translate.t.v[X] += the_ped_gib->x_speed * s_frame_period / pedestrian->width;
                 the_ped_gib->actor->t.t.translate.t.v[Y] += the_ped_gib->y_speed * s_frame_period / pedestrian->height2;
+#ifdef DETHRACE_FIX_BUGS
+                // the speed in the middle of the frame, which is exact for any frame rate
+                the_ped_gib->actor->t.t.translate.t.v[Y] -= gFrame_period * gGravity_multiplier * PED_GRAVITY / 2.f * s_frame_period / pedestrian->height2;
+#endif
                 the_ped_gib->y_speed -= gFrame_period * gGravity_multiplier * PED_GRAVITY;
                 AddPedGibToPipingSession(i, &the_ped_gib->actor->t.t.mat, the_ped_gib->size, the_ped_gib->gib_index, the_ped_gib->parent_index);
             }
@@ -1027,6 +1033,13 @@ void DetachPedActorFromCar(br_actor* pActor) {
     SetPedPos(ActorToPedestrianData(pActor));
 }
 
+// dethrace-wide: the next picture counts from when this one was due, not from the frame that showed it
+#ifdef DETHRACE_FIX_BUGS
+#define VARIABLE_FROM_NOW (the_time - pPedestrian->last_frame > 2.f * frame_period + 100.f)
+#else
+#define VARIABLE_FROM_NOW (the_sequence->frame_rate_type == ePed_frame_variable)
+#endif
+
 // IDA: void __usercall MungePedestrianFrames(tPedestrian_data *pPedestrian@<EAX>)
 // FUNCTION: CARM95 0x004568d7
 void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
@@ -1067,7 +1080,16 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
         }
         break;
     case ePed_frame_variable:
+#ifdef DETHRACE_FIX_BUGS
+        {
+            // one random time for each picture. The original takes a new one in every frame, and the shortest of them all wins
+            tU32 seed = ((tU32)pPedestrian->last_frame + (tU32)(pPedestrian - gPedestrian_array) * 977u) * 2654435761u;
+
+            frame_period = 1000.f / (the_sequence->frame_rate_factor1 + (the_sequence->frame_rate_factor2 - the_sequence->frame_rate_factor1) * ((seed >> 16) / 65535.f));
+        }
+#else
         frame_period = 1000.f / FRandomBetween(the_sequence->frame_rate_factor1, the_sequence->frame_rate_factor2);
+#endif
         break;
     }
     if (frame_period == 0.0f) {
@@ -1083,7 +1105,7 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
                     }
                 } else {
                     pPedestrian->current_frame++;
-                    if (pPedestrian->last_frame == 0 || the_sequence->frame_rate_type == ePed_frame_variable) {
+                    if (pPedestrian->last_frame == 0 || VARIABLE_FROM_NOW) {
                         pPedestrian->last_frame = the_time;
                     } else {
                         pPedestrian->last_frame += frame_period;
@@ -1110,7 +1132,7 @@ void MungePedestrianFrames(tPedestrian_data* pPedestrian) {
                     pPedestrian->current_frame++;
                 }
             }
-            if (pPedestrian->last_frame == 0 || the_sequence->frame_rate_type == ePed_frame_variable) {
+            if (pPedestrian->last_frame == 0 || VARIABLE_FROM_NOW) {
                 pPedestrian->last_frame = the_time;
             } else {
                 pPedestrian->last_frame += frame_period;
@@ -1296,6 +1318,12 @@ int MungePedestrianAction(tPedestrian_data* pPedestrian, float pDanger_level) {
         || pPedestrian->mid_air) {
         return 0;
     }
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: they make up their mind (partly by chance) as often at every frame rate
+    if (gTick_period == 0) {
+        return 0;
+    }
+#endif
     time_diff = GetTotalTime() - pPedestrian->last_action_change;
 
     if (pPedestrian->current_action_mode < 0) {
@@ -1352,6 +1380,13 @@ void MakeFlagWavingBastardWaveHisFlagWhichIsTheProbablyTheLastThingHeWillEverDo(
     }
 }
 
+// dethrace-wide: falls with the speed in the middle of the frame, which is exact for any frame rate
+#ifdef DETHRACE_FIX_BUGS
+#define FALL_MIDDLE (grav_times_period / 2.f)
+#else
+#define FALL_MIDDLE 0.f
+#endif
+
 // IDA: void __usercall MungePedestrianPath(tPedestrian_data *pPedestrian@<EAX>, float pDanger_level, br_vector3 *pDanger_direction)
 // FUNCTION: CARM95 0x00457548
 void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_vector3* pDanger_direction) {
@@ -1366,6 +1401,7 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
     br_scalar old_y;
     br_scalar new_y;
     int damage;
+    float walked;
     tU32 the_pitch;
 
     if (gAttracted_pedestrians) {
@@ -1381,13 +1417,43 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
         } else {
             terminal_speed = the_action->initial_speed;
         }
-        if (pPedestrian->current_speed < terminal_speed) {
-            pPedestrian->current_speed += gFrame_period * pPedestrian->acceleration;
+#ifdef DETHRACE_FIX_BUGS
+        // dethrace-wide: speeds up in steps of 1 ms, so it walks the same way at every frame rate
+        if (gPedestrian_speed_factor == 1.f) {
+            tU32 ms;
+
+            walked = 0.f;
+            for (ms = 0; ms < gFrame_period; ms++) {
+                if (pPedestrian->current_speed < terminal_speed) {
+                    pPedestrian->current_speed += pPedestrian->acceleration;
+                }
+                if (pPedestrian->current_speed > terminal_speed) {
+                    pPedestrian->current_speed = terminal_speed;
+                }
+                walked += pPedestrian->current_speed;
+            }
+        } else
+#endif
+        {
+            if (pPedestrian->current_speed < terminal_speed) {
+#ifdef DETHRACE_FIX_BUGS
+                pPedestrian->current_speed += (gPedestrian_speed_factor < 1.f ? gTick_period : gFrame_period) * pPedestrian->acceleration;
+#else
+                pPedestrian->current_speed += gFrame_period * pPedestrian->acceleration;
+#endif
+            }
+            if (pPedestrian->current_speed > terminal_speed) {
+                pPedestrian->current_speed = terminal_speed;
+            }
+#ifdef DETHRACE_FIX_BUGS
+            // dethrace-wide: this slows down again and again, so the fast and slow pedestrians power-ups depended on the frame rate
+            if (gTick_period != 0 || gPedestrian_speed_factor > 1.f)
+#endif
+            {
+                pPedestrian->current_speed *= gPedestrian_speed_factor;
+            }
+            walked = gFrame_period * pPedestrian->current_speed;
         }
-        if (pPedestrian->current_speed > terminal_speed) {
-            pPedestrian->current_speed = terminal_speed;
-        }
-        pPedestrian->current_speed *= gPedestrian_speed_factor;
         if (!pPedestrian->irreversable
             && pDanger_level != 0.f
             && BrVector3Dot(&pPedestrian->direction, pDanger_direction) > 0.f) {
@@ -1399,9 +1465,9 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
         }
         if (pPedestrian->last_special_volume != NULL
             && pPedestrian->last_special_volume->viscosity_multiplier != 1.f) {
-            BrVector3Scale(&movement_vector, &pPedestrian->direction, gFrame_period * pPedestrian->current_speed * 20.f / pPedestrian->last_special_volume->viscosity_multiplier);
+            BrVector3Scale(&movement_vector, &pPedestrian->direction, walked * 20.f / pPedestrian->last_special_volume->viscosity_multiplier);
         } else {
-            BrVector3Scale(&movement_vector, &pPedestrian->direction, gFrame_period * pPedestrian->current_speed);
+            BrVector3Scale(&movement_vector, &pPedestrian->direction, walked);
         }
         BrVector3Accumulate(&pPedestrian->actor->t.t.translate.t, &movement_vector);
         BrVector3Accumulate(&pPedestrian->pos, &movement_vector);
@@ -1421,7 +1487,12 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
     ped_gravity = ped_gravity * gGravity_multiplier;
     if (gVesuvian_corpses
         && (pPedestrian->current_action == pPedestrian->fatal_car_impact_action || pPedestrian->current_action == pPedestrian->fatal_ground_impact_action)) {
+#ifdef DETHRACE_FIX_BUGS
+        // the chance is per time, not per frame
+        if (gTick_period != 0 && PercentageChance(100 / (gVesuvians_last_time != 0 ? gVesuvians_last_time : 1))) {
+#else
         if (PercentageChance(100 / (gVesuvians_last_time != 0 ? gVesuvians_last_time : 1))) {
+#endif
             BurstPedestrian(pPedestrian, .001f, 0);
         }
         gVesuvians_this_time++;
@@ -1448,10 +1519,10 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
                 } else {
                     grav_times_period = ped_gravity * gFrame_period;
                     pPedestrian->falling_speed += grav_times_period;
-                    pPedestrian->actor->t.t.translate.t.v[Y] -= gFrame_period * pPedestrian->falling_speed;
+                    pPedestrian->actor->t.t.translate.t.v[Y] -= gFrame_period * (pPedestrian->falling_speed - FALL_MIDDLE);
                     pPedestrian->pos.v[Y] = pPedestrian->actor->t.t.translate.t.v[Y];
                     if (pPedestrian->spin_period != 0.f) {
-                        pPedestrian->offset.v[Y] -= gFrame_period * pPedestrian->falling_speed;
+                        pPedestrian->offset.v[Y] -= gFrame_period * (pPedestrian->falling_speed - FALL_MIDDLE);
                     }
                     if (pPedestrian->hit_points > 0
                         && pPedestrian->falling_sound >= 0
@@ -1767,7 +1838,11 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
     BrVector3Set(&min_ped_bounds, -0.5f, 0.f, 0.f);
     BrVector3Set(&max_ped_bounds, 0.5f, 1.f, 0.f);
     if (pPedestrian->last_special_volume != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+        volume_damage = gTick_period * pPedestrian->last_special_volume->ped_damage_per_ms; // at least 1 each time, so not in every frame
+#else
         volume_damage = gFrame_period * pPedestrian->last_special_volume->ped_damage_per_ms;
+#endif
         if (volume_damage != 0.f
             && pPedestrian->current_action != pPedestrian->fatal_car_impact_action
             && pPedestrian->current_action != pPedestrian->fatal_ground_impact_action) {

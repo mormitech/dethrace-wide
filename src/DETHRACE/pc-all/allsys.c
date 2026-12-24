@@ -1075,7 +1075,12 @@ void PDAllocateActionReplayBuffer(char** pBuffer, tU32* pBuffer_size) {
     tU32 required;
 
     // TODO: tidy up
+#if defined(DETHRACE_FIX_BUGS) && !defined(__EMSCRIPTEN__)
+    // dethrace-wide: every frame is recorded, so with many frames per second the replay would only reach back a few seconds
+    lba = 60000000;
+#else
     lba = 15000000;
+#endif
     if (gReplay_override) {
         *pBuffer = 0;
         *pBuffer_size = 0;

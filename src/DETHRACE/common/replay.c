@@ -651,8 +651,41 @@ void InitializeActionReplay(void) {
 // FUNCTION: CARM95 0x0041c0e6
 void DoActionReplay(tU32 pFrame_period) {
 
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: one recorded frame per drawn frame is slow motion when the race was recorded at a higher frame rate than the replay is
+    // drawn at. Now as many are played as fit into the time that has passed.
+    static tU32 last_real_time;
+    static double behind;
+    tU32 real_time = PDGetTotalTime();
+    tU32 passed = real_time - last_real_time;
+    tU32 before;
+    tU32 recorded;
+    int i;
+
+    last_real_time = real_time;
+    if (gReplay_rate == 0.f || gSingle_frame_mode || passed > 500) {
+        behind = 0.0;
+    } else {
+        behind += passed * fabs(gReplay_rate);
+    }
+#endif
     if (gReplay_rate != 0.f) {
+#ifdef DETHRACE_FIX_BUGS
+        for (i = 0; i < 100; i++) {
+            before = gLast_replay_frame_time;
+            MoveReplayBuffer((tS32)gReplay_rate);
+            recorded = abs((int)(gLast_replay_frame_time - before));
+            behind -= recorded;
+            if (recorded == 0 || gReplay_rate == 0.f || behind < recorded) {
+                break;
+            }
+        }
+        if (behind < 0.0) {
+            behind = 0.0; // SynchronizeActionReplay waits
+        }
+#else
         MoveReplayBuffer((tS32)gReplay_rate);
+#endif
     }
 }
 

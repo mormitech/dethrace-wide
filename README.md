@@ -22,6 +22,8 @@ You need your own copy of Carmageddon (for example from [GOG](https://www.gog.co
 ### Unlocked frame rate
 - No more 60 fps cap. The game follows your display: 120, 144, 240 Hz, whatever you have. Vsync keeps it smooth.
 - You can still set a limit with `--fps=N`.
+- Vsync off: `--no-vsync`, or `VSync = 0` under `[General]` in `dethrace.ini`, or while you play over MCP (developer mode): `camera_set_params` with `vsync` 0 or 1. Up to 500 fps; the picture can tear.
+- The game plays the same at every frame rate: steering, camera, opponents, pedestrians, damage, repairs and effects go by time, not by frames.
 - The Options menu has working sound volume sliders on every system, on by default.
 
 ### Game controller support

@@ -12,6 +12,7 @@
 #include "harness/trace.h"
 #include "input.h"
 #include "loading.h"
+#include "mainloop.h"
 #include "netgame.h"
 #include "network.h"
 #include "opponent.h"
@@ -1142,6 +1143,12 @@ void ResetInstantHandbrake(tPowerup* pPowerup, tCar_spec* pCar) {
 // FUNCTION: CARM95 0x0042e909
 void DoBouncey(tPowerup* pPowerup, tU32 pPeriod) {
 
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: right before a step of the physics, so the car bounces as often at every frame rate
+    if (gTick_period == 0) {
+        return;
+    }
+#endif
     if (gProgram_state.current_car.bounce_rate <= GetTotalTime() - gProgram_state.current_car.last_bounce && gProgram_state.current_car.number_of_wheels_on_ground > 2) {
         PratcamEvent(kPratcam_bouncey_bouncey);
         gProgram_state.current_car.last_bounce = GetTotalTime();

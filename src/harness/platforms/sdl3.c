@@ -1,9 +1,11 @@
 #include <SDL3/SDL.h>
 
 #include "harness.h"
+#include "harness/camtune.h"
 #include "harness/config.h"
 #include "harness/hooks.h"
 #include "harness/perf.h"
+#include "harness/wide_tuning.h"
 #include "harness/winstate.h"
 #include "harness/trace.h"
 #include "sdl3_scancode_map.h"
@@ -326,6 +328,32 @@ static int SDL3_Harness_GetMousePosition(int* pX, int* pY) {
     return 0;
 }
 
+static int vsync_applied = -1;
+
+// Vsync can be changed while the game runs (MCP parameter vsync). Only called from the thread that draws.
+static void apply_vsync(void) {
+    int want = gCamTune.vsync >= 0.5;
+    bool ok;
+
+    if (want == vsync_applied) {
+        return;
+    }
+    vsync_applied = want;
+    ok = gl_context != NULL ? SDL3_GL_SetSwapInterval(want) : SDL3_SetRenderVSync(renderer, want);
+    if (!ok) {
+        LOG_WARN2("Could not change vsync: %s", SDL3_GetError());
+    }
+}
+
+// Without vsync: never faster than the game's clock can follow, see WIDE_NO_VSYNC_MIN_FRAME_MS
+static void limit_unsynced(void) {
+    static Uint32 last;
+
+    while ((Uint32)SDL3_GetTicks() - last < WIDE_NO_VSYNC_MIN_FRAME_MS) {
+    }
+    last = (Uint32)SDL3_GetTicks();
+}
+
 static void limit_fps(void) {
     Uint32 now = SDL3_GetTicks();
     if (last_frame_time != 0) {
@@ -412,7 +440,8 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         if (gl_context == NULL) {
             LOG_PANIC2("Failed to create OpenGL context: %s", SDL3_GetError());
         }
-        SDL3_GL_SetSwapInterval(1);
+        vsync_applied = -1;
+        apply_vsync();
 
     } else {
         window = SDL3_CreateWindow(title,
@@ -426,7 +455,8 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         if (renderer == NULL) {
             LOG_PANIC2("Failed to create renderer: %s", SDL3_GetError());
         }
-        SDL3_SetRenderVSync(renderer, 1);
+        vsync_applied = -1;
+        apply_vsync();
         SDL3_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
         SDL3_SetRenderLogicalPresentation(renderer, render_width, render_height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
@@ -471,6 +501,7 @@ static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
 
     SDL3_Harness_ProcessWindowMessages();
 
+    apply_vsync();
     if (gl_context != NULL) {
         Perf_SwapPresent();
         SDL3_GL_SwapWindow(window);
@@ -499,6 +530,9 @@ static void SDL3_Harness_Swap(br_pixelmap* back_buffer) {
 
     if (harness_game_config.fps != 0) {
         limit_fps();
+    }
+    if (gCamTune.vsync < 0.5) {
+        limit_unsynced();
     }
     Perf_SwapEnd();
 }
