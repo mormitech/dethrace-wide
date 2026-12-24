@@ -94,8 +94,8 @@
 #define WIDE_STICK_YAW_CURVE 0
 #define WIDE_STICK_YAW_CURVE_AMOUNT 2.0
 #define WIDE_STICK_YAW_MIN_SPEED 0.0
-#define WIDE_STICK_YAW_SPEED 50.0
-#define WIDE_STICK_YAW_EASE_IN 0
+#define WIDE_STICK_YAW_SPEED 78.0                  /* was 50 */
+#define WIDE_STICK_YAW_EASE_IN 2                   /* was 0. 2 = slow start (square) */
 #define WIDE_STICK_YAW_EASE_IN_MS 200
 #define WIDE_STICK_YAW_EASE_OUT 0
 #define WIDE_STICK_YAW_EASE_OUT_MS 200
@@ -107,8 +107,8 @@
 #define WIDE_STICK_PITCH_CURVE 0
 #define WIDE_STICK_PITCH_CURVE_AMOUNT 2.0
 #define WIDE_STICK_PITCH_MIN_SPEED 0.0
-#define WIDE_STICK_PITCH_SPEED 57.3
-#define WIDE_STICK_PITCH_EASE_IN 0
+#define WIDE_STICK_PITCH_SPEED 89.4                /* was 57.3 */
+#define WIDE_STICK_PITCH_EASE_IN 2                 /* was 0. 2 = slow start (square) */
 #define WIDE_STICK_PITCH_EASE_IN_MS 200
 #define WIDE_STICK_PITCH_EASE_OUT 0
 #define WIDE_STICK_PITCH_EASE_OUT_MS 200
