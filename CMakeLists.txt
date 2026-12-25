@@ -195,6 +195,10 @@ if(DETHRACE_SOUND_ENABLED)
     add_subdirectory(lib/stb)
 endif()
 
+if(DETHRACE_NET_ENABLED)
+    add_subdirectory(lib/enet)
+endif()
+
 add_library(compile_with_werror INTERFACE)
 add_subdirectory(src/harness)
 add_subdirectory(src/S3)

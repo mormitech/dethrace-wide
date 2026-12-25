@@ -8,6 +8,7 @@
 #endif
 
 #include "brender.h"
+#include "harness/udp.h"
 
 extern int Harness_Init(int* argc, char* argv[]);
 extern int Harness_Quit(void);
@@ -54,6 +55,11 @@ int main(int argc, char* argv[]) {
 #endif
 #endif
 
+#if defined(DETHRACE_FIX_BUGS) && defined(DETHRACE_NET)
+    if (getenv("DETHRACE_NET_TEST") != NULL) {
+        return Udp_Test() ? 0 : 1; // the same for the network
+    }
+#endif
 #ifdef DETHRACE_FIX_BUGS
     if (getenv("DETHRACE_SEAT_TEST") != NULL) {
         return Seat_Test() ? 0 : 1; // for the automatic checks
