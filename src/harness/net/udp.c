@@ -41,6 +41,7 @@ struct tUdp {
     tHeld* outgoing;
     int held;
     unsigned long long sent, received;
+    enet_uint32 since[UDP_MAX_PEERS]; // when each was connected
 };
 
 static tUdp* gUdp_ends; // to find the one of a socket
@@ -341,13 +342,18 @@ static void Timeouts(ENetPeer* pPeer) {
     enet_peer_timeout(pPeer, 1u << 30, CONNECT_TIMEOUT, CONNECT_TIMEOUT);
 }
 
-static void Configure(ENetPeer* pPeer) {
+static void Configure(tUdp* pUdp, ENetPeer* pPeer) {
 
     // DropSilent decides when a connection is lost. ENet goes by a single packet that got no answer, which on a bad line is no proof
     enet_peer_timeout(pPeer, 1u << 30, 4 * TIMEOUT, 4 * TIMEOUT);
-    pPeer->lastReceiveTime = enet_time_get();
+    pUdp->since[pPeer - pUdp->host->peers] = enet_time_get();
     // ENet would throw fast packets away when the ping changes. There are few of them, and each is newer than the last: always send.
     enet_peer_throttle_configure(pPeer, ENET_PEER_PACKET_THROTTLE_INTERVAL, ENET_PEER_PACKET_THROTTLE_SCALE, 0);
+}
+
+// When something came last. ENet's own time stays 0 until the first answer: that one then is the ping, instead of moving it a little from 500 ms.
+static enet_uint32 LastHeard(tUdp* pUdp, const ENetPeer* pPeer) {
+    return pPeer->lastReceiveTime != 0 ? pPeer->lastReceiveTime : pUdp->since[pPeer - pUdp->host->peers];
 }
 
 static void RepeatSooner(tUdp* pUdp) {
@@ -395,7 +401,7 @@ static int DropSilent(tUdp* pUdp) {
     for (i = 0; i < pUdp->host->peerCount; i++) {
         ENetPeer* p = &pUdp->host->peers[i];
 
-        if (p->state == ENET_PEER_STATE_CONNECTED && ENET_TIME_DIFFERENCE(now, p->lastReceiveTime) >= TIMEOUT) {
+        if (p->state == ENET_PEER_STATE_CONNECTED && ENET_TIME_DIFFERENCE(now, LastHeard(pUdp, p)) >= TIMEOUT) {
             enet_peer_reset(p);
             return (int)i;
         }
@@ -524,7 +530,7 @@ int Udp_Next(tUdp* pUdp, tUdp_event* pEvent) {
     switch (e.type) {
     case ENET_EVENT_TYPE_CONNECT:
         pEvent->type = eUdp_connected;
-        Configure(e.peer); // not earlier: a request to connect has to be alone in its packet
+        Configure(pUdp, e.peer); // not earlier: a request to connect has to be alone in its packet
         AddressText(&e.peer->address, pEvent->address);
         break;
     case ENET_EVENT_TYPE_DISCONNECT:
@@ -583,7 +589,7 @@ void Udp_Stats(tUdp* pUdp, int pPeer, tUdp_stats* pStats) {
         pStats->ping = (int)p->roundTripTime;
         pStats->jitter = (int)p->roundTripTimeVariance;
         pStats->loss = (int)(p->packetLoss * 100 / ENET_PEER_PACKET_LOSS_SCALE);
-        pStats->silence = (int)ENET_TIME_DIFFERENCE(enet_time_get(), p->lastReceiveTime);
+        pStats->silence = (int)ENET_TIME_DIFFERENCE(enet_time_get(), LastHeard(pUdp, p));
     }
 }
 

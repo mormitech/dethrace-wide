@@ -1174,7 +1174,7 @@ const char* NetOnline_WhyNot(void) {
     }
     switch (gReason) {
     case eNet_reason_version:
-        snprintf(text, sizeof(text), "THE HOST HAS ANOTHER VERSION: %s", gOther_version);
+        snprintf(text, sizeof(text), "THE HOST HAS ANOTHER VERSION%s%s", gOther_version[0] != '\0' ? ": " : "", gOther_version);
         return text;
     case eNet_reason_data:
         return "THE HOST HAS OTHER CARS OR TRACKS";
