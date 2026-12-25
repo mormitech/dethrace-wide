@@ -272,7 +272,7 @@ void ReinitialiseRenderStuff(void) {
     if (Split_On()) {
         gProgram_state.current_render_left = 0;
         gProgram_state.current_render_top = 0;
-        Split_Size(&gProgram_state.current_render_right, &gProgram_state.current_render_bottom);
+        Split_RenderSize(&gProgram_state.current_render_right, &gProgram_state.current_render_bottom);
         return;
     }
 #endif

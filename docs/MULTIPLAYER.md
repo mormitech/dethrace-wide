@@ -149,8 +149,14 @@ Two to four players see the race in one window. `Split_On()` says so: several se
 - **One of each.** The depth buffer is cleared for every view. The palette belongs to the window: an effect on it is seen by all.
 - **The same world for all.** What the original does only near its one camera is done near any: `Split_NearestCamera`, `Split_NearestCarSquared`,
   and `PointOutOfSight` asks all seats. The players' cars are always drawn in full detail.
-- **From outside only.** Cockpits are pictures as large as the screen; cockpit, mirror, Prat Cam and the large map are off. `Split_HeadupSlot` says where
-  messages go, `Split_DrawScores` lists the scores.
+- **From outside only.** Cockpits are pictures as large as the screen; cockpit, mirror and Prat Cam are off. `Split_HeadupSlot` says where
+  messages go, `Split_DrawScores` lists the scores, as wide as the names need. The damage picture is shown side by side only, where there is room; it uses the
+  pictures of the first player's car, because only that one is loaded with them.
+- **Map.** Each player opens their own (Back, Tab) and it fills their view, with the world in a small window at the upper left (`Split_ToggleMap`,
+  `Split_RenderSize`). `gMap_mode` stays 0: it is about the whole screen. The original's rules hold: no map for the fox, nor for those who run from "it".
+- **The others.** Names over their cars up to 60 m away, unless a wall is in between (`InSight`, asked about every 150 ms). An arrow at the top points to the
+  fox, or to the nearest player for the one who is "it" (`DrawOthers`).
+- **The developer wheel** belongs to whoever holds LB first (`gDev_roster_seat`) and is drawn in that player's view (`Split_BeginOver`).
 - **Checked** by the lab: it reports every byte that is drawn outside the view of the player whose turn it is.
 
 ## Join screen (`common/joinscreen.c`)
@@ -159,7 +165,8 @@ Two to four players see the race in one window. `Split_On()` says so: several se
 For a split screen there are three steps, drawn on the original's waiting room frame:
 
 1. **Who plays?** A button on a free device takes the next free box: number, colour, name, device. Up and down choose the name (player 1 to 4, the names of the
-   drivers, or what stands in `splitscreen.ini` next to the saved settings), left and right the place, back gives the device away again. A keyboard belongs to one
+   drivers, or what stands in `splitscreen.ini` next to the saved settings), left and right the place, back gives the device away again; for the
+first player, and on a device nobody has, back leaves the screen. A keyboard belongs to one
    player as a whole until a second one presses a key of the other half (space on the left, enter on the right). With two players X or Tab chooses side by side,
    stacked or automatic. On it goes when at least two are there and all are ready.
 2. **Game type, track and options**: the original's `NetGameChoices`; the controller of player 1 moves it (`SeatInput_MenuDevice`). It comes before the cars

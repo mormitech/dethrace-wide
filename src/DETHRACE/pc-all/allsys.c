@@ -305,11 +305,9 @@ static void PollGamepad(int* pKeys, int pMark) {
     int pad_moved = 0;
     int key_pressed;
 
-    int wheel; // the developer wheel is for the first player
+    int wheel; // the developer wheel is on this player's screen
 
-    if (gSeat_active == 0) {
-        DevRosterClose();
-    }
+    DevRosterClose();
     gGamepad_connected = 0;
     gGamepad_camera_tilt = 0.0f;
     gGamepad_steer = 0.0f;
@@ -377,10 +375,8 @@ static void PollGamepad(int* pKeys, int pMark) {
     b = pad.buttons;
     if (gProgram_state.racing && !gInterface_within_race_mode) {
         // Holding LB opens the developer roster (devroster.c). While it is open, LB, A and the right stick belong to it.
-        if (gSeat_active == 0) {
-            DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_right_shoulder) != 0, pad.right_x, pad.right_y);
-        }
-        wheel = gSeat_active == 0 && gDev_roster_open;
+        DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_right_shoulder) != 0, pad.right_x, pad.right_y);
+        wheel = gDev_roster_seat == gSeat_active && gDev_roster_open;
         // The left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
         gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
         gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);

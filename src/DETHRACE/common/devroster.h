@@ -7,6 +7,7 @@
 // items (a shorter press does nothing here). Releasing LB fades it out again. The right stick moves a pointer (the hand) around the wheel; releasing LB with the pointer on an item runs it. RB changes an item's option.
 
 // 1 while the wheel is open (the pad poll uses it to keep LB, RB and the right stick away from the car and camera)
+extern int gDev_roster_seat; // the player whose it is
 extern int gDev_roster_open;
 
 // Called once per frame by the pad poll while racing. pLB / pRB are the raw button states, pStick_x / pStick_y the right stick.

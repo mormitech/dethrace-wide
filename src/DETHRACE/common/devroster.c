@@ -26,6 +26,7 @@
 #include "seat.h"
 #include "session.h"
 #include "sound.h"
+#include "split.h"
 #include "structur.h"
 #include "utility.h"
 #include "weather.h"
@@ -38,6 +39,7 @@
 #include <time.h>
 
 int gDev_roster_open = 0;
+int gDev_roster_seat = 0;
 int gQuickstart_pending = 0;
 int gQuickstart_active = 0;
 int gQuickstart_instant = 0;
@@ -84,6 +86,7 @@ static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "
 
 static void RosterRunItem(int pIndex) {
     char msg[300];
+    int seat;
 
     switch (pIndex) {
     case ROSTER_ITEM_WEATHER:
@@ -118,7 +121,9 @@ static void RosterRunItem(int pIndex) {
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gCamTune.vsync >= 0.5 ? "Vsync on" : "Vsync off");
         break;
     case ROSTER_ITEM_DRIVE:
+        seat = Seat_Switch(0); // the first player's drive is the one that is remembered
         DriveLog_Save(msg, sizeof(msg));
+        Seat_Switch(seat);
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_ORANGHED, msg);
         break;
     }
@@ -128,8 +133,16 @@ void DevRosterClose(void) {
 
     // Called at the top of every pad poll; the wheel is opened again by DevRosterInput while LB is held, so the
     // session (and with it the opening animation) must survive this call.
+    if (gDev_roster_seat >= gSeat_count) { // the last game had more players
+        gDev_roster_seat = 0;
+        gRoster_session = 0;
+        gRoster_lb_down = 0;
+    }
+    if (gDev_roster_seat != gSeat_active) {
+        return;
+    }
     gDev_roster_open = 0;
-    if (++gRoster_missed >= 2 && gRoster_session) {
+    if (++gRoster_missed >= 2) {
         // the poll after the last one skipped DevRosterInput (menu, pad inactive): the wheel is cancelled, nothing runs
         gRoster_session = 0;
         gRoster_lb_down = 0;
@@ -140,6 +153,14 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
     float mag;
     tU32 now = PDGetTotalTime();
 
+    if (gDev_roster_seat != gSeat_active) {
+        // one wheel for all: whoever holds LB first has it until it is gone from their screen
+        if (!pLB || gRoster_lb_down || gRoster_alpha > 0.0f || gRoster_pending >= 0) {
+            return;
+        }
+        gDev_roster_seat = gSeat_active;
+        gRoster_prev_rb = pRB;
+    }
     gRoster_missed = 0;
     // the roster only exists in developer mode (--developer)
     if (!harness_game_config.developer) {
@@ -909,7 +930,8 @@ static int Bayer8(int pX, int pY) {
 static void DrawRosterFaded(void) {
     static tU8* saved = NULL;
     static size_t saved_size = 0;
-    size_t size = (size_t)gBack_screen->row_bytes * gBack_screen->height;
+    // one player's part of the screen ends before the last row does
+    size_t size = (size_t)gBack_screen->row_bytes * (gBack_screen->height - 1) + gBack_screen->width;
     int threshold;
     int x;
     int y;
@@ -952,6 +974,19 @@ static void DrawFps(void) {
     DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text), margin, text);
 }
 
+static void ShowRoster(void) {
+
+    if (gRoster_alpha > 0.0f) {
+        DrawRosterFaded();
+    } else if (gRoster_pending >= 0) {
+        // the wheel is gone: now the chosen item runs (so a screenshot or recording does not show the wheel)
+        int item = gRoster_pending;
+
+        gRoster_pending = -1;
+        RosterRunItem(item);
+    }
+}
+
 void DevRosterDraw(void) {
     static tU32 last_time = 0;
     tU32 now = PDGetTotalTime();
@@ -981,14 +1016,15 @@ void DevRosterDraw(void) {
             gRoster_alpha = 0.0f;
         }
     }
-    if (gRoster_alpha > 0.0f) {
-        DrawRosterFaded();
-    } else if (gRoster_pending >= 0) {
-        // the wheel is gone: now the chosen item runs (so a screenshot or recording does not show the wheel)
-        int item = gRoster_pending;
-
-        gRoster_pending = -1;
-        RosterRunItem(item);
+    if (gRoster_alpha <= 0.0f && gRoster_pending < 0) {
+        return;
+    }
+    if (Split_On() && gDev_roster_seat < gSeat_count) {
+        Split_BeginOver(gDev_roster_seat); // only on the screen of the player who opened it
+        ShowRoster();
+        Split_End();
+    } else {
+        ShowRoster();
     }
 }
 

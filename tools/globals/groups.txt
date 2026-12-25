@@ -82,6 +82,7 @@ session piping
 session powerup gNumber_of_powerups
 seat powerup gPowerup_array gIcon_list gNumber_of_icons
 seat controls CheckPlayersKeys.*
+seat split gSplit_map gSplit_sight
 session racestrt gCurrent_race_index gChallenger_* gChange_race_net_mode gChoose_car_net_game gGrid_number_* gLast_host_query gNet_* gOpponent_index gBest_pos_available
 session replay
 session skidmark

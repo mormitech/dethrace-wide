@@ -14,6 +14,7 @@
 #include "harness/trace.h"
 #include "netgame.h"
 #include "pd/sys.h"
+#include "seat.h"
 #include "split.h"
 #include "utility.h"
 #include <stdlib.h>
@@ -1263,6 +1264,9 @@ void DoDamageScreen(tU32 pThe_time) {
     int damage_background_x;
     br_pixelmap* the_image;
     tDamage_unit* the_damage;
+    tCar_spec* pictures = &gProgram_state.current_car;
+    int level;
+    int above = 0;
 
     if (&gProgram_state.current_car != gCar_to_view) {
         return;
@@ -1270,13 +1274,23 @@ void DoDamageScreen(tU32 pThe_time) {
     if (gProgram_state.current_car_index != gProgram_state.current_car.index) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        // only the first player's car was loaded with these pictures; they show the same parts for every car
+        pictures = &gSeat_cars[0];
+        if (pictures->damage_units[0].images == NULL) {
+            return;
+        }
+        above = gFonts[kFont_NEWHITE].height + 4; // the line with the credits and the target
+    }
+#endif
     if (gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0) {
         if (gProgram_state.which_view != eView_forward) {
             return;
         }
         the_wobble_x = gScreen_wobble_x;
         the_wobble_y = gScreen_wobble_y;
-        damage_background_x = gProgram_state.current_car.damage_background_x;
+        damage_background_x = pictures->damage_background_x;
 #ifdef DETHRACE_FIX_BUGS
         {
             // cockpit view: the damage display is part of the centred cockpit
@@ -1288,13 +1302,13 @@ void DoDamageScreen(tU32 pThe_time) {
         }
 #endif
     } else {
-        the_wobble_x = gProgram_state.current_car.damage_x_offset;
-        the_wobble_y = gProgram_state.current_car.damage_y_offset;
-        damage_background_x = gProgram_state.current_car.damage_background_x;
+        the_wobble_x = pictures->damage_x_offset;
+        the_wobble_y = pictures->damage_y_offset - above;
+        damage_background_x = pictures->damage_background_x;
 #ifdef DETHRACE_FIX_BUGS
         {
-            int ws_offset = gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
-            if (ws_offset > 0) {
+            int ws_offset = (Split_On() ? gBack_screen->width : gGraf_specs[gGraf_spec_index].phys_width) - gGraf_specs[gGraf_spec_index].total_width;
+            if (ws_offset > 0 || Split_On()) {
                 the_wobble_x += ws_offset;
                 if (damage_background_x > gGraf_specs[gGraf_spec_index].total_width / 2) {
                     damage_background_x += ws_offset;
@@ -1302,23 +1316,24 @@ void DoDamageScreen(tU32 pThe_time) {
             }
         }
 #endif
-        if (gProgram_state.current_car.damage_background != NULL) {
+        if (pictures->damage_background != NULL) {
             DRPixelmapRectangleMaskedCopy(
                 gBack_screen,
                 damage_background_x,
-                gProgram_state.current_car.damage_background_y,
-                gProgram_state.current_car.damage_background,
+                pictures->damage_background_y - above,
+                pictures->damage_background,
                 0,
                 0,
-                gProgram_state.current_car.damage_background->width,
-                gProgram_state.current_car.damage_background->height);
+                pictures->damage_background->width,
+                pictures->damage_background->height);
         }
     }
-    for (i = 0; i < COUNT_OF(gProgram_state.current_car.damage_units); i++) {
+    for (i = 0; i < COUNT_OF(pictures->damage_units); i++) {
         if (i != eDamage_driver) {
-            the_damage = &gProgram_state.current_car.damage_units[i];
+            the_damage = &pictures->damage_units[i];
+            level = gProgram_state.current_car.damage_units[i].damage_level;
             the_image = the_damage->images;
-            the_step = 5 * the_damage->damage_level / 100;
+            the_step = 5 * level / 100;
             y_pitch = (the_image->height / 2) / 5;
             DRPixelmapRectangleMaskedCopy(
                 gBack_screen,

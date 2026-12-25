@@ -9,6 +9,7 @@
 #include "constants.h"
 #include "controls.h"
 #include "displays.h"
+#include "finteray.h"
 #include "globvrkm.h"
 #include "globvrpb.h"
 #include "grafdata.h"
@@ -16,14 +17,19 @@
 #include "harness/camtune.h"
 #include "harness/config.h"
 #include "harness/lab.h"
+#include "loading.h"
 #include "mainloop.h"
 #include "netgame.h"
 #include "network.h"
+#include "pedestrn.h"
 #include "powerup.h"
 #include "seat.h"
 #include "session.h"
 #include "trig.h"
 #include "utility.h"
+#include "world.h"
+#include "pd/sys.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,6 +50,11 @@ static struct {
     br_actor* camera;
     float aspect[2];
 } gFirst_seat;
+SEAT_VAR static int gSplit_map; // this player looks at the map
+SEAT_VAR static struct {
+    tU32 at;
+    int hidden;
+} gSplit_sight[6]; // is there a wall between the camera and the car of player n? Asked now and then
 
 int Split_Layout(int pPlayers, int pWidth, int pHeight, int pDirection, tSplit_view* pViews) {
     int columns = 1;
@@ -133,6 +144,82 @@ void Split_Size(int* pWidth, int* pHeight) {
     *pHeight = views[gSeat_active].height;
 }
 
+// The original does not let the fox look at the map, nor those who run away from "it"
+static int MapForbidden(void) {
+
+    return (gCurrent_net_game->type == eNet_game_type_foxy && gThis_net_player_index == gIt_or_fox)
+        || (gCurrent_net_game->type == eNet_game_type_tag && gThis_net_player_index != gIt_or_fox);
+}
+
+static int MapOpen(void) {
+
+    return gSplit_map && !MapForbidden();
+}
+
+void Split_ToggleMap(void) {
+
+    if (gSplit_map) {
+        gSplit_map = 0;
+    } else if (gAction_replay_mode) {
+        return;
+    } else if (MapForbidden()) {
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -kFont_MEDIUMHD,
+            GetMiscString(gCurrent_net_game->type == eNet_game_type_foxy ? kMiscString_THE_FOX_CANNOT_DO_THAT : kMiscString_ONLY_IT_CAN_DO_THAT));
+    } else {
+        gSplit_map = 1;
+    }
+}
+
+// Where the picture of the track is in a view: as large as it fits
+static int MapPlace(const tSplit_view* pView, tSplit_view* pMap) {
+    const br_pixelmap* map = gCurrent_race.map_image;
+
+    if (map == NULL || map->type != gBack_screen->type || map->width == 0 || map->height == 0) {
+        return 0;
+    }
+    pMap->width = pView->width;
+    pMap->height = pMap->width * map->height / map->width;
+    if (pMap->height > pView->height) {
+        pMap->height = pView->height;
+        pMap->width = pMap->height * map->width / map->height;
+    }
+    pMap->x = pView->x + (pView->width - pMap->width) / 2;
+    pMap->y = pView->y + (pView->height - pMap->height) / 2;
+    return 1;
+}
+
+// The world, seen while the map is open: a small picture in the upper left corner, as in the original, larger if there is room beside the map
+static void Window(const tSplit_view* pView, tSplit_view* pWindow) {
+    tSplit_view map;
+    int margin = 4;
+
+    pWindow->width = pView->width * 3 / 10;
+    if (MapPlace(pView, &map) && map.x - pView->x - 2 * margin > pWindow->width) {
+        pWindow->width = map.x - pView->x - 2 * margin;
+    }
+    pWindow->height = pWindow->width * 10 / 16;
+    if (pWindow->height > pView->height / 2) {
+        pWindow->height = pView->height / 2;
+    }
+    pWindow->width &= ~3;
+    pWindow->height &= ~1;
+    pWindow->x = pView->x + margin;
+    pWindow->y = pView->y + margin;
+}
+
+void Split_RenderSize(int* pWidth, int* pHeight) {
+    tSplit_view views[SPLIT_VIEWS];
+    tSplit_view window;
+
+    Layout(views);
+    window = views[gSeat_active];
+    if (MapOpen()) {
+        Window(&views[gSeat_active], &window);
+    }
+    *pWidth = window.width;
+    *pHeight = window.height;
+}
+
 static br_actor* NewCamera(const br_actor* pLike) {
     br_actor* camera = BrActorAllocate(BR_ACTOR_CAMERA, NULL);
 
@@ -201,6 +288,8 @@ void Split_RaceBegins(void) {
     for (i = 0; i < gSeat_count; i++) {
         Seat_Enter(i);
         gProgram_state.current_depth_effect = depth;
+        gSplit_map = 0;
+        memset(gSplit_sight, 0, sizeof(gSplit_sight));
         gCar_to_view = &gProgram_state.current_car;
         gOur_pos = &gSelf->t.t.translate.t;
         CAM_WHY("start of a race with a split screen");
@@ -226,27 +315,164 @@ void Split_Finish(void) {
     AdjustRenderScreenSize();
 }
 
-void Split_Begin(int pSeat) {
-    tSplit_view views[SPLIT_VIEWS];
-    const tSplit_view* v = &views[pSeat];
-    br_camera first = *(br_camera*)gCamera_list[1]->type_data; // the settings and the track change the first seat's
-    br_pixelmap* screen = gSplit_back[pSeat];
+// The picture of the track
+static void DrawMap(const tSplit_view* pMap) {
+    const br_pixelmap* map = gCurrent_race.map_image;
+    const tU8* from;
+    tU8* to;
+    int x;
+    int y;
 
-    Layout(views);
-    Seat_Enter(pSeat);
-    gSplit_whole = gBack_screen;
-    screen->type = gBack_screen->type;
-    screen->row_bytes = gBack_screen->row_bytes;
-    screen->width = v->width;
-    screen->height = v->height;
+    for (y = 0; y < pMap->height; y++) {
+        from = (const tU8*)map->pixels + (map->base_y + y * map->height / pMap->height) * map->row_bytes + map->base_x;
+        to = (tU8*)gBack_screen->pixels + (pMap->y + y) * gBack_screen->row_bytes + pMap->x;
+        for (x = 0; x < pMap->width; x++) {
+            to[x] = from[x * map->width / pMap->width];
+        }
+    }
+}
+
+// Where something is on it. 0 = too near to the edge, or beyond
+static int OnMap(const tSplit_view* pMap, const br_vector3* pPlace, int pMargin, int* pX, int* pY) {
+    const br_pixelmap* map = gCurrent_race.map_image;
+    br_vector3 at;
+
+    BrMatrix34ApplyP(&at, (br_vector3*)pPlace, &gCurrent_race.map_transformation);
+    *pX = pMap->x + (int)(at.v[0] * pMap->width / map->width);
+    *pY = pMap->y + (int)(at.v[1] * pMap->height / map->height);
+    return *pX >= pMap->x + pMargin && *pX < pMap->x + pMap->width - pMargin && *pY >= pMap->y + pMargin && *pY < pMap->y + pMap->height - pMargin;
+}
+
+// A checkpoint blinks. The race file has its place in the picture
+static void MarkCheckpoint(const tSplit_view* pMap, int pIndex, tU32 pTime) {
+    const br_pixelmap* map = gCurrent_race.map_image;
+    const tCheckpoint* cp;
+
+    if (pIndex < 0 || pIndex >= gCurrent_race.check_point_count || gRace_file_version <= 0 || (pTime & 0x100) != 0) {
+        return;
+    }
+    cp = &gCurrent_race.checkpoints[pIndex];
+    DimRectangle(gBack_screen, pMap->x + MAX(cp->map_left[0], 0) * pMap->width / map->width, pMap->y + MAX(cp->map_top[0], 0) * pMap->height / map->height,
+        pMap->x + MIN(cp->map_right[0], map->width) * pMap->width / map->width, pMap->y + MIN(cp->map_bottom[0], map->height) * pMap->height / map->height, 0);
+}
+
+// The cars, each with a line in the direction it points to. pOwn: the player who looks (theirs blinks, and what only they may know is there too), or -1
+static void MarkMap(const tSplit_view* pMap, int pOwn, tU32 pTime) {
+    br_matrix34* car_to_world;
+    br_vector3 place;
+    br_vector3 ahead;
+    float length;
+    tCar_spec* car;
+    int size = pMap->height > 150 ? 5 : 3;
+    int colour;
+    int flags;
+    int x;
+    int y;
+    int i;
+    int k;
+
+    if (pOwn >= 0 && gCurrent_net_game->type == eNet_game_type_checkpoint) {
+        flags = gNet_players[pOwn].score;
+        for (i = 0; i < gCurrent_race.check_point_count; i++) {
+            if (flags & (1 << i)) {
+                MarkCheckpoint(pMap, i, pTime);
+            }
+        }
+    } else if (pOwn >= 0 && gCurrent_net_game->type == eNet_game_type_sudden_death && gNet_players[pOwn].score >= 0 && gCurrent_race.check_point_count > 0) {
+        MarkCheckpoint(pMap, gNet_players[pOwn].score % gCurrent_race.check_point_count, pTime);
+    }
+    if (gCurrent_net_game->options.show_powerups_on_map && (pTime & 0x100) == 0) {
+        for (i = 0; i < GetPedCount(); i++) {
+            if (GetPedPosition(i, &place) < 0 && OnMap(pMap, &place, 2, &x, &y)) {
+                BrPixelmapRectangleFill(gBack_screen, x, y, size > 3 ? 2 : 1, size > 3 ? 2 : 1, 4);
+            }
+        }
+    }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        car = gNet_players[i].car;
+        if (car == NULL || car->knackered || gNet_players[i].wasted || car->car_master_actor->t.t.translate.t.v[0] > 500.0f) {
+            continue;
+        }
+        if (!OnMap(pMap, &car->car_master_actor->t.t.translate.t, size * 2, &x, &y)) {
+            continue;
+        }
+        colour = Split_PlayersColour(Session_SeatOfPlayer(i) >= 0 ? Session_SeatOfPlayer(i) : i, gRender_palette);
+        // a car looks along -z
+        car_to_world = &car->car_master_actor->t.t.mat;
+        ahead.v[0] = -(car_to_world->m[2][0] * gCurrent_race.map_transformation.m[0][0] + car_to_world->m[2][1] * gCurrent_race.map_transformation.m[1][0] + car_to_world->m[2][2] * gCurrent_race.map_transformation.m[2][0]);
+        ahead.v[1] = -(car_to_world->m[2][0] * gCurrent_race.map_transformation.m[0][1] + car_to_world->m[2][1] * gCurrent_race.map_transformation.m[1][1] + car_to_world->m[2][2] * gCurrent_race.map_transformation.m[2][1]);
+        length = sqrtf(ahead.v[0] * ahead.v[0] + ahead.v[1] * ahead.v[1]);
+        for (k = 0; length > 0.0f && k <= size + 1; k++) {
+            BrPixelmapRectangleFill(gBack_screen, x + (int)floorf(ahead.v[0] / length * k + 0.5f), y + (int)floorf(ahead.v[1] / length * k + 0.5f), size > 3 ? 2 : 1, size > 3 ? 2 : 1, colour);
+        }
+        BrPixelmapRectangleFill(gBack_screen, x - size / 2 - 1, y - size / 2 - 1, size + 2, size + 2, 0);
+        if (i != pOwn || (pTime & 0x100) != 0) {
+            BrPixelmapRectangleFill(gBack_screen, x - size / 2, y - size / 2, size, size, colour);
+        }
+    }
+}
+
+// gBack_screen is this part of the whole screen from here on
+static void DrawIn(const tSplit_view* pPlace) {
+    br_pixelmap* screen = gSplit_back[gSeat_active];
+
+    screen->type = gSplit_whole->type;
+    screen->row_bytes = gSplit_whole->row_bytes;
+    screen->width = pPlace->width;
+    screen->height = pPlace->height;
     // Much of the game's own drawing code knows no base_x: the pixels start at the view
-    screen->pixels = (tU8*)gBack_screen->pixels + v->y * gBack_screen->row_bytes + v->x;
+    screen->pixels = (tU8*)gSplit_whole->pixels + pPlace->y * gSplit_whole->row_bytes + pPlace->x;
     screen->base_x = 0;
     screen->base_y = 0;
     screen->origin_x = 0;
     screen->origin_y = 0;
     screen->flags &= ~(BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS);
     gBack_screen = screen;
+}
+
+static void Enter(int pSeat) {
+    tSplit_view views[SPLIT_VIEWS];
+    const tSplit_view* v = &views[pSeat];
+
+    Layout(views);
+    Seat_Enter(pSeat);
+    gSplit_whole = gBack_screen;
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_View(gSplit_whole, v->x, v->y, v->width, v->height, 1);
+#endif
+    DrawIn(v);
+}
+
+void Split_BeginOver(int pSeat) {
+
+    Enter(pSeat);
+}
+
+void Split_Begin(int pSeat) {
+    tSplit_view views[SPLIT_VIEWS];
+    tSplit_view window;
+    tSplit_view map;
+    const tSplit_view* v = &views[pSeat];
+    br_camera first = *(br_camera*)gCamera_list[1]->type_data; // the settings and the track change the first seat's
+    br_pixelmap* screen;
+
+    Layout(views);
+    Enter(pSeat);
+    if (MapOpen()) {
+        // the map now, the world in a corner of it, and then the marks (Split_DrawHud)
+        window.x = window.y = 0;
+        window.width = v->width;
+        window.height = v->height;
+        BrPixelmapRectangleFill(gBack_screen, 0, 0, v->width, v->height, 0);
+        if (MapPlace(&window, &map)) {
+            DrawMap(&map);
+        }
+        Window(v, &window);
+        BrPixelmapRectangleFill(gBack_screen, window.x - v->x - 1, window.y - v->y - 1, window.width + 2, window.height + 2, 0);
+        DrawIn(&window);
+        v = &window;
+    }
+    screen = gBack_screen;
     if (gRender_screen->width != v->width || gRender_screen->height != v->height || gRender_screen->base_x != 0 || gRender_screen->base_y != 0) {
         AdjustRenderScreenSize();
     }
@@ -257,9 +483,6 @@ void Split_Begin(int pSeat) {
     ((br_camera*)gCamera->type_data)->yon_z = first.yon_z;
     ((br_camera*)gCamera->type_data)->hither_z = first.hither_z;
     ((br_camera*)gCamera->type_data)->field_of_view = first.field_of_view;
-#ifdef DETHRACE_PLATFORM_LAB
-    Lab_View(gSplit_whole, v->x, v->y, v->width, v->height, 1);
-#endif
 }
 
 void Split_End(void) {
@@ -301,62 +524,11 @@ int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette) {
     return Split_NearestColour(wanted[0], wanted[1], wanted[2], pPalette);
 }
 
-// The picture of the track with the cars on it, as large as it fits
-static void DrawMap(const tSplit_view* pView) {
-    const br_pixelmap* map = gCurrent_race.map_image;
-    const tU8* from;
-    tU8* to;
-    br_vector3 at;
-    tCar_spec* car;
-    int width;
-    int height;
-    int left;
-    int top;
-    int size;
-    int x;
-    int y;
-    int i;
-
-    BrPixelmapRectangleFill(gBack_screen, pView->x, pView->y, pView->width, pView->height, 0);
-    if (map == NULL || map->type != gBack_screen->type || map->width == 0 || map->height == 0) {
-        return;
-    }
-    width = pView->width;
-    height = width * map->height / map->width;
-    if (height > pView->height) {
-        height = pView->height;
-        width = height * map->width / map->height;
-    }
-    left = pView->x + (pView->width - width) / 2;
-    top = pView->y + (pView->height - height) / 2;
-    for (y = 0; y < height; y++) {
-        from = (const tU8*)map->pixels + (map->base_y + y * map->height / height) * map->row_bytes + map->base_x;
-        to = (tU8*)gBack_screen->pixels + (top + y) * gBack_screen->row_bytes + left;
-        for (x = 0; x < width; x++) {
-            to[x] = from[x * map->width / width];
-        }
-    }
-    size = height > 150 ? 5 : 3;
-    for (i = 0; i < gNumber_of_net_players; i++) {
-        car = gNet_players[i].car;
-        if (car == NULL || car->knackered || gNet_players[i].wasted || car->car_master_actor->t.t.translate.t.v[0] > 500.0f) {
-            continue;
-        }
-        BrMatrix34ApplyP(&at, &car->car_master_actor->t.t.translate.t, &gCurrent_race.map_transformation);
-        x = left + (int)(at.v[0] * width / map->width);
-        y = top + (int)(at.v[1] * height / map->height);
-        if (x < left + size || x >= left + width - size || y < top + size || y >= top + height - size) {
-            continue;
-        }
-        BrPixelmapRectangleFill(gBack_screen, x - size / 2 - 1, y - size / 2 - 1, size + 2, size + 2, 0);
-        BrPixelmapRectangleFill(gBack_screen, x - size / 2, y - size / 2, size, size, Split_PlayersColour(Session_SeatOfPlayer(i) >= 0 ? Session_SeatOfPlayer(i) : i, gRender_palette));
-    }
-}
-
 void Split_DrawRest(tU32 pTime) {
     tSplit_view views[SPLIT_VIEWS];
     int count = Layout(views);
     const tSplit_view* last = &views[count - 1];
+    tSplit_view map;
     int width = gBack_screen->width;
     int height = gBack_screen->height;
 
@@ -367,12 +539,165 @@ void Split_DrawRest(tU32 pTime) {
         BrPixelmapRectangleFill(gBack_screen, 0, views[0].height, width, last->y - views[0].height, 0);
     }
     if (count > gSeat_count) {
-        DrawMap(last);
+        BrPixelmapRectangleFill(gBack_screen, last->x, last->y, last->width, last->height, 0);
+        if (MapPlace(last, &map)) {
+            DrawMap(&map);
+            MarkMap(&map, -1, pTime);
+        }
+    }
+}
+
+// Is the way from the camera to this player's car free? Not asked in every frame: that is a search through the track
+static int InSight(int pPlayer, const br_vector3* pPlace, tU32 pTime) {
+    br_vector3 from;
+    br_vector3 way;
+    br_vector3 normal;
+    br_scalar t;
+    br_material* material;
+
+    if (gSplit_sight[pPlayer].at == 0 || pTime - gSplit_sight[pPlayer].at > 150) {
+        BrVector3Copy(&from, (br_vector3*)gCamera_to_world.m[3]);
+        BrVector3Sub(&way, pPlace, &from);
+        FindFace(&from, &way, &normal, &t, &material);
+        gSplit_sight[pPlayer].at = pTime;
+        gSplit_sight[pPlayer].hidden = t < 1.0f;
+    }
+    return !gSplit_sight[pPlayer].hidden;
+}
+
+// A triangle that points to where the player should look, up = straight on
+static void DrawArrow(float pX, float pZ, int pColour) {
+    float length = sqrtf(pX * pX + pZ * pZ);
+    float along;
+    float across;
+    int size = gBack_screen->height / 30 + 3;
+    int cx = gBack_screen->width / 2;
+    int cy = size + gFonts[kFont_NEWHITE].height / 2;
+    int border;
+    int x;
+    int y;
+
+    if (length < 0.01f) {
+        return;
+    }
+    pX /= length;
+    pZ /= length;
+    for (border = 1; border >= 0; border--) {
+        for (y = -size - 2; y <= size + 2; y++) {
+            for (x = -size - 2; x <= size + 2; x++) {
+                along = x * pX + y * pZ;
+                across = fabsf(x * pZ - y * pX);
+                if (along >= -size * 0.7f - border && along + across * 1.9f <= size + border * 2.2f) {
+                    BrPixelmapPixelSet(gBack_screen, cx + x, cy + y, border ? 0 : pColour);
+                }
+            }
+        }
+    }
+}
+
+// The others' names over their cars, and in tag and fox games an arrow to the one to be caught
+static void DrawOthers(tU32 pTime) {
+    const br_camera* camera = gCamera->type_data;
+    tDR_font* font = &gFonts[kFont_NEWHITE];
+    float up = tanf(BrAngleToRadian(camera->field_of_view) / 2.0f);
+    float nearest = 0.0f;
+    float distance;
+    float x;
+    float y;
+    float z;
+    br_vector3 place;
+    br_vector3 way;
+    br_vector3 to = { { 0.0f, 0.0f, 0.0f } };
+    tCar_spec* car;
+    char name[32];
+    int target = -1;
+    int width;
+    int left;
+    int top;
+    int order[COUNT_OF(gNet_players)];
+    float far_off[COUNT_OF(gNet_players)];
+    int i;
+    int k;
+    int n;
+
+    // the far ones first, so the name of the nearest lies on top
+    for (n = 0; n < gNumber_of_net_players; n++) {
+        car = gNet_players[n].car;
+        far_off[n] = car != NULL ? Vector3DistanceSquared(&car->car_master_actor->t.t.translate.t, (br_vector3*)gCamera_to_world.m[3]) : 0.0f;
+        for (k = n; k > 0 && far_off[order[k - 1]] < far_off[n]; k--) {
+            order[k] = order[k - 1];
+        }
+        order[k] = n;
+    }
+    for (n = 0; n < gNumber_of_net_players; n++) {
+        i = order[n];
+        car = gNet_players[i].car;
+        if (i == gThis_net_player_index || car == NULL || car->knackered || gNet_players[i].wasted || car->car_master_actor->t.t.translate.t.v[0] > 500.0f) {
+            continue;
+        }
+        BrVector3Copy(&place, &car->car_master_actor->t.t.translate.t);
+        BrVector3Sub(&way, &place, (br_vector3*)gCamera_to_world.m[3]);
+        distance = BrVector3LengthSquared(&way);
+        if ((gCurrent_net_game->type == eNet_game_type_foxy && i == gIt_or_fox)
+            || (gCurrent_net_game->type == eNet_game_type_tag && gThis_net_player_index == gIt_or_fox && (target < 0 || distance < nearest))) {
+            target = i;
+            nearest = distance;
+            to = way;
+        }
+        if (distance > 60.0f * 60.0f) {
+            continue;
+        }
+        way.v[1] += car->bounds[1].max.v[1] / WORLD_SCALE + 0.15f;
+        place.v[1] += 0.1f;
+        x = BrVector3Dot(&way, (br_vector3*)gCamera_to_world.m[0]);
+        y = BrVector3Dot(&way, (br_vector3*)gCamera_to_world.m[1]);
+        z = -BrVector3Dot(&way, (br_vector3*)gCamera_to_world.m[2]);
+        if (z < 0.5f) {
+            continue;
+        }
+        snprintf(name, sizeof(name), "%s", gNet_players[i].player_name);
+        width = DRTextWidth(font, name);
+        left = (int)(gBack_screen->width * 0.5f * (1.0f + x / (z * up * camera->aspect))) - width / 2;
+        top = (int)(gBack_screen->height * 0.5f * (1.0f - y / (z * up))) - font->height - 2;
+        if (left < 0 || left + width + 2 > gBack_screen->width || top < 3 || top + font->height + 3 > gBack_screen->height || !InSight(i, &place, pTime)) {
+            continue;
+        }
+        DimRectangle(gBack_screen, left - 2, top - 1, left + width + 2, top + font->height + 1, 0);
+        BrPixelmapRectangleFill(gBack_screen, left - 2, top + font->height + 1, width + 4, 1 + font->height / 8,
+            Split_PlayersColour(Session_SeatOfPlayer(i) >= 0 ? Session_SeatOfPlayer(i) : i, gRender_palette));
+        TransDRPixelmapText(gBack_screen, left, top, font, name, gBack_screen->width);
+    }
+    if (target >= 0 && !gNet_players[gThis_net_player_index].wasted && !gProgram_state.current_car.knackered) {
+        // along the ground: the camera looks down a little
+        x = gCamera_to_world.m[0][0];
+        z = gCamera_to_world.m[0][2];
+        distance = sqrtf(x * x + z * z);
+        if (distance > 0.01f) {
+            x /= distance;
+            z /= distance;
+            // to the right, and towards the camera
+            DrawArrow(to.v[0] * x + to.v[2] * z, -to.v[0] * z + to.v[2] * x, Split_PlayersColour(Session_SeatOfPlayer(target) >= 0 ? Session_SeatOfPlayer(target) : target, gRender_palette));
+        }
     }
 }
 
 void Split_DrawHud(tU32 pTime) {
     int since = GetRaceTime() - gPalette_fade_time;
+    tSplit_view views[SPLIT_VIEWS];
+    tSplit_view view;
+    tSplit_view map;
+    int map_open = MapOpen();
+
+    if (map_open) {
+        Layout(views);
+        DrawIn(&views[gSeat_active]);
+        view.x = view.y = 0;
+        view.width = gBack_screen->width;
+        view.height = gBack_screen->height;
+        if (MapPlace(&view, &map)) {
+            MarkMap(&map, gThis_net_player_index, pTime);
+        }
+    }
 
     // While a car is put back on its wheels the original fades the whole window. Here only this player's view goes dark.
     if (gPalette_fade_time) {
@@ -386,7 +711,13 @@ void Split_DrawHud(tU32 pTime) {
             }
         }
     }
-    DrawPowerups(pTime);
+    if (!map_open) {
+        DrawOthers(pTime);
+        if (gBack_screen->height >= gGraf_specs[gGraf_spec_index].total_height) {
+            DoDamageScreen(pTime); // side by side there is room for it
+        }
+        DrawPowerups(pTime);
+    }
     DoHeadups(pTime);
 }
 
@@ -434,7 +765,8 @@ void Split_DrawScores(void) {
     tDR_font* font = &gFonts[kFont_NEWHITE];
     int margin = 2 + font->height / 4;
     int line = font->height + 1;
-    int width = gBack_screen->width / 3;
+    int width = gBack_screen->width / 4;
+    int most = 0;
     int place;
     int i;
     static tU32 last_flash;
@@ -442,9 +774,15 @@ void Split_DrawScores(void) {
     char text[256];
     char name[32];
 
-    if (width < font->height * 9) {
-        width = font->height * 9;
+    if (MapOpen()) {
+        return; // the world is where they would be
     }
+    // as wide as the names need
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        most = MAX(most, DRTextWidth(font, gNet_players[i].player_name));
+    }
+    width = MAX(width, most + font->height + DRTextWidth(font, "00:00"));
+    width = MIN(width, gBack_screen->width / 2 - 2 * margin);
     DoNetScores2(1); // puts them in order
     Flash(200, &last_flash, &flash);
     for (i = 0; i < gNumber_of_net_players; i++) {

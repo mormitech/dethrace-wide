@@ -381,6 +381,14 @@ static int JoinWith(int pDevice, int pHalf) {
     return 0;
 }
 
+static int FirstPlayer(void) {
+    int i;
+
+    for (i = 0; i < MAX_SEATS && gJoin[i].device == 0; i++) {
+    }
+    return i;
+}
+
 static int CountPlayers(int* pReady) {
     int i, n = 0;
 
@@ -493,13 +501,11 @@ static int PlayersScreen(void) {
                 result = 0;
             } else if ((pressed & eMenu_ok) && (seat < 0 || (gJoin[seat].keys == eKeys_all && gJoin[seat].home != gSources[n].half))) {
                 DRS3StartSound(gEffects_outlet, JoinWith(gSources[n].device, gSources[n].half) ? 3004 : 3100);
+            } else if ((pressed & eMenu_back) && (seat < 0 || (seat == FirstPlayer() && !gJoin[seat].ready))) {
+                DRS3StartSound(gEffects_outlet, 3005);
+                result = 0;
             } else if (seat < 0) {
-                if (pressed & eMenu_back) {
-                    if (CountPlayers(&ready) == 0) {
-                        DRS3StartSound(gEffects_outlet, 3005);
-                        result = 0;
-                    }
-                }
+                continue;
             } else if (pressed & eMenu_ok) {
                 gJoin[seat].ready = !gJoin[seat].ready;
                 Signal(&gJoin[seat]);
@@ -544,7 +550,7 @@ static int PlayersScreen(void) {
         } else {
             strcpy(s, players < 2 ? "AT LEAST TWO PLAYERS" : "ON WE GO WHEN ALL ARE READY");
         }
-        DrawHelp("UP, DOWN: NAME   LEFT, RIGHT: PLACE", s);
+        DrawHelp("UP, DOWN: NAME   LEFT, RIGHT: PLACE   B: BACK", s);
         ShowFrame();
         if (gProgram_state.prog_status == eProg_quit) {
             result = 0;
@@ -556,6 +562,12 @@ static int PlayersScreen(void) {
     CloseScreen();
     FadePaletteDown();
     SavePlayers();
+    if (result == 0) { // gone back: who comes here again starts afresh, maybe with another device
+        for (i = 0; i < MAX_SEATS; i++) {
+            gJoin[i].device = 0;
+        }
+        return 0;
+    }
     // no gaps: the boxes are the places in the race from here on
     for (n = 0; n < MAX_SEATS - 1; n++) {
         for (i = MAX_SEATS - 2; i >= n; i--) {

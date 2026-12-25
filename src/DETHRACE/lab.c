@@ -181,14 +181,15 @@ static void DoThings(void) {
             } else if (strcmp(what, "win") == 0 && number < gNumber_of_net_players) {
                 DeclareWinner(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
-                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), and s = Start
+                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), and s = Start
                 // (once more after a second, which closes the menu)
-                static const char letters[] = "abxys";
-                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start };
+                static const char letters[] = "abxysml";
+                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder };
                 const char* letter = strchr(letters, what[5]);
 
                 gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
-                gLab_buttons[number].until = gLab_time + 200.0;
+                gLab_buttons[number].until = gLab_time + (what[5] == 'l' ? 2500.0 : 200.0);
+                harness_game_config.developer |= what[5] == 'l';
             } else if (strcmp(what, "pull") == 0 && number >= 0 && number < MAX_SEATS) {
                 Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
             } else if (strcmp(what, "abandon") == 0) {

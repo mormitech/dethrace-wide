@@ -1938,7 +1938,7 @@ void GetPowerup(int pNum) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
 void CheckPlayersKeys(void) {
-    SEAT_VAR static int down[4];
+    SEAT_VAR static int down[5];
     static const struct {
         int key;
         void (*action)(void);
@@ -1947,6 +1947,7 @@ void CheckPlayersKeys(void) {
         { KEYMAP_BUY_ARMOUR, BuyArmour },
         { KEYMAP_BUY_POWER, BuyPower },
         { KEYMAP_BUY_OFFENSE, BuyOffense },
+        { KEYMAP_MAP, ToggleMap },
     };
     int now;
     int i;
@@ -2993,6 +2994,7 @@ void ToggleMap(void) {
     SEAT_VAR static int was_in_cockpit;
 
     if (Split_On()) {
+        Split_ToggleMap();
         return;
     }
     if (gMap_mode != 0) {

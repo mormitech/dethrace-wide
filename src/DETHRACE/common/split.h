@@ -29,6 +29,11 @@ int Split_On(void);
 // The size of the active seat's view
 void Split_Size(int* pWidth, int* pHeight);
 
+// The size of the picture of the world in it: smaller while the player looks at the map
+void Split_RenderSize(int* pWidth, int* pHeight);
+// The active player opens or closes their map
+void Split_ToggleMap(void);
+
 // Their own cameras and surfaces for the seats, when they sit down; the start of a race; and all back as it was
 void Split_Prepare(void);
 void Split_RaceBegins(void);
@@ -37,6 +42,8 @@ void Split_Finish(void);
 // Enters the seat, and everything is drawn in its view until Split_End
 void Split_Begin(int pSeat);
 void Split_End(void);
+// The same for something that lies over the finished view
+void Split_BeginOver(int pSeat);
 // What belongs to nobody's view: the lines between them, and the map in the free quarter
 void Split_DrawRest(tU32 pTime);
 // The colour of a player (from 0) in the palette of the moment: red, blue, yellow, green, and two more for players elsewhere
