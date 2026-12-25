@@ -3,6 +3,14 @@
 ### Beta: split screen for 2 to 4 players
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen is new and was tested in a simulator only, so expect rough edges and please report them.
 
+**New in beta 3**
+- After every race a table: who won, the points, and what comes next. Any player can choose the next track, the same one again, another game or other cars with the same players, or the main menu.
+- A race is decided once. Wrecking your car after you had won made you lose, and gave all points twice.
+- When the last two wreck each other in the same moment, nobody wins; before, a wreck did.
+- Carnage counts the pedestrians of all players for its target, and ends when the best two are level and nobody is left to run over.
+- A wrecked fox is not chosen as the next fox, and who is out in tag or sudden death stays out.
+- Every player can skip the wait after a race with A.
+
 **New in beta 2**
 - B goes back from "Who plays?".
 - Every player has their own map: Back on the controller, Tab on the keyboard (P for the player on the right half). The fox has none, and in tag only the one who is "it".
