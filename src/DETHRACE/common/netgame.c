@@ -1072,9 +1072,40 @@ int Net_RacePoints(int pIndex) {
     return gNet_players[pIndex].games_score - gScores_before[pIndex];
 }
 
+// Players at other computers who have left while somebody else there plays on
+static tPlayer_ID gGone[COUNT_OF(gNet_players)];
+
+int Net_IsGone(int pIndex) {
+    int i;
+
+    for (i = 0; i < COUNT_OF(gGone); i++) {
+        if (gGone[i] != 0 && gGone[i] == gNet_players[pIndex].ID) {
+            return 1;
+        }
+    }
+    return Seat_IsGone(Session_SeatOfPlayer(pIndex));
+}
+
 static int PlayerGone(int pIndex) {
 
-    return Seat_IsGone(Session_SeatOfPlayer(pIndex));
+    return Net_IsGone(pIndex);
+}
+
+static void SetGone(int pIndex) {
+    static int next;
+
+    if (Session_SeatOfPlayer(pIndex) >= 0) {
+        Seat_SetGone(Session_SeatOfPlayer(pIndex));
+    } else {
+        gGone[next] = gNet_players[pIndex].ID; // IDs are never used again, so nobody has to be taken out
+        next = (next + 1) % COUNT_OF(gGone);
+    }
+}
+
+static int LastPlace(void) {
+    tNet_game_type type = gCurrent_net_game->type;
+
+    return type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death ? -1 : -1000000;
 }
 
 void Net_PlayerLeaves(int pIndex) {
@@ -1085,24 +1116,35 @@ void Net_PlayerLeaves(int pIndex) {
     int last = -1;
     int i;
 
-    if (pIndex < 0 || pIndex >= gNumber_of_net_players || Session_SeatOfPlayer(pIndex) < 0 || PlayerGone(pIndex)) {
+    if (pIndex < 0 || pIndex >= gNumber_of_net_players || (Session_SeatOfPlayer(pIndex) < 0 && gNet_mode != eNet_mode_host) || PlayerGone(pIndex)) {
         return;
     }
     LOG_INFO("%s leaves the race", p->player_name);
-    Seat_SetGone(Session_SeatOfPlayer(pIndex));
+    SetGone(pIndex);
     p->car->knackered = 1;
     p->car->time_to_recover = 0;
     p->wasted = 1;
     p->reposition_time = 0;
     p->last_waste_message = 0;
     DisableCar(p->car);
+    if (gNet_mode == eNet_mode_client) {
+        // The host decides what it means for the race, and tells everybody
+        tNet_message* message;
+        int from = Seat_Switch(Session_SeatOfPlayer(pIndex));
+
+        message = NetBuildMessage(NETMSGID_LEAVE, 0);
+        NetGuaranteedSendMessageToHost(gCurrent_net_game, message, NULL);
+        Seat_Switch(from);
+        return;
+    }
+    p->player_status = ePlayer_status_loading;
     sprintf(s, "%s %s", p->player_name, GetMiscString(kMiscString_HasLeftTheGame));
     NetSendHeadupToEverybody(s);
     if (gRace_winner != eRace_undecided) {
         return;
     }
     // behind all others in the table, the way each game type counts
-    p->score = type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death ? -1 : -1000000;
+    p->score = LastPlace();
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (PlayerGone(i)
             || (type == eNet_game_type_fight_to_death && gNet_players[i].wasted)
@@ -1723,6 +1765,10 @@ void InitPlayers(void) {
     gRace_winner = eRace_undecided;
     for (i = 0; i < gNumber_of_net_players; i++) {
         gScores_before[i] = gNet_players[i].games_score;
+        if (gNet_mode == eNet_mode_host && Session_IsOnline() && Net_IsGone(i)) {
+            gNet_players[i].score = LastPlace();
+            gNet_players[i].wasted = 1;
+        }
     }
 #endif
     if (gNet_mode == eNet_mode_host) {

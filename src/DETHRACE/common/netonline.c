@@ -1,5 +1,6 @@
 #include "netonline.h"
 #include "globvars.h"
+#include "displays.h"
 #include "globvrpb.h"
 #include "harness/config.h"
 #include "harness/os.h"
@@ -34,6 +35,8 @@ enum {
 #define SEARCH_EVERY 1000.0
 #define SEARCH_SIZE 200 // a question is as long as its answer, so that nobody can use a host to flood somebody else
 #define HELLO_TIME 5000.0
+#define SILENT 5000      // ms, then the players see that a computer is not heard from. harness/udp.h gives up after 15 seconds
+#define TRY_AGAIN 3000   // ms, then a client knocks again: its address may have changed
 #define MOST_CONTENTS 200
 #define MOST_WAITING 64
 #define MOST_BAD 50 // so many senseless messages, and the computer is out
@@ -59,6 +62,14 @@ static tUdp* gEnd;
 static int gHosting;
 static int gMe = -1;
 static tComputer gComputers[NET_COMPUTERS]; // [0] is the host
+static int gAgain = -1;       // client: a second connection to the host, because the first one has gone silent
+static const char* gHost_gone_text;
+static int gAgain_ready;      // and it stands
+static double gAgain_since;
+static char gHost_address[UDP_ADDRESS_TEXT];
+static char gKicked[16][UDP_ADDRESS_TEXT]; // addresses without port
+static int gKicked_count;
+static double gWaited_for[NET_COMPUTERS]; // everybody was told that this one is silent
 static tNet_reason gReason = eNet_reason_none;
 static char gOther_version[32];
 static int gRefused;
@@ -106,6 +117,9 @@ static void Version(char* pText, int pSize) {
 static void Forget(void) {
 
     memset(gComputers, 0, sizeof(gComputers));
+    memset(gWaited_for, 0, sizeof(gWaited_for));
+    gAgain = -1;
+    gKicked_count = 0;
     gHosting = 0;
     gMe = -1;
     gReason = eNet_reason_none;
@@ -131,7 +145,7 @@ static int OpenForClient(void) {
         return 1;
     }
     CloseEnd();
-    gEnd = Udp_Open(0, 1, &error);
+    gEnd = Udp_Open(0, 3, &error);
     return gEnd != NULL;
 }
 
@@ -448,13 +462,15 @@ static void Gone(tNet_game_details* pGame, tNet_message* pMessage) {
     NetDisposeMessage(pGame, pMessage);
 }
 
-static void SayHello(void) {
+static void SayHello(int pPeer, int pAgain) {
     tU8 packet[64];
     tCodec c;
     tU8 kind = ePacket_hello;
     tU8 protocol = NET_PROTOCOL;
     tU32 magic = MAGIC;
     tU32 data = DataFingerprint();
+    tU8 number = pAgain ? (tU8)gMe : 0;
+    tU32 secret = pAgain ? gComputers[0].secret : 0;
     char version[32];
 
     Version(version, sizeof(version));
@@ -464,7 +480,9 @@ static void SayHello(void) {
     Codec_U8(&c, &protocol); // up to here it never changes
     Codec_U32(&c, &data);
     Codec_Text(&c, version, sizeof(version));
-    Udp_Send(gEnd, gComputers[0].peer, packet, c.at, 1);
+    Codec_U8(&c, &number);
+    Codec_U32(&c, &secret);
+    Udp_Send(gEnd, pPeer, packet, c.at, 1);
     Udp_Flush(gEnd);
 }
 
@@ -479,7 +497,8 @@ static int Send(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress
             result = -1;
         } else {
             if (!gComputers[0].connected && gComputers[0].since == 0.0) {
-                gComputers[0].peer = Udp_Connect(gEnd, gFound[to->addr_in.address], NET_DEFAULT_PORT);
+                strcpy(gHost_address, gFound[to->addr_in.address]);
+                gComputers[0].peer = Udp_Connect(gEnd, gHost_address, NET_DEFAULT_PORT);
                 gComputers[0].since = Perf_NowMs();
                 gReason = gComputers[0].peer < 0 ? eNet_reason_lost : eNet_reason_none;
             }
@@ -530,6 +549,18 @@ static tNet_message* Arrive(const tNet_contents* pContents, tPlayer_ID pSender, 
     return m;
 }
 
+// One message can speak for all players at a computer
+static int PlaysAt(tPlayer_ID pWho, int pComputer) {
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].ID == pWho) {
+            return NetOnline_ComputerOf(i) == pComputer;
+        }
+    }
+    return 0;
+}
+
 static void ReadGame(int pComputer, const tUdp_event* e) {
     static tNet_contents contents[MOST_CONTENTS];
     tComputer* from = &gComputers[pComputer];
@@ -565,7 +596,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
             return;
         }
         for (i = 0; i < count; i++) {
-            if (!Codec_ClientMaySay(&contents[i], &who) || (who != 0 && who != sender) || (player == NULL && contents[i].header.type >= NETMSGID_LEAVE)) {
+            if (!Codec_ClientMaySay(&contents[i], &who) || (who != 0 && who != sender && !PlaysAt(who, pComputer)) || (player == NULL && contents[i].header.type >= NETMSGID_LEAVE)) {
                 // Somebody who was just taken out of the game may still be talking. Nobody is sent away for this, it does no harm
                 if (player != NULL) {
                     gRefused++;
@@ -620,12 +651,52 @@ static void Refuse(int pPeer, tNet_reason pReason) {
     Udp_Disconnect(gEnd, pPeer, pReason);
 }
 
+static void AddressOnly(int pPeer, char* pText) {
+    char* colon;
+
+    Udp_Address(gEnd, pPeer, pText);
+    colon = strrchr(pText, ':');
+    if (colon != NULL) {
+        *colon = '\0';
+    }
+}
+
+static int IsKicked(int pPeer) {
+    char address[UDP_ADDRESS_TEXT];
+    int i;
+
+    AddressOnly(pPeer, address);
+    for (i = 0; i < gKicked_count; i++) {
+        if (strcmp(gKicked[i], address) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// What was said to this computer in the meantime is lost, also what was guaranteed
+static void BringUpToDate(int pComputer) {
+    tNet_message question;
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (NetOnline_ComputerOf(i) == pComputer) {
+            memset(&question, 0, sizeof(question));
+            question.sender = gNet_players[i].ID;
+            SendOutPlayerList();
+            ReceivedHostQuery(&question.contents, &question); // like somebody who has finished loading and asks what is going on
+            return;
+        }
+    }
+}
+
 static void ReadHello(int pComputer, const tUdp_event* e) {
     tComputer* p = &gComputers[pComputer];
     tU8 kind, protocol, number;
-    tU32 magic, data;
+    tU32 magic, data, secret;
     char version[32];
     tU8 packet[64];
+    int again = 0;
     tCodec c;
 
     Codec_StartReading(&c, e->data, e->size);
@@ -642,6 +713,8 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
     }
     Codec_U32(&c, &data);
     Codec_Text(&c, version, sizeof(version));
+    Codec_U8(&c, &number);
+    Codec_U32(&c, &secret);
     if (!Codec_Done(&c)) {
         Udp_Disconnect(gEnd, p->peer, eNet_reason_nonsense);
         return;
@@ -650,9 +723,29 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
         Refuse(p->peer, eNet_reason_data);
         return;
     }
+    if (IsKicked(p->peer)) {
+        Refuse(p->peer, eNet_reason_kicked);
+        return;
+    }
+    if (number != 0) {
+        // Somebody whose connection broke, or who has another address now
+        if (number >= NET_COMPUTERS || !gComputers[number].known || gComputers[number].secret != secret) {
+            Refuse(p->peer, eNet_reason_lost);
+            return;
+        }
+        Udp_Drop(gEnd, gComputers[number].peer);
+        gComputers[number].peer = p->peer;
+        gComputers[number].newest = 0;
+        memset(p, 0, sizeof(*p));
+        pComputer = number;
+        p = &gComputers[number];
+        again = 1;
+        LOG_INFO2("computer %d is back with another connection", pComputer);
+    }
     p->known = 1;
     // Only to tell computers apart that come back, not a protection against somebody who reads the packets
-    p->secret = (tU32)(Perf_NowMs() * 1000.0) * 2654435761u ^ Session_IDOfSeat(0);
+    if (!again)
+        p->secret = (tU32)(Perf_NowMs() * 1000.0) * 2654435761u ^ Session_IDOfSeat(0);
     number = (tU8)pComputer;
     kind = ePacket_welcome;
     Version(version, sizeof(version));
@@ -664,6 +757,9 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
     Udp_Send(gEnd, p->peer, packet, c.at, 1);
     Udp_Flush(gEnd);
     LOG_INFO2("computer %d is connected", pComputer);
+    if (again) {
+        BringUpToDate(pComputer);
+    }
 }
 
 static void ReadWelcome(const tUdp_event* e) {
@@ -678,6 +774,13 @@ static void ReadWelcome(const tUdp_event* e) {
     Codec_Text(&c, gOther_version, sizeof(gOther_version));
     if (!Codec_Done(&c) || number == 0 || number >= NET_COMPUTERS) {
         return;
+    }
+    if (gAgain >= 0 && e->peer == gAgain) {
+        Udp_Drop(gEnd, gComputers[0].peer);
+        gComputers[0].peer = gAgain;
+        gComputers[0].connected = 1;
+        gAgain = -1;
+        LOG_INFO("connected again");
     }
     gMe = number;
     gComputers[0].known = 1;
@@ -724,6 +827,7 @@ static void HostGone(tNet_reason pReason) {
     memset(&gComputers[0], 0, sizeof(gComputers[0]));
     gComputers[0].since = -1.0; // not again by itself
     if (gNet_mode == eNet_mode_client && gNumber_of_net_players != 0 && !gHost_died) {
+        gHost_gone_text = gReason == eNet_reason_kicked ? "YOU WERE THROWN OUT OF THE GAME" : NULL;
         HostHasBittenTheDust(gReason == eNet_reason_host_ended ? kMiscString_GAME_TERMINATED_BY_HOST : kMiscString_PANIC_HOST_HAS_DISAPPEARED);
     }
 }
@@ -744,9 +848,12 @@ static void Connected(int pPeer) {
     int i;
 
     if (!gHosting) {
-        if (pPeer == gComputers[0].peer) {
+        if (pPeer == gAgain) {
+            gAgain_ready = 1;
+            SayHello(pPeer, 1);
+        } else if (pPeer == gComputers[0].peer) {
             gComputers[0].connected = 1;
-            SayHello();
+            SayHello(pPeer, 0);
         }
         return;
     }
@@ -769,14 +876,28 @@ static void Handle(const tUdp_event* e) {
     int computer = e->peer >= 0 ? ComputerOfPeer(e->peer) : -1;
     int i;
 
+    if (!gHosting && gAgain >= 0 && e->peer == gAgain) {
+        computer = 0;
+    }
     switch (e->type) {
     case eUdp_connected:
         Connected(e->peer);
         break;
     case eUdp_disconnected:
-        if (!gHosting) {
+        if (!gHosting && e->peer == gAgain) {
+            gAgain = -1; // this attempt failed, or the host does not want us back
+            if (!gComputers[0].connected || gReason != eNet_reason_none) {
+                HostGone(e->reason);
+            }
+        } else if (!gHosting && gAgain >= 0 && gAgain_ready) {
+            gComputers[0].connected = 0; // the new one is about to take over
+        } else if (!gHosting) {
+            if (gAgain >= 0) {
+                Udp_Drop(gEnd, gAgain);
+                gAgain = -1;
+            }
             HostGone(e->reason);
-        } else if (computer > 0) {
+        } else if (computer > 0 && gComputers[computer].connected) {
             LOG_INFO3("computer %d is gone (reason %d)", computer, e->reason);
             gComputers[computer].connected = 0;
             gComputers[computer].known = 0;
@@ -846,6 +967,75 @@ static tNet_message* Receive(tNet_game_details* pGame, void** pSender_address) {
     return NULL;
 }
 
+// Everybody but that computer: it would read it when it is back
+static void SayAbout(int pComputer, const char* pBefore, const char* pAfter) {
+    tNet_message* message;
+    char s[64];
+    int told[NET_COMPUTERS];
+    int computer;
+    int i, j;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (NetOnline_ComputerOf(i) != pComputer) {
+            continue;
+        }
+        snprintf(s, sizeof(s), "%s%.20s%s", pBefore, gNet_players[i].player_name, pAfter);
+        if (gProgram_state.racing) {
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 1500, -kFont_MEDIUMHD, s);
+            Session_ShowToOthers(s);
+        }
+        memset(told, 0, sizeof(told));
+        for (j = 0; gHosting && j < gNumber_of_net_players; j++) {
+            computer = NetOnline_ComputerOf(j);
+            if (computer > 0 && computer < NET_COMPUTERS && computer != pComputer && !told[computer]) {
+                told[computer] = 1;
+                message = NetBuildMessage(NETMSGID_HEADUP, 0);
+                strcpy(message->contents.data.headup.text, s);
+                NetGuaranteedSendMessageToPlayer(gCurrent_net_game, message, gNet_players[j].ID, NULL);
+            }
+        }
+    }
+}
+
+void NetOnline_Service(void) {
+    static double last;
+    double now = Perf_NowMs();
+    tUdp_stats stats;
+    int i;
+
+    if (gEnd == NULL || now - last < 250.0) {
+        return;
+    }
+    last = now;
+    if (!gHosting && gComputers[0].known && gNet_mode == eNet_mode_client) {
+        Udp_Stats(gEnd, gComputers[0].peer, &stats);
+        if (gComputers[0].connected && stats.silence > TRY_AGAIN && gAgain < 0) {
+            gAgain = Udp_Connect(gEnd, gHost_address, NET_DEFAULT_PORT);
+            gAgain_ready = 0;
+            gAgain_since = now;
+        } else if (gAgain >= 0 && !gAgain_ready && now - gAgain_since > TRY_AGAIN) {
+            Udp_Drop(gEnd, gAgain); // a request that started in the middle of a gap: a new one gets through sooner
+            gAgain = -1;
+        }
+    }
+    for (i = 0; i < NET_COMPUTERS; i++) {
+        if (!gComputers[i].connected || !gComputers[i].known || !HasPlayer(i)) {
+            gWaited_for[i] = 0;
+            continue;
+        }
+        Udp_Stats(gEnd, gComputers[i].peer, &stats);
+        if (stats.silence > SILENT && gProgram_state.racing) {
+            if (now - gWaited_for[i] > 1200.0 || gWaited_for[i] == 0.0) {
+                gWaited_for[i] = now;
+                SayAbout(i, "WAITING FOR ", "");
+            }
+        } else if (stats.silence < 1000 && gWaited_for[i] != 0) {
+            gWaited_for[i] = 0;
+            SayAbout(i, "", " IS BACK");
+        }
+    }
+}
+
 const tNet_link gLink_network = {
     1,
     1,
@@ -877,6 +1067,10 @@ int NetOnline_ComputerOf(int pPlayer_index) {
     return computer >= 0 && computer < NET_COMPUTERS ? computer : -1;
 }
 
+int NetOnline_IsConnected(int pComputer) {
+    return pComputer >= 0 && pComputer < NET_COMPUTERS && gComputers[pComputer].connected;
+}
+
 int NetOnline_Failed(void) {
     return gEnd == NULL || gReason != eNet_reason_none;
 }
@@ -897,7 +1091,25 @@ int NetOnline_StatsOf(int pComputer, tUdp_stats* pStats) {
 void NetOnline_Kick(int pComputer) {
 
     if (gHosting && pComputer > 0 && pComputer < NET_COMPUTERS && gComputers[pComputer].connected) {
+        if (gKicked_count < COUNT_OF(gKicked)) {
+            AddressOnly(gComputers[pComputer].peer, gKicked[gKicked_count++]);
+        }
+        LOG_INFO2("computer %d is thrown out", pComputer);
         Udp_Disconnect(gEnd, gComputers[pComputer].peer, eNet_reason_kicked);
+        gComputers[pComputer].connected = 0; // for the others at once, not when that computer has confirmed it
+        gComputers[pComputer].known = 0;
+        ComputerGone(pComputer, eNet_reason_kicked);
+    }
+}
+
+const char* NetOnline_HostGoneText(void) {
+    return gHost_gone_text;
+}
+
+void NetOnline_ChangeAddress(void) {
+
+    if (gEnd != NULL) {
+        Udp_Rebind(gEnd);
     }
 }
 
@@ -936,6 +1148,10 @@ void NetOnline_State(tNet_online_state* pState) {
     pState->reason = eNet_reason_none;
 }
 
+int NetOnline_IsConnected(int pComputer) {
+    return 0;
+}
+
 int NetOnline_Failed(void) {
     return 0;
 }
@@ -951,6 +1167,16 @@ int NetOnline_ComputerOf(int pPlayer_index) {
 }
 
 void NetOnline_Kick(int pComputer) {
+}
+
+void NetOnline_Service(void) {
+}
+
+const char* NetOnline_HostGoneText(void) {
+    return NULL;
+}
+
+void NetOnline_ChangeAddress(void) {
 }
 
 #endif

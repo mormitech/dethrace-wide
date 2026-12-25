@@ -47,6 +47,8 @@ static tUdp* gUdp_ends; // to find the one of a socket
 static int gUdp_users;
 static int gUdp_lag, gUdp_jitter;
 static double gUdp_loss;
+static int gUdp_cut; // everything is lost until gUdp_cut_end
+static enet_uint32 gUdp_cut_end;
 static unsigned gUdp_random = 2463534242u; // its own: the game's random numbers must not be used up here
 
 static double Chance(void) {
@@ -72,7 +74,18 @@ static tUdp* EndOf(ENetSocket pSocket) {
     return NULL;
 }
 
+static int IsCut(void) {
+
+    if (gUdp_cut && IsDue(gUdp_cut_end)) {
+        gUdp_cut = 0;
+    }
+    return gUdp_cut;
+}
+
 static int Worse(void) {
+    if (IsCut()) {
+        return 1;
+    }
     return gUdp_lag > 0 || gUdp_jitter > 0 || gUdp_loss > 0.0;
 }
 
@@ -81,7 +94,7 @@ static void Hold(tUdp* pUdp, tHeld** pList, const ENetAddress* pAddress, const E
     size_t at = 0;
     size_t i;
 
-    if (Chance() * 100.0 < gUdp_loss || pUdp->held >= HELD_MAX) {
+    if (IsCut() || Chance() * 100.0 < gUdp_loss || pUdp->held >= HELD_MAX) {
         return;
     }
     h = malloc(sizeof(tHeld) + pSize);
@@ -577,6 +590,38 @@ void Udp_Worsen(int pLag, int pJitter, double pLoss) {
     gUdp_loss = pLoss > 0.0 ? pLoss : 0.0;
 }
 
+void Udp_Cut(int pMs) {
+
+    gUdp_cut = pMs > 0;
+    gUdp_cut_end = enet_time_get() + pMs;
+}
+
+int Udp_Rebind(tUdp* pUdp) {
+    ENetSocket s = enet_socket_create(ENET_SOCKET_TYPE_DATAGRAM);
+    ENetAddress a;
+
+    a.host = ENET_HOST_ANY;
+    a.port = 0;
+    if (s == ENET_SOCKET_NULL || enet_socket_bind(s, &a) < 0) {
+        return 0;
+    }
+    enet_socket_set_option(s, ENET_SOCKOPT_NONBLOCK, 1);
+    enet_socket_set_option(s, ENET_SOCKOPT_BROADCAST, 1);
+    enet_socket_set_option(s, ENET_SOCKOPT_RCVBUF, ENET_HOST_RECEIVE_BUFFER_SIZE);
+    enet_socket_set_option(s, ENET_SOCKOPT_SNDBUF, ENET_HOST_SEND_BUFFER_SIZE);
+    enet_socket_destroy(pUdp->host->socket);
+    pUdp->host->socket = s;
+    enet_socket_get_address(s, &pUdp->host->address);
+    return 1;
+}
+
+void Udp_Drop(tUdp* pUdp, int pPeer) {
+
+    if (pPeer >= 0 && pPeer < (int)pUdp->host->peerCount) {
+        enet_peer_reset(&pUdp->host->peers[pPeer]);
+    }
+}
+
 #else
 
 // The browser build and the comparison build: nobody can be reached
@@ -639,6 +684,16 @@ void Udp_Stats(tUdp* pUdp, int pPeer, tUdp_stats* pStats) {
 }
 
 void Udp_Worsen(int pLag, int pJitter, double pLoss) {
+}
+
+void Udp_Cut(int pMs) {
+}
+
+int Udp_Rebind(tUdp* pUdp) {
+    return 0;
+}
+
+void Udp_Drop(tUdp* pUdp, int pPeer) {
 }
 
 #endif

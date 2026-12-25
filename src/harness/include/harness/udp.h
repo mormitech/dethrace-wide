@@ -81,6 +81,11 @@ void Udp_Stats(tUdp* pUdp, int pPeer, tUdp_stats* pStats);
 // For testing: makes every end's connection worse. Each end adds pLag to the way there and back (so two of them that do it add it twice), pJitter is the most that a single packet is late on top
 // (so packets overtake each other), pLoss is in percent, for each direction.
 void Udp_Worsen(int pLag, int pJitter, double pLoss);
+void Udp_Cut(int pMs); // nothing gets through for so long, as with the cable out
+int Udp_Rebind(tUdp* pUdp); // another port, as when a computer goes from Wi-Fi to a cable: the others do not know it any more
+
+// Forgets a connection without a word, and without an event
+void Udp_Drop(tUdp* pUdp, int pPeer);
 
 int Udp_Test(void); // see udptest.c
 

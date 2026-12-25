@@ -2739,7 +2739,11 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             i,
             (gNet_players[i].player_status == ePlayer_status_ready) ? 83 : ((gNet_players[i].player_status == ePlayer_status_not_responding) ? 247 : 4),
             GetMiscString(kMiscString_NetworkPlayerStatus_START + gNet_players[i].player_status));
+#ifdef DETHRACE_FIX_BUGS
+        if (gNet_players[i].player_status == ePlayer_status_ready || (gNet_mode == eNet_mode_host && Net_IsGone(i))) {
+#else
         if (gNet_players[i].player_status == ePlayer_status_ready) {
+#endif
             number_ready++;
         }
     }

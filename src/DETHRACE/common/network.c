@@ -1,3 +1,6 @@
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
 #include "harness/camtune.h"
 #include "network.h"
 #include "brender.h"
@@ -1561,9 +1564,32 @@ void KickPlayerOut(tPlayer_ID pID) {
 // IDA: void __usercall ReceivedLeave(tNet_contents *pContents@<EAX>, tNet_message *pMessage@<EDX>)
 // FUNCTION: CARM95 0x004496de
 void ReceivedLeave(tNet_contents* pContents, tNet_message* pMessage) {
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+    int player = -1;
+    int others = 0;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].ID == pMessage->sender) {
+            player = i;
+        }
+    }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        others += player >= 0 && i != player && NetOnline_ComputerOf(i) == NetOnline_ComputerOf(player) && !Net_IsGone(i);
+    }
+    // dethrace-wide: one of several players at a computer. The others there play on, and as long as they do, the place in the list stays
+    if (others > 0 && NetOnline_IsConnected(NetOnline_ComputerOf(player))) {
+        Net_PlayerLeaves(player);
+        return;
+    }
+#endif
 
     KickPlayerOut(pMessage->sender);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+static const char* gFull_screen_text; // instead of one of the original texts
+#endif
 
 // IDA: void __usercall NetFullScreenMessage(int pStr_index@<EAX>, int pLeave_it_up_there@<EDX>)
 // FUNCTION: CARM95 0x00448495
@@ -1575,6 +1601,9 @@ void NetFullScreenMessage(int pStr_index, int pLeave_it_up_there) {
     char* gPixels_copy;
     char* gPalette_copy;
 
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_Text(gFull_screen_text != NULL ? gFull_screen_text : GetMiscString(pStr_index));
+#endif
     if (!(pLeave_it_up_there || (gProgram_state.racing && !gInterface_within_race_mode))) {
         gPixel_buffer_size = gBack_screen->height * gBack_screen->row_bytes;
         gPixels_copy = BrMemAllocate(gPixel_buffer_size, 0xB0u);
@@ -1593,6 +1622,11 @@ void NetFullScreenMessage(int pStr_index, int pLeave_it_up_there) {
     } else {
         s = "FIXED THAT YOU TWISTED BASTARDS";
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (gFull_screen_text != NULL) {
+        s = (char*)gFull_screen_text;
+    }
+#endif
     OoerrIveGotTextInMeBoxMissus(
         FONT_MEDIUMHD,
         s,
@@ -1634,7 +1668,13 @@ void HostHasBittenTheDust(int pMessage_index) {
 
     if (!gHost_died) {
         gHost_died = 1;
+#ifdef DETHRACE_FIX_BUGS
+        gFull_screen_text = NetOnline_HostGoneText();
         NetFullScreenMessage(pMessage_index, 0);
+        gFull_screen_text = NULL;
+#else
+        NetFullScreenMessage(pMessage_index, 0);
+#endif
         gProgram_state.prog_status = eProg_idling;
     }
 }
@@ -1728,6 +1768,11 @@ void ReceivedStatusReport(tNet_contents* pContents, tNet_message* pMessage) {
 
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (gNet_players[i].ID == pMessage->sender) {
+#ifdef DETHRACE_FIX_BUGS
+            if (gNet_mode == eNet_mode_host && Net_IsGone(i)) {
+                return;
+            }
+#endif
             gNet_players[i].player_status = pContents->data.report.status;
             gNet_players[i].last_heard_from_him = PDGetTotalTime();
             if (gNet_players[i].player_status >= ePlayer_status_racing && gNet_players[i].player_status != ePlayer_status_recovering) {
@@ -1850,6 +1895,18 @@ void ReceivedHostQuery(tNet_contents* pContents, tNet_message* pMessage) {
 void ReceivedHostReply(tNet_contents* pContents) {
     tNet_message* message;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gProgram_state.racing) {
+        // dethrace-wide: this computer was away in the middle of a race (netonline.c, BringUpToDate)
+        if (!pContents->data.heres_where_we_at.race_has_started || pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
+            if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
+                gPending_race = pContents->data.heres_where_we_at.race_index;
+            }
+            RaceCompleted(eRace_over_network_loss); // it ended in the meantime
+        }
+        return;
+    }
+#endif
     if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
         NetLeaveGame(gCurrent_net_game);
         NetFullScreenMessage(kMiscString_RACE_CHANGED_DURING_LOADING, 0);
@@ -2263,7 +2320,8 @@ void BroadcastStatus(void) {
         Seat_Switch(seat);
         if (gThis_net_player_index >= 0) {
             message = NetBuildMessage(NETMSGID_STATUSREPORT, 0);
-            message->contents.data.report.status = gNet_players[gThis_net_player_index].player_status;
+            // the car of somebody who has left is not in the race: at the others "loading" does that
+            message->contents.data.report.status = Seat_IsGone(seat) ? ePlayer_status_loading : gNet_players[gThis_net_player_index].player_status;
             NetSendMessageToAllPlayers(gCurrent_net_game, message);
         }
     }
@@ -2352,6 +2410,9 @@ void NetService(int pIn_race) {
                 BroadcastStatus();
             }
             CheckForDisappearees();
+#ifdef DETHRACE_FIX_BUGS
+            NetOnline_Service();
+#endif
             CheckForPendingStartRace();
         }
     }

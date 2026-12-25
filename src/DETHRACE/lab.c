@@ -22,6 +22,7 @@
 #include "mainloop.h"
 #include "netcars.h"
 #include "netgame.h"
+#include "netonline.h"
 #include "network.h"
 #include "controls.h"
 #include "powerup.h"
@@ -44,6 +45,7 @@
 static double gLab_time = 1000.0; // ms, the moment the picture is shown
 static double gLab_late;          // ms, by how much the game starts its frame later than that (LAB_JITTER)
 static double gLab_real = -1.0;   // LAB_REALTIME: this much real time had passed at 0
+static int RealTime(void);
 static int gLab_reads;            // of the clock since the last picture
 static int gLab_waits;            // the game waits for the clock, as when it fades the screen
 static double gLab_race_start = -1.0;
@@ -238,6 +240,14 @@ static void DoThings(void) {
                 harness_game_config.developer |= what[5] == 'l';
             } else if (strcmp(what, "pull") == 0 && number >= 0 && number < MAX_SEATS) {
                 Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
+            } else if (strcmp(what, "cut") == 0) { // for so many seconds
+                Udp_Cut(number * 1000);
+            } else if (strcmp(what, "address") == 0) {
+                NetOnline_ChangeAddress();
+            } else if (strcmp(what, "gone") == 0 && number < gNumber_of_net_players) {
+                Net_PlayerLeaves(number);
+            } else if (strcmp(what, "kick") == 0) {
+                NetOnline_Kick(number);
             } else if (strcmp(what, "abandon") == 0) {
                 gAbandon_game = 1;
             } else if (strcmp(what, "leave") == 0) {
@@ -253,6 +263,14 @@ static void DoThings(void) {
         }
     }
     done = seconds;
+}
+
+// LAB_TEXTS=1: prints what the players are told
+void Lab_Text(const char* pText) {
+
+    if (getenv("LAB_TEXTS") != NULL && pText[0] != '\0') {
+        printf("%8.3f  TEXT %d: %s\n", gLab_race_start < 0.0 ? 0.0 : ((RealTime() ? Perf_NowMs() - gLab_real : gLab_time) - gLab_race_start) / 1000.0, gSeat_active, pText);
+    }
 }
 
 // With several players (--local-players): a line whenever the state of one of them changes
