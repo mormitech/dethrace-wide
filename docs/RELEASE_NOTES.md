@@ -3,6 +3,11 @@
 ### Beta: split screen for 2 to 4 players
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen is new and was tested in a simulator only, so expect rough edges and please report them.
 
+**New in beta 5**
+- Every player can pause, with Start or Esc. The menu shows who paused, and only that player moves it: go on, options, leave, end the race, main menu, quit.
+- One player can leave while the others go on. The screen is divided again among those who stay, and the next race goes on without the one who left; the points stay. The last one left wins.
+- There is no action replay with a split screen; the game says so.
+
 **New in beta 4**
 - Sound for every player: you hear what is near any player's car, not only player 1's. Each sound plays once, as the nearest player hears it.
 - Every player's engine can be heard, a little quieter with more players. Side by side, a player's sounds come a little more from their side.
