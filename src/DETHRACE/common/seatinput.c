@@ -22,6 +22,7 @@ static tSeat_input gSeat_input[MAX_SEATS];
 static tU32 gKeys_own[8]; // while the keys of a seat are read: its own keyboard
 static tU32 gKeys_any[8]; // and all of them
 static const tU32* gKeys_one_player;
+static int gMenu_device; // see SeatInput_MenuDevice
 
 // What was down when SeatInput_Pressed looked last
 static struct {
@@ -277,11 +278,74 @@ static float Farther(float a, float b) {
     return (a < 0.0f ? -a : a) >= (b < 0.0f ? -b : b) ? a : b;
 }
 
+void SeatInput_MenuDevice(int pDevice) {
+    const tDevice* d = Devices_Get(pDevice);
+
+    gMenu_device = d != NULL && d->kind == eDevice_gamepad ? pDevice : 0;
+}
+
+unsigned SeatInput_MenuButtons(int pDevice, int pKeys) {
+    extern tU8 gScan_code[123][2];
+    static const struct {
+        int key;
+        int half;
+        unsigned button;
+    } keys[] = {
+        { KEY_W, eKeys_left, eMenu_up },
+        { KEY_S, eKeys_left, eMenu_down },
+        { KEY_A, eKeys_left, eMenu_left },
+        { KEY_D, eKeys_left, eMenu_right },
+        { KEY_SPACE, eKeys_left, eMenu_ok },
+        { KEY_Q, eKeys_left, eMenu_back },
+        { KEY_TAB, eKeys_left, eMenu_other },
+        { KEY_ESCAPE, eKeys_left, eMenu_escape },
+        { KEY_UP, eKeys_right, eMenu_up },
+        { KEY_DOWN, eKeys_right, eMenu_down },
+        { KEY_LEFT, eKeys_right, eMenu_left },
+        { KEY_RIGHT, eKeys_right, eMenu_right },
+        { KEY_RETURN, eKeys_right, eMenu_ok },
+        { KEY_KP_ENTER, eKeys_right, eMenu_ok },
+        { KEY_BACKSPACE, eKeys_right, eMenu_back },
+    };
+    const tDevice* d = Devices_Get(pDevice);
+    tHarness_gamepad pad;
+    tU32 bits[8];
+    unsigned down = 0;
+    int i;
+
+    if (d == NULL || !d->connected) {
+        return 0;
+    }
+    if (d->kind == eDevice_gamepad) {
+        if (!Devices_ReadGamepad(pDevice, &pad)) {
+            return 0;
+        }
+        down |= (pad.buttons & eGamepad_dpad_up) || pad.left_y < -0.6f ? eMenu_up : 0;
+        down |= (pad.buttons & eGamepad_dpad_down) || pad.left_y > 0.6f ? eMenu_down : 0;
+        down |= (pad.buttons & eGamepad_dpad_left) || pad.left_x < -0.6f ? eMenu_left : 0;
+        down |= (pad.buttons & eGamepad_dpad_right) || pad.left_x > 0.6f ? eMenu_right : 0;
+        down |= pad.buttons & (eGamepad_a | eGamepad_start) ? eMenu_ok : 0;
+        down |= pad.buttons & eGamepad_b ? eMenu_back : 0;
+        down |= pad.buttons & eGamepad_x ? eMenu_other : 0;
+        return down;
+    }
+    Devices_ReadKeyboard(pDevice, bits);
+    for (i = 0; i < COUNT_OF(keys); i++) {
+        if ((pKeys == eKeys_all || keys[i].half == pKeys) && BitsDown(bits, gScan_code[keys[i].key])) {
+            down |= keys[i].button;
+        }
+    }
+    return down;
+}
+
 int SeatInput_ReadPad(tHarness_gamepad* pPad) {
     const tDevice* d;
     tHarness_gamepad pad;
     int i, found = 0;
 
+    if (gMenu_device != 0 && !Separate()) {
+        return Devices_ReadGamepad(gMenu_device, pPad);
+    }
     if (LikeOnePlayer()) {
         return Devices_ReadGamepad(Devices_FirstGamepad(), pPad);
     }

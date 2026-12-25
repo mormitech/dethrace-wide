@@ -23,6 +23,8 @@ tPlayer_ID Session_IDOfSeat(int pSeat);
 
 // Several players at this computer: call it before NetHostGame, with the car of each (from gOpponents). The first one is seat 0.
 int Session_SeatPlayers(int pCount, const int* pCars);
+// Their names, after that. The first one's own name comes back when the game is over
+void Session_NamePlayers(char (*pNames)[32]);
 int Session_CarOfSeat(int pSeat);
 
 // What network.c and the game loop report, so that it reaches the other seats too

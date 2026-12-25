@@ -153,6 +153,27 @@ Two to four players see the race in one window. `Split_On()` says so: several se
   messages go, `Split_DrawScores` lists the scores.
 - **Checked** by the lab: it reports every byte that is drawn outside the view of the player whose turn it is.
 
+## Join screen (`common/joinscreen.c`)
+
+`JoinScreen_Do` comes with "New network game" in the main menu and asks first: split screen or network. A network game goes on with the original's screens.
+For a split screen there are three steps, drawn on the original's waiting room frame:
+
+1. **Who plays?** A button on a free device takes the next free box: number, colour, name, device. Up and down choose the name (player 1 to 4, the names of the
+   drivers, or what stands in `splitscreen.ini` next to the saved settings), left and right the place, back gives the device away again. A keyboard belongs to one
+   player as a whole until a second one presses a key of the other half (space on the left, enter on the right). With two players X or Tab chooses side by side,
+   stacked or automatic. On it goes when at least two are there and all are ready.
+2. **Game type, track and options**: the original's `NetGameChoices`; the controller of player 1 moves it (`SeatInput_MenuDevice`). It comes before the cars
+   because the options say which cars are allowed.
+3. **Choose your car**: all at the same time, no car twice. The pictures are the original's films with their colours matched to the screen's. The option
+   "random cars" is left out here: X or Tab picks any car.
+
+`JoinScreen_StartGame` then starts the session without a network; `--local-players` uses it too. Names, and the direction of the screen, stay in
+`splitscreen.ini`; devices and cars are remembered while the program runs. If a game is still running, the new one starts when that has ended
+(`JoinScreen_StartPending`).
+
+During the race a player whose controller is gone reads so in their own part of the screen, and goes on with any free device by pressing a button on it
+(`CheckPlayersDevices` in mainloop.c).
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.
@@ -269,7 +290,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `racestrt.c` | `gBest_pos_available` `gChallenger_index__racestrt` `gChallenger_position` `gChange_race_net_mode` `gChoose_car_net_game` `gCurrent_race_index` `gGrid_number_colour` `gGrid_number_x_coords` `gLast_host_query` `gNet_race_sequence__racestrt` `gNet_synch_start` `gOpponent_index` |
 | `replay.c` | `DoActionReplay.behind` `DoActionReplay.last_real_time` `PollActionReplayControls.last_real_time` `PollActionReplayControls.mouse_areas` `PollActionReplayControls.psuedo_mouse_keys` `ReverseSound.stub_printed` `SynchronizeActionReplay.gLast_synch_time` `gAction_replay_camera_mode` `gAction_replay_end_time` `gAction_replay_start_time` `gCam_change_button_down` `gCam_change_time` `gKey_down` `gLast_replay_zappy_screen` `gNo_cursor` `gPaused` `gPending_replay_rate` `gPlay_direction` `gProgress_line_left` `gProgress_line_right` `gProgress_line_top` `gReplay_rate` `gSave_bunch_ID` `gSave_file` `gSave_frame_number` `gSingle_frame_mode` `gStopped_time` |
 | `seat.c` | `Activate.state` `gInside` `gSeat_active` `gSeat_count` `gStored` |
-| `session.c` | `gDelivering` `gID_base` `gSession_cars` |
+| `session.c` | `gDelivering` `gID_base` `gSession_cars` `gSession_own_name` |
 | `skidmark.c` | `SkidSection.skid` `gSkids` |
 | `spark.c` | `MungeSplash.splash_ms` `MungeSplash.splash_time` `gBR_smoke_pointers` `gBR_smoke_structs` `gColumn_flags` `gDust_rotate` `gFlame_map` `gIt_type` `gN_BR_smoke_structs` `gNext_column` `gNext_shrapnel` `gNext_spark` `gNext_splash` `gOffset` `gShrapnel` `gShrapnel_flags` `gSmoke` `gSmoke_column` `gSmoke_flags` `gSmoke_num` `gSmoke_on` `gSmoke_shape` `gSpark_flags` `gSparks` `gSplash` `gSplash_car` `gSplash_flags` `gSplash_material` `gSplash_model` `gSplash_point` |
 | `structur.c` | `gOpponent_mix` |
@@ -306,6 +327,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `init.c` | `Init2DStuff.fadealpha` `InitSmokeStuff.fadealpha` `gBrZb_initialized` `gBr_initialized` `gCredits_per_rank` `gGame_initialized` `gINT_005454c4` `gINT_0055142c` `gInitialisation_finished` |
 | `input.c` | `KevKeyService.code` `KevKeyService.code2` `KevKeyService.last_key` `KevKeyService.last_single_key` `KevKeyService.last_time` `KevKeyService.return_val` `KevKeyService.sum` `gCurrent_cursor` `gCurrent_position` `gCurrent_typing` `gEdge_trigger_mode` `gInsert_mode` `gRolling_letters` `gThe_key` `gThe_length` `gVisible_length` |
 | `intrface.c` | `gAlways_typing` `gCurrent_choice` `gCurrent_mode` `gDisabled_choices` `gDisabled_count` `gSpec` `gStart_time` |
+| `joinscreen.c` | `KindScreen.last` `KindScreen.mouse_areas` `KindScreen.none` `KindScreen.spec` `NameChoice.name` `gJoin` `gJoin_frame` `gJoin_game` `gJoin_loaded` `gPictures` `gSources` |
 | `loading.c` | `GetCDPathFromPathsTxtFile.cd_pathname` `GetCDPathFromPathsTxtFile.got_it_already` `OldDRfopen.source_exists` `gAllow_open_to_fail` `gCurrent_race_file_index` |
 | `loadsave.c` | `ConfirmMidGameSave.flicker_off` `ConfirmMidGameSave.flicker_on` `ConfirmMidGameSave.interface_spec` `ConfirmMidGameSave.mouse_areas` `ConfirmMidGameSave.push` `DoLoadGame.flicker_off` `DoLoadGame.flicker_on` `DoLoadGame.interface_spec` `DoLoadGame.mouse_areas` `DoLoadGame.push` `DoLoadGame.recopy_areas` `SaveGameInterface.flicker_off` `SaveGameInterface.flicker_on` `SaveGameInterface.interface_spec` `SaveGameInterface.mouse_areas` `SaveGameInterface.push` `SaveGameInterface.recopy_areas` `gSave_allowed` `gSaved_games` `gStarted_typing` |
 | `mainloop.c` | `gInfo_mode` |
@@ -316,7 +338,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `perf.c` | `Perf_context_hook` `buckets` `current_part` `enabled` `event_count` `events` `frame_count` `frame_parts` `frames` `frames_load` `frames_parts` `frames_total` `hitch_count` `hitches` `hitches_lost` `last_counters` `last_end_ms` `max_dt` `max_parts` `part_start_ms` `recent_dts` `start_ms` `sum_dt` `sum_parts` `sum_parts_dt` `swap_start_ms` `typical_ms` |
 | `racestrt.c` | `ChangeCar.flicker_off` `ChangeCar.flicker_on` `ChangeCar.interface_spec` `ChangeCar.mouse_areas` `ChangeCar.push` `ChangeRace.flicker_off` `ChangeRace.flicker_on` `ChangeRace.interface_spec` `ChangeRace.mouse_areas` `ChangeRace.push` `DoAutoPartsShop.flicker_off` `DoAutoPartsShop.flicker_on` `DoAutoPartsShop.interface_spec` `DoAutoPartsShop.mouse_areas` `DoAutoPartsShop.push` `DoChallengeScreen.flicker_off` `DoChallengeScreen.flicker_on` `DoChallengeScreen.interface_spec` `DoChallengeScreen.mouse_areas` `DoChallengeScreen.push` `DoGridPosition.flicker_off` `DoGridPosition.flicker_on` `DoGridPosition.interface_spec` `DoGridPosition.mouse_areas` `DoGridPosition.push` `DoPartsShop.flicker_off` `DoPartsShop.flicker_on` `DoPartsShop.interface_spec` `DoPartsShop.mouse_areas` `DoPartsShop.push` `DoSelectRace.flicker_off` `DoSelectRace.flicker_on` `DoSelectRace.interface_spec` `DoSelectRace.mouse_areas` `DoSelectRace.push` `NetSynchRaceStart2.flicker_off_c` `NetSynchRaceStart2.flicker_off_hf` `NetSynchRaceStart2.flicker_off_hs` `NetSynchRaceStart2.flicker_on_c` `NetSynchRaceStart2.flicker_on_hf` `NetSynchRaceStart2.flicker_on_hs` `NetSynchRaceStart2.interface_spec_c` `NetSynchRaceStart2.interface_spec_hf` `NetSynchRaceStart2.interface_spec_hs` `NetSynchRaceStart2.mouse_areas_c` `NetSynchRaceStart2.mouse_areas_hf` `NetSynchRaceStart2.mouse_areas_hs` `NetSynchRaceStart2.push_c` `NetSynchRaceStart2.push_hf` `NetSynchRaceStart2.push_hs` `SelectRaceDraw.test2` `gDare_start_time` `gDraw_grid_status` `gFade_away_parts_shop` `gGrid_transition_stage` `gStart_interface_spec` `gSwap_grid_1` `gSwap_grid_2` |
 | `racesumm.c` | `DoEndRaceSummary1.flicker_off` `DoEndRaceSummary1.flicker_on` `DoEndRaceSummary1.interface_spec` `DoEndRaceSummary1.mouse_areas` `DoEndRaceSummary1.push` `DoEndRaceSummary2.flicker_off` `DoEndRaceSummary2.flicker_on` `DoEndRaceSummary2.interface_spec` `DoEndRaceSummary2.mouse_areas` `DoEndRaceSummary2.push` `DoNetRaceSummary.flicker_off` `DoNetRaceSummary.flicker_on` `DoNetRaceSummary.interface_spec` `DoNetRaceSummary.mouse_areas` `DoNetRaceSummary.push` `DrawSummary.last_change_time` `DrawSummary.last_time` `gBack_button_ptr` `gCredits_per_ms` `gDone_initial` `gLast_wreck_draw` `gOld_back_button` `gPlayer_lookup` `gRank_etc_munged` `gRank_increase` `gRank_per_ms` `gSumm_sound` `gSummary_start` `gTemp_credits` `gTemp_earned` `gTemp_lost` `gTemp_rank` `gTemp_rank_increase` `gUser_interacted` `gWreck_array` `gWreck_camera` `gWreck_count` `gWreck_gallery_start` `gWreck_render_area` `gWreck_root` `gWreck_selected` `gWreck_start_zoom` `gWreck_z_buffer` `gWreck_zoom_in` `gWreck_zoom_out` `gWreck_zoomed_in` |
-| `seatinput.c` | `gKeys_any` `gKeys_one_player` `gKeys_own` `gSeat_input` `gSeen` |
+| `seatinput.c` | `gKeys_any` `gKeys_one_player` `gKeys_own` `gMenu_device` `gSeat_input` `gSeen` |
 | `seatinputtest.c` | `gInput_failed` `gMade_up` `gTicks` |
 | `seattest.c` | `gFailed` `gShared` |
 | `sessiontest.c` | `Session_Test.game` `Session_Test.message` `gSession_failed` |
@@ -341,7 +363,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `finteray.c` | `gNearest_T` `gNearest_face` `gNearest_face_group` `gNearest_model` `gNfaces` `gPick_model_to_view__finteray` `gPling_face` `gPling_materials` `gReal_material` `gSelected_model` `gSub_material` `gTemp_group` |
 | `globvrpb.c` | `gRendering_mirror` |
 | `graphics.c` | `gIdentity34` `gLollipops` `gNumber_of_lollipops` `gSaved_shade_tables` `gSaved_table_count` `gScratch_palette` `gScratch_pixels` `gShadow_clip_plane_count` `gShadow_clip_planes` `gShadow_hither_min_move` `gShadow_hither_z_move` `gShadow_level` `gShadow_light_ray` `gShadow_light_x` `gShadow_light_z` |
-| `mainloop.c` | `gMenu_wanted` |
+| `mainloop.c` | `CheckPlayersDevices.last_shown` `gMenu_wanted` |
 | `mcp.c` | `CallTool.chunk` `CallTool.files` `CallTool.flags` `CallTool.reports` `TelemetryGet.files` `TelemetryGet.line` `TelemetryGet.wanted` |
 | `oppocar.c` | `ControlCar__oppocar` `gCollision_detection_on__oppocar` `gControl__oppocar` `gFace_list__oppocar` `gFace_num__oppocar` `gGravity__oppocar` `gGround_normal__oppocar` `gMetal_crunch_sound_id__oppocar` `gMetal_scrape_sound_id__oppocar` `gNew_ground_normal__oppocar` `gOld_yaw__oppocar` `gOur_yaw__oppocar` |
 | `opponent.c` | `RematerialiseOpponent.count` `RematerialiseOpponent.highest` `RematerialiseOpponent.total` `SearchForSection.routes_found` `SearchForSection.shortest_dist` `gFrame_period_for_this_munging` `gFrame_period_for_this_munging_in_secs` `gSFS_count` `gSFS_cycles_this_time` `gSFS_max_cycles` `gSFS_total_cycles` `gTime_stamp_for_this_munging` |

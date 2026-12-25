@@ -142,6 +142,8 @@ target_sources(dethrace PRIVATE
     common/seattest.c
     common/session.c
     common/session.h
+    common/joinscreen.c
+    common/joinscreen.h
     common/split.c
     common/split.h
     common/sessiontest.c

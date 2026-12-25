@@ -12,6 +12,7 @@
 #include "harness/hooks.h"
 #include "harness/trace.h"
 #include "init.h"
+#include "joinscreen.h"
 #include "input.h"
 #include "intrface.h"
 #include "loading.h"
@@ -1821,6 +1822,9 @@ int DoMultiPlayerStart(void) {
     int start_rank;
     int car_index;
     int race_index; // added by dethrace
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+#endif
 
     if (harness_game_info.mode == eGame_carmageddon_demo || harness_game_info.mode == eGame_splatpack_demo || harness_game_info.mode == eGame_splatpack_xmas_demo) {
         SuspendPendingFlic();
@@ -1832,6 +1836,13 @@ int DoMultiPlayerStart(void) {
         NetFullScreenMessage(kMiscString_NOT_ENOUGH_MEMORY, 0);
         return 0;
     }
+#ifdef DETHRACE_FIX_BUGS
+    SuspendPendingFlic();
+    i = JoinScreen_Do();
+    if (i != eJoin_network) {
+        return i;
+    }
+#endif
     if (NetInitialise()) {
         SuspendPendingFlic();
         DoErrorInterface(kMiscString_NetworkPlayIsNotAvailable);

@@ -23,6 +23,7 @@
 
 static tPlayer_ID gID_base;
 static int gSession_cars[MAX_SEATS];
+static char gSession_own_name[32]; // of the first player, while they play under another one
 static int gDelivering;
 
 int Session_IsMultiplayer(void) {
@@ -149,6 +150,21 @@ int Session_SeatPlayers(int pCount, const int* pCars) {
     return 1;
 }
 
+void Session_NamePlayers(char (*pNames)[32]) {
+    int i;
+
+    if (gSession_own_name[0] == '\0') {
+        strcpy(gSession_own_name, gProgram_state.player_name[0]);
+    }
+    for (i = 0; i < gSeat_count; i++) {
+        int seat = Seat_Switch(i);
+
+        strncpy(gProgram_state.player_name[0], pNames[i], sizeof(gProgram_state.player_name[0]) - 1);
+        gProgram_state.player_name[0][sizeof(gProgram_state.player_name[0]) - 1] = '\0';
+        Seat_Switch(seat);
+    }
+}
+
 void Session_ListChanged(void) {
     int seat, i;
 
@@ -251,6 +267,10 @@ void Session_Ended(void) {
     if (gSeat_count > 1) {
         Seat_SetCount(1);
         Split_Finish();
+    }
+    if (gSession_own_name[0] != '\0') {
+        strcpy(gProgram_state.player_name[0], gSession_own_name);
+        gSession_own_name[0] = '\0';
     }
 }
 

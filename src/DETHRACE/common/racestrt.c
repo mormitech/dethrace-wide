@@ -2743,7 +2743,7 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             number_ready++;
         }
     }
-    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || gQuickstart_instant)) {
+    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || gQuickstart_instant || !Session_IsOnline())) {
         SignalToStartRace();
         gSynch_race_start = 1;
         gNo_races_yet = 0;

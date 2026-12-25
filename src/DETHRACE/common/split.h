@@ -41,6 +41,7 @@ void Split_End(void);
 void Split_DrawRest(tU32 pTime);
 // The colour of a player (from 0) in the palette of the moment: red, blue, yellow, green, and two more for players elsewhere
 int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette);
+int Split_NearestColour(int pRed, int pGreen, int pBlue, const br_pixelmap* pPalette);
 // Messages and scores, in place of the instruments that need a whole screen
 void Split_DrawHud(tU32 pTime);
 void Split_DrawScores(void);

@@ -28,6 +28,21 @@ int SeatInput_Rejoin(void);
 // Was something pressed since the last call? For "press a button to join". pKeys says in which half of a keyboard
 int SeatInput_Pressed(int* pDevice, int* pKeys);
 
+// The menus with several players (joinscreen.c) read every device for itself. What is down now:
+enum {
+    eMenu_up = 1,
+    eMenu_down = 2,
+    eMenu_left = 4,
+    eMenu_right = 8,
+    eMenu_ok = 16,     // A, Start; space for the left half of a keyboard, Enter for the right one
+    eMenu_back = 32,   // B, Q, Backspace
+    eMenu_other = 64,  // X, Tab
+    eMenu_escape = 128 // on any keyboard
+};
+unsigned SeatInput_MenuButtons(int pDevice, int pKeys);
+// The original's menus follow this controller, and all keyboards. 0 = the first one, as usual
+void SeatInput_MenuDevice(int pDevice);
+
 // For the code that polls the devices (allsys.c, input.c); all for the active seat
 int SeatInput_ReadPad(tHarness_gamepad* pPad);
 // pOne_player: the state of all keyboards, as the key handler keeps it

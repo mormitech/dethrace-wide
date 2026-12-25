@@ -244,6 +244,26 @@ static void PulledOut(void) {
     Expect(SeatInput_Rejoin() == 1 && SeatInput_Lost() == -1 && SeatInput_Device(1, NULL) == c, "a button brings the player back");
 }
 
+static void Menu(void) {
+    int pad, id;
+
+    Start(2);
+    pad = Plug(0, eDevice_gamepad);
+    id = Plug(1, eDevice_keyboard);
+    Expect(SeatInput_MenuButtons(pad, eKeys_all) == 0 && SeatInput_MenuButtons(id, eKeys_all) == 0, "menu: nothing pressed");
+    gMade_up[0].pad.buttons = eGamepad_a | eGamepad_dpad_left;
+    Expect(SeatInput_MenuButtons(pad, eKeys_all) == (eMenu_ok | eMenu_left), "menu: A and left");
+    gMade_up[0].pad.buttons = eGamepad_b;
+    gMade_up[0].pad.left_y = 1.0f;
+    Expect(SeatInput_MenuButtons(pad, eKeys_all) == (eMenu_back | eMenu_down), "menu: B and the stick down");
+    Key(1, KEY_SPACE, 1);
+    Key(1, KEY_LEFT, 1);
+    Expect(SeatInput_MenuButtons(id, eKeys_left) == eMenu_ok && SeatInput_MenuButtons(id, eKeys_right) == eMenu_left, "menu: each half has its own keys");
+    Expect(SeatInput_MenuButtons(id, eKeys_all) == (eMenu_ok | eMenu_left), "menu: the whole keyboard");
+    Unplug(0, eDevice_gamepad);
+    Expect(SeatInput_MenuButtons(pad, eKeys_all) == 0, "menu: a controller that is gone presses nothing");
+}
+
 static void OnePlayer(void) {
 
     Start(1);
@@ -293,6 +313,7 @@ int SeatInput_Test(void) {
     TwoKeyboardsAndController();
     SharedKeyboard();
     PulledOut();
+    Menu();
     OnePlayer();
     Start(1);
     gProgram_state.racing = 0;

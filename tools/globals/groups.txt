@@ -68,7 +68,10 @@ session network
 session netlink
 session session
 machine split
-temp mainloop gMenu_wanted
+machine joinscreen
+machine seatinput gMenu_device
+session session gSession_own_name
+temp mainloop gMenu_wanted CheckPlayersDevices.last_shown
 machine sessiontest
 session allnet
 session newgame gCurrent_* gGames_to_join gLast_game_type gLast_net_choose_box gNet_* gOptions gRace_index gShifted_default_yet

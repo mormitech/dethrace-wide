@@ -273,9 +273,7 @@ void Split_End(void) {
     Seat_Leave();
 }
 
-int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette) {
-    static const br_uint_8 colours[6][3] = { { 240, 40, 30 }, { 60, 110, 255 }, { 250, 220, 30 }, { 50, 210, 60 }, { 240, 240, 240 }, { 230, 80, 220 } };
-    const br_uint_8* wanted = colours[pPlayer % 6];
+int Split_NearestColour(int pRed, int pGreen, int pBlue, const br_pixelmap* pPalette) {
     const br_uint_32* palette = pPalette->pixels;
     int best = 0;
     int smallest = 0x7fffffff;
@@ -283,9 +281,9 @@ int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette) {
     int i;
 
     for (i = 0; i < 256; i++) {
-        int r = (int)((palette[i] >> 16) & 0xff) - wanted[0];
-        int g = (int)((palette[i] >> 8) & 0xff) - wanted[1];
-        int b = (int)(palette[i] & 0xff) - wanted[2];
+        int r = (int)((palette[i] >> 16) & 0xff) - pRed;
+        int g = (int)((palette[i] >> 8) & 0xff) - pGreen;
+        int b = (int)(palette[i] & 0xff) - pBlue;
 
         distance = r * r + g * g + b * b;
         if (distance < smallest) {
@@ -294,6 +292,13 @@ int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette) {
         }
     }
     return best;
+}
+
+int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette) {
+    static const br_uint_8 colours[6][3] = { { 240, 40, 30 }, { 60, 110, 255 }, { 250, 220, 30 }, { 50, 210, 60 }, { 240, 240, 240 }, { 230, 80, 220 } };
+    const br_uint_8* wanted = colours[pPlayer % 6];
+
+    return Split_NearestColour(wanted[0], wanted[1], wanted[2], pPalette);
 }
 
 // The picture of the track with the cars on it, as large as it fits

@@ -63,6 +63,11 @@ static double gLast_sync;
 static int gDrive_race, gDrive_car;
 static int gDrive_opponents[32], gDrive_opponent_count;
 
+static unsigned gLab_menu_buttons[MAX_SEATS];
+static double gLab_menu_until; // some loops wait for the button to be let go and show no picture
+static br_uint_32 gLab_menu_keys[8];
+static br_colour gLab_palette[256];
+
 extern tU32 gLast_mechanics_time;
 
 static void DriveSetting(const char* pName, const char* pValue) {
@@ -184,6 +189,8 @@ static void DoThings(void) {
 
                 gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
                 gLab_buttons[number].until = gLab_time + 200.0;
+            } else if (strcmp(what, "pull") == 0 && number >= 0 && number < MAX_SEATS) {
+                Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
             } else if (strcmp(what, "abandon") == 0) {
                 gAbandon_game = 1;
             } else if (strcmp(what, "leave") == 0) {
@@ -275,7 +282,7 @@ int Lab_Pick(const char* pName, int pCount) {
 static br_uint_32 Lab_GetTicks(void) {
     // Code that waits for the time to pass without drawing would wait for ever
     // (the fades before the race do little else, so they need not take long)
-    if (++gLab_reads > (gLab_race_start < 0.0 ? 20 : 20000)) {
+    if (++gLab_reads > (gLab_race_start < 0.0 || !gProgram_state.racing ? 20 : 20000)) {
         gLab_reads = 0;
         gLab_time += 1.0;
     }
@@ -321,6 +328,9 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
 
     memset(pState, 0, sizeof(*pState));
     for (i = 0; i < MAX_SEATS; i++) {
+        if (pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) {
+            pState->buttons = gLab_time < gLab_menu_until ? gLab_menu_buttons[i] : 0;
+        }
         if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
                 || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
             pState->buttons = gLab_buttons[i].buttons;
@@ -493,6 +503,67 @@ void Lab_View(br_pixelmap* pWhole, int pX, int pY, int pWidth, int pHeight, int 
     gLab_views_wrong += wrong != 0;
 }
 
+// Before the race. LAB_MENU: a list of "second:what" from the start of the program on, each for a tenth of a second: "3:a_1" is A on the
+// controller of player 1 (from 0; also b, x, y, s = Start, u, d, l, r = the directions), "4:key_57" the key with that scan code.
+// LAB_MENU_PICTURE=<file name start>: the picture of every LAB_MENU_EVERY seconds
+// LAB_MENU_RACE: the same with the seconds since the first race began, for the menus in it and after it
+static void Menus(const br_pixelmap* pPicture) {
+    static double next;
+    static const char letters[] = "abxysudlr";
+    static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_dpad_up, eGamepad_dpad_down, eGamepad_dpad_left, eGamepad_dpad_right };
+    const char* p = getenv(gLab_race_start < 0.0 ? "LAB_MENU" : "LAB_MENU_RACE");
+    double seconds = (gLab_time - 1000.0) / 1000.0;
+    double at_now = gLab_race_start < 0.0 ? seconds : (gLab_time - gLab_race_start) / 1000.0;
+
+    gLab_menu_until = gLab_time + 200.0;
+    memset(gLab_menu_buttons, 0, sizeof(gLab_menu_buttons));
+    memset(gLab_menu_keys, 0, sizeof(gLab_menu_keys));
+    while (p != NULL && *p != '\0') {
+        double at = 0.0;
+        char what[8] = "";
+        int number = 0;
+
+        if (sscanf(p, "%lf:%7[a-z]_%d", &at, what, &number) == 3 && at_now >= at && at_now < at + 0.1) {
+            if (strcmp(what, "key") == 0) {
+                gLab_menu_keys[(number >> 5) & 7] |= 1u << (number & 31);
+            } else if (strcmp(what, "pull") == 0) {
+                Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
+            } else if (number >= 0 && number < MAX_SEATS && strchr(letters, what[0]) != NULL) {
+                gLab_menu_buttons[number] |= buttons[strchr(letters, what[0]) - letters];
+            }
+        }
+        p = strchr(p, ',');
+        if (p != NULL) {
+            p++;
+        }
+    }
+    if (getenv("LAB_MENU_PICTURE") != NULL && seconds >= next && pPicture->type == BR_PMT_INDEX_8) {
+        char name[500];
+        FILE* f;
+        int x, y;
+
+        next = seconds + Setting("LAB_MENU_EVERY", 1.0);
+        snprintf(name, sizeof(name), "%s%07.3f.ppm", getenv("LAB_MENU_PICTURE"), seconds);
+        f = fopen(name, "wb");
+        if (f != NULL) {
+            fprintf(f, "P6 %d %d 255\n", pPicture->width, pPicture->height);
+            for (y = 0; y < pPicture->height; y++) {
+                for (x = 0; x < pPicture->width; x++) {
+                    br_colour c = gLab_palette[((const unsigned char*)pPicture->pixels)[y * pPicture->row_bytes + x]];
+
+                    fputc((c >> 16) & 0xff, f);
+                    fputc((c >> 8) & 0xff, f);
+                    fputc(c & 0xff, f);
+                }
+            }
+            fclose(f);
+        }
+    }
+    if (seconds > Setting("LAB_MENU_SECONDS", 1000.0)) {
+        exit(0);
+    }
+}
+
 static void Lab_Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
@@ -590,6 +661,9 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             exit(0);
         }
     }
+    if (!gProgram_state.racing || getenv("LAB_MENU_RACE") != NULL) {
+        Menus(pBack_buffer);
+    }
     if (gRow >= 1) {
         gLab_time += gRows[gRow].frame_ms;
         gLab_reads = 0;
@@ -616,7 +690,11 @@ static void Lab_SetKeyHandler(void (*pHandler)(void)) {
 }
 
 static void Lab_GetKeyboardState(br_uint_32* pBuffer) {
-    memset(pBuffer, 0, 32);
+    if (gLab_time < gLab_menu_until) {
+        memcpy(pBuffer, gLab_menu_keys, 32);
+    } else {
+        memset(pBuffer, 0, 32);
+    }
     if (Replaying() && gRow >= 1) {
         memcpy(pBuffer, gRows[gRow].keys, 32);
         pBuffer[0] &= ~(1u << 1); // not Escape
@@ -638,6 +716,7 @@ static void Lab_CreateWindow(const char* pTitle, int pWidth, int pHeight, tHarne
 }
 
 static void Lab_PaletteChanged(br_colour pEntries[256]) {
+    memcpy(gLab_palette, pEntries, sizeof(gLab_palette));
 }
 
 static void Lab_GetViewport(int* pX, int* pY, float* pWidth, float* pHeight) {
@@ -661,7 +740,7 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     pPlatform->GetMouseButtons = Lab_GetMouse;
     pPlatform->ReadGamepad = Lab_ReadGamepad;
     Devices_Plugged(eDevice_gamepad, &gLab_steer, "Lab");
-    for (i = 1; i < harness_game_config.local_players; i++) {
+    for (i = 1; i < MAX_SEATS && (i < harness_game_config.local_players || i < (int)Setting("LAB_PADS", 1.0)); i++) {
         snprintf(name, sizeof(name), "Lab %d", i + 1);
         Devices_Plugged(eDevice_gamepad, &gLab_pads[i], name);
     }

@@ -43,6 +43,7 @@
 #include "structur.h"
 #include "trig.h"
 #include "seat.h"
+#include "seatinput.h"
 #include "utility.h"
 #include "world.h"
 #include <stdlib.h>
@@ -756,6 +757,30 @@ static void PlayerPicture(tU32 pCamera_period) {
     ChangeDepthEffect();
 }
 
+// A controller was pulled out, or is out of power: its player goes on with any free device
+static void CheckPlayersDevices(void) {
+    static tU32 last_shown;
+    int seat, back, from;
+
+    if (!Split_On()) {
+        return;
+    }
+    seat = SeatInput_Lost();
+    back = SeatInput_Rejoin(); // always, it has to know which buttons were held before
+    if (seat < 0) {
+        last_shown = 0;
+        return;
+    }
+    from = Seat_Switch(seat);
+    if (back >= 0) {
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -kFont_MEDIUMHD, "HERE WE GO AGAIN");
+    } else if (last_shown == 0 || PDGetTotalTime() - last_shown > 1500) {
+        last_shown = PDGetTotalTime();
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_MEDIUMHD, "CONTROLLER LOST: PRESS A BUTTON");
+    }
+    Seat_Switch(from);
+}
+
 static void OtherPlayers(void (*pDo)(tU32), tU32 pPeriod) {
     int i;
 
@@ -842,6 +867,7 @@ tRace_result MainGameLoop(void) {
 #ifdef DETHRACE_FIX_BUGS
         UpdateTick();
         gMenu_wanted = 0;
+        CheckPlayersDevices();
 #endif
         OtherPlayers(PlayerKeys, 0);
         if (!gAction_replay_mode) {
