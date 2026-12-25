@@ -1257,6 +1257,8 @@ void CalcPlayerScores(void) {
     tNet_game_player_info* lowest_score_player;
 #ifdef DETHRACE_FIX_BUGS
     int fallen = 0;
+
+    car_left = 0;
 #endif
 
     time = GetTotalTime();
