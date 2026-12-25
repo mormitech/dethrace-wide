@@ -19,6 +19,7 @@
 #include "globvrpb.h"
 #include "input.h"
 #include "pd/sys.h"
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,7 +67,7 @@ static const tField kFields[] = {
 };
 
 static tDrive_row* gRows;
-static int gRow_next;
+static unsigned gRow_total; // rows ever written; row n is at n % DRIVELOG_ROWS
 static int gRow_count;
 static tHarness_gamepad gPad;
 static int gPad_there;
@@ -100,7 +101,6 @@ void DriveLog_Keys(const br_uint_32* pBits) {
 
 void DriveLog_Clear(void) {
 
-    gRow_next = 0;
     gRow_count = 0;
 }
 
@@ -163,7 +163,7 @@ static void LogSurroundings(tDrive_row* r) {
     r->steer_right = c->joystick.right;
     r->gas = c->joystick.acc;
     r->brake = c->joystick.dec;
-    r->gas_pull = gGas_pull;
+    r->gas_pull = c->gear < 0 ? gReverse_pull : gGas_pull;
     r->car_keys = c->keys.left | c->keys.right << 1 | c->keys.acc << 2 | c->keys.dec << 3 | c->keys.brake << 4 | c->keys.backwards << 5 | c->keys.change_up << 6
         | c->keys.change_down << 7 | c->keys.horn << 8;
     r->mcp_drives = gDrive_telemetry.command_applied;
@@ -314,7 +314,7 @@ void DriveLog_ApplyOthers(const tDrive_row* pRow) {
     ForceRebuildActiveCarList();
 }
 
-void DriveLog_Frame(tU32 pCamera_period) {
+static void LogFrame(tU32 pCamera_period) {
     tCar_spec* c = &gProgram_state.current_car;
     br_matrix34* drawn = &c->car_master_actor->t.t.mat;
     br_matrix34* cam = &gCamera->t.t.mat;
@@ -335,8 +335,8 @@ void DriveLog_Frame(tU32 pCamera_period) {
             return;
         }
     }
-    r = &gRows[gRow_next];
-    gRow_next = (gRow_next + 1) % DRIVELOG_ROWS;
+    r = &gRows[gRow_total % DRIVELOG_ROWS];
+    gRow_total++;
     if (gRow_count < DRIVELOG_ROWS) {
         gRow_count++;
     }
@@ -413,6 +413,13 @@ void DriveLog_Frame(tU32 pCamera_period) {
     LogSurroundings(r);
 }
 
+void DriveLog_Frame(tU32 pCamera_period) {
+
+    Capture_TaskLock();
+    LogFrame(pCamera_period);
+    Capture_TaskUnlock();
+}
+
 void DriveLog_Apply(const tDrive_row* pRow, int pCamera) {
     tCar_spec* c = &gProgram_state.current_car;
     int i;
@@ -472,40 +479,84 @@ void DriveLog_Apply(const tDrive_row* pRow, int pCamera) {
     }
 }
 
-int DriveLog_SaveTo(const char* pPath) {
-    FILE* f;
-    int first;
-    int k;
+// A save on its way: the head is made by the game, the rows are copied, turned into text and written in the background
+typedef struct {
+    char path[400];
+    char* head;
+    size_t head_length;
+    size_t head_size;
+    unsigned from; // the rows
+    unsigned to;
+    int failed;
+} tDrive_save;
+
+static void HeadAdd(tDrive_save* s, const char* pFormat, ...) {
+    va_list args;
     int n;
+
+    if (s->head_size - s->head_length < 4096) {
+        char* more = realloc(s->head, s->head_size + 65536);
+
+        if (more == NULL) {
+            s->failed = 1;
+            return;
+        }
+        s->head = more;
+        s->head_size += 65536;
+    }
+    va_start(args, pFormat);
+    n = vsnprintf(s->head + s->head_length, s->head_size - s->head_length, pFormat, args);
+    va_end(args);
+    if (n > 0) {
+        s->head_length += MIN((size_t)n, s->head_size - s->head_length - 1);
+    }
+}
+
+static void FreeSave(tDrive_save* s) {
+
+    free(s->head);
+    free(s);
+}
+
+static tDrive_save* BeginSave(const char* pPath) {
+    tDrive_save* s;
+    double newest;
     int i;
     int j;
-    int ok;
+    int k;
 
     if (gRow_count < 2) {
-        return 0;
+        return NULL;
     }
-    f = fopen(pPath, "w");
-    if (f == NULL) {
-        return 0;
+    s = calloc(1, sizeof(tDrive_save));
+    if (s == NULL) {
+        return NULL;
     }
-    fprintf(f, "# dethrace-drive 1\n# version %s\n# race %d\n# track %s\n# car %d\n# car_file %s\n# physics_per_frame %d\n# hires %d\n# width %d\n# height %d\n# fps_limit %d\n",
+    snprintf(s->path, sizeof(s->path), "%s", pPath);
+    s->to = gRow_total;
+    s->from = gRow_total - gRow_count;
+    newest = gRows[(gRow_total - 1) % DRIVELOG_ROWS].real_ms;
+    while (newest - gRows[s->from % DRIVELOG_ROWS].real_ms > DRIVELOG_SECONDS * 1000.0) {
+        s->from++;
+    }
+    HeadAdd(s, "# dethrace-drive 1\n# version %s\n# race %d\n# track %s\n# car %d\n# car_file %s\n# physics_per_frame %d\n# hires %d\n# width %d\n# height %d\n# fps_limit %d\n",
         Harness_CrashVersion(), gProgram_state.current_race_index, gProgram_state.track_file_name, gProgram_state.current_car.index, gProgram_state.current_car.name,
         harness_game_config.physics_per_frame, gGraf_data_index, harness_game_config.screen_width, harness_game_config.screen_height, (int)harness_game_config.fps);
     for (k = 0; k < gProgram_state.AI_vehicles.number_of_opponents; k++) {
         const tOpponent* o = &gOpponents[gProgram_state.AI_vehicles.opponents[k].index];
 
-        fprintf(f, "# opponent %d %s, %s\n", gProgram_state.AI_vehicles.opponents[k].index, o->name, o->car_file_name);
+        HeadAdd(s, "# opponent %d %s, %s\n", gProgram_state.AI_vehicles.opponents[k].index, o->name, o->car_file_name);
     }
-    fprintf(f, "# race_name %s\n# laps %d\n# checkpoints %d\n# cops %d\n", gCurrent_race.name, gCurrent_race.total_laps, gCheckpoint_count, gNumber_of_cops_before_faffage);
+    HeadAdd(s, "# race_name %s\n# laps %d\n# checkpoints %d\n# cops %d\n", gCurrent_race.name, gCurrent_race.total_laps, gCheckpoint_count, gNumber_of_cops_before_faffage);
     for (k = 0; gGame_map.valid && k < gGame_map.ncp; k++) {
-        fprintf(f, "# checkpoint_%d %.3f %.3f %.3f\n", k + 1, gGame_map.cp[k][0], gGame_map.cp[k][1], gGame_map.cp[k][2]);
+        HeadAdd(s, "# checkpoint_%d %.3f %.3f %.3f\n", k + 1, gGame_map.cp[k][0], gGame_map.cp[k][1], gGame_map.cp[k][2]);
     }
-    fprintf(f, "# about pad_axis: left x, left y, right x, right y, left trigger, right trigger. pad_buttons: one bit each, in the order A, B, X, Y, back, start, LB, RB, d-pad up, down, left, right, left stick, right stick\n");
-    fprintf(f, "# about keys: the keyboard, one bit for each scan code: key n is bit n %% 32 of keys.(n / 32)\n");
-    fprintf(f, "# about car_keys: 1 left, 2 right, 4 gas, 8 brake, 16 handbrake, 32 reversing, 64 gear up, 128 gear down, 256 horn\n");
-    fprintf(f, "# about car_: every opponent (0-4) and cop (5-14). car_id: 1 + number of the opponent, 101 + number of the cop, 0 = no such car. car_does: 1 races, 2 hunts the player, "
+    HeadAdd(s, "# about pad_axis: left x, left y, right x, right y, left trigger, right trigger. pad_buttons: one bit each, in the order A, B, X, Y, back, start, LB, RB, d-pad up, down, left, right, left stick, right stick\n");
+    HeadAdd(s, "# about keys: the keyboard, one bit for each scan code: key n is bit n %% 32 of keys.(n / 32)\n");
+    HeadAdd(s, "# about car_keys: 1 left, 2 right, 4 gas, 8 brake, 16 handbrake, 32 reversing, 64 gear up, 128 gear down, 256 horn\n");
+    HeadAdd(s, "# about car_: every opponent (0-4) and cop (5-14). car_id: 1 + number of the opponent, 101 + number of the cop, 0 = no such car. car_does: 1 races, 2 hunts the player, "
                "3 runs away, 4 comes to the player, 5 flies away, 6 wrecked, 7 frozen, 8 waits, 9 comes back, 10 returns to its start\n");
-    fprintf(f, "# about positions: pos_ and car_x, y, z in game units, map_x and map_y on the map picture (320 x 200). mat, v and other_ are the physics' own, 6.9 times as large\n");
+    HeadAdd(s, "# about positions: pos_ and car_x, y, z in game units, map_x and map_y on the map picture (320 x 200). mat, v and other_ are the physics' own, 6.9 times as large\n");
     // what the camera and the wheel reported, with the race time
     for (k = CamTune_EventCount() - 1; k >= 0; k--) {
         const char* text;
@@ -513,72 +564,166 @@ int DriveLog_SaveTo(const char* pPath) {
 
         CamTune_EventAt(k, &at, &text);
         if (CamTune_Now() - at <= DRIVELOG_SECONDS * 1000u) {
-            fprintf(f, "# event %d %s\n", (int)(gLast_tick_count - gRace_start) - (int)(CamTune_Now() - at), text);
+            HeadAdd(s, "# event %d %s\n", (int)(gLast_tick_count - gRace_start) - (int)(CamTune_Now() - at), text);
         }
     }
     for (k = 0; k < CamTune_Count(); k++) {
         const tCam_param* p = CamTune_At(k);
 
         if (*p->value != p->def) {
-            fprintf(f, "# set:%s %.9g\n", p->name, *p->value);
+            HeadAdd(s, "# set:%s %.9g\n", p->name, *p->value);
         }
     }
     for (i = 0; i < COUNT_OF(kFields); i++) {
         for (j = 0; j < kFields[i].count; j++) {
-            fprintf(f, kFields[i].count > 1 ? "%s%s.%d" : "%s%s", i + j ? "," : "", kFields[i].name, j);
+            HeadAdd(s, kFields[i].count > 1 ? "%s%s.%d" : "%s%s", i + j ? "," : "", kFields[i].name, j);
         }
     }
-    fputc('\n', f);
-    n = 0;
-    first = (gRow_next - gRow_count + DRIVELOG_ROWS) % DRIVELOG_ROWS;
-    for (k = 0; k < gRow_count; k++) {
-        const tDrive_row* r = &gRows[(first + k) % DRIVELOG_ROWS];
-        const tDrive_row* newest = &gRows[(gRow_next + DRIVELOG_ROWS - 1) % DRIVELOG_ROWS];
+    HeadAdd(s, "\n");
+    if (s->failed) {
+        FreeSave(s);
+        return NULL;
+    }
+    return s;
+}
 
-        if (newest->real_ms - r->real_ms > DRIVELOG_SECONDS * 1000.0) {
-            continue;
+// The shortest and most frequent numbers without the slow printf; the text is the same
+static char* AddNumber(char* p, const char* at, int pType, int pIndex) {
+
+    if (pType == 'i') {
+        int v = ((const int*)at)[pIndex];
+
+        if (v >= 0 && v < 10) {
+            *p++ = (char)('0' + v);
+            return p;
         }
+        return p + sprintf(p, "%d", v);
+    }
+    if (pType == 'f') {
+        float v = ((const float*)at)[pIndex];
+
+        if (v == 0.0f && !signbit(v)) {
+            *p++ = '0';
+            return p;
+        }
+        return p + sprintf(p, "%.9g", v);
+    }
+    return p + snprintf(p, 64, "%.3f", ((const double*)at)[pIndex]); // milliseconds: never near 64 characters
+}
+
+// Returns the number of rows, 0 if it went wrong. Runs in the background; of the game's data it only touches gRows, under the lock.
+static int WriteSave(tDrive_save* s) {
+    char part[410];
+    unsigned row = s->from;
+    int count = 0;
+    int written = 0;
+    int ok;
+    int i;
+    int j;
+    int k;
+    FILE* f;
+    tDrive_row* rows = malloc((size_t)(s->to - s->from) * sizeof(tDrive_row));
+    char* line = malloc(65536);
+
+    if (rows == NULL || line == NULL) {
+        free(rows);
+        free(line);
+        return 0;
+    }
+    // first a copy, a few rows at a time so that the game never waits; it goes on writing over the oldest ones
+    while (row != s->to) {
+        Capture_TaskLock();
+        for (k = 0; k < 32 && row != s->to; k++, row++) {
+            if (gRow_total - row <= DRIVELOG_ROWS) {
+                rows[count++] = gRows[row % DRIVELOG_ROWS];
+            }
+        }
+        Capture_TaskUnlock();
+    }
+    // under another name until it is complete, so that nobody reads half a file
+    snprintf(part, sizeof(part), "%s.part", s->path);
+    f = fopen(part, "w");
+    if (f == NULL) {
+        free(rows);
+        free(line);
+        return 0;
+    }
+    fwrite(s->head, 1, s->head_length, f);
+    for (k = 0; k < count; k++) {
+        char* p = line;
+
         for (i = 0; i < COUNT_OF(kFields); i++) {
-            const char* at = (const char*)r + kFields[i].offset;
+            const char* at = (const char*)&rows[k] + kFields[i].offset;
 
             for (j = 0; j < kFields[i].count; j++) {
                 if (i + j) {
-                    fputc(',', f);
+                    *p++ = ',';
                 }
-                if (kFields[i].type == 'i') {
-                    fprintf(f, "%d", ((const int*)at)[j]);
-                } else if (kFields[i].type == 'f') {
-                    fprintf(f, "%.9g", ((const float*)at)[j]);
-                } else {
-                    fprintf(f, "%.3f", ((const double*)at)[j]);
-                }
+                p = AddNumber(p, at, kFields[i].type, j);
             }
         }
-        fputc('\n', f);
-        n++;
+        *p++ = '\n';
+        fwrite(line, 1, p - line, f);
+        written++;
     }
+    free(rows);
+    free(line);
     ok = !ferror(f);
-    return fclose(f) == 0 && ok ? n : 0;
+    ok = fclose(f) == 0 && ok;
+    if (ok) {
+        remove(s->path); // Windows does not rename over a file
+        ok = rename(part, s->path) == 0;
+    }
+    if (!ok) {
+        remove(part);
+    }
+    return ok ? written : 0;
 }
 
-int DriveLog_Save(char* pName, int pName_size) {
-    char path[400];
-    const char* name;
+int DriveLog_SaveTo(const char* pPath) {
+    tDrive_save* s = BeginSave(pPath);
     int n;
 
+    if (s == NULL) {
+        return 0;
+    }
+    n = WriteSave(s);
+    FreeSave(s);
+    return n;
+}
+
+static void SaveWork(void* pSave) {
+    int n = WriteSave(pSave);
+
+    Capture_SetNotice(n ? "Telemetry saved" : "Could not write the telemetry");
+    FreeSave(pSave);
+}
+
+int DriveLog_Save(char* pMessage, int pMessage_size) {
+    char path[400];
+    tDrive_save* s;
+
     if (gRow_count < 2) {
-        snprintf(pName, pName_size, "Nothing driven yet");
+        snprintf(pMessage, pMessage_size, "Nothing driven yet");
         return 0;
     }
     Capture_NewPath(path, sizeof(path), "csv");
     if (path[0] == 0) {
-        snprintf(pName, pName_size, "Not in the web version");
+        snprintf(pMessage, pMessage_size, "Not in the web version");
         return 0;
     }
-    n = DriveLog_SaveTo(path);
-    name = strrchr(path, '/');
-    snprintf(pName, pName_size, "%s", n ? (name != NULL ? name + 1 : path) : "Could not write the drive");
-    return n;
+    s = BeginSave(path);
+    if (s == NULL) {
+        snprintf(pMessage, pMessage_size, "Not enough memory");
+        return 0;
+    }
+    if (!Capture_Task(SaveWork, s)) {
+        FreeSave(s);
+        snprintf(pMessage, pMessage_size, "Still saving");
+        return 0;
+    }
+    snprintf(pMessage, pMessage_size, "Saving telemetry");
+    return 1;
 }
 
 int DriveLog_Load(const char* pPath, tDrive_row** pRows, void (*pSetting)(const char* pName, const char* pValue)) {

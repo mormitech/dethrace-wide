@@ -36,6 +36,7 @@ extern float gGamepad_steer;
 extern float gGamepad_acc;
 extern float gGamepad_raw_rt, gGamepad_raw_lt; // the triggers as the controller gives them
 extern float gGas_pull; // the same, but 0 when the engine gets full power
+extern float gReverse_pull; // the same for the brake trigger, which is the gas in reverse
 extern float gGamepad_dec;
 extern float gGamepad_camera_yaw;
 extern int gGamepad_go_ahead; // A was pressed after the race ended: go on to the race summary

@@ -1,6 +1,7 @@
 #include "harness/capture.h"
 
 #include "harness/hooks.h"
+#include "harness/os.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,10 @@ int Capture_ListFiles(tCapture_file* pOut, int pMax) {
     return 0;
 }
 
+int Capture_FindFile(const char* pName, char* pPath, size_t pSize) {
+    return 0;
+}
+
 int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size) {
     snprintf(pError, pError_size, "Files are not available in the web build.");
     return 0;
@@ -56,6 +61,19 @@ int Capture_Stop(char* pMessage, size_t pMessage_size) {
 
 int Capture_Active(void) {
     return 0;
+}
+
+int Capture_Task(void (*pWork)(void*), void* pArg) {
+    return 0;
+}
+
+void Capture_TaskLock(void) {
+}
+
+void Capture_TaskUnlock(void) {
+}
+
+void Capture_SetNotice(const char* pText) {
 }
 
 void Capture_Status(char* pMessage, size_t pMessage_size) {
@@ -80,6 +98,7 @@ void Capture_Status(char* pMessage, size_t pMessage_size) {
 #include <dirent.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #define CAP_POPEN popen
@@ -597,6 +616,27 @@ static const char* CaptureDir(void) {
     return dir;
 }
 
+/* Telemetry (csv) is to be kept: it goes to the folder of the settings and saved games, which nobody empties, not to the temp folder */
+static const char* TelemetryDir(void) {
+    static char dir[400];
+
+    if (dir[0] == 0) {
+        char base[1024] = "";
+        size_t n;
+
+        if (OS_GetPrefPath(base, "dethrace") != 0 || base[0] == 0 || (n = strlen(base)) > 300) {
+            return CaptureDir();
+        }
+        snprintf(dir, sizeof(dir), "%.300s%stelemetry", base, (base[n - 1] == '/' || base[n - 1] == '\\') ? "" : "/");
+#ifdef _WIN32
+        _mkdir(dir);
+#else
+        mkdir(dir, 0755);
+#endif
+    }
+    return dir;
+}
+
 void Capture_NewPath(char* out, size_t size, const char* ext) {
     time_t t = time(NULL);
     struct tm* tm = localtime(&t);
@@ -606,7 +646,11 @@ void Capture_NewPath(char* out, size_t size, const char* ext) {
     if (tm != NULL) {
         strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", tm);
     }
-    snprintf(out, size, "%s/carma-%s-%u.%s", CaptureDir(), stamp, ++counter, ext);
+    if (strcmp(ext, "csv") == 0) {
+        snprintf(out, size, "%s/carma-telemetry-%s-%u.%s", TelemetryDir(), stamp, ++counter, ext);
+    } else {
+        snprintf(out, size, "%s/carma-%s-%u.%s", CaptureDir(), stamp, ++counter, ext);
+    }
 }
 
 /* ffmpeg: the usual places, then the PATH (looked at without starting anything) */
@@ -1398,8 +1442,57 @@ static void StopRecording(int game_ending) {
     Enqueue(job);
 }
 
+/* one long piece of work beside the recordings (saving telemetry) */
+static tMutex gTask_lock;
+static tThread gTask_thread;
+static int gTask_ready;   /* the lock exists; game thread only */
+static int gTask_started; /* the thread is to be joined; game thread only */
+static int gTask_done;    /* guarded by gTask_lock */
+static void (*gTask_work)(void*);
+static void* gTask_arg;
+
+#ifdef _WIN32
+static DWORD WINAPI TaskMain(LPVOID arg)
+#else
+static void* TaskMain(void* arg)
+#endif
+{
+    (void)arg;
+#ifdef _WIN32
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#elif defined(__APPLE__)
+    pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0);
+#elif defined(__linux__)
+    setpriority(PRIO_PROCESS, 0, 10); /* on Linux this is the calling thread only */
+#endif
+    gTask_work(gTask_arg);
+    MUTEX_LOCK(&gTask_lock);
+    gTask_done = 1;
+    MUTEX_UNLOCK(&gTask_lock);
+#ifdef _WIN32
+    return 0;
+#else
+    return NULL;
+#endif
+}
+
+static void JoinTask(void) {
+
+    if (gTask_started) {
+#ifdef _WIN32
+        WaitForSingleObject(gTask_thread, 60000);
+        CloseHandle(gTask_thread);
+#else
+        pthread_join(gTask_thread, NULL);
+#endif
+        gTask_started = 0;
+    }
+}
+
 static void ExitHook(void) {
     tJob* job;
+
+    JoinTask();
 
     StopRecording(1);
     if (gThread_started) {
@@ -1613,6 +1706,63 @@ int Capture_Active(void) {
     return gRec.active;
 }
 
+int Capture_Task(void (*pWork)(void*), void* pArg) {
+
+    StartWorker(); /* for the messages */
+    if (!gExit_hooked) {
+        atexit(ExitHook);
+        gExit_hooked = 1;
+    }
+    if (!gTask_ready) {
+        MUTEX_INIT(&gTask_lock);
+        gTask_ready = 1;
+    }
+    if (gTask_started) {
+        int done;
+
+        MUTEX_LOCK(&gTask_lock);
+        done = gTask_done;
+        MUTEX_UNLOCK(&gTask_lock);
+        if (!done) {
+            return 0;
+        }
+        JoinTask();
+    }
+    gTask_done = 0;
+    gTask_work = pWork;
+    gTask_arg = pArg;
+#ifdef _WIN32
+    gTask_thread = CreateThread(NULL, 0, TaskMain, NULL, 0, NULL);
+    gTask_started = gTask_thread != NULL;
+#else
+    gTask_started = pthread_create(&gTask_thread, NULL, TaskMain, NULL) == 0;
+#endif
+    return gTask_started;
+}
+
+void Capture_TaskLock(void) {
+
+    if (gTask_ready) {
+        MUTEX_LOCK(&gTask_lock);
+    }
+}
+
+void Capture_TaskUnlock(void) {
+
+    if (gTask_ready) {
+        MUTEX_UNLOCK(&gTask_lock);
+    }
+}
+
+void Capture_SetNotice(const char* pText) {
+
+    if (gThread_started) {
+        MUTEX_LOCK(&gLock);
+        SetNotice(pText);
+        MUTEX_UNLOCK(&gLock);
+    }
+}
+
 void Capture_Status(char* pMessage, size_t pMessage_size) {
 
     if (gRec.active) {
@@ -1647,7 +1797,7 @@ const char* Capture_TakeNotice(void) {
 /* handing the saved files to the MCP client                                                                          */
 /* ---------------------------------------------------------------------------------------------------------------- */
 
-/* Only a plain name of the kind this module makes: carma-<stamp>[-n].png|gif|mp4. Nothing with a path, "..", a drive or a stream. */
+/* Only a plain name of the kind this module makes: carma-<stamp>[-n].png|gif|mp4, carma-telemetry-<stamp>-n.csv. Nothing with a path, "..", a drive or a stream. */
 static int ValidCaptureName(const char* n) {
     size_t len = strlen(n);
     size_t i;
@@ -1702,28 +1852,28 @@ static int StatCaptureFile(const char* path, long* size, long* age_s) {
 #endif
 }
 
-int Capture_ListFiles(tCapture_file* pOut, int pMax) {
-    int count = 0;
-    char path[400];
+/* Adds the files of one folder to the list, newest first; returns the new count */
+static int ListDir(const char* pDir, tCapture_file* pOut, int pMax, int count) {
+    char path[600];
     char name[96];
     int i;
 #ifdef _WIN32
     WIN32_FIND_DATAA fd;
     HANDLE h;
 
-    snprintf(path, sizeof(path), "%s\\*", CaptureDir());
+    snprintf(path, sizeof(path), "%s\\*", pDir);
     h = FindFirstFileA(path, &fd);
     if (h == INVALID_HANDLE_VALUE) {
-        return 0;
+        return count;
     }
     do {
         snprintf(name, sizeof(name), "%s", fd.cFileName);
 #else
-    DIR* d = opendir(CaptureDir());
+    DIR* d = opendir(pDir);
     struct dirent* e;
 
     if (d == NULL) {
-        return 0;
+        return count;
     }
     while ((e = readdir(d)) != NULL) {
         size_t n = strlen(e->d_name);
@@ -1737,7 +1887,7 @@ int Capture_ListFiles(tCapture_file* pOut, int pMax) {
             long size;
             long age;
 
-            snprintf(path, sizeof(path), "%s/%s", CaptureDir(), name);
+            snprintf(path, sizeof(path), "%s/%s", pDir, name);
             if (StatCaptureFile(path, &size, &age)) {
                 tCapture_file f;
 
@@ -1768,18 +1918,39 @@ int Capture_ListFiles(tCapture_file* pOut, int pMax) {
     return count;
 }
 
+int Capture_ListFiles(tCapture_file* pOut, int pMax) {
+    int count = ListDir(CaptureDir(), pOut, pMax, 0);
+
+    /* the same folder when there is no settings folder */
+    return strcmp(TelemetryDir(), CaptureDir()) == 0 ? count : ListDir(TelemetryDir(), pOut, pMax, count);
+}
+
+int Capture_FindFile(const char* pName, char* pPath, size_t pSize) {
+    long size;
+    long age;
+
+    if (!ValidCaptureName(pName)) {
+        return 0;
+    }
+    snprintf(pPath, pSize, "%s/%s", TelemetryDir(), pName);
+    if (StatCaptureFile(pPath, &size, &age)) {
+        return 1;
+    }
+    snprintf(pPath, pSize, "%s/%s", CaptureDir(), pName);
+    return StatCaptureFile(pPath, &size, &age);
+}
+
 int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size) {
-    char path[400];
+    char path[600];
     long size;
     long age;
     FILE* f;
 
     if (!ValidCaptureName(pName)) {
-        snprintf(pError, pError_size, "Not a capture file name. Use a name from the list (carma-....png, .gif or .mp4), no folders.");
+        snprintf(pError, pError_size, "Not a capture file name. Use a name from the list (carma-....png, .gif, .mp4 or .csv), no folders.");
         return 0;
     }
-    snprintf(path, sizeof(path), "%s/%s", CaptureDir(), pName);
-    if (!StatCaptureFile(path, &size, &age)) {
+    if (!Capture_FindFile(pName, path, sizeof(path)) || !StatCaptureFile(path, &size, &age)) {
         snprintf(pError, pError_size, "No such capture file.");
         return 0;
     }

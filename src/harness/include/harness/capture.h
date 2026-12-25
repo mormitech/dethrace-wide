@@ -23,8 +23,10 @@ typedef struct {
     long size;
     long age_s; /* seconds since it was last written */
 } tCapture_file;
-/* A new file name with the time in it, in the folder of the captures */
+/* A new file name with the time in it: in the folder of the captures, or for telemetry (csv) in the folder of the settings, which is kept */
 void Capture_NewPath(char* pOut, size_t pSize, const char* pExt);
+/* The full path of a saved file; 0 if there is none of that name */
+int Capture_FindFile(const char* pName, char* pPath, size_t pSize);
 int Capture_ListFiles(tCapture_file* pOut, int pMax); /* newest first; returns the count */
 /* Reads up to pLength bytes at pOffset of the named file. Returns 1 and fills pGot / pTotal, or 0 and a message. */
 int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size);
@@ -38,6 +40,14 @@ int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessag
 int Capture_Stop(char* pMessage, size_t pMessage_size);
 /* A short message to show on screen once something was finished in the background ("Video saved", "Screenshot saved"), else NULL */
 const char* Capture_TakeNotice(void);
+/* Work that takes long, in a thread of its own with low priority, so that neither the game nor a recording waits for it. One at a time:
+ * returns 0 if the last one still runs. The game waits for it when it ends. */
+int Capture_Task(void (*pWork)(void*), void* pArg);
+/* Guards what such work shares with the game; for short moments only */
+void Capture_TaskLock(void);
+void Capture_TaskUnlock(void);
+/* Leaves a message for Capture_TakeNotice, from any thread */
+void Capture_SetNotice(const char* pText);
 /* 1 while a recording runs */
 int Capture_Active(void);
 /* A line about the recording that runs or the last one that ended */

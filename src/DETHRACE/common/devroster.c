@@ -74,7 +74,7 @@ static int gFps_shown = 0; // the frames per second in the top right corner
 static const char* gRoster_weather_names[2] = { "SNOW", "RAIN" };
 static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE DRIVE" };
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE TELEMETRY" };
 static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S" };
 
 static void RosterRunItem(int pIndex) {
@@ -113,7 +113,8 @@ static void RosterRunItem(int pIndex) {
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gCamTune.vsync >= 0.5 ? "Vsync on" : "Vsync off");
         break;
     case ROSTER_ITEM_DRIVE:
-        NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_ORANGHED, DriveLog_Save(msg, sizeof(msg)) ? "Drive saved" : msg);
+        DriveLog_Save(msg, sizeof(msg));
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_ORANGHED, msg);
         break;
     }
 }
@@ -828,6 +829,17 @@ static void DrawRoster(void) {
         gw = TextWidth(kFont_BLUEHEAD, group);
         lines = hint != NULL ? 3 : 2;
         top = cy - (nh + gh * (lines - 1) + 4 * s * (lines - 1)) / 2;
+        if (nw > 2 * rin - 12 * s && strchr(name, ' ') != NULL) {
+            // too long for the middle of the wheel: the first word on a line of its own
+            char word[24];
+
+            snprintf(word, sizeof(word), "%.*s", (int)strcspn(name, " "), name);
+            name = strchr(name, ' ') + 1;
+            nw = TextWidth(kFont_ORANGHED, name);
+            top -= nh / 2;
+            DrawText(kFont_ORANGHED, cx - TextWidth(kFont_ORANGHED, word) / 2, top, word);
+            top += nh;
+        }
         DrawText(kFont_ORANGHED, cx - nw / 2, top, name);
         DrawText(kFont_BLUEHEAD, cx - gw / 2, top + nh + 4 * s, group);
         if (hint != NULL) {

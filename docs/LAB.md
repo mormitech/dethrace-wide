@@ -21,8 +21,11 @@ tools/lab/measure.py turn.csv
 
 ## Replaying a player's drive
 
-In developer mode the game always remembers the last 60 seconds of the race. **Save drive** on the developer wheel (hold LB) writes them to
-`carma-<time>.csv` in `dethrace-captures` in the temporary folder, next to the screenshots and videos (`%TEMP%\dethrace-captures` on Windows).
+In developer mode the game always remembers the last 60 seconds of the race. **Save telemetry** on the developer wheel (hold LB) writes them to
+`carma-telemetry-<time>.csv` in the `telemetry` folder next to the saved settings, where they stay: `%APPDATA%\dethrace\telemetry` on Windows,
+`~/Library/Application Support/dethrace/telemetry` on macOS, `~/.local/share/dethrace/telemetry` on Linux. Over MCP, `telemetry_get` lists them and
+reads the wanted columns and part of the time as text, `game_files` hands out the whole file.
+
 The file starts with the race, map and car names, the opponents with their cars, the checkpoints, the settings that differ from the default, an
 explanation of the columns, and the last events (crash camera, camera changes, ...) with their race time. Then one line per drawn frame:
 
@@ -45,7 +48,7 @@ tools/lab/run.sh <game folder> play.csv LAB_REPLAY=drive.csv    # drives it agai
 | `LAB_REPLAY` | the saved drive; it chooses the race, the car, the opponents and the settings | |
 | `LAB_FROM` | start this many seconds into it | 0 |
 | `LAB_RESYNC` | put the car back on the recorded path every so many ms; 0 = never, to try a change of the physics | 40 |
-| `LAB_SAVE` | write the lab's own drive to this file | |
+| `LAB_SAVE` | write the lab's own drive to this file; `telemetry` = where Save telemetry puts it | |
 
 The physics makes random choices when tyres slip, so without `LAB_RESYNC` a slide does not go the same way twice. Pedestrians, knocked over
 objects and the start countdown are not part of the scene. A drive from another version may lack columns; they count as 0.

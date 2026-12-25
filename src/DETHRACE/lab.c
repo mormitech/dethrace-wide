@@ -5,6 +5,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/config.h"
+#include "harness/perf.h"
 #include "pd/sys.h"
 #include "harness/camtune.h"
 #include "harness/hooks.h"
@@ -119,7 +120,8 @@ int Lab_Pick(const char* pName, int pCount) {
 
 static br_uint_32 Lab_GetTicks(void) {
     // Code that waits for the time to pass without drawing would wait for ever
-    if (++gLab_reads > 20000) {
+    // (the fades before the race do little else, so they need not take long)
+    if (++gLab_reads > (gLab_race_start < 0.0 ? 20 : 20000)) {
         gLab_reads = 0;
         gLab_time += 1.0;
     }
@@ -238,7 +240,20 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
         }
         if (Replaying() ? gRow >= gRow_count || seconds > Setting("LAB_SECONDS", 1000.0) : seconds > Setting("LAB_SECONDS", 10.0)) {
             if (getenv("LAB_SAVE") != NULL) {
-                printf("saved %d frames\n", DriveLog_SaveTo(getenv("LAB_SAVE")));
+                char name[400];
+
+                if (strcmp(getenv("LAB_SAVE"), "telemetry") == 0) {
+                    double t = Perf_NowMs();
+                    double t2;
+
+                    DriveLog_Save(name, sizeof(name)); // as the developer wheel does
+                    t2 = Perf_NowMs();
+                    printf("%s: the game waited %.2f ms", name, t2 - t);
+                    DriveLog_Save(name, sizeof(name));
+                    printf(", a second one: %s\n", name);
+                } else {
+                    printf("saved %d frames\n", DriveLog_SaveTo(getenv("LAB_SAVE")));
+                }
             }
             fclose(gLab_out);
             exit(0);

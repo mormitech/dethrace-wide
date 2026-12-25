@@ -86,8 +86,9 @@ void DriveLog_Pad(const tHarness_gamepad* pPad); // NULL = no controller
 void DriveLog_Keys(const br_uint_32* pBits);
 void DriveLog_Frame(tU32 pCamera_period);
 void DriveLog_Clear(void);
-// Writes the file; pName gets its name or what went wrong
-int DriveLog_Save(char* pName, int pName_size);
+// Saves in the background, so that the game runs on; pMessage says that it began, or what is in the way. The end is a notice (Capture_TakeNotice).
+int DriveLog_Save(char* pMessage, int pMessage_size);
+// Writes the file at once and returns the number of rows
 int DriveLog_SaveTo(const char* pPath);
 // Reads a file. pSetting is called for every "name value" of the head. Returns the number of rows, 0 if it is not a drive; *pRows is to be freed.
 int DriveLog_Load(const char* pPath, tDrive_row** pRows, void (*pSetting)(const char* pName, const char* pValue));

@@ -2377,12 +2377,14 @@ void PollCarControls(tU32 pTime_difference) {
 #ifdef DETHRACE_FIX_BUGS
         // dethrace-wide, game controller: the left stick and triggers are analog, using the game's joystick inputs (0..65535)
         gGas_pull = 0.0f;
+        gReverse_pull = 0.0f;
         if (gGamepad_connected) {
             if (gGamepad_acc > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
                 {
                     // dethrace-wide, gas pedal: the trigger asks for a speed (its pull times the car's top speed); the engine pushes toward it and no
                     // further, instead of adding speed for as long as the trigger is held. The push itself is worked out in every physics step, see
-                    // GentleGas in car.c. A (nearly) full pull is full power. In reverse the trigger is the brake.
+                    // GentleGas in car.c. A (nearly) full pull is full power. In reverse this trigger is the brake and the
+                    // other one the gas (gReverse_pull).
                     if (gGamepad_acc < WIDE_GAS_FULL) {
                         gGas_pull = gGamepad_acc;
                         joystick.acc = (tS32)(gGamepad_acc * 65535.0f);
@@ -2398,6 +2400,9 @@ void PollCarControls(tU32 pTime_difference) {
             }
             if (gGamepad_dec > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
                 joystick.dec = (tS32)(gGamepad_dec * 65535.0f);
+                if (gGamepad_dec < WIDE_GAS_FULL) {
+                    gReverse_pull = gGamepad_dec; // used when the car reverses; else it brakes
+                }
             }
             if (gGamepad_steer < 0.0f) {
                 joystick.left = (tS32)(-gGamepad_steer * 65535.0f);

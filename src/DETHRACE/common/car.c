@@ -997,6 +997,7 @@ void ControlOurCar(tU32 pTime_difference) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide, gas pedal: how far the controller's trigger is pulled (0..1), 0 = not at all, or fully, which is the original full power
 float gGas_pull;
+float gReverse_pull; // the same for the brake trigger, which is the gas in reverse
 static int gGas_gentle; // the last physics step was a GentleGas one
 
 // A partly pulled trigger pushes the car directly, a part of what engine and tyres can do, and less and less close to the speed it asks for.
@@ -1007,15 +1008,20 @@ static int GentleGas(tCar_spec* c) {
     if (c != &gProgram_state.current_car) {
         return 0;
     }
-    return gGas_pull > 0.0f && c->joystick.acc > 0 && c->joystick.dec <= 0 && !c->keys.acc && !c->keys.dec && !c->keys.brake && !c->keys.change_down
-        && !c->keys.backwards && c->gear >= 0 && !gCountdown;
+    if (c->joystick.acc <= 0 || c->joystick.dec > 0 || c->keys.acc || c->keys.dec || c->keys.brake || gCountdown) {
+        return 0;
+    }
+    // in reverse the game has already swapped the two triggers
+    return c->keys.backwards ? gReverse_pull > 0.0f && c->gear <= 0 : gGas_pull > 0.0f && !c->keys.change_down && c->gear >= 0;
 }
 
 static void GentleGasForce(tCar_spec* c) {
-    float speed = -c->velocity_car_space.v[2] * (float)WIDE_MPH_PER_MS;
-    float target = gGas_pull * (c->max_speed > 0 ? (float)c->max_speed : (float)WIDE_GAS_TOP_DEFAULT);
+    float way = c->gear < 0 ? -1.0f : 1.0f;
+    float pull = c->gear < 0 ? gReverse_pull : gGas_pull;
+    float speed = -c->velocity_car_space.v[2] * (float)WIDE_MPH_PER_MS * way;
+    float target = pull * (c->max_speed > 0 ? (float)c->max_speed : (float)WIDE_GAS_TOP_DEFAULT);
     float ease = MIN(target, MAX(WIDE_GAS_EASE_MPH, WIDE_GAS_EASE * target));
-    float most = c->force_torque_ratio * c->torque / (float)c->gear;
+    float most = c->force_torque_ratio * c->torque / (float)abs(c->gear);
     float grip = c->max_force_rear * c->friction_elipticity * c->freduction * WIDE_GAS_GRIP;
     float left = (target - speed) / ease;
 
@@ -1023,7 +1029,7 @@ static void GentleGasForce(tCar_spec* c) {
         most = grip;
     }
     left = left < 0.0f ? 0.0f : left > 1.0f ? 1.0f : left;
-    c->acc_force = most * powf(gGas_pull, WIDE_GAS_CURVE) * left;
+    c->acc_force = way * most * powf(pull, WIDE_GAS_CURVE) * left;
     c->torque = c->acc_force * (float)c->gear / c->force_torque_ratio;
 }
 #endif
@@ -1069,10 +1075,10 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
 #ifdef DETHRACE_FIX_BUGS
     gentle = GentleGas(c);
     if (gentle && c->gear == 0) {
-        c->gear = 1;
+        c->gear = c->keys.backwards ? -1 : 1;
     }
     if (c == &gProgram_state.current_car) {
-        if (gGas_gentle && !gentle && c->gear > 0) {
+        if (gGas_gentle && !gentle && c->gear != 0) {
             c->revs = MAX(c->target_revs, 1.0f); // nothing stored up to let go of
         }
         gGas_gentle = gentle;
@@ -2915,7 +2921,7 @@ void DoRevs(tCar_spec* c, br_scalar dt) {
             c->revs = 0.0f;
         }
 #ifdef DETHRACE_FIX_BUGS
-        if (c == &gProgram_state.current_car && gGas_gentle && c->gear > 0) {
+        if (c == &gProgram_state.current_car && gGas_gentle && c->gear != 0) {
             c->revs = MAX(c->target_revs, WIDE_GAS_IDLE_REVS);
         }
 #endif
@@ -6214,7 +6220,9 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
         int wild;
 
         // a crash holds the view too (the crash camera is off with a controller), until the car is properly on its way again
-        if (c->frame_collision_flag && gCamTune.keep_view != 0.0 && gCamTune.legacy_crash_camera == 0.0) {
+        // (a car that touches something but is already that fast is on its way: no hold, not one that starts and ends in every frame)
+        if (c->frame_collision_flag && fabs(c->speedo_speed) <= gCamTune.collision_recover_speed && gCamTune.keep_view != 0.0
+            && gCamTune.legacy_crash_camera == 0.0) {
             if (!crash_hold) {
                 CamTune_Event("crash hold START: collision at speed %.4f, view %.1f deg", c->speedo_speed, gCamFrame.view);
             }
