@@ -104,7 +104,7 @@ jobs:
       # Several players: the exchange of their variables hangs on the compiler and the linker (src/DETHRACE/common/seattest.c)
       - name: "Seat test"
         run: |
-          exe=$(find build \( -name dethrace -o -name dethrace.exe \) -type f | head -1)
+          exe=$(find build \( -name dethrace -o -name dethrace.exe -o -name "Deth Race" \) -type f | head -1)
           echo "program: $exe"
           DETHRACE_SEAT_TEST=1 "$exe"
       # The same code once more with AddressSanitizer; it goes into the same zip as dethrace-asan.exe
