@@ -51,6 +51,8 @@ int SortNetHeadDescending(void* pFirst_one, void* pSecond_one);
 
 void ClipName(char* pName, tDR_font* pFont, int pMax_width);
 
+void NetScoreText(int pIndex, int pFlash, char* pText);
+
 void DoNetScores2(int pOnly_sort_scores);
 
 void DoNetScores(void);

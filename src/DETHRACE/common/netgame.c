@@ -801,6 +801,57 @@ void ClipName(char* pName, tDR_font* pFont, int pMax_width) {
     }
 }
 
+// dethrace-wide: the score of this player in words. pFlash is 0 while something that flashes is not to be seen
+void NetScoreText(int pIndex, int pFlash, char* pText) {
+
+    if (abs(gNet_players[pIndex].score) == 1000000) {
+        if (pFlash) {
+            strcpy(pText, GetMiscString(kMiscString_WASTED_173));
+        } else {
+            pText[0] = '\0';
+        }
+    } else {
+        switch (gCurrent_net_game->type) {
+        case eNet_game_type_fight_to_death:
+            sprintf(pText, "%d%%", gNet_players[pIndex].score);
+            break;
+        case eNet_game_type_car_crusher:
+        case eNet_game_type_carnage:
+            sprintf(pText, "%d", gNet_players[pIndex].score);
+            break;
+        case eNet_game_type_checkpoint:
+            sprintf(pText, "%d left", gNet_players[pIndex].score >> 16);
+            break;
+        case eNet_game_type_tag:
+        case eNet_game_type_foxy:
+            if (gNet_players[pIndex].score < 0) {
+                sprintf(pText, "%s", GetMiscString(kMiscString_OUT));
+            } else {
+                if (pIndex != gIt_or_fox || pFlash) {
+                    TimerString(gNet_players[pIndex].score, pText, 0, 1);
+                } else {
+                    pText[0] = '\0';
+                }
+            }
+            break;
+        case eNet_game_type_sudden_death:
+            if (gNet_players[pIndex].score >= 0) {
+                sprintf(pText, "%s -%d-", GetMiscString(kMiscString_IN), gNet_players[pIndex].score);
+            } else {
+                if (pFlash) {
+                    sprintf(pText, "%s", GetMiscString(kMiscString_OUT));
+                } else {
+                    pText[0] = '\0';
+                }
+            }
+            // break;
+
+        default:
+            break;
+        }
+    }
+}
+
 // IDA: void __usercall DoNetScores2(int pOnly_sort_scores@<EAX>)
 // FUNCTION: CARM95 0x004315c0
 void DoNetScores2(int pOnly_sort_scores) {
@@ -875,52 +926,7 @@ void DoNetScores2(int pOnly_sort_scores) {
                 }
                 TransDRPixelmapText(gBack_screen, x + gCurrent_graf_data->net_head_name_x_marg, gCurrent_graf_data->net_head_name_y, &gFonts[kFont_NEWHITE], gNet_players[index].player_name, right_edge);
             }
-            if (abs(gNet_players[index].score) == 1000000) {
-                if (flash_state) {
-                    strcpy(s, GetMiscString(kMiscString_WASTED_173));
-                } else {
-                    s[0] = '\0';
-                }
-            } else {
-                switch (gCurrent_net_game->type) {
-                case eNet_game_type_fight_to_death:
-                    sprintf(s, "%d%%", gNet_players[index].score);
-                    break;
-                case eNet_game_type_car_crusher:
-                case eNet_game_type_carnage:
-                    sprintf(s, "%d", gNet_players[index].score);
-                    break;
-                case eNet_game_type_checkpoint:
-                    sprintf(s, "%d left", gNet_players[index].score >> 16);
-                    break;
-                case eNet_game_type_tag:
-                case eNet_game_type_foxy:
-                    if (gNet_players[index].score < 0) {
-                        sprintf(s, "%s", GetMiscString(kMiscString_OUT));
-                    } else {
-                        if (index != gIt_or_fox || flash_state) {
-                            TimerString(gNet_players[index].score, s, 0, 1);
-                        } else {
-                            s[0] = '\0';
-                        }
-                    }
-                    break;
-                case eNet_game_type_sudden_death:
-                    if (gNet_players[index].score >= 0) {
-                        sprintf(s, "%s -%d-", GetMiscString(kMiscString_IN), gNet_players[index].score);
-                    } else {
-                        if (flash_state) {
-                            sprintf(s, "%s", GetMiscString(kMiscString_OUT));
-                        } else {
-                            s[0] = '\0';
-                        }
-                    }
-                    // break;
-
-                default:
-                    break;
-                }
-            }
+            NetScoreText(index, flash_state, s);
             len = DRTextWidth(&gFonts[kFont_NEWHITE], s);
             TransDRPixelmapText(gBack_screen, x + gCurrent_graf_data->net_head_score_x - len, gCurrent_graf_data->net_head_score_y, &gFonts[kFont_NEWHITE], s, right_edge);
             DRPixelmapRectangleMaskedCopy(gBack_screen, x + gCurrent_graf_data->net_head_num_x, gCurrent_graf_data->net_head_num_y, gDigits_pix, 0, i * gCurrent_graf_data->net_head_num_height, gDigits_pix->width, gCurrent_graf_data->net_head_num_height);

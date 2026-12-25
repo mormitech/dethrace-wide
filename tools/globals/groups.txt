@@ -67,6 +67,7 @@ session netgame
 session network
 session netlink
 session session
+machine split
 machine sessiontest
 session allnet
 session newgame gCurrent_* gGames_to_join gLast_game_type gLast_net_choose_box gNet_* gOptions gRace_index gShifted_default_yet
@@ -122,7 +123,7 @@ fixed drmem gMem_names gStainless_classes
 fixed errors gError_messages
 fixed flicplay gFlic_bunch* gMain_flic_list gTranslations gTranslation_count gTrans_fonts
 fixed globvars gBig_font gCar_* gCop_speed_factor gCredit_period_* gCunning_stunt_bonus gCut_delay_* gDefault_* gDigits_pix gDir_separator gDisabled_vector gFont_7 gFox_start_time gHeadup_font gIcons_pix* gJump_start_fine gNet_offensive gNet_recovery_cost gNet_repair_cost gNet_softness gNumber_of_races gOpponent_speed_factor gOpponents gPed_time_value gPoints_per_second gRace_list gRepair_cost gYon_multiplier gCamera_angle gCamera_hither gCamera_yon gRender_shade_table gJoystick_deadzone gApplication_path
-fixed globvrkm gMin_camera_car_distance gRecovery_cost gCamera_list
+fixed globvrkm gMin_camera_car_distance gRecovery_cost
 fixed globvrpb gHighest_pedestrian_value gPedestrian_distance_squared gPedestrian_image
 fixed grafdata gGraf_data
 fixed graphics gArrows gColourValues gColours gRGB_colours gCursor* gFont_names gFonts gMap_colours gShadow_actor gShadow_model gShadow_material gShadow_points gShadow_dim_amount gAmbient_adjustment gPalette_conversion_table

@@ -21,6 +21,7 @@
 #include "piping.h"
 #include "replay.h"
 #include "trig.h"
+#include "split.h"
 #include "utility.h"
 #include "view.h"
 #include "world.h"
@@ -1995,6 +1996,13 @@ void CreatePuffOfSmoke(br_vector3* pos, br_vector3* v, br_scalar strength, br_sc
     if (!gSmoke_on) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        if (Split_NearestCarSquared(pos) > 625.0f) {
+            return;
+        }
+    } else {
+#endif
     // if we are too far away from the current car...
     BrVector3Sub(&tv, pos, &gProgram_state.current_car.pos);
     if (BrVector3LengthSquared(&tv) > 625.0f) {
@@ -2008,6 +2016,9 @@ void CreatePuffOfSmoke(br_vector3* pos, br_vector3* v, br_scalar strength, br_sc
         }
         pipe_me = 0;
     }
+#ifdef DETHRACE_FIX_BUGS
+    }
+#endif
 
     BrVector3InvScale(&gSmoke[gSmoke_num].v, v, WORLD_SCALE);
     gSmoke[gSmoke_num].v.v[1] += (1.0 / WORLD_SCALE_D);

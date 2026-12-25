@@ -124,6 +124,22 @@ checkpoint, sudden death, tag, fox). It is for development: the others cannot dr
 The original's waiting room (`NetSynchRaceStart2` in `racestrt.c`: all players with car and state, the host starts) comes before every race. The join
 screen and the lobby are to be built on it.
 
+## Split screen (`common/split.c`)
+
+Two to four players see the race in one window. `Split_On()` says so: several seats, in a multiplayer game.
+
+- **Where.** `Split_Layout`: two players side by side on 21:9 and wider, else one above the other (`--split=side`, `--split=stacked`, or
+  `[General] SplitScreen=SideBySide` or `Stacked` in `dethrace.ini`); three have a quarter each and the map is in the fourth; four have a quarter each.
+- **A view is a small screen.** Between `Split_Begin(seat)` and `Split_End()` that seat is active, `gBack_screen` is its part of the picture, starting at
+  0,0, and `gRender_screen` and `gCamera` are its own. Code that draws needs to know nothing about it, as long as it takes the size from `gBack_screen`
+  and not from `gGraf_specs`. Much of the original writes the bytes itself and knows no `base_x`, so the pixels of a view start at the view.
+- **One of each.** The depth buffer is cleared for every view. The palette belongs to the window: an effect on it is seen by all.
+- **The same world for all.** What the original does only near its one camera is done near any: `Split_NearestCamera`, `Split_NearestCarSquared`,
+  and `PointOutOfSight` asks all seats. The players' cars are always drawn in full detail.
+- **From outside only.** Cockpits are pictures as large as the screen; cockpit, mirror, Prat Cam and the large map are off. `Split_HeadupSlot` says where
+  messages go, `Split_DrawScores` lists the scores.
+- **Checked** by the lab: it reports every byte that is drawn outside the view of the player whose turn it is.
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.
@@ -193,7 +209,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `displays.c` | `UpdateHeadups.fancy_rest` `gCar_kill_count_headup` `gCredits_lost_headup` `gCredits_won_headup` `gHeadups` `gLaps_headup` `gLast_centre_headup` `gLast_credit_amount` `gLast_credit_headup__displays` `gLast_earn_time` `gLast_fancy_headup` `gLast_fancy_index` `gLast_fancy_time` `gLast_time_credit_amount` `gLast_time_credit_headup` `gLast_time_earn_time` `gNet_cash_headup` `gNet_ped_headup` `gOld_times` `gPed_kill_count_headup` `gQueued_headup_count` `gQueued_headups` `gTime_awarded_headup` `gTimer_headup` |
 | `drive.c` | `gDrive_command` `gDrive_telemetry` `gRecover_pending` |
 | `globvars.c` | `gArrow_mode` `gCamera` `gCamera_to_world` `gCheckpoint` `gDont_render_actor` `gFree_repairs` `gKey_map_index` `gKeys_pressed` `gLap` `gLast_credit_tick` `gMap_mode` `gNet_player_name` `gOn_drugs` `gOur_car_storage_space` `gOur_pos` `gProgram_state` `gRace_finished` `gRearview_camera` `gRearview_camera_to_world` `gRearview_depth_buffer` `gRearview_screen` `gRecover_car` `gRender_screen` `gSelf` `gShow_opponents` `gShow_peds_on_map` `gWasted_creds` `gWasted_time` |
-| `globvrkm.c` | `gCamera_height` `gCamera_pitch` `gCamera_reset` `gCamera_sign` `gCamera_yaw` `gCamera_zoom` `gCar_flying` `gCar_to_view` `gGamepad_camera_tilt` `gView_direction` |
+| `globvrkm.c` | `gCamera_height` `gCamera_list` `gCamera_pitch` `gCamera_reset` `gCamera_sign` `gCamera_yaw` `gCamera_zoom` `gCar_flying` `gCar_to_view` `gGamepad_camera_tilt` `gView_direction` |
 | `globvrpb.c` | `gCamera_direction` `gLocal_net_ID` `gRoot_to_camera` `gThis_net_player_index` |
 | `graphics.c` | `MungePalette.last_omega` `MungePalette.last_sound` `MungePalette.next_repair_time` `MungePalette.palette_spammed` `gAR_fudge_headups` `gCamera_to_horiz_angle` `gConcussion` `gCosine_array` `gCurrent_ambience` `gHeight` `gMap_render_height` `gMap_render_height_i` `gMap_render_width` `gMap_render_width_i` `gMap_render_x` `gMap_render_x_i` `gMap_render_y` `gMap_render_y_i` `gMirror_on__graphics` `gScreen_wobble_x` `gScreen_wobble_y` `gSheer_mat` `gWidth` `gWobble_array` `gX_offset` `gY_offset` `gYon_squared` |
 | `input.c` | `SetJoystickArrays.old_joy1X` `SetJoystickArrays.old_joy1Y` `SetJoystickArrays.old_joy2X` `SetJoystickArrays.old_joy2Y` `gGamepad_acc` `gGamepad_camera_yaw` `gGamepad_connected` `gGamepad_dec` `gGamepad_go_ahead` `gGamepad_look_back` `gGamepad_raw_lt` `gGamepad_raw_rt` `gGamepad_steer` `gJoy_array` `gKey_array` `gKey_mapping` `gKey_poll_counter` `gLast_key_down` `gLast_key_down_time` `gLast_poll_keys` `gLast_roll` |
@@ -292,6 +308,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `sessiontest.c` | `Session_Test.game` `Session_Test.message` `gSession_failed` |
 | `sound.c` | `gCDA_is_playing` `gCDA_tag` `gCD_fully_installed` `gCD_is_disabled` `gCar_outlet` `gEffects_outlet` `gEngine_outlet` `gIndexed_outlets` `gLast_sound_service` `gLast_tune` `gMIDI_id` `gMusic_available` `gMusic_outlet` `gOld_sound_detail_level` `gPedestrians_outlet` `gRandom_CDA_tunes` `gRandom_MIDI_tunes` `gRandom_Rockin_MIDI_tunes` `gServicing_sound` `gSong_repeat_count` `gSound_detail_level` `gSound_sources_inited` `gVirgin_pass` |
 | `spark.c` | `gShrapnel_model` `gSparks_shown` |
+| `split.c` | `Split_DrawScores.flash` `Split_DrawScores.last_flash` `Split_HeadupSlot.slot` `gFirst_seat` `gFirst_seat_changed` `gSplit_back` `gSplit_cameras` `gSplit_render` `gSplit_whole` |
 | `utility.c` | `BlendifyMaterialPrimitively.alpha25` `BlendifyMaterialPrimitively.alpha50` `BlendifyMaterialPrimitively.alpha75` `DRMaterialClone.name_suffix` `PossibleService.last_service` `g16bit_palette` `gEncryption_method` `gIn_check_quit` `gLost_time` `gPicture_random` `gSource_for_16bit_palette` |
 | `vibrate.c` | `gStrength` `gUntil_ms` |
 | `weather.c` | `gFlakes` `gFlakes_ready` |
@@ -336,7 +353,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `errors.c` | `gError_messages` |
 | `flicplay.c` | `gFlic_bunch` `gFlic_bunch0` `gFlic_bunch1` `gFlic_bunch2` `gFlic_bunch3` `gFlic_bunch4` `gFlic_bunch5` `gFlic_bunch6` `gFlic_bunch7` `gFlic_bunch8` `gMain_flic_list` `gTrans_fonts` `gTranslation_count` `gTranslations` |
 | `globvars.c` | `gApplication_path` `gBig_font` `gCamera_angle` `gCamera_hither` `gCamera_yon` `gCar_cred_value` `gCar_crush_limit_deviant` `gCar_crush_max_fold` `gCar_crush_min_fold` `gCar_crush_softness` `gCar_crush_split_chance` `gCar_crush_wibble` `gCar_time_value` `gCop_speed_factor` `gCredit_period_network` `gCredit_period_single` `gCunning_stunt_bonus` `gCut_delay_1` `gCut_delay_2` `gCut_delay_3` `gCut_delay_4` `gDefault_default_water_spec_vol` `gDefault_engine_noise_index` `gDefault_gravity` `gDefault_water_spec_vol` `gDigits_pix` `gDir_separator` `gDisabled_vector` `gFont_7` `gFox_start_time` `gHeadup_font` `gIcons_pix` `gIcons_pix_low_res` `gInitial_net_credits` `gJoystick_deadzone` `gJump_start_fine` `gNet_offensive` `gNet_recovery_cost` `gNet_repair_cost` `gNet_softness` `gNumber_of_races` `gOpponent_speed_factor` `gOpponents` `gPed_time_value` `gPoints_per_second` `gRace_list` `gRender_shade_table` `gRepair_cost` `gRoll_over_creds` `gRoll_over_time` `gYon_multiplier` |
-| `globvrkm.c` | `gCamera_list` `gMin_camera_car_distance` `gRecovery_cost` |
+| `globvrkm.c` | `gMin_camera_car_distance` `gRecovery_cost` |
 | `globvrpb.c` | `gHighest_pedestrian_value` `gPedestrian_distance_squared` `gPedestrian_image` |
 | `grafdata.c` | `gGraf_data` |
 | `graphics.c` | `gAmbient_adjustment` `gArrows` `gColourValues` `gColours` `gCursor_gib_x_offsets` `gCursor_gib_y_offsets` `gCursor_giblet_images` `gCursor_giblet_sequence0` `gCursor_giblet_sequence1` `gCursor_giblet_sequence2` `gCursor_giblet_sequence3` `gCursor_giblet_sequences` `gCursor_giblets` `gCursor_transient_index` `gCursor_x_offsets` `gCursor_y_offsets` `gCursors` `gFont_names` `gFonts` `gMap_colours` `gPalette_conversion_table` `gRGB_colours` `gShadow_actor` `gShadow_dim_amount` `gShadow_material` `gShadow_model` `gShadow_points` |

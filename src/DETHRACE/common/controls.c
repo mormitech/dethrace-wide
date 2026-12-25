@@ -38,6 +38,7 @@
 #include "replay.h"
 #include "s3/s3.h"
 #include "sound.h"
+#include "split.h"
 #include "spark.h"
 #include "structur.h"
 #include "utility.h"
@@ -1097,6 +1098,9 @@ void TiltBonnetUpZ(void) {
 void ToggleCockpit(void) {
     br_scalar ts;
 
+    if (Split_On()) {
+        return; // every player sees their car from outside
+    }
     if (&gProgram_state.current_car != gCar_to_view && !gProgram_state.cockpit_on) {
         return;
     }
@@ -1125,6 +1129,9 @@ void ToggleCockpit(void) {
 // FUNCTION: CARM95 0x004a1895
 void ToggleMirror(void) {
 
+    if (Split_On()) {
+        return;
+    }
     gProgram_state.mirror_on = !gProgram_state.mirror_on;
     ReinitialiseRearviewCamera();
     if (gProgram_state.mirror_on) {
@@ -2934,6 +2941,9 @@ void ToggleMap(void) {
     // GLOBAL: CARM95 0x53d634
     SEAT_VAR static int was_in_cockpit;
 
+    if (Split_On()) {
+        return;
+    }
     if (gMap_mode != 0) {
         gMap_mode = 0;
         gRender_indent = old_indent;

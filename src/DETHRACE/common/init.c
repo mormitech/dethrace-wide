@@ -37,6 +37,7 @@
 #include "skidmark.h"
 #include "sound.h"
 #include "spark.h"
+#include "split.h"
 #include "trig.h"
 #include "utility.h"
 #include "world.h"
@@ -267,6 +268,14 @@ void ReinitialiseRenderStuff(void) {
     int x_diff;
     int y_diff;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        gProgram_state.current_render_left = 0;
+        gProgram_state.current_render_top = 0;
+        Split_Size(&gProgram_state.current_render_right, &gProgram_state.current_render_bottom);
+        return;
+    }
+#endif
     if (gProgram_state.cockpit_on) {
         gProgram_state.current_render_left = gProgram_state.current_car.render_left[gProgram_state.cockpit_image_index];
         gProgram_state.current_render_top = gProgram_state.current_car.render_top[gProgram_state.cockpit_image_index];

@@ -10,6 +10,7 @@
 #include "network.h"
 #include "pd/sys.h"
 #include "seat.h"
+#include "split.h"
 #include "structur.h"
 #include "utility.h"
 #include <stdint.h>
@@ -140,6 +141,9 @@ int Session_SeatPlayers(int pCount, const int* pCars) {
         gThis_net_player_index = -1;
         Seat_Leave();
     }
+    if (pCount > 1) {
+        Split_Prepare();
+    }
     return 1;
 }
 
@@ -205,6 +209,9 @@ void Session_RaceBegins(void) {
         gRace_over_reason = eRace_not_over_yet;
         Seat_Leave();
     }
+    if (gSeat_count > 1) {
+        Split_RaceBegins();
+    }
 }
 
 // Loading, waiting for the others, driving, the menu: that happens to everybody at a computer at once. Only seat 0 reports it. Being recovered
@@ -237,6 +244,7 @@ void Session_Ended(void) {
 
     if (gSeat_count > 1) {
         Seat_SetCount(1);
+        Split_Finish();
     }
 }
 

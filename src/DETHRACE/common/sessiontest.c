@@ -5,6 +5,7 @@
 #include "network.h"
 #include "seat.h"
 #include "session.h"
+#include "split.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -25,6 +26,40 @@ static tU32 NoTime(void) {
     return 0;
 }
 
+// Every player gets a part of the picture of their own, and the parts have black between them
+static void TestLayout(void) {
+    static const int sizes[][2] = { { 320, 200 }, { 356, 200 }, { 640, 480 }, { 856, 480 }, { 1120, 480 }, { 1708, 480 } };
+    tSplit_view v[SPLIT_VIEWS];
+    int size;
+    int players;
+    int direction;
+    int count;
+    int i;
+    int j;
+
+    for (size = 0; size < (int)(sizeof(sizes) / sizeof(sizes[0])); size++) {
+        for (players = 1; players <= SPLIT_VIEWS; players++) {
+            for (direction = eSplit_auto; direction <= eSplit_stacked; direction++) {
+                count = Split_Layout(players, sizes[size][0], sizes[size][1], direction, v);
+                Expect(count == (players == 3 ? 4 : players), "as many views as players, and one for the map with three");
+                for (i = 0; i < count; i++) {
+                    Expect(v[i].x >= 0 && v[i].y >= 0 && v[i].x + v[i].width <= sizes[size][0] && v[i].y + v[i].height <= sizes[size][1], "a view inside the screen");
+                    Expect(v[i].width == v[0].width && v[i].height == v[0].height, "views of one size");
+                    for (j = 0; j < i; j++) {
+                        Expect(v[j].x + v[j].width < v[i].x || v[j].y + v[j].height < v[i].y || v[i].x + v[i].width < v[j].x, "a line between two views");
+                    }
+                }
+            }
+        }
+    }
+    Split_Layout(2, 856, 480, eSplit_auto, v);
+    Expect(v[1].x == 0 && v[1].y > 0, "16:9: one above the other");
+    Split_Layout(2, 1120, 480, eSplit_auto, v);
+    Expect(v[1].x > 0 && v[1].y == 0, "21:9: side by side");
+    Split_Layout(2, 856, 480, eSplit_side_by_side, v);
+    Expect(v[1].x > 0 && v[1].y == 0, "side by side when asked for");
+}
+
 int Session_Test(void) {
     static tNet_message message;
     static tNet_game_details game;
@@ -35,6 +70,7 @@ int Session_Test(void) {
     int i;
 
     gSession_failed = 0;
+    TestLayout();
     gHarness_platform.GetTicks = NoTime;
     first = Session_IDOfSeat(0);
     Expect(first == Session_IDOfSeat(0), "an ID stays");

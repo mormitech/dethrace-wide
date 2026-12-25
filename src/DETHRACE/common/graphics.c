@@ -34,6 +34,7 @@
 #include "pratcam.h"
 #include "replay.h"
 #include "sound.h"
+#include "split.h"
 #include "spark.h"
 #include "trig.h"
 #include "utility.h"
@@ -274,7 +275,14 @@ SEAT_VAR tConcussion gConcussion;
 tClip_details gShadow_clip_planes[8];
 
 // GLOBAL: CARM95 0x0053e5f8
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: more with a split screen, where the players can be in different streets
+br_actor* gLollipops[400];
+#define LOLLIPOP_COUNT (Split_On() ? COUNT_OF(gLollipops) : 100)
+#else
 br_actor* gLollipops[100];
+#define LOLLIPOP_COUNT COUNT_OF(gLollipops)
+#endif
 
 // GLOBAL: CARM95 0x0053f8d8
 SEAT_VAR tWobble_spec gWobble_array[5];
@@ -491,7 +499,7 @@ void ResetLollipopQueue(void) {
 int AddToLollipopQueue(br_actor* pActor, int pIndex) {
 
     if (pIndex < 0) {
-        if (gNumber_of_lollipops < COUNT_OF(gLollipops)) {
+        if (gNumber_of_lollipops < LOLLIPOP_COUNT) {
             gLollipops[gNumber_of_lollipops] = pActor;
             gNumber_of_lollipops++;
             return gNumber_of_lollipops - 1;
@@ -1983,6 +1991,9 @@ int ConditionallyFillWithSky(br_pixelmap* pPixelmap) {
 // dethrace-wide: a frame is made in four steps: everything moves once (UpdateForDrawing), then each view (DrawView) and what lies on top
 // of it (DrawHud) is drawn, and at last the frame is shown. The original does it all in RenderAFrame.
 static void UpdateForDrawing(tU32 the_time) {
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+#endif
 
     if (!gAction_replay_mode) {
         CalculateWobblitude(the_time);
@@ -1998,9 +2009,21 @@ static void UpdateForDrawing(tU32 the_time) {
     UpdateProximityRays();
     MungeItCars();
     if (!gMap_mode && (!gAction_replay_mode || gAR_fudge_headups)) {
-        UpdatePratcam(the_time);
+        if (!Split_On()) {
+            UpdatePratcam(the_time);
+        }
         UpdateHeadups(the_time);
         UpdatePowerupIcons(the_time);
+    }
+    if (Split_On()) {
+        for (i = 1; i < gSeat_count; i++) {
+            Seat_Enter(i);
+            CalculateWobblitude(the_time);
+            WeatherUpdate(&gCamera_to_world);
+            WeatherSeatMoved(&gCamera_to_world);
+            UpdateHeadups(the_time);
+            Seat_Leave();
+        }
     }
 #endif
 }
@@ -2152,7 +2175,7 @@ static void DrawView(tU32 the_time) {
     // Added by dethrace-wide: clear the strips around the 3D view across the whole (wider) screen,
     // and skip any strip with no size. A strip of negative size is not rejected by BRender's
     // clipping, and its fill loop then runs off the end of the screen buffer.
-    if (gRender_indent && !gMap_mode) {
+    if (gRender_indent && !gMap_mode && !Split_On()) {
         int screen_w = gGraf_specs[gGraf_spec_index].phys_width;
         int screen_h = gGraf_specs[gGraf_spec_index].phys_height;
         int top = gProgram_state.current_render_top;
@@ -2388,6 +2411,12 @@ static void DrawHud(tU32 the_time) {
     char the_text[256];
     tCar_spec* car;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        Split_DrawHud(the_time);
+        return;
+    }
+#endif
     if (!gMap_mode) {
 #if !defined(DETHRACE_3DFX_PATCH)
         if (gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0) {
@@ -2528,6 +2557,32 @@ static void DrawHud(tU32 the_time) {
     }
 }
 
+// Everything that is seen of the race: one view, or one for each player at this computer
+static void DrawViews(tU32 the_time) {
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+
+    if (Split_On()) {
+        for (i = 0; i < gSeat_count; i++) {
+            Split_Begin(i);
+            View_Begin();
+            DrawView(the_time);
+            View_End();
+            DrawHud(the_time);
+            Split_End();
+        }
+        Split_DrawRest(the_time);
+        return;
+    }
+    View_Begin();
+#endif
+    DrawView(the_time);
+#ifdef DETHRACE_FIX_BUGS
+    View_End();
+#endif
+    DrawHud(the_time);
+}
+
 #ifdef DETHRACE_FIX_BUGS
 // For testing (setting draw_times): the frame's picture is drawn again and again, now and then from somewhere else. Nothing of that may be
 // seen: not in the last picture, which is the real one, and not in the speed of anything.
@@ -2538,6 +2593,13 @@ static void DrawAgain(tU32 the_time) {
     float old_angle;
 
     for (i = (int)gCamTune.draw_times - 1; i > 0; i--) {
+        if (Split_On()) {
+            DrawViews(the_time);
+#ifdef DETHRACE_PLATFORM_LAB
+            Lab_Drawn(gBack_screen, 0);
+#endif
+            continue;
+        }
         if (i % 2 != 0) {
             DrawView(the_time);
         } else {
@@ -2585,13 +2647,8 @@ void RenderAFrame(int pDepth_mask_on) {
     UpdateForDrawing(the_time);
 #ifdef DETHRACE_FIX_BUGS
     DrawAgain(the_time);
-    View_Begin();
 #endif
-    DrawView(the_time);
-#ifdef DETHRACE_FIX_BUGS
-    View_End();
-#endif
-    DrawHud(the_time);
+    DrawViews(the_time);
 #ifdef DETHRACE_PLATFORM_LAB
     Lab_Drawn(gBack_screen, 1);
 #endif
@@ -2610,7 +2667,7 @@ void RenderAFrame(int pDepth_mask_on) {
 #ifdef DETHRACE_FIX_BUGS
     Perf_Part(ePerf_game);
 #endif
-    if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500) {
+    if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500 || Split_On()) {
         PDScreenBufferSwap(0);
     }
     if (gAction_replay_mode) {

@@ -39,6 +39,7 @@
 #include "spark.h"
 #include "structur.h"
 #include "trig.h"
+#include "split.h"
 #include "utility.h"
 #include "view.h"
 #include "world.h"
@@ -1229,7 +1230,7 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         car->speed = BR_LENGTH2(car->v.v[0], car->v.v[2]) / (WORLD_SCALE * 1000.0f);
         BrVector3Negate(&minus_k, (br_vector3*)car->car_master_actor->t.t.mat.m[2]);
         if (car->speed > 0.0001f) {
-            if (gLast_mechanics_time > pLast_frame_time && gCar_to_view == car) {
+            if (gLast_mechanics_time > pLast_frame_time && (gCar_to_view == car || Split_IsPlayersCar(car))) {
 #ifdef DETHRACE_FIX_BUGS
                 // dethrace-wide: old_v stays the velocity before the step. The original writes the mix back into it, so with more than one drawn
                 // frame per step every frame mixed the last mix again: the direction, and the camera with it, ran ahead and stopped in every step.
@@ -1494,6 +1495,11 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
         if (&gProgram_state.current_car != gCar_to_view) {
             BrVector3Copy(&gCar_to_view->old_v, &gCar_to_view->v);
         }
+#ifdef DETHRACE_FIX_BUGS
+        for (i = 1; Split_On() && i < gSeat_count; i++) {
+            BrVector3Copy(&gSeat_cars[i].old_v, &gSeat_cars[i].v);
+        }
+#endif
         for (i = 0; i < gNum_active_cars; i++) {
             car = gActive_car_list[i];
             car_info = (tCollision_info*)car;
@@ -4633,7 +4639,7 @@ void ChooseCarsForView(void) {
     for (cat = eVehicle_net_player; cat <= eVehicle_rozzer; cat++) {
         for (i = 0; i < GetCarCount(cat); i++) {
             the_car = GetCarSpec(cat, i);
-            if (the_car->driver == eDriver_local_human) {
+            if (the_car->driver == eDriver_local_human || Split_IsPlayersCar(the_car)) {
                 continue;
             }
             View_Keep(&the_car->car_master_actor->render_style, sizeof(the_car->car_master_actor->render_style));
@@ -4698,6 +4704,13 @@ void MungeCarGraphics(tU32 pFrame_period) {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 2);
     }
 
+#ifdef DETHRACE_FIX_BUGS
+    for (i = 1; Split_On() && i < gSeat_count; i++) {
+        // loaded without a bonnet of its own: the last one is the best
+        SwitchCarActor(&gSeat_cars[i], gSeat_cars[i].car_actor_count - 1);
+    }
+#endif
+
     the_time = PDGetTotalTime();
     for (cat = eVehicle_self; cat <= eVehicle_rozzer; cat++) {
         if (cat == eVehicle_self) {
@@ -4711,7 +4724,7 @@ void MungeCarGraphics(tU32 pFrame_period) {
             } else {
                 the_car = GetCarSpec(cat, i);
             }
-            if (the_car->driver == eDriver_local_human || !PointOutOfSight(&the_car->pos, gYon_squared)) {
+            if (the_car->driver == eDriver_local_human || Split_IsPlayersCar(the_car) || !PointOutOfSight(&the_car->pos, gYon_squared)) {
                 the_car->car_master_actor->render_style = BR_RSTYLE_DEFAULT;
             } else {
                 the_car->car_master_actor->render_style = BR_RSTYLE_NONE;
@@ -4877,7 +4890,7 @@ void MungeCarGraphics(tU32 pFrame_period) {
             MungeSpecialVolume((tCollision_info*)the_car);
         }
 
-        if (the_car->driver != eDriver_local_human && the_car->car_model_variable) {
+        if (the_car->driver != eDriver_local_human && the_car->car_model_variable && !Split_IsPlayersCar(the_car)) {
             ChooseCarDetail(the_car);
         }
         if (the_car->screen_material != NULL) {

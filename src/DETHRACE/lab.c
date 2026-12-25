@@ -402,6 +402,41 @@ void Lab_Drawn(br_pixelmap* pPicture, int pReal) {
     count = 0;
 }
 
+static int gLab_views, gLab_views_wrong;
+
+void Lab_View(br_pixelmap* pWhole, int pX, int pY, int pWidth, int pHeight, int pBegin) {
+    static unsigned char* copy;
+    static int left, top, right, bottom;
+    size_t size = (size_t)pWhole->row_bytes * pWhole->height;
+    const unsigned char* now = pWhole->pixels;
+    int wrong = 0;
+    int x;
+    int y;
+
+    if (copy == NULL && (copy = malloc(size)) == NULL) {
+        return;
+    }
+    if (pBegin) {
+        memcpy(copy, now, size);
+        left = pX;
+        top = pY;
+        right = pX + pWidth;
+        bottom = pY + pHeight;
+        return;
+    }
+    gLab_views++;
+    for (y = 0; y < pWhole->height; y++) {
+        for (x = 0; x < pWhole->row_bytes; x++) {
+            if ((x < left || x >= right || y < top || y >= bottom) && copy[y * pWhole->row_bytes + x] != now[y * pWhole->row_bytes + x]) {
+                if (wrong++ == 0 && gLab_views_wrong < 20) {
+                    printf("%.3f: seat %d drew outside its view %d,%d to %d,%d: at %d,%d\n", (gLab_time - gLab_race_start) / 1000.0, gSeat_active, left, top, right, bottom, x, y);
+                }
+            }
+        }
+    }
+    gLab_views_wrong += wrong != 0;
+}
+
 static void Lab_Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
@@ -481,6 +516,9 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             }
             if (gCamTune.draw_times >= 2.0) {
                 printf("drawn again: %d pictures the same, %d different\n", gLab_same, gLab_other);
+            }
+            if (gLab_views > 0) {
+                printf("%d views drawn, %d with something outside\n", gLab_views, gLab_views_wrong);
             }
             fclose(gLab_out);
             exit(0);

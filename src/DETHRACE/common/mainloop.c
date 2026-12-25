@@ -38,6 +38,7 @@
 #include "s3/s3.h"
 #include "skidmark.h"
 #include "sound.h"
+#include "split.h"
 #include "spark.h"
 #include "structur.h"
 #include "trig.h"
@@ -669,6 +670,19 @@ int MungeRaceFinished(void) {
     return PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER);
 }
 
+// The active player's camera follows their car
+static void MoveCamera(tU32 pCamera_period) {
+
+    gOur_pos = &gSelf->t.t.translate.t;
+    PositionExternalCamera(&gProgram_state.current_car, pCamera_period);
+    BrActorToActorMatrix34(&gCamera_to_world, gCamera, gUniverse_actor);
+    BrActorToActorMatrix34(&gRearview_camera_to_world, gRearview_camera, gUniverse_actor);
+    gCamera_to_horiz_angle = FastScalarArcTan2(gCamera_to_world.m[2][1], gCamera_to_world.m[1][1]);
+    gYon_squared = ((br_camera*)gCamera->type_data)->yon_z * ((br_camera*)gCamera->type_data)->yon_z
+        * gYon_multiplier
+        * gYon_multiplier;
+}
+
 // IDA: tRace_result __cdecl MainGameLoop()
 // FUNCTION: CARM95 0x0046fe77
 tRace_result MainGameLoop(void) {
@@ -770,14 +784,14 @@ tRace_result MainGameLoop(void) {
             gNasty_kludgey_cockpit_variable = 1;
             ToggleCockpit();
         }
-        gOur_pos = &gSelf->t.t.translate.t;
-        PositionExternalCamera(&gProgram_state.current_car, camera_period);
-        BrActorToActorMatrix34(&gCamera_to_world, gCamera, gUniverse_actor);
-        BrActorToActorMatrix34(&gRearview_camera_to_world, gRearview_camera, gUniverse_actor);
-        gCamera_to_horiz_angle = FastScalarArcTan2(gCamera_to_world.m[2][1], gCamera_to_world.m[1][1]);
-        gYon_squared = ((br_camera*)gCamera->type_data)->yon_z * ((br_camera*)gCamera->type_data)->yon_z
-            * gYon_multiplier
-            * gYon_multiplier;
+        MoveCamera(camera_period);
+#ifdef DETHRACE_FIX_BUGS
+        for (i = 1; Split_On() && i < gSeat_count; i++) {
+            Seat_Enter(i);
+            MoveCamera(camera_period);
+            Seat_Leave();
+        }
+#endif
         if (!gAction_replay_mode) {
             CheckCheckpoints();
         }

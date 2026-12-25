@@ -27,6 +27,7 @@
 #include "spark.h"
 #include "structur.h"
 #include "trig.h"
+#include "split.h"
 #include "utility.h"
 #include "view.h"
 #include "world.h"
@@ -2672,8 +2673,8 @@ void MungePedestrians(tU32 pFrame_period) {
     if (gAction_replay_mode) {
         for (i = 0, the_pedestrian = gPedestrian_array; i < gPed_count; i++, the_pedestrian++) {
             if (the_pedestrian->actor->parent == gDont_render_actor
-                && (fabs(the_pedestrian->pos.v[X] - gCamera_to_world.m[3][X]) > max_distance
-                    || fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]) > max_distance)) {
+                && (fabs(the_pedestrian->pos.v[X] - Split_NearestCamera(&the_pedestrian->pos)->m[3][X]) > max_distance
+                    || fabs(the_pedestrian->pos.v[Z] - Split_NearestCamera(&the_pedestrian->pos)->m[3][Z]) > max_distance)) {
                 continue;
             }
             if ((gPedestrians_on || the_pedestrian->ref_number >= 100)
@@ -2685,8 +2686,8 @@ void MungePedestrians(tU32 pFrame_period) {
     } else {
         for (i = 0, the_pedestrian = gPedestrian_array; i < gPed_count; i++, the_pedestrian++) {
             if (the_pedestrian->actor->parent == gDont_render_actor
-                && (fabs(the_pedestrian->pos.v[X] - gCamera_to_world.m[3][X]) > max_distance
-                    || fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]) > max_distance)) {
+                && (fabs(the_pedestrian->pos.v[X] - Split_NearestCamera(&the_pedestrian->pos)->m[3][X]) > max_distance
+                    || fabs(the_pedestrian->pos.v[Z] - Split_NearestCamera(&the_pedestrian->pos)->m[3][Z]) > max_distance)) {
                 the_pedestrian->active = 0;
                 continue;
             }
@@ -2747,8 +2748,8 @@ void RespawnPedestrians(void) {
             br_scalar x_delta;
             br_scalar z_delta;
             int ped_respawn_animate;
-            x_delta = fabs(the_pedestrian->pos.v[X] - gCamera_to_world.m[3][X]);
-            z_delta = fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]);
+            x_delta = fabs(the_pedestrian->pos.v[X] - Split_NearestCamera(&the_pedestrian->pos)->m[3][X]);
+            z_delta = fabs(the_pedestrian->pos.v[Z] - Split_NearestCamera(&the_pedestrian->pos)->m[3][Z]);
             ped_respawn_animate = x_delta <= ACTIVE_PED_DXDZ && z_delta <= ACTIVE_PED_DXDZ;
 #else
 #define ped_respawn_animate 1

@@ -27,7 +27,8 @@ tools/lab/measure.py turn.csv
 
 Add `--local-players=2` (1 to 4) and `--game-type=0` to `6` instead of `--quickstart` to the command of the program: a multiplayer game without a network
 (docs/MULTIPLAYER.md, "Session"). The lab then prints a line for a player whenever their state changes: seat, car, wrecked, score, games won. After the end
-of a race the next one starts by itself.
+of a race the next one starts by itself. At the end it says how many views were drawn, and in how many something was drawn outside the player's part of the
+screen: it must be none. `--split=side` and `--split=stacked` place two players side by side or one above the other.
 
 ## Replaying a player's drive
 

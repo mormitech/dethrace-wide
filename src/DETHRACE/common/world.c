@@ -26,6 +26,8 @@
 #include "skidmark.h"
 #include "spark.h"
 #include "trig.h"
+#include "seat.h"
+#include "split.h"
 #include "utility.h"
 #include "view.h"
 
@@ -3336,6 +3338,15 @@ void FunkThoseTronics(void) {
             if (the_funk->owner != NO_OWNER) {
                 if (the_funk->mode == eFunk_mode_distance && the_funk->proximity_array != NULL) {
                     for (j = 0, the_proximity = the_funk->proximity_array; j < the_funk->proximity_count; j++, the_proximity++) {
+#ifdef DETHRACE_FIX_BUGS
+                        if (Split_On()) {
+                            if (Split_NearestCarSquared(the_proximity) <= gSight_distance_squared) {
+                                j = -1;
+                                break;
+                            }
+                            continue;
+                        }
+#endif
                         if (((the_proximity->v[0] - gOur_pos->v[0]) * (the_proximity->v[0] - gOur_pos->v[0])
                                 + ((the_proximity->v[2] - gOur_pos->v[2]) * (the_proximity->v[2] - gOur_pos->v[2])
                                     + (the_proximity[0].v[1] - gOur_pos->v[1]) * (the_proximity[0].v[1] - gOur_pos->v[1])))
@@ -3640,7 +3651,30 @@ void CalcActorGlobalPos(br_vector3* pResult, br_actor* pActor) {
 
 // IDA: int __usercall PointOutOfSight@<EAX>(br_vector3 *pPoint@<EAX>, br_scalar pMax_distance)
 // FUNCTION: CARM95 0x0043f744
+static int PointOutOfThisSight(br_vector3* pPoint, br_scalar pMax_distance);
+
 int PointOutOfSight(br_vector3* pPoint, br_scalar pMax_distance) {
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+    int i;
+
+    if (Split_On() && gSeat_active == 0) {
+        // what any player at this computer sees
+        for (i = 0; i < gSeat_count; i++) {
+            seat = Seat_Switch(i);
+            if (!PointOutOfThisSight(pPoint, pMax_distance)) {
+                Seat_Switch(seat);
+                return 0;
+            }
+            Seat_Switch(seat);
+        }
+        return 1;
+    }
+#endif
+    return PointOutOfThisSight(pPoint, pMax_distance);
+}
+
+static int PointOutOfThisSight(br_vector3* pPoint, br_scalar pMax_distance) {
     br_vector3 distance_vector;
 
     if (gMirror_on__graphics) {

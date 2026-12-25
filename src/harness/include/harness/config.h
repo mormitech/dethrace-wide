@@ -63,6 +63,8 @@ typedef struct tHarness_game_config {
     int quickstart;
     // --local-players=N: quickstart with 2 to 4 players at this computer; --game-type=0..6 (tNet_game_type), -1 = as chosen last in the menus
     int local_players;
+    // two players: 0 by the shape of the screen, 1 side by side, 2 one above the other
+    int split_direction;
     int game_type;
     // --mcp-port=N (or --mcp): an MCP server for live camera tuning on 127.0.0.1:N. 0 = off
     int mcp_port;

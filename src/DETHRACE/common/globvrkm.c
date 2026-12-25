@@ -30,7 +30,7 @@ tCar_spec* gCar_to_view = &gProgram_state.current_car;
 #endif
 
 // GLOBAL: CARM95 0x00551438
-br_actor* gCamera_list[2];
+SEAT_VAR br_actor* gCamera_list[2];
 
 // GLOBAL: CARM95 0x00551450
 tCar_spec* gActive_car_list[25];

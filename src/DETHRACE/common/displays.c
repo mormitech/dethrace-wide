@@ -14,6 +14,7 @@
 #include "harness/trace.h"
 #include "netgame.h"
 #include "pd/sys.h"
+#include "split.h"
 #include "utility.h"
 #include <stdlib.h>
 
@@ -338,6 +339,16 @@ void DimRectangle(br_pixelmap* pPixelmap, int pLeft, int pTop, int pRight, int p
     }
 #endif
 
+#ifdef DETHRACE_FIX_BUGS
+    // the view of a player with a split screen can be smaller than what the message was made for
+    pLeft = MAX(pLeft, 0);
+    pTop = MAX(pTop, 0);
+    pRight = MIN(pRight, pPixelmap->width);
+    pBottom = MIN(pBottom, pPixelmap->height);
+    if (pRight - pLeft < 3 || pBottom - pTop < 3) {
+        return;
+    }
+#endif
     ptr = (tU8*)pPixelmap->pixels + pLeft + pPixelmap->row_bytes * pTop;
     line_skip = pPixelmap->row_bytes - pRight + pLeft;
     depth_table_ptr = (tU8*)gDepth_shade_table->pixels + gDepth_shade_table->row_bytes * gDim_amount;
@@ -409,6 +420,17 @@ void KillOldestQueuedHeadup(void) {
 #endif
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// The bars belong to the right edge, of the screen or of a player's view
+static int PowerBarsShift(void) {
+
+    if (Split_On()) {
+        return gBack_screen->width - gGraf_specs[gGraf_spec_index].total_width;
+    }
+    return gCurrent_graf_data->ps_dim_left > gGraf_specs[gGraf_spec_index].total_width / 2 ? gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width : 0;
+}
+#endif
+
 // IDA: void __usercall DubreyBar(int pX_index@<EAX>, int pY@<EDX>, int pColour@<EBX>)
 // FUNCTION: CARM95 0x004c5438
 void DubreyBar(int pX_index, int pY, int pColour) {
@@ -416,9 +438,7 @@ void DubreyBar(int pX_index, int pY, int pColour) {
 
     x = gCurrent_graf_data->ps_bar_left - gCurrent_graf_data->ps_x_pitch * pX_index;
 #ifdef DETHRACE_FIX_BUGS
-    if (gCurrent_graf_data->ps_bar_left > gGraf_specs[gGraf_spec_index].total_width / 2) {
-        x += gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
-    }
+    x += PowerBarsShift();
 #endif
     BrPixelmapLine(gBack_screen, x, pY, x, gCurrent_graf_data->ps_bar_height + pY, pColour);
 }
@@ -437,8 +457,7 @@ void DoPSPowerHeadup(int pY, int pLevel, char* pName, int pBar_colour) {
 
 #ifdef DETHRACE_FIX_BUGS
     {
-        int ps_ws_x = (gCurrent_graf_data->ps_dim_left > gGraf_specs[gGraf_spec_index].total_width / 2)
-            ? gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width : 0;
+        int ps_ws_x = PowerBarsShift();
         DimRectangle(gBack_screen, gCurrent_graf_data->ps_dim_left + ps_ws_x, pY, gCurrent_graf_data->ps_dim_right + ps_ws_x, gCurrent_graf_data->ps_dim_height + pY, 1);
         TransDRPixelmapText(gBack_screen, gCurrent_graf_data->ps_name_left + ps_ws_x, gCurrent_graf_data->ps_name_top_border + pY, gFonts + 6, pName, gBack_screen->width);
     }
@@ -554,6 +573,11 @@ void DoHeadups(tU32 pThe_time) {
     x_offset = 0;
     y_offset = 0;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        Split_DrawScores();
+    } else
+#endif
     if (gNet_mode) {
         DoNetScores();
     }
@@ -915,6 +939,16 @@ int MungeHeadupWidth(tHeadup* pHeadup) {
     return width;
 }
 
+static tHeadup_slot* HeadupSlot(int pSlot_index) {
+
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        return Split_HeadupSlot(pSlot_index);
+    }
+#endif
+    return &gProgram_state.current_car.headup_slots[gProgram_state.cockpit_on][pSlot_index];
+}
+
 // IDA: int __usercall NewTextHeadupSlot2@<EAX>(int pSlot_index@<EAX>, int pFlash_rate@<EDX>, int pLifetime@<EBX>, int pFont_index@<ECX>, char *pText, int pQueue_it)
 // FUNCTION: CARM95 0x004c56b1
 int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFont_index, char* pText, int pQueue_it) {
@@ -940,7 +974,7 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
             if (pSlot_index == 4) {
                 gLast_centre_headup = time;
             }
-            headup_slot = &gProgram_state.current_car.headup_slots[gProgram_state.cockpit_on][pSlot_index];
+            headup_slot = HeadupSlot(pSlot_index);
             the_headup = &gHeadups[index];
             the_headup->data.coloured_text_info.coloured_font = gFonts - pFont_index;
             if (pSlot_index == 4) {
@@ -965,7 +999,7 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
             the_headup->original_x = headup_slot->x;
 #ifdef DETHRACE_FIX_BUGS
             {
-                int ws_offset = gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
+                int ws_offset = Split_On() ? 0 : gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
                 int x_shift = 0;
                 if (ws_offset > 0) {
                     if (the_headup->cockpit_anchored) {
@@ -1025,7 +1059,7 @@ int NewImageHeadupSlot(int pSlot_index, int pFlash_rate, int pLifetime, int pIma
 
     index = FindAHeadupHoleWoofBarkSoundsABitRude(pSlot_index);
     if (index >= 0) {
-        headup_slot = &gProgram_state.current_car.headup_slots[gProgram_state.cockpit_on][pSlot_index];
+        headup_slot = HeadupSlot(pSlot_index);
         the_headup = &gHeadups[index];
         the_headup->type = eHeadup_image;
         the_headup->slot_index = pSlot_index;
@@ -1043,7 +1077,7 @@ int NewImageHeadupSlot(int pSlot_index, int pFlash_rate, int pLifetime, int pIma
         the_headup->original_x = headup_slot->x;
 #ifdef DETHRACE_FIX_BUGS
         {
-            int ws_offset = gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
+            int ws_offset = Split_On() ? 0 : gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
             int x_shift = 0;
             if (ws_offset > 0) {
                 if (the_headup->cockpit_anchored) {
@@ -1091,6 +1125,20 @@ int NewImageHeadupSlot(int pSlot_index, int pFlash_rate, int pLifetime, int pIma
     return index;
 }
 
+// How wide the screen is that the big messages cross
+static int FancyWidth(void) {
+#ifdef DETHRACE_FIX_BUGS
+    int width;
+    int height;
+
+    if (Split_On()) {
+        Split_Size(&width, &height);
+        return width;
+    }
+#endif
+    return gBack_screen->width;
+}
+
 // IDA: void __usercall DoFancyHeadup(int pIndex@<EAX>)
 // FUNCTION: CARM95 0x004c5e50
 void DoFancyHeadup(int pIndex) {
@@ -1108,7 +1156,7 @@ void DoFancyHeadup(int pIndex) {
                 gLast_fancy_time = the_time;
                 the_headup = &gHeadups[gLast_fancy_headup];
                 the_headup->type = eHeadup_fancy;
-                the_headup->data.fancy_info.offset = (the_headup->data.image_info.image->width + gBack_screen->width) / 2;
+                the_headup->data.fancy_info.offset = (the_headup->data.image_info.image->width + FancyWidth()) / 2;
                 the_headup->data.fancy_info.end_offset = -the_headup->data.fancy_info.offset;
                 the_headup->data.fancy_info.fancy_stage = eFancy_stage_incoming;
                 the_headup->data.fancy_info.shear_amount = BrFixedToInt(BrIntToFixed(the_headup->data.image_info.image->height));
