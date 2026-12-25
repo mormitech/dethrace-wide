@@ -38,6 +38,14 @@ static double gLab_late;          // ms, by how much the game starts its frame l
 static int gLab_reads;            // of the clock since the last picture
 static double gLab_race_start = -1.0;
 static double gLab_steer, gLab_gas;
+static struct {
+    int player; // 1 to 3
+    double steer, gas;
+} gLab_pads[MAX_SEATS]; // the controllers of the other players: LAB_DRIVE_2 to LAB_DRIVE_4
+static struct {
+    unsigned buttons;
+    double until;
+} gLab_buttons[MAX_SEATS]; // LAB_DO: press_<player><button>
 static FILE* gLab_out;
 
 static double Setting(const char* pName, double pDefault) {
@@ -122,6 +130,17 @@ static void VisitSeats(void) {
     }
 }
 
+// Every player has a controller of their own
+static void GiveControllers(void) {
+    int i;
+
+    for (i = 0; i < gSeat_count && Session_IsMultiplayer(); i++) {
+        if (SeatInput_Device(i, NULL) == 0 && Devices_At(i) != NULL) {
+            SeatInput_Give(i, Devices_At(i)->id, eKeys_all);
+        }
+    }
+}
+
 // LAB_DO is a list of "second:what", done once at that second of the race: "1:snow,3:cockpit,5:power_12"
 static void DoThings(void) {
     static double done = -1.0;
@@ -156,6 +175,15 @@ static void DoThings(void) {
                 KnackerThisCar(gNet_players[number].car);
             } else if (strcmp(what, "win") == 0 && number < gNumber_of_net_players) {
                 DeclareWinner(number);
+            } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
+                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), and s = Start
+                // (once more after a second, which closes the menu)
+                static const char letters[] = "abxys";
+                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start };
+                const char* letter = strchr(letters, what[5]);
+
+                gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
+                gLab_buttons[number].until = gLab_time + 200.0;
             } else if (strcmp(what, "abandon") == 0) {
                 gAbandon_game = 1;
             } else if (strcmp(what, "leave") == 0) {
@@ -205,6 +233,7 @@ void Lab_BeforeFrame(void) {
     int gap;
 
     VisitSeats();
+    GiveControllers();
     DoThings();
     ShowPlayers();
     if (gRow < 1) {
@@ -258,17 +287,13 @@ static void Lab_Sleep(br_uint_32 pMs) {
 }
 
 // LAB_DRIVE is a list of "second:steer:gas", in force from that second of the race on: "0:0:0.1,3:0.2:0.1"
-static void Script(double pSeconds) {
-    const char* s = getenv("LAB_DRIVE");
+static void ScriptOf(const char* s, double pSeconds, double* pSteer, double* pGas) {
     double t, steer, gas;
 
-    if (s == NULL) {
-        s = "0:0:0.1,3:0.2:0.1";
-    }
     while (s != NULL && sscanf(s, "%lf:%lf:%lf", &t, &steer, &gas) == 3) {
         if (pSeconds >= t) {
-            gLab_steer = steer;
-            gLab_gas = gas;
+            *pSteer = steer;
+            *pGas = gas;
         }
         s = strchr(s, ',');
         if (s != NULL) {
@@ -277,10 +302,41 @@ static void Script(double pSeconds) {
     }
 }
 
+static void Script(double pSeconds) {
+    const char* s = getenv("LAB_DRIVE");
+    char name[20];
+    int i;
+
+    ScriptOf(s != NULL ? s : "0:0:0.1,3:0.2:0.1", pSeconds, &gLab_steer, &gLab_gas);
+    for (i = 1; i < MAX_SEATS; i++) {
+        snprintf(name, sizeof(name), "LAB_DRIVE_%d", i + 1);
+        ScriptOf(getenv(name), pSeconds, &gLab_pads[i].steer, &gLab_pads[i].gas);
+    }
+}
+
 static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
     static int wiggle;
+    static int wiggle_other[MAX_SEATS];
+    int i;
 
     memset(pState, 0, sizeof(*pState));
+    for (i = 0; i < MAX_SEATS; i++) {
+        if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
+                || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
+            pState->buttons = gLab_buttons[i].buttons;
+        }
+        if (i > 0 && pHandle == &gLab_pads[i]) {
+            if (gLab_race_start >= 0.0) {
+                pState->left_x = (float)gLab_pads[i].steer;
+                pState->right_trigger = gLab_pads[i].gas > 0.0 ? (float)gLab_pads[i].gas : 0.0f;
+                pState->left_trigger = gLab_pads[i].gas < 0.0 ? (float)-gLab_pads[i].gas : 0.0f;
+                if (wiggle_other[i] < 4) {
+                    pState->right_trigger = wiggle_other[i]++ & 1 ? 1.0f : 0.0f;
+                }
+            }
+            return 1;
+        }
+    }
     if (Replaying()) {
         const tDrive_row* r = gRow >= 1 ? &gRows[gRow] : &gRows[FirstRow()];
 
@@ -517,6 +573,16 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             if (gCamTune.draw_times >= 2.0) {
                 printf("drawn again: %d pictures the same, %d different\n", gLab_same, gLab_other);
             }
+            for (int i = 0; i < gSeat_count && Session_IsMultiplayer(); i++) {
+                int damage = 0;
+
+                for (int k = 0; k < (int)(sizeof(gSeat_cars[i].damage_units) / sizeof(gSeat_cars[i].damage_units[0])); k++) {
+                    damage += gSeat_cars[i].damage_units[k].damage_level;
+                }
+                printf("player %d: killed %d, earned %d, lost %d, damage %d, power-ups %d%d%d\n", i + 1, SEAT_VALUE(int, i, gProgram_state.peds_killed),
+                    SEAT_VALUE(int, i, gProgram_state.credits_earned), SEAT_VALUE(int, i, gProgram_state.credits_lost), damage,
+                    gSeat_cars[i].power_up_levels[0], gSeat_cars[i].power_up_levels[1], gSeat_cars[i].power_up_levels[2]);
+            }
             if (gLab_views > 0) {
                 printf("%d views drawn, %d with something outside\n", gLab_views, gLab_views_wrong);
             }
@@ -580,6 +646,9 @@ static void Lab_GetViewport(int* pX, int* pY, float* pWidth, float* pHeight) {
 }
 
 static int Lab_Init(tHarness_platform* pPlatform) {
+    static char name[20];
+    int i;
+
     pPlatform->ProcessWindowMessages = Nothing;
     pPlatform->Sleep = Lab_Sleep;
     pPlatform->GetTicks = Lab_GetTicks;
@@ -592,6 +661,10 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     pPlatform->GetMouseButtons = Lab_GetMouse;
     pPlatform->ReadGamepad = Lab_ReadGamepad;
     Devices_Plugged(eDevice_gamepad, &gLab_steer, "Lab");
+    for (i = 1; i < harness_game_config.local_players; i++) {
+        snprintf(name, sizeof(name), "Lab %d", i + 1);
+        Devices_Plugged(eDevice_gamepad, &gLab_pads[i], name);
+    }
     pPlatform->ShowErrorMessage = Lab_ShowErrorMessage;
     pPlatform->CreateWindow_ = Lab_CreateWindow;
     pPlatform->Swap = Lab_Swap;

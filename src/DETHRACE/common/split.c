@@ -19,11 +19,13 @@
 #include "mainloop.h"
 #include "netgame.h"
 #include "network.h"
+#include "powerup.h"
 #include "seat.h"
 #include "session.h"
 #include "trig.h"
 #include "utility.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define LINE 2 // black pixels between two views, at least
@@ -34,6 +36,7 @@ static br_pixelmap* gSplit_render[MAX_SEATS]; // gRender_screen of the seats aft
 static br_actor* gSplit_cameras[MAX_SEATS][3];
 static br_pixelmap* gSplit_whole;
 static int gFirst_seat_changed;
+static tPowerup* gSplit_powerups[MAX_SEATS]; // who has which, and for how long
 static struct {
     int cockpit_on;
     int mirror_on;
@@ -73,6 +76,12 @@ int Split_Layout(int pPlayers, int pWidth, int pHeight, int pDirection, tSplit_v
 int Split_On(void) {
 
     return gSeat_count > 1 && gNet_mode != eNet_mode_none;
+}
+
+int Split_SwitchToCar(const void* pCar) {
+    int seat = Split_On() ? Seat_OfCar(pCar) : -1;
+
+    return seat >= 0 ? Seat_Switch(seat) : gSeat_active;
 }
 
 int Split_IsPlayersCar(const tCar_spec* pCar) {
@@ -147,6 +156,11 @@ void Split_Prepare(void) {
             gSplit_cameras[i][0] = NewCamera(gCamera_list[0]);
             gSplit_cameras[i][1] = NewCamera(gCamera_list[1]);
             gSplit_cameras[i][2] = NewCamera(gRearview_camera);
+            gSplit_powerups[i] = malloc(gNumber_of_powerups * sizeof(tPowerup));
+            if (gSplit_powerups[i] == NULL) {
+                abort(); // out of memory
+            }
+            memcpy(gSplit_powerups[i], gPowerup_array, gNumber_of_powerups * sizeof(tPowerup));
         }
     }
     if (!gFirst_seat_changed) {
@@ -172,6 +186,8 @@ void Split_Prepare(void) {
             gCamera_list[0] = gSplit_cameras[i][0];
             gCamera_list[1] = gSplit_cameras[i][1];
             gRearview_camera = gSplit_cameras[i][2];
+            gPowerup_array = gSplit_powerups[i];
+            gNumber_of_icons = 0;
         }
         gCamera = gCamera_list[1];
         Seat_Leave();
@@ -257,6 +273,29 @@ void Split_End(void) {
     Seat_Leave();
 }
 
+int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette) {
+    static const br_uint_8 colours[6][3] = { { 240, 40, 30 }, { 60, 110, 255 }, { 250, 220, 30 }, { 50, 210, 60 }, { 240, 240, 240 }, { 230, 80, 220 } };
+    const br_uint_8* wanted = colours[pPlayer % 6];
+    const br_uint_32* palette = pPalette->pixels;
+    int best = 0;
+    int smallest = 0x7fffffff;
+    int distance;
+    int i;
+
+    for (i = 0; i < 256; i++) {
+        int r = (int)((palette[i] >> 16) & 0xff) - wanted[0];
+        int g = (int)((palette[i] >> 8) & 0xff) - wanted[1];
+        int b = (int)(palette[i] & 0xff) - wanted[2];
+
+        distance = r * r + g * g + b * b;
+        if (distance < smallest) {
+            smallest = distance;
+            best = i;
+        }
+    }
+    return best;
+}
+
 // The picture of the track with the cars on it, as large as it fits
 static void DrawMap(const tSplit_view* pView) {
     const br_pixelmap* map = gCurrent_race.map_image;
@@ -305,7 +344,7 @@ static void DrawMap(const tSplit_view* pView) {
             continue;
         }
         BrPixelmapRectangleFill(gBack_screen, x - size / 2 - 1, y - size / 2 - 1, size + 2, size + 2, 0);
-        BrPixelmapRectangleFill(gBack_screen, x - size / 2, y - size / 2, size, size, car->shrapnel_material[0]->index_base + car->shrapnel_material[0]->index_range - 1);
+        BrPixelmapRectangleFill(gBack_screen, x - size / 2, y - size / 2, size, size, Split_PlayersColour(Session_SeatOfPlayer(i) >= 0 ? Session_SeatOfPlayer(i) : i, gRender_palette));
     }
 }
 
@@ -328,7 +367,21 @@ void Split_DrawRest(tU32 pTime) {
 }
 
 void Split_DrawHud(tU32 pTime) {
+    int since = GetRaceTime() - gPalette_fade_time;
 
+    // While a car is put back on its wheels the original fades the whole window. Here only this player's view goes dark.
+    if (gPalette_fade_time) {
+        since = since > 500 ? 1000 - since : since;
+        if (since > 330) {
+            BrPixelmapRectangleFill(gBack_screen, 0, 0, gBack_screen->width, gBack_screen->height, 0);
+        } else if (since > 0) {
+            DimRectangle(gBack_screen, 0, 0, gBack_screen->width, gBack_screen->height, 0);
+            if (since > 165) {
+                DimRectangle(gBack_screen, 0, 0, gBack_screen->width, gBack_screen->height, 0);
+            }
+        }
+    }
+    DrawPowerups(pTime);
     DoHeadups(pTime);
 }
 
@@ -399,7 +452,7 @@ void Split_DrawScores(void) {
         ClipName(name, font, width - margin - DRTextWidth(font, text));
         DimRectangle(gBack_screen, 0, margin + place * line - 1, margin + width + margin, margin + place * line + line - 1, 0);
         if (i == gThis_net_player_index) {
-            BrPixelmapRectangleFill(gBack_screen, 0, margin + place * line, margin - 1, font->height, 255);
+            BrPixelmapRectangleFill(gBack_screen, 0, margin + place * line, margin - 1, font->height, Split_PlayersColour(gSeat_active, gRender_palette));
         }
         TransDRPixelmapText(gBack_screen, margin, margin + place * line, font, name, margin + width);
         TransDRPixelmapText(gBack_screen, margin + width - DRTextWidth(font, text), margin + place * line, font, text, margin + width);
@@ -413,6 +466,10 @@ int Split_On(void) {
 }
 
 int Split_IsPlayersCar(const tCar_spec* pCar) {
+    return 0;
+}
+
+int Split_SwitchToCar(const void* pCar) {
     return 0;
 }
 

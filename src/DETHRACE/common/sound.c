@@ -15,6 +15,7 @@
 #include "replay.h"
 #include "s3/s3.h"
 #include "s3/s3_brender.h"
+#include "split.h"
 #include "utility.h"
 
 // GLOBAL: CARM95 0x00514928
@@ -656,7 +657,7 @@ void MungeEngineNoise(void) {
         BrVector3Set(&gCamera_velocity, 0.0f, 0.0f, 0.0f);
     }
     BrVector3Copy(&gOld_camera_position, &gCamera_position);
-    stop_all = (gAction_replay_mode && (fabs(GetReplayRate()) > 1.0f || GetReplayRate() == 0.0f)) || gFaded_palette || gPalette_fade_time;
+    stop_all = (gAction_replay_mode && (fabs(GetReplayRate()) > 1.0f || GetReplayRate() == 0.0f)) || gFaded_palette || (gPalette_fade_time && !Split_On());
     for (cat = eVehicle_self; cat <= eVehicle_rozzer; cat++) {
         if (cat == 0) {
             car_count = 1;

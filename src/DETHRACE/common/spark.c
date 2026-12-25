@@ -3040,7 +3040,7 @@ void SingleSplash(tCar_spec* pCar, br_vector3* sp, br_vector3* normal, tU32 pTim
 #endif
 #ifdef DETHRACE_FIX_BUGS
     // one chance for every round. For the other cars, pTime is the time of all rounds together
-    for (round = pCar->driver == eDriver_local_human ? gSplash_rounds : 1; round > 0; round--)
+    for (round = pCar->driver == eDriver_local_human && pCar == &gProgram_state.current_car ? gSplash_rounds : 1; round > 0; round--)
 #endif
     if (pTime * 0.003f > SRandomBetween(0.0f, 1.0f) && !gAction_replay_mode) {
         BrVector3Copy(&vel, &splash_vel);
@@ -3315,7 +3315,7 @@ void MungeSplash(tU32 pTime) {
                     continue;
                 }
 #endif
-                if (gActive_car_list[i]->water_d != 10000.0f && gActive_car_list[i]->driver != eDriver_local_human) {
+                if (gActive_car_list[i]->water_d != 10000.0f && (gActive_car_list[i]->driver != eDriver_local_human || (Split_IsPlayersCar(gActive_car_list[i]) && gActive_car_list[i] != &gProgram_state.current_car))) {
                     CreateSplash(gActive_car_list[i], SPLASH_PERIOD);
                 }
             }

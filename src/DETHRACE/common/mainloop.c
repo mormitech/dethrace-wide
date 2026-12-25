@@ -42,6 +42,7 @@
 #include "spark.h"
 #include "structur.h"
 #include "trig.h"
+#include "seat.h"
 #include "utility.h"
 #include "world.h"
 #include <stdlib.h>
@@ -313,6 +314,17 @@ void MungeHeadups(void) {
         if (gCountdown != new_countdown && new_countdown <= 5) {
             gCountdown = new_countdown;
             NewImageHeadupSlot(eHeadupSlot_countdown, 0, 800, gCountdown + 4);
+#ifdef DETHRACE_FIX_BUGS
+            if (Split_On()) {
+                int seat;
+
+                for (seat = 1; seat < gSeat_count; seat++) {
+                    Seat_Switch(seat);
+                    NewImageHeadupSlot(eHeadupSlot_countdown, 0, 800, gCountdown + 4);
+                }
+                Seat_Switch(0);
+            }
+#endif
             DRS3StartSound(gPedestrians_outlet, gCountdown + 8000);
             if (!new_countdown) {
                 MakeFlagWavingBastardWaveHisFlagWhichIsTheProbablyTheLastThingHeWillEverDo();
@@ -683,6 +695,80 @@ static void MoveCamera(tU32 pCamera_period) {
         * gYon_multiplier;
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: a frame with several players at this computer. MainGameLoop does everything for the first one, and what happens once for all; at the
+// same moments these do for each of the others what belongs to a player.
+
+static void PlayerStarts(tU32 pUnused) {
+
+    gOld_camera_time = 0;
+    gLast_credit_headup__mainloop = 0;
+    gLast_time_headup = gTimer;
+    gRace_bonus_headup = -1;
+    gTime_bonus_headup = -1;
+    gTime_bonus_start = 0;
+    gTime_bonus_state = eTime_bonus_none;
+    gQueued_wasted_massages_count = 0;
+    gMr_odo = 0.0;
+    ResetPollKeys();
+}
+
+static int gMenu_wanted; // Start on the controller of any player
+
+static void PlayerKeys(tU32 pUnused) {
+
+    CyclePollKeys();
+    CheckPlayersKeys();
+    PollKeys();
+}
+
+static void PlayerControls(tU32 pCamera_period) {
+
+    DoPowerupPeriodics(gFrame_period);
+    PollCarControls(gFrame_period);
+    PollCameraControls(pCamera_period);
+    ControlOurCar(gFrame_period);
+    if (KeyIsDown(KEYMAP_ESCAPE)) {
+        gMenu_wanted = 1;
+    }
+}
+
+// Whoever pressed Start for the menu: the same press must not close it again
+static void PlayerLetsGo(tU32 pUnused) {
+
+    while (KeyIsDown(KEYMAP_ESCAPE)) {
+        CheckQuit();
+        CyclePollKeys();
+        PollKeys();
+    }
+}
+
+static void PlayerRecovery(tU32 pEnd_frame_time) {
+
+    CheckRecoveryOfCars(pEnd_frame_time);
+}
+
+static void PlayerPicture(tU32 pCamera_period) {
+
+    ChangingView();
+    CameraBugFix(&gProgram_state.current_car, pCamera_period);
+    MungeHeadups();
+    ChangeDepthEffect();
+}
+
+static void OtherPlayers(void (*pDo)(tU32), tU32 pPeriod) {
+    int i;
+
+    for (i = 1; Split_On() && i < gSeat_count; i++) {
+        Seat_Enter(i);
+        pDo(pPeriod);
+        Seat_Leave();
+    }
+}
+#else
+#define OtherPlayers(DO, PERIOD)
+#endif
+
 // IDA: tRace_result __cdecl MainGameLoop()
 // FUNCTION: CARM95 0x0046fe77
 tRace_result MainGameLoop(void) {
@@ -726,6 +812,7 @@ tRace_result MainGameLoop(void) {
     NetPlayerStatusChanged(ePlayer_status_racing);
     GetAverageGridPosition(&gCurrent_race);
     ForceRebuildActiveCarList();
+    OtherPlayers(PlayerStarts, 0);
     PrintMemoryDump(0, "ABOUT TO ENTER MAINLOOP");
 
     do {
@@ -754,7 +841,9 @@ tRace_result MainGameLoop(void) {
 #endif
 #ifdef DETHRACE_FIX_BUGS
         UpdateTick();
+        gMenu_wanted = 0;
 #endif
+        OtherPlayers(PlayerKeys, 0);
         if (!gAction_replay_mode) {
             DoPowerupPeriodics(gFrame_period);
         }
@@ -773,10 +862,12 @@ tRace_result MainGameLoop(void) {
         PollCameraControls(camera_period);
         if (!gAction_replay_mode) {
             ControlOurCar(gFrame_period);
+            OtherPlayers(PlayerControls, camera_period);
             ApplyPhysicsToCars(gLast_tick_count - gRace_start, gFrame_period);
             PipeCarPositions();
             NetSendMessageStacks();
             CheckRecoveryOfCars(gLast_tick_count - gRace_start + gFrame_period);
+            OtherPlayers(PlayerRecovery, gLast_tick_count - gRace_start + gFrame_period);
         } else {
             DoActionReplay(gFrame_period);
         }
@@ -785,13 +876,7 @@ tRace_result MainGameLoop(void) {
             ToggleCockpit();
         }
         MoveCamera(camera_period);
-#ifdef DETHRACE_FIX_BUGS
-        for (i = 1; Split_On() && i < gSeat_count; i++) {
-            Seat_Enter(i);
-            MoveCamera(camera_period);
-            Seat_Leave();
-        }
-#endif
+        OtherPlayers(MoveCamera, camera_period);
         if (!gAction_replay_mode) {
             CheckCheckpoints();
         }
@@ -810,6 +895,7 @@ tRace_result MainGameLoop(void) {
         }
         MungeShrapnel(gFrame_period);
         ChangeDepthEffect();
+        OtherPlayers(PlayerPicture, camera_period);
         ServiceGameInRace();
         EnterUserMessage();
         SkidsPerFrame();
@@ -829,7 +915,7 @@ tRace_result MainGameLoop(void) {
         CheckReplayTurnOn();
         if (!gRecover_car
             && gProgram_state.prog_status == eProg_game_ongoing
-            && !gPalette_fade_time
+            && (!gPalette_fade_time || Split_On())
             && (gNet_mode == eNet_mode_none
                 || !gAction_replay_mode
                 || gProgram_state.current_car.car_master_actor->t.t.mat.m[3][0] < 500.0f)) {
@@ -838,7 +924,12 @@ tRace_result MainGameLoop(void) {
             EnsurePaletteUp();
         }
         DoNetGameManagement();
+#ifdef DETHRACE_FIX_BUGS
+        if ((KeyIsDown(KEYMAP_ESCAPE) || gMenu_wanted) && !gEntering_message) {
+#else
         if (KeyIsDown(KEYMAP_ESCAPE) && !gEntering_message) {
+#endif
+            OtherPlayers(PlayerLetsGo, 0);
             WaitForNoKeys();
             if (gAction_replay_mode) {
                 ToggleReplay();

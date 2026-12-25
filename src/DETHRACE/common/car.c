@@ -40,6 +40,8 @@
 #include "structur.h"
 #include "trig.h"
 #include "split.h"
+#include "seat.h"
+#include "session.h"
 #include "utility.h"
 #include "view.h"
 #include "world.h"
@@ -382,6 +384,16 @@ void SwitchCarActor(tCar_spec* pCar_spec, int pModel_index) {
 
 // IDA: void __usercall InitialiseCar2(tCar_spec *pCar@<EAX>, int pClear_disabled_flag@<EDX>)
 // FUNCTION: CARM95 0x0047544b
+static int DriverForID(const tCar_spec* pCar) {
+#ifdef DETHRACE_FIX_BUGS
+    // 0 is the first player here; the others are counted with those at other computers
+    if (Split_IsPlayersCar(pCar) && Seat_OfCar(pCar) > 0) {
+        return eDriver_net_human;
+    }
+#endif
+    return pCar->driver;
+}
+
 void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
     int index;
     int j;
@@ -426,7 +438,14 @@ void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
         BrMaterialUpdate(pCar->screen_material, BR_MATU_ALL);
     }
     if (pCar->driver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+        int seat = Split_SwitchToCar(pCar);
+
         ResetRecoveryVouchers();
+        Seat_Switch(seat);
+#else
+        ResetRecoveryVouchers();
+#endif
     }
     BrVector3SetFloat(&pCar->v, 0.0f, 0.0f, 0.0f);
     BrVector3SetFloat(&pCar->omega, 0.0f, 0.0f, 0.0f);
@@ -459,7 +478,7 @@ void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
     pCar->time_to_recover = 0;
     pCar->repair_time = 0;
 
-    switch (pCar->driver) {
+    switch (DriverForID(pCar)) {
 
     case eDriver_oppo:
         index = 0;
@@ -477,7 +496,7 @@ void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
         index = 0;
         for (j = 0; j < gCurrent_race.number_of_racers; j++) {
             if (gCurrent_race.opponent_list[j].car_spec
-                && gCurrent_race.opponent_list[j].car_spec->driver == eDriver_net_human) {
+                && DriverForID(gCurrent_race.opponent_list[j].car_spec) == eDriver_net_human) {
                 if (gCurrent_race.opponent_list[j].car_spec == pCar) {
                     pCar->car_ID = index + 256;
                 }
@@ -1449,6 +1468,9 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     tNon_car_spec* non_car;
     tU32 time_step;
     tU32 frame_end_time;
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+#endif
 
     step_number = 0;
     frame_end_time = pTime_difference + last_frame_time;
@@ -1526,10 +1548,16 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
                     GetNetPos(car);
                 }
             }
+#ifdef DETHRACE_FIX_BUGS
+            seat = Split_SwitchToCar(car);
+#endif
             if (car->disabled
                 || (car->doing_nothing_flag
                     && (car->driver < eDriver_net_human
                         || (gPalette_fade_time && car->driver == eDriver_local_human)))) {
+#ifdef DETHRACE_FIX_BUGS
+                Seat_Switch(seat);
+#endif
                 continue;
             }
             if (car->box_face_ref != gFace_num__car
@@ -1539,6 +1567,9 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
             if (car->dt != 0.f) {
                 MoveAndCollideCar(car, gDt);
             }
+#ifdef DETHRACE_FIX_BUGS
+            Seat_Switch(seat);
+#endif
         }
         for (i = 0; i < gNum_active_non_cars; i++) {
             non_car = gActive_non_car_list[i];
@@ -3629,7 +3660,20 @@ void CrashNoise(br_vector3* pForce, br_vector3* position, int material) {
 
 // IDA: void __usercall CrushAndDamageCar(tCar_spec *c@<EAX>, br_vector3 *pPosition@<EDX>, br_vector3 *pForce_car_space@<EBX>, tCar_spec *car2@<ECX>)
 // FUNCTION: CARM95 0x004825a8
+#ifdef DETHRACE_FIX_BUGS
+static void CrushAndDamagePlayersCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2);
+
 void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2) {
+    int seat = Split_SwitchToCar(c); // whose picture shakes
+
+    CrushAndDamagePlayersCar(c, pPosition, pForce_car_space, car2);
+    Seat_Switch(seat);
+}
+
+static void CrushAndDamagePlayersCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2) {
+#else
+void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2) {
+#endif
     br_vector3 force;
     br_vector3 force2;
     br_vector3 position;
@@ -4697,6 +4741,14 @@ void MungeCarGraphics(tU32 pFrame_period) {
             || (gCurrent_net_game->type == eNet_game_type_tag && gThis_net_player_index != gIt_or_fox))) {
         gProgram_state.current_car.power_up_levels[1] = 0;
     }
+#ifdef DETHRACE_FIX_BUGS
+    for (i = 1; Split_On() && i < gSeat_count; i++) {
+        if ((gCurrent_net_game->type == eNet_game_type_foxy && Session_PlayerOfSeat(i) == gIt_or_fox)
+            || (gCurrent_net_game->type == eNet_game_type_tag && Session_PlayerOfSeat(i) != gIt_or_fox)) {
+            gSeat_cars[i].power_up_levels[1] = 0;
+        }
+    }
+#endif
     SetAmbientPratCam(&gProgram_state.current_car);
     if (gProgram_state.cockpit_on) {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
@@ -4821,6 +4873,9 @@ void MungeCarGraphics(tU32 pFrame_period) {
         }
         if (!gAction_replay_mode) {
             if (the_car->driver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+                int seat = Split_SwitchToCar(the_car);
+#endif
                 abs_omega_x = (fabs(the_car->I.v[0]) + 3.3) / 2.0 * fabs(the_car->omega.v[0]);
                 abs_omega_y = (fabs(the_car->I.v[1]) + 3.57) / 2.0 * fabs(the_car->omega.v[1]);
                 abs_omega_z = (fabs(the_car->I.v[2]) + 0.44) / 2.0 * fabs(the_car->omega.v[2]);
@@ -4885,6 +4940,9 @@ void MungeCarGraphics(tU32 pFrame_period) {
                         }
                     }
                 }
+#ifdef DETHRACE_FIX_BUGS
+                Seat_Switch(seat);
+#endif
             }
         } else {
             MungeSpecialVolume((tCollision_info*)the_car);

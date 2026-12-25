@@ -68,6 +68,7 @@ session network
 session netlink
 session session
 machine split
+temp mainloop gMenu_wanted
 machine sessiontest
 session allnet
 session newgame gCurrent_* gGames_to_join gLast_game_type gLast_net_choose_box gNet_* gOptions gRace_index gShifted_default_yet
@@ -75,7 +76,9 @@ session oil
 session opponent
 session pedestrn
 session piping
-session powerup gPowerup_array gNumber_of_powerups gIcon_list gNumber_of_icons
+session powerup gNumber_of_powerups
+seat powerup gPowerup_array gIcon_list gNumber_of_icons
+seat controls CheckPlayersKeys.*
 session racestrt gCurrent_race_index gChallenger_* gChange_race_net_mode gChoose_car_net_game gGrid_number_* gLast_host_query gNet_* gOpponent_index gBest_pos_available
 session replay
 session skidmark

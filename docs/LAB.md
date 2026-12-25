@@ -17,7 +17,8 @@ tools/lab/measure.py turn.csv
 | `LAB_FPS` | drawn frames per second | 120 |
 | `LAB_JITTER` | the game starts each frame up to this many ms late | 0 |
 | `LAB_RACE`, `LAB_CAR` | numbers of the race and the car | 0, 0 |
-| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `cockpit`, `mirror`, `map`, `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `abandon` and `leave` | |
+| `LAB_DRIVE_2` to `LAB_DRIVE_4` | the same for the other players of `--local-players`, who each have a controller | stands still |
+| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `cockpit`, `mirror`, `map`, `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `press<a, b, x, y or s = Start>_<player>`, `abandon` and `leave` | |
 | `LAB_DRAWS` | 1 to 4: draws every frame that often and tells at the end how many of the pictures differed from the real one; it must be none | 1 |
 | `LAB_SHOW` | 1: prints the pixels that differed | |
 | `LAB_PICTURE` | adds a checksum of every picture to the file; with `LAB_PICTURE_EVERY=<seconds>` also saves pictures, with names that start with this | |

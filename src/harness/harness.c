@@ -477,7 +477,7 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             harness_game_config.quickstart = 1;
             consumed = 1;
         } else if (strstr(argv[i], "--local-players=") == argv[i]) {
-            // shared screen, in development: the rules of the network game with everybody at this computer. Only the first player can drive yet
+            // shared screen, in development: the rules of the network game with everybody at this computer
             int n = atoi(argv[i] + strlen("--local-players="));
 
             harness_game_config.local_players = n < 1 ? 1 : n > 4 ? 4 : n;

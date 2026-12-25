@@ -188,6 +188,8 @@ void FlipUpCar(tCar_spec* car);
 
 void GetPowerup(int pNum);
 
+void CheckPlayersKeys(void);
+
 void CheckSystemKeys(int pRacing);
 
 void CheckKevKeys(void);

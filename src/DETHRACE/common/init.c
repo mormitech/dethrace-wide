@@ -961,6 +961,17 @@ void DisposeRace(void) {
     DisposePiping();
     PossibleService();
     CloseDownPowerUps();
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        int i;
+
+        for (i = 1; i < gSeat_count; i++) {
+            Seat_Enter(i);
+            CloseDownPowerUps();
+            Seat_Leave();
+        }
+    }
+#endif
     PossibleService();
     if (!TranslationMode()) {
         DisposeFont(1);

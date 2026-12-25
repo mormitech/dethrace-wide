@@ -41,6 +41,7 @@
 #include "split.h"
 #include "spark.h"
 #include "structur.h"
+#include "seat.h"
 #include "utility.h"
 #include "world.h"
 #include <stdlib.h>
@@ -1540,7 +1541,7 @@ void CheckRecoveryOfCars(tU32 pEndFrameTime) {
     }
     if (gNet_mode) {
         for (i = 0; i < gNumber_of_net_players; i++) {
-            if (gThis_net_player_index != i && gNet_players[i].car->time_to_recover && gNet_players[i].car->time_to_recover <= pEndFrameTime) {
+            if (gThis_net_player_index != i && !Split_IsPlayersCar(gNet_players[i].car) && gNet_players[i].car->time_to_recover && gNet_players[i].car->time_to_recover <= pEndFrameTime) {
                 gNet_players[i].player_status = ePlayer_status_recovering;
                 gNet_players[i].car->message.type = 32;
                 gNet_players[i].car->message.time = pEndFrameTime;
@@ -1631,7 +1632,7 @@ void CheckOtherRacingKeys(void) {
                 gAuto_repair = 0;
                 stopped_repairing = 1;
             } else {
-                bodywork_repair_amount = RepairCar(gProgram_state.current_car.car_ID, REPAIR_PERIOD, &amount);
+                bodywork_repair_amount = RepairCar(0, REPAIR_PERIOD, &amount);
                 NeedToExpandBoundingBox = bodywork_repair_amount > 0;
                 cost = 0;
                 for (i = 0; i < COUNT_OF(gProgram_state.current_car.damage_units); i++) {
@@ -1781,7 +1782,9 @@ void SortOutRecover(tCar_spec* pCar) {
         val = 256 - (the_time * 256) / 500;
     }
     val = val > 0 ? val : 0;
-    SetFadedPalette(val);
+    if (!Split_On()) { // else only their own view, see Split_DrawHud
+        SetFadedPalette(val);
+    }
     old_time = the_time;
 }
 
@@ -1793,9 +1796,20 @@ void SetFlipUpCar(tCar_spec* pCar) {
         FlipUpCar(pCar);
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    {
+        int seat = Split_SwitchToCar(pCar);
+
+        DisableCar(pCar);
+        gPalette_fade_time = GetRaceTime();
+        NetPlayerStatusChanged(ePlayer_status_recovering);
+        Seat_Switch(seat);
+    }
+#else
     DisableCar(pCar);
     gPalette_fade_time = GetRaceTime();
     NetPlayerStatusChanged(ePlayer_status_recovering);
+#endif
 }
 
 // IDA: void __usercall FlipUpCar(tCar_spec *car@<EAX>)
@@ -1900,8 +1914,18 @@ void FlipUpCar(tCar_spec* car) {
     car->auto_special_volume = 0;
     if (car->driver == eDriver_local_human) {
         CAM_WHY("car repositioned (race start or reset)");
+#ifdef DETHRACE_FIX_BUGS
+        {
+            int seat = Split_SwitchToCar(car);
+
+            InitialiseExternalCamera();
+            PositionExternalCamera(car, 100u);
+            Seat_Switch(seat);
+        }
+#else
         InitialiseExternalCamera();
         PositionExternalCamera(car, 100u);
+#endif
     }
 }
 
@@ -1910,6 +1934,33 @@ void FlipUpCar(tCar_spec* car) {
 void GetPowerup(int pNum) {
     GotPowerup(&gProgram_state.current_car, pNum);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
+void CheckPlayersKeys(void) {
+    SEAT_VAR static int down[4];
+    static const struct {
+        int key;
+        void (*action)(void);
+    } keys[] = {
+        { KEYMAP_RECOVERY, SetRecovery },
+        { KEYMAP_BUY_ARMOUR, BuyArmour },
+        { KEYMAP_BUY_POWER, BuyPower },
+        { KEYMAP_BUY_OFFENSE, BuyOffense },
+    };
+    int now;
+    int i;
+
+    for (i = 0; i < COUNT_OF(keys); i++) {
+        now = KeyIsDown(keys[i].key) != 0;
+        if (now && !down[i]) {
+            keys[i].action();
+        }
+        down[i] = now;
+    }
+    CheckOtherRacingKeys();
+}
+#endif
 
 // IDA: void __usercall CheckSystemKeys(int pRacing@<EAX>)
 // FUNCTION: CARM95 0x004a293f

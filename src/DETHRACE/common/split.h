@@ -39,9 +39,14 @@ void Split_Begin(int pSeat);
 void Split_End(void);
 // What belongs to nobody's view: the lines between them, and the map in the free quarter
 void Split_DrawRest(tU32 pTime);
+// The colour of a player (from 0) in the palette of the moment: red, blue, yellow, green, and two more for players elsewhere
+int Split_PlayersColour(int pPlayer, const br_pixelmap* pPalette);
 // Messages and scores, in place of the instruments that need a whole screen
 void Split_DrawHud(tU32 pTime);
 void Split_DrawScores(void);
+// Makes the player of this car the active one, as long as something happens to the car: Seat_Switch(<result>) afterwards. Nothing changes for the car
+// of anybody else, or without a split screen
+int Split_SwitchToCar(const void* pCar);
 // Is this the car of a player at this computer, in a race with several? They are always drawn whole
 int Split_IsPlayersCar(const tCar_spec* pCar);
 // The camera nearest to this place: what happens near any player has to happen (gCamera_to_world with one player)

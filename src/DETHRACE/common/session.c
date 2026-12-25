@@ -9,6 +9,8 @@
 #include "netlink.h"
 #include "network.h"
 #include "pd/sys.h"
+#include "powerup.h"
+#include "controls.h"
 #include "seat.h"
 #include "split.h"
 #include "structur.h"
@@ -165,6 +167,8 @@ void Session_CarLoaded(int pPlayer_index) {
 
     if (seat > 0) {
         SEAT_VALUE(br_actor*, seat, gSelf) = gNet_players[pPlayer_index].car->car_master_actor;
+        // Loaded as the car of somebody else, without cockpit pictures; from here on a player here drives it (DisposeCar knows)
+        gNet_players[pPlayer_index].car->driver = eDriver_local_human;
     }
 }
 
@@ -196,6 +200,8 @@ void Session_RaceBegins(void) {
     for (i = 1; i < gSeat_count; i++) {
         Seat_Enter(i);
         ClearHeadups();
+        InitPowerups();
+        ResetRecoveryVouchers();
         gNet_cash_headup = NewTextHeadupSlot(eHeadupSlot_cash_network, 0, 0, -kFont_NEWHITE, "");
         gNet_ped_headup = NewTextHeadupSlot(eHeadupSlot_ped_network, 0, 0, -kFont_NEWHITE, "");
         gProgram_state.credits_earned = credits;

@@ -28,6 +28,7 @@
 #include "structur.h"
 #include "trig.h"
 #include "split.h"
+#include "seat.h"
 #include "utility.h"
 #include "view.h"
 #include "world.h"
@@ -1854,6 +1855,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
     int proximity_rayed;
     int fated;
     int billiards_shot;
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+#endif
     int credits_value;
     br_vector3* car_pos;
     br_vector3* ped_pos;
@@ -2097,6 +2101,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                         the_car = (tCollision_info*)the_car->who_last_hit_me;
                         billiards_shot = 1;
                     }
+#ifdef DETHRACE_FIX_BUGS
+                    seat = Split_SwitchToCar(the_car); // who gets the points
+#endif
                     pPedestrian->hit_points -= impact_speed * 35000.0;
                     if (pPedestrian->hit_points <= -100) {
                         pPedestrian->hit_points = -99;
@@ -2274,6 +2281,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                             CheckLastPed();
                         }
                     }
+#ifdef DETHRACE_FIX_BUGS
+                    Seat_Switch(seat);
+#endif
                     pPedestrian->collided_last_time = 1;
                     return;
                 }
