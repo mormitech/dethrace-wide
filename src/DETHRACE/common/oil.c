@@ -8,6 +8,7 @@
 #include "network.h"
 #include "piping.h"
 #include "utility.h"
+#include "view.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -264,6 +265,19 @@ void MungeOilsHeightAboveGround(tOil_spill_info* pOil) {
 
     EnsureGroundDetailVisible(&pOil->actor->t.t.look_up.t, &pOil->actor->t.t.look_up.up, &pOil->pos);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+void MoveOilToView(void) {
+    int i;
+
+    for (i = 0; i < COUNT_OF(gOily_spills); i++) {
+        if (gOily_spills[i].actor->render_style == BR_RSTYLE_FACES) {
+            View_Keep(&gOily_spills[i].actor->t, sizeof(gOily_spills[i].actor->t));
+            MungeOilsHeightAboveGround(&gOily_spills[i]);
+        }
+    }
+}
+#endif
 
 // IDA: void __usercall MungeIndexedOilsHeightAboveGround(int pIndex@<EAX>)
 // FUNCTION: CARM95 0x00412bce

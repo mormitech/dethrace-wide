@@ -7,5 +7,8 @@ int Lab_Pick(const char* pName, int pCount);
 int Lab_Opponent(int pIndex, int pChosen);
 // Every frame, when its time is known and before anything moves
 void Lab_BeforeFrame(void);
+// A picture of this frame is ready: the real one, or one drawn before it for testing (setting draw_times)
+struct br_pixelmap;
+void Lab_Drawn(struct br_pixelmap* pPicture, int pReal);
 
 #endif

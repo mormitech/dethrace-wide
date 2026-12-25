@@ -176,6 +176,8 @@
 
 /* ---- Vertical sync. 1 = the display paces the game, 0 = as many frames as the computer can draw ---- */
 #define WIDE_VSYNC 1
+/* Testing: how often the picture of a frame is drawn */
+#define WIDE_DRAW_TIMES 1.0
 /* Shortest frame without vsync. The game counts time in whole milliseconds, and parts of it stand still at 1 ms */
 #define WIDE_NO_VSYNC_MIN_FRAME_MS 2
 /* Some things the game does once per frame (steering with the keys, the opponents' gas pedal, sparks, splashes, smoke). They are now

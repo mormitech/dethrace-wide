@@ -4,6 +4,8 @@
 #include "common/drivelog.h"
 #include "globvars.h"
 #include "globvrkm.h"
+#include "globvrpb.h"
+#include "graphics.h"
 #include "harness/config.h"
 #include "harness/devices.h"
 #include "harness/perf.h"
@@ -15,8 +17,12 @@
 #include "harness/lab.h"
 #include "harness/wide_tuning.h"
 #include "mainloop.h"
+#include "controls.h"
+#include "powerup.h"
 #include "seat.h"
 #include "seatinput.h"
+#include "spark.h"
+#include "weather.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -111,6 +117,49 @@ static void VisitSeats(void) {
     }
 }
 
+// LAB_DO is a list of "second:what", done once at that second of the race: "1:snow,3:cockpit,5:power_12"
+static void DoThings(void) {
+    static double done = -1.0;
+    const char* p = getenv("LAB_DO");
+    double seconds;
+
+    if (p == NULL || gLab_race_start < 0.0 || !gProgram_state.racing) {
+        return;
+    }
+    seconds = (gLab_time - gLab_race_start) / 1000.0;
+    while (p != NULL && *p != '\0') {
+        double at = 0.0;
+        char what[40] = "";
+        int number = 0;
+
+        if (sscanf(p, "%lf:%39[a-z]_%d", &at, what, &number) >= 2 && at > done && at <= seconds) {
+            if (strcmp(what, "snow") == 0) {
+                WeatherSet(eWeather_snow);
+            } else if (strcmp(what, "rain") == 0) {
+                WeatherSet(eWeather_rain);
+            } else if (strcmp(what, "cockpit") == 0) {
+                ToggleCockpit();
+            } else if (strcmp(what, "mirror") == 0) {
+                ToggleMirror();
+            } else if (strcmp(what, "map") == 0) {
+                ToggleMap();
+            } else if (strcmp(what, "power") == 0) {
+                GotPowerup(&gProgram_state.current_car, number);
+            } else if (strcmp(what, "smoke") == 0) {
+                CreateSmokeColumn(&gProgram_state.current_car, number, 0, 10000);
+            } else {
+                fprintf(stderr, "LAB_DO: what is \"%s\"?\n", what);
+                exit(4);
+            }
+        }
+        p = strchr(p, ',');
+        if (p != NULL) {
+            p++;
+        }
+    }
+    done = seconds;
+}
+
 void Lab_BeforeFrame(void) {
     const tDrive_row* now;
     const tDrive_row* before;
@@ -119,6 +168,7 @@ void Lab_BeforeFrame(void) {
     int gap;
 
     VisitSeats();
+    DoThings();
     if (gRow < 1) {
         return;
     }
@@ -226,6 +276,94 @@ static double Degrees(double x, double z) {
     return atan2(x, z) * 180.0 / 3.14159265358979;
 }
 
+static int gLab_same, gLab_other;
+
+static unsigned Checksum(const br_pixelmap* pPicture) {
+    unsigned sum = 2166136261u;
+    int bytes = pPicture->type == BR_PMT_INDEX_8 ? pPicture->width : pPicture->row_bytes;
+    int x;
+    int y;
+
+    for (y = 0; y < pPicture->height; y++) {
+        const unsigned char* row = (const unsigned char*)pPicture->pixels + y * pPicture->row_bytes;
+
+        for (x = 0; x < bytes; x++) {
+            sum = (sum ^ row[x]) * 16777619u;
+        }
+    }
+    return sum;
+}
+
+// LAB_PICTURE=<file name start>: the picture of every LAB_PICTURE_EVERY seconds, in the colours of the race
+static void SavePicture(const br_pixelmap* pPicture, double pSeconds) {
+    static double next;
+    const br_colour* colours = gRender_palette->pixels;
+    char name[500];
+    FILE* f;
+    int x;
+    int y;
+
+    if (pSeconds < next || pPicture->type != BR_PMT_INDEX_8 || Setting("LAB_PICTURE_EVERY", 0.0) <= 0.0) {
+        return;
+    }
+    snprintf(name, sizeof(name), "%s%07.3f.ppm", getenv("LAB_PICTURE"), pSeconds);
+    next += Setting("LAB_PICTURE_EVERY", 0.0);
+    f = fopen(name, "wb");
+    if (f == NULL) {
+        return;
+    }
+    fprintf(f, "P6 %d %d 255\n", pPicture->width, pPicture->height);
+    for (y = 0; y < pPicture->height; y++) {
+        for (x = 0; x < pPicture->width; x++) {
+            br_colour c = colours[((const unsigned char*)pPicture->pixels)[y * pPicture->row_bytes + x]];
+
+            fputc(BR_RED(c), f);
+            fputc(BR_GRN(c), f);
+            fputc(BR_BLU(c), f);
+        }
+    }
+    fclose(f);
+}
+
+// LAB_DRAWS: the pictures of the frame that were drawn before (pReal 0) have to be the same as the real one, to the pixel. This is compared
+// within one run, as two runs of the game differ in a few pixels.
+void Lab_Drawn(br_pixelmap* pPicture, int pReal) {
+    static unsigned sums[8];
+    static int count;
+    static unsigned char* copy; // LAB_SHOW=1: prints the pixels that differ from the last picture before
+    int i;
+
+    if (gCamTune.draw_times < 2.0 || count == 8) {
+        return;
+    }
+    if (!pReal) {
+        sums[count++] = Checksum(pPicture);
+        if (getenv("LAB_SHOW") != NULL) {
+            if (copy == NULL) {
+                copy = malloc((size_t)pPicture->row_bytes * pPicture->height);
+            }
+            if (copy != NULL) {
+                memcpy(copy, pPicture->pixels, (size_t)pPicture->row_bytes * pPicture->height);
+            }
+        }
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        gLab_same += sums[i] == Checksum(pPicture);
+        gLab_other += sums[i] != Checksum(pPicture);
+    }
+    if (copy != NULL && count > 0 && sums[count - 1] != Checksum(pPicture)) {
+        printf("%.3f:", (gLab_time - gLab_race_start) / 1000.0);
+        for (i = 0; i < pPicture->row_bytes * pPicture->height; i++) {
+            if (copy[i] != ((unsigned char*)pPicture->pixels)[i]) {
+                printf(" %d,%d %d>%d", i % pPicture->row_bytes, i / pPicture->row_bytes, copy[i], ((unsigned char*)pPicture->pixels)[i]);
+            }
+        }
+        printf("\n");
+    }
+    count = 0;
+}
+
 static void Lab_Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
@@ -236,12 +374,18 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
         if (gLab_race_start < 0.0) {
             const char* name = getenv("LAB_OUT");
 
+            // what happened before the race, and how often the clock was read for it, must not matter
+            gLab_time = ceil(gLab_time / 1000.0) * 1000.0;
+            gLab_late = 0.0;
+            gLab_reads = 0;
+            noise = 1;
             gLab_race_start = gLab_time;
             gLab_out = fopen(name != NULL ? name : "lab.csv", "w");
             if (gLab_out == NULL) {
                 exit(2);
             }
-            fprintf(gLab_out, "t,frame_ms,tick_ms,car_yaw,car_x,car_y,car_z,cm_x,cm_z,cam_yaw,cam_x,cam_y,cam_z,dir_yaw,omega,wheel,speed,phys_yaw,follow,swing,pitch,roll,rec_t,rec_car_yaw,rec_cam_yaw,rec_x,rec_z\n");
+            fprintf(gLab_out, "t,frame_ms,tick_ms,car_yaw,car_x,car_y,car_z,cm_x,cm_z,cam_yaw,cam_x,cam_y,cam_z,dir_yaw,omega,wheel,speed,phys_yaw,follow,swing,pitch,roll,rec_t,rec_car_yaw,rec_cam_yaw,rec_x,rec_z%s\n", getenv("LAB_PICTURE") != NULL ? ",picture" : "");
+            gCamTune.draw_times = Setting("LAB_DRAWS", 1.0); // CamTune_Set would show a message
         }
         seconds = (gLab_time - gLab_race_start) / 1000.0;
         {
@@ -257,11 +401,16 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             if (gRow >= 1) {
                 const tDrive_row* r = &gRows[gRow];
 
-                fprintf(gLab_out, ",%.3f,%.6f,%.6f,%.6f,%.6f\n", (double)(r->game_ms - gRows[0].game_ms), Degrees(r->drawn_axis.v[0], r->drawn_axis.v[2]),
+                fprintf(gLab_out, ",%.3f,%.6f,%.6f,%.6f,%.6f", (double)(r->game_ms - gRows[0].game_ms), Degrees(r->drawn_axis.v[0], r->drawn_axis.v[2]),
                     Degrees(r->cam_axis.v[0], r->cam_axis.v[2]), r->drawn_pos.v[0], r->drawn_pos.v[2]);
             } else {
-                fprintf(gLab_out, ",,,,,\n");
+                fprintf(gLab_out, ",,,,,");
             }
+            if (getenv("LAB_PICTURE") != NULL) {
+                fprintf(gLab_out, ",%08x", Checksum(pBack_buffer));
+                SavePicture(pBack_buffer, seconds);
+            }
+            fprintf(gLab_out, "\n");
         }
         Script(seconds);
         if (Replaying()) {
@@ -291,6 +440,9 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
                 } else {
                     printf("saved %d frames\n", DriveLog_SaveTo(getenv("LAB_SAVE")));
                 }
+            }
+            if (gCamTune.draw_times >= 2.0) {
+                printf("drawn again: %d pictures the same, %d different\n", gLab_same, gLab_other);
             }
             fclose(gLab_out);
             exit(0);

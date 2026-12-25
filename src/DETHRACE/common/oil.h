@@ -30,6 +30,11 @@ void SetInitialOilStuff(tOil_spill_info* pOil, br_model* pModel);
 
 void ProcessOilSpills(tU32 pFrame_period);
 
+#ifdef DETHRACE_FIX_BUGS
+// The spills lie a little above the ground, towards the camera of the view that is drawn next
+void MoveOilToView(void);
+#endif
+
 int GetOilSpillCount(void);
 
 void GetOilSpillDetails(int pIndex, br_actor** pActor, br_scalar* pSize);

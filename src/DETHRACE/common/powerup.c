@@ -440,6 +440,36 @@ void CloseDownPowerUps(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the icons appear and go, once per frame. DrawPowerups only draws them.
+void UpdatePowerupIcons(tU32 pTime) {
+    int i;
+    int shown;
+    tHeadup_icon* the_icon;
+
+    shown = 0;
+    for (i = 0; i < gNumber_of_icons && shown < 5;) {
+        the_icon = &gIcon_list[i];
+        if (the_icon->powerup->icon != NULL && the_icon->fizzle_stage < 4) {
+            if (the_icon->fizzle_direction < 0) {
+                the_icon->fizzle_stage = 3 - (pTime - the_icon->fizzle_start) / 100;
+            } else {
+                the_icon->fizzle_stage = (pTime - the_icon->fizzle_start) / 100;
+            }
+            if (the_icon->fizzle_stage > 4) {
+                the_icon->fizzle_stage = 4;
+            } else if (the_icon->fizzle_stage < 0) {
+                memmove(the_icon, the_icon + 1, sizeof(tHeadup_icon) * (gNumber_of_icons - i - 1));
+                gNumber_of_icons--;
+                continue; // the next one is in its place now
+            }
+        }
+        shown++;
+        i++;
+    }
+}
+#endif
+
 // IDA: void __usercall DrawPowerups(tU32 pTime@<EAX>)
 // FUNCTION: CARM95 0x0042d5ec
 void DrawPowerups(tU32 pTime) {
@@ -461,6 +491,7 @@ void DrawPowerups(tU32 pTime) {
             continue;
         }
         y += gCurrent_graf_data->power_up_icon_y_pitch;
+#ifndef DETHRACE_FIX_BUGS
         if (the_icon->fizzle_stage < 4) {
             if (the_icon->fizzle_direction < 0) {
                 the_icon->fizzle_stage = 3 - (pTime - the_icon->fizzle_start) / 100;
@@ -470,15 +501,12 @@ void DrawPowerups(tU32 pTime) {
             if (the_icon->fizzle_stage > 4) {
                 the_icon->fizzle_stage = 4;
             } else if (the_icon->fizzle_stage < 0) {
-#ifdef DETHRACE_FIX_BUGS
-                memmove(the_icon, the_icon + 1, sizeof(tHeadup_icon) * (gNumber_of_icons - i - 1));
-#else
                 memcpy(the_icon, the_icon + 1, sizeof(tHeadup_icon) * (gNumber_of_icons - i - 1));
-#endif
                 gNumber_of_icons--;
                 continue;
             }
         }
+#endif
 
         if (the_icon->fizzle_stage >= 4) {
             DRPixelmapRectangleMaskedCopy(gBack_screen,

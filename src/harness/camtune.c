@@ -108,6 +108,7 @@ tCam_tune gCamTune = {
     WIDE_VIBRATE_CRASH_MS,
     WIDE_ROSTER_POINTER_FROM,
     WIDE_VSYNC,
+    WIDE_DRAW_TIMES,
 };
 
 SEAT_VAR tCam_telemetry gCamTelemetry;
@@ -330,6 +331,8 @@ static tCam_param gParams[] = {
     /* ---- the display ---- */
     P(vsync, "display", "0 or 1", WIDE_VSYNC, WIDE_VSYNC, 0, 1,
         "Vertical sync. 1 = the display paces the game (120 Hz = 120 fps), no tearing. 0 = as many frames as the computer can draw, up to 500 fps; the picture can tear. Works at once."),
+    P(draw_times, "display", "times", WIDE_DRAW_TIMES, WIDE_DRAW_TIMES, 1, 4,
+        "For testing: how often every frame's picture is drawn. More than 1 must look and play exactly the same, only slower: 2 = the same picture twice, 3 and 4 = also once from another place."),
 };
 
 int CamTune_Count(void) {

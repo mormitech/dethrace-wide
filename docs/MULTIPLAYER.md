@@ -76,6 +76,31 @@ and out. A number is never used again: a controller that comes back is a new dev
 
 Test: `common/seatinputtest.c`, with made-up devices, part of `DETHRACE_SEAT_TEST=1`.
 
+## Moving and drawing
+
+The original moved things while it drew them: sparks, smoke, the messages on the screen, the driver's film. Drawn twice, they would run twice
+as fast. Now a frame has four steps (`RenderAFrame` in `common/graphics.c`):
+
+1. `UpdateForDrawing`: everything moves, once.
+2. `DrawView`: the world from one camera, once per view. **Nothing may move here, and nothing may take the game's random numbers**: effects that
+   only look ragged use `PictureSeed` and `SPictureBetween` (`utility.h`).
+3. `DrawHud`: what lies on that picture. The messages, the film and the icons move in step 1 (`UpdateHeadups`, `UpdatePratcam`, `UpdatePowerupIcons`).
+4. The frame is shown.
+
+Some things depend on the camera: pedestrians, flames and splashes are turned towards it, far cars are left out or drawn with less detail, oil
+and skid marks are lifted a little towards it. The world is moved with the camera of seat 0. Another view is drawn between `View_Begin` and
+`View_End` (`common/view.h`), which do these things for its camera and put everything back afterwards, because the physics reads some of it. With
+one player they do nothing.
+
+The weather belongs to the race: `WeatherFall` lets the same snow or rain fall for all players. Per seat there is only what the camera decides:
+its speed, for the streaks, and the roofs around it (`WeatherSeatMoved`, `WeatherUpdate`).
+
+To test it, set `draw_times` (MCP `camera_set_params`, developer mode) to 2, 3 or 4: every frame is drawn that often, also once from another
+place, and must look and play the same, only slower. The lab compares the pictures to the pixel (`LAB_DRAWS`, see LAB.md).
+
+Still done for one camera only, to be solved with the split screen: pedestrians, animated objects, damage and smoke of cars are only calculated
+near that camera; at most 100 sprites are drawn (`gLollipops`); another local player's car has to be drawn from outside.
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.
@@ -102,7 +127,6 @@ this file are written by it.
 - **Cars are drawn between two physics steps.** The drawn place of a car is worked out once per frame; the camera follows it once per seat.
 - **`CalcForce.slide_dist` and `stop_timer`, `CollCheck.oldk`** are shared by all cars in the original already. They stay as they are.
 - **The action replay, the telemetry (`drivelog.c`), the developer wheel and the camera tools** follow seat 0.
-- **Drawing the electro ray resets the random numbers** (`RenderProximityRays` calls `srand`), so drawing it twice would change the race.
 - **`newgame.c` copies and clears `gProgram_state` as a whole** (`DoOnePlayerStart`). Saved games do not: they have a format of their own.
 
 ### `eDriver_local_human` (90 places)
@@ -143,7 +167,7 @@ original network game work as they are. Only these ask for a real connection:
 | `controls.c` | `CheckForBeingOutOfThisWorld.sLast_check` `CheckForBeingOutOfThisWorld.the_time` `CheckMapRenderMove.rest` `CheckOtherRacingKeys.NeedToExpandBoundingBox` `CheckOtherRacingKeys.amount` `CheckOtherRacingKeys.sound_tag` `CheckOtherRacingKeys.stopped_repairing` `CheckOtherRacingKeys.total_difference` `CheckOtherRacingKeys.total_repair_cost` `EnterUserMessage.about_to_die` `EnterUserMessage.last_key` `EnterUserMessage.next_time` `LookBackFromCockpit.borrowed` `PollCameraControls.zoom_dirty` `PollCameraControls.zoom_loaded` `PollCameraControls.zoom_still_ms` `PollCameraControlsOriginal.correct_ms` `PollCameraControlsOriginal.correcting` `PollCameraControlsOriginal.key_rest` `PollCameraControlsOriginal.last_swirl_mode` `PollCameraControlsOriginal.reported` `PollCameraControlsOriginal.step_rest` `PollStickPitch.return_ms` `PollStickYaw.rest` `SortOutRecover.old_time` `ToggleArrow.old_actor` `ToggleMap.old_indent` `ToggleMap.was_in_cockpit` `gAuto_repair` `gEntering_message` `gHad_auto_recover` `gInstant_handbrake` `gLast_repair_time` `gPalette_fade_time` `gPitch_idle_ms` `gRecover_timer` `gRecovery_voucher_count` `gRepair_last_time` `gString` `gToo_late` `gYaw_idle_ms` |
 | `crush.c` | `DoCrashEarnings.last_earn_time` `DoWheelDamage.kev_index` `gWobble_spam_y` `gWobble_spam_z` |
 | `depth.c` | `DoDrugWobbleCamera.mag00` `DoDrugWobbleCamera.mag01` `DoDrugWobbleCamera.mag02` `DoDrugWobbleCamera.mag10` `DoDrugWobbleCamera.mag11` `DoDrugWobbleCamera.mag12` `DoDrugWobbleCamera.mag20` `DoDrugWobbleCamera.mag21` `DoDrugWobbleCamera.mag22` `DoDrugWobbleCamera.period00` `DoDrugWobbleCamera.period01` `DoDrugWobbleCamera.period02` `DoDrugWobbleCamera.period10` `DoDrugWobbleCamera.period11` `DoDrugWobbleCamera.period12` `DoDrugWobbleCamera.period20` `DoDrugWobbleCamera.period21` `DoDrugWobbleCamera.period22` `DoWobbleCamera.mag00` `DoWobbleCamera.mag01` `DoWobbleCamera.mag02` `DoWobbleCamera.mag10` `DoWobbleCamera.mag11` `DoWobbleCamera.mag12` `DoWobbleCamera.mag20` `DoWobbleCamera.mag21` `DoWobbleCamera.mag22` `DoWobbleCamera.period00` `DoWobbleCamera.period01` `DoWobbleCamera.period02` `DoWobbleCamera.period10` `DoWobbleCamera.period11` `DoWobbleCamera.period12` `DoWobbleCamera.period20` `DoWobbleCamera.period21` `DoWobbleCamera.period22` `gLast_camera_special_volume` `gLast_depth_change` `gOld_fov` `gOld_yon` `gSwap_depth_effect_end` `gSwap_depth_effect_start` `gSwap_depth_effect_type` `gSwap_sky_texture` |
-| `displays.c` | `DoHeadups.fancy_rest` `gCar_kill_count_headup` `gCredits_lost_headup` `gCredits_won_headup` `gHeadups` `gLaps_headup` `gLast_centre_headup` `gLast_credit_amount` `gLast_credit_headup__displays` `gLast_earn_time` `gLast_fancy_headup` `gLast_fancy_index` `gLast_fancy_time` `gLast_time_credit_amount` `gLast_time_credit_headup` `gLast_time_earn_time` `gNet_cash_headup` `gNet_ped_headup` `gOld_times` `gPed_kill_count_headup` `gQueued_headup_count` `gQueued_headups` `gTime_awarded_headup` `gTimer_headup` |
+| `displays.c` | `UpdateHeadups.fancy_rest` `gCar_kill_count_headup` `gCredits_lost_headup` `gCredits_won_headup` `gHeadups` `gLaps_headup` `gLast_centre_headup` `gLast_credit_amount` `gLast_credit_headup__displays` `gLast_earn_time` `gLast_fancy_headup` `gLast_fancy_index` `gLast_fancy_time` `gLast_time_credit_amount` `gLast_time_credit_headup` `gLast_time_earn_time` `gNet_cash_headup` `gNet_ped_headup` `gOld_times` `gPed_kill_count_headup` `gQueued_headup_count` `gQueued_headups` `gTime_awarded_headup` `gTimer_headup` |
 | `drive.c` | `gDrive_command` `gDrive_telemetry` `gRecover_pending` |
 | `globvars.c` | `gArrow_mode` `gCamera` `gCamera_to_world` `gCheckpoint` `gDont_render_actor` `gFree_repairs` `gKey_map_index` `gKeys_pressed` `gLap` `gLast_credit_tick` `gMap_mode` `gNet_player_name` `gOn_drugs` `gOur_car_storage_space` `gOur_pos` `gProgram_state` `gRace_finished` `gRearview_camera` `gRearview_camera_to_world` `gRearview_depth_buffer` `gRearview_screen` `gRecover_car` `gRender_screen` `gSelf` `gShow_opponents` `gShow_peds_on_map` `gWasted_creds` `gWasted_time` |
 | `globvrkm.c` | `gCamera_height` `gCamera_pitch` `gCamera_reset` `gCamera_sign` `gCamera_yaw` `gCamera_zoom` `gCar_flying` `gCar_to_view` `gGamepad_camera_tilt` `gView_direction` |
@@ -160,7 +184,7 @@ original network game work as they are. Only these ask for a real connection:
 | `sound.c` | `MungeEngineNoise.dethrace_last_executed` `gCamera_left` `gCamera_position` `gCamera_velocity` `gDriver_outlet` `gOld_camera_position` |
 | `spark.c` | `gCameraToScreen` `gSmoke_camera_to_world` `gSpark_cam` `gSplash_rounds` |
 | `structur.c` | `gCockpit_on` `gLast_checkpoint_time` `gLast_wrong_checkpoint` `gMirror_on__structur` `gPratcam_on` |
-| `weather.c` | `gCover` `gCover_next` `gFlakes` `gSnow_camera_speed` `gSnow_drift` `gSnow_have_camera` `gSnow_last_camera` |
+| `weather.c` | `WeatherUpdate.last_columns` `gCover` `gCover_next` `gSnow_camera_speed` `gSnow_have_camera` `gSnow_last_camera` `gWeather_count_seen` |
 <!-- end -->
 
 ### session
@@ -194,7 +218,7 @@ original network game work as they are. Only these ask for a real connection:
 | `skidmark.c` | `SkidSection.skid` `gSkids` |
 | `spark.c` | `MungeSplash.splash_ms` `MungeSplash.splash_time` `gBR_smoke_pointers` `gBR_smoke_structs` `gColumn_flags` `gDust_rotate` `gFlame_map` `gIt_type` `gN_BR_smoke_structs` `gNext_column` `gNext_shrapnel` `gNext_spark` `gNext_splash` `gOffset` `gShrapnel` `gShrapnel_flags` `gSmoke` `gSmoke_column` `gSmoke_flags` `gSmoke_num` `gSmoke_on` `gSmoke_shape` `gSpark_flags` `gSparks` `gSplash` `gSplash_car` `gSplash_flags` `gSplash_material` `gSplash_model` `gSplash_point` |
 | `structur.c` | `gOpponent_mix` `gRace_over_reason` |
-| `weather.c` | `WeatherUpdate.last_columns` `WeatherUpdate.last_track` `gFlakes_ready` `gSnow_last_time` `gSnow_wind` `gWeather` |
+| `weather.c` | `gSnow_drift` `gSnow_last_time` `gSnow_wind` `gWeather` `gWeather_count` `gWeather_dt` `gWeather_falling` |
 | `world.c` | `gActor_array` `gAdditional_actor_path` `gAdditional_actors` `gAdditional_model_path` `gAdditional_models` `gFunkotronics_array` `gFunkotronics_array_size` `gGroove_by_proxy_actor` `gGroovidelics_array` `gGroovidelics_array_size` `gKnown_actor` `gLast_actor` `gLight_array` `gNumber_of_actors` `gNumber_of_additional_models` `gNumber_of_lights` `gPrevious_groove_times` `gRace_file_version` `gRendering_accessories` `gSpec_vol_actors` `gStandard_lamp` |
 <!-- end -->
 
@@ -241,9 +265,10 @@ original network game work as they are. Only these ask for a real connection:
 | `seatinputtest.c` | `gInput_failed` `gMade_up` `gTicks` |
 | `seattest.c` | `gFailed` `gShared` |
 | `sound.c` | `gCDA_is_playing` `gCDA_tag` `gCD_fully_installed` `gCD_is_disabled` `gCar_outlet` `gEffects_outlet` `gEngine_outlet` `gIndexed_outlets` `gLast_sound_service` `gLast_tune` `gMIDI_id` `gMusic_available` `gMusic_outlet` `gOld_sound_detail_level` `gPedestrians_outlet` `gRandom_CDA_tunes` `gRandom_MIDI_tunes` `gRandom_Rockin_MIDI_tunes` `gServicing_sound` `gSong_repeat_count` `gSound_detail_level` `gSound_sources_inited` `gVirgin_pass` |
-| `spark.c` | `gShrapnel_model` |
-| `utility.c` | `BlendifyMaterialPrimitively.alpha25` `BlendifyMaterialPrimitively.alpha50` `BlendifyMaterialPrimitively.alpha75` `DRMaterialClone.name_suffix` `PossibleService.last_service` `g16bit_palette` `gEncryption_method` `gIn_check_quit` `gLost_time` `gSource_for_16bit_palette` |
+| `spark.c` | `gShrapnel_model` `gSparks_shown` |
+| `utility.c` | `BlendifyMaterialPrimitively.alpha25` `BlendifyMaterialPrimitively.alpha50` `BlendifyMaterialPrimitively.alpha75` `DRMaterialClone.name_suffix` `PossibleService.last_service` `g16bit_palette` `gEncryption_method` `gIn_check_quit` `gLost_time` `gPicture_random` `gSource_for_16bit_palette` |
 | `vibrate.c` | `gStrength` `gUntil_ms` |
+| `weather.c` | `gFlakes` `gFlakes_ready` |
 | `world.c` | `ReallySetWallTexturingLevel.tweaker` `gGroove_funk_bindings` `gSpec_vol_mode` `gWall_texturing_level` |
 <!-- end -->
 
@@ -267,6 +292,7 @@ original network game work as they are. Only these ask for a real connection:
 | `raycast.c` | `gAbove_face_index` `gAbove_model` `gBelow_face_index` `gBelow_model` `gCurrent_y` `gHighest_y_below` `gLowest_y_above` `gPick_model_to_view__raycast` `gY_picking_camera` `material_unk1` `model_unk1` |
 | `spark.c` | `gLollipop_model` `gSmoke_dep_hi` `gSmoke_dep_lo` `gSmoke_last_circle` `gSmoke_last_line` `gSmoke_rejected` `gSmoke_scr_hi` `gSmoke_scr_lo` `gSmoke_shade_max_offset` |
 | `trig.c` | `mat23tmp1` `mat23tmp2` `mattmp1__trig` `mattmp2__trig` |
+| `view.c` | `gKept` `gKept_bytes` `gKept_count` `gKept_room` `gKept_size` `gKept_used` `gView_changed` `gWorld_camera` |
 | `world.c` | `FunkThoseTronics.tmp_v2` `gActor_centre` `gCurrent_rotate_mode` `gCurrent_scale_mode` `gDelete_count` `gDelete_list` `gNearest_actor` `gNearest_distance` `gSight_distance_squared` `gTemp` |
 <!-- end -->
 

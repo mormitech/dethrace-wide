@@ -63,11 +63,17 @@ static const tSnow_box gRain_boxes[SNOW_BOXES] = {
     { 3200, 3200, 17.0f, 0.44f, RAIN_WIDTH, 1.65f },
 };
 
+// The weather belongs to the race: what falls, how far it has fallen and the wind are the same for all players, who see the same flakes
+// from different places. Only what depends on the camera is kept per seat: its speed, for the streaks, and the shelter around it.
 int gWeather = eWeather_none;
+static int gWeather_count; // changes with every WeatherSet: what a seat knows from before is out of date
+SEAT_VAR static int gWeather_count_seen;
+static int gWeather_falling; // it has moved since WeatherSet
+static float gWeather_dt;    // seconds since the frame before
 
-SEAT_VAR static tFlake gFlakes[SNOW_FLAKES];
+static tFlake gFlakes[SNOW_FLAKES];
 static int gFlakes_ready = 0;
-SEAT_VAR static float gSnow_drift[SNOW_BOXES][SNOW_FALL_CLASSES][3]; // how far the snow has fallen and blown, within the box size
+static float gSnow_drift[SNOW_BOXES][SNOW_FALL_CLASSES][3]; // how far the snow has fallen and blown, within the box size
 static float gSnow_wind[2];
 static tU32 gSnow_last_time;
 SEAT_VAR static br_vector3 gSnow_last_camera;
@@ -131,13 +137,12 @@ static void InitFlakes(void) {
 void WeatherSet(int pWeather) {
 
     gWeather = pWeather;
-    gSnow_have_camera = 0;
-    memset(gCover, 0, sizeof(gCover)); // another race may have another track
+    gWeather_falling = 0;
+    gWeather_count++;
 }
 
 void WeatherUpdate(br_matrix34* pCamera_to_world) {
-    static tTrack_spec* last_track = NULL;
-    static void* last_columns = NULL;
+    SEAT_VAR static void* last_columns = NULL;
     int rays = COVER_RAYS_PER_FRAME;
     int cx;
     int cz;
@@ -146,8 +151,11 @@ void WeatherUpdate(br_matrix34* pCamera_to_world) {
     if (gWeather == eWeather_none || gProgram_state.track_spec.columns == NULL) {
         return;
     }
-    if (last_track != &gProgram_state.track_spec || last_columns != (void*)gProgram_state.track_spec.columns) {
-        last_track = &gProgram_state.track_spec;
+    if (gWeather_count_seen != gWeather_count || last_columns != (void*)gProgram_state.track_spec.columns) {
+        if (gWeather_count_seen != gWeather_count) {
+            gSnow_have_camera = 0;
+        }
+        gWeather_count_seen = gWeather_count;
         last_columns = (void*)gProgram_state.track_spec.columns;
         memset(gCover, 0, sizeof(gCover));
     }
@@ -296,17 +304,24 @@ static void DrawStreak(const tView* pV, int pX, int pY, int pTx, int pTy, int pW
     }
 }
 
-static void MoveWeather(const br_matrix34* pCamera_to_world, const tSnow_box* pBoxes) {
-    tU32 now = PDGetTotalTime();
-    float dt = (float)(now - gSnow_last_time) / 1000.0f;
+void WeatherFall(void) {
+    const tSnow_box* pBoxes = gWeather == eWeather_rain ? gRain_boxes : gSnow_boxes;
+    tU32 now;
+    float dt;
     int b;
     int k;
-    int i;
 
-    gSnow_last_time = now;
-    if (dt > 0.1f || !gSnow_have_camera) {
-        dt = gSnow_have_camera ? 0.1f : 0.0f;
+    if (gWeather == eWeather_none) {
+        return;
     }
+    now = PDGetTotalTime();
+    dt = (float)(now - gSnow_last_time) / 1000.0f;
+    gSnow_last_time = now;
+    if (dt > 0.1f || !gWeather_falling) {
+        dt = gWeather_falling ? 0.1f : 0.0f;
+    }
+    gWeather_falling = 1;
+    gWeather_dt = dt;
     // a gentle gust that comes and goes and turns
     gSnow_wind[0] = 0.16f * sinf(now * 0.00031f) + 0.09f * sinf(now * 0.00083f + 1.3f);
     gSnow_wind[1] = 0.14f * sinf(now * 0.00023f + 2.1f) + 0.08f * sinf(now * 0.00071f);
@@ -319,6 +334,15 @@ static void MoveWeather(const br_matrix34* pCamera_to_world, const tSnow_box* pB
             d[1] = WrapFloat(d[1] - pBoxes[b].fall * speed * dt, pBoxes[b].size);
             d[2] = WrapFloat(d[2] + gSnow_wind[1] * (1.6f - speed * 0.6f) * dt, pBoxes[b].size);
         }
+    }
+}
+
+void WeatherSeatMoved(br_matrix34* pCamera_to_world) {
+    float dt = gSnow_have_camera ? gWeather_dt : 0.0f;
+    int i;
+
+    if (gWeather == eWeather_none) {
+        return;
     }
     // the camera's speed, for the streaks; a cut to another camera is not a movement
     if (dt > 0.0005f) {
@@ -370,7 +394,6 @@ void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_a
     if (unit < 1) {
         unit = 1;
     }
-    MoveWeather(pCamera_to_world, boxes);
     time = (float)(gSnow_last_time % 6283185u) / 1000.0f;
     view.pixels = (tU8*)pRender_screen->pixels + pRender_screen->base_x + pRender_screen->base_y * pRender_screen->row_bytes;
     view.row = pRender_screen->row_bytes;

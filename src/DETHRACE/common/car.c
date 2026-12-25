@@ -40,6 +40,7 @@
 #include "structur.h"
 #include "trig.h"
 #include "utility.h"
+#include "view.h"
 #include "world.h"
 #include <math.h>
 #include <stdlib.h>
@@ -4594,6 +4595,65 @@ void SetAmbientPratCam(tCar_spec* pCar) {
     }
 }
 
+// How detailed the car is drawn, by its distance to the camera
+static void ChooseCarDetail(tCar_spec* the_car) {
+    int j;
+    br_scalar distance_from_camera;
+
+    distance_from_camera = Vector3DistanceSquared(&the_car->car_master_actor->t.t.translate.t, (br_vector3*)gCamera_to_world.m[3]);
+    distance_from_camera /= gCar_simplification_factor[gGraf_spec_index][gCar_simplification_level * 1];
+#ifdef DETHRACE_FIX_BUGS
+// This avoids out-of-bounds access when having lots of cars
+#define CAR_IS_IT_OR_FOX(CAR) (gIt_or_fox >= 0 && gNet_players[gIt_or_fox].car == (CAR))
+#else
+#define CAR_IS_IT_OR_FOX(CAR) gNet_players[gIt_or_fox].car == (CAR)
+#endif
+    if (gNet_mode != eNet_mode_none && CAR_IS_IT_OR_FOX(the_car)) {
+        distance_from_camera = 0.f;
+    }
+#ifdef DETHRACE_FIX_BUGS
+#undef CAR_IS_IT_OR_FOX
+#endif
+    for (j = 0; j < the_car->car_actor_count; j++) {
+        if (the_car->car_model_actors[j].min_distance_squared <= distance_from_camera) {
+            SwitchCarActor(the_car, j);
+            break;
+        }
+    }
+}
+
+#ifdef DETHRACE_FIX_BUGS
+// Which cars this view's camera sees, and in how much detail (as in MungeCarGraphics)
+void ChooseCarsForView(void) {
+    int cat;
+    int i;
+    int j;
+    tCar_spec* the_car;
+
+    for (cat = eVehicle_net_player; cat <= eVehicle_rozzer; cat++) {
+        for (i = 0; i < GetCarCount(cat); i++) {
+            the_car = GetCarSpec(cat, i);
+            if (the_car->driver == eDriver_local_human) {
+                continue;
+            }
+            View_Keep(&the_car->car_master_actor->render_style, sizeof(the_car->car_master_actor->render_style));
+            if (PointOutOfSight(&the_car->pos, gYon_squared)) {
+                the_car->car_master_actor->render_style = BR_RSTYLE_NONE;
+                continue;
+            }
+            the_car->car_master_actor->render_style = BR_RSTYLE_DEFAULT;
+            if (the_car->car_model_variable) {
+                View_Keep(&the_car->current_car_actor, sizeof(the_car->current_car_actor));
+                for (j = 0; j < the_car->car_actor_count; j++) {
+                    View_Keep(&the_car->car_model_actors[j].actor->render_style, sizeof(the_car->car_model_actors[j].actor->render_style));
+                }
+                ChooseCarDetail(the_car);
+            }
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall MungeCarGraphics(tU32 pFrame_period@<EAX>)
 // FUNCTION: CARM95 0x00485dee
 void MungeCarGraphics(tU32 pFrame_period) {
@@ -4608,7 +4668,6 @@ void MungeCarGraphics(tU32 pFrame_period) {
     int cat;
     int new_special_screen;
     tCar_spec* the_car;
-    br_scalar distance_from_camera;
     br_scalar car_x;
     br_scalar car_z;
     br_scalar oily_size;
@@ -4819,26 +4878,7 @@ void MungeCarGraphics(tU32 pFrame_period) {
         }
 
         if (the_car->driver != eDriver_local_human && the_car->car_model_variable) {
-            distance_from_camera = Vector3DistanceSquared(&the_car->car_master_actor->t.t.translate.t, (br_vector3*)gCamera_to_world.m[3]);
-            distance_from_camera /= gCar_simplification_factor[gGraf_spec_index][gCar_simplification_level * 1];
-#ifdef DETHRACE_FIX_BUGS
-// This avoids out-of-bounds access when having lots of cars
-#define CAR_IS_IT_OR_FOX(CAR) (gIt_or_fox >= 0 && gNet_players[gIt_or_fox].car == (CAR))
-#else
-#define CAR_IS_IT_OR_FOX(CAR) gNet_players[gIt_or_fox].car == (CAR)
-#endif
-            if (gNet_mode != eNet_mode_none && CAR_IS_IT_OR_FOX(the_car)) {
-                distance_from_camera = 0.f;
-            }
-#ifdef DETHRACE_FIX_BUGS
-#undef CAR_IS_IT_OR_FOX
-#endif
-            for (j = 0; j < the_car->car_actor_count; j++) {
-                if (the_car->car_model_actors[j].min_distance_squared <= distance_from_camera) {
-                    SwitchCarActor(the_car, j);
-                    break;
-                }
-            }
+            ChooseCarDetail(the_car);
         }
         if (the_car->screen_material != NULL) {
             car_x = the_car->car_master_actor->t.t.translate.t.v[0];

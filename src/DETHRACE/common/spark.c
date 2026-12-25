@@ -22,6 +22,7 @@
 #include "replay.h"
 #include "trig.h"
 #include "utility.h"
+#include "view.h"
 #include "world.h"
 #include <math.h>
 #include <stdlib.h>
@@ -464,14 +465,133 @@ void ReplaySparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// The sparks of this frame: one that ends in it is drawn a last time
+static int gSparks_shown;
+
+// dethrace-wide: moving and drawing are two steps. This one runs once per frame, RenderSparks once for every view.
+void UpdateSparks(tU32 pTime) {
+    int i;
+    int step;
+    int ms;
+    int time;
+    br_vector3 down;
+    br_vector3 tv;
+    br_vector3 pos;
+    br_vector3 new_pos;
+    br_scalar ts;
+
+    gSparks_shown = gSpark_flags;
+    if (!gSpark_flags || gAction_replay_mode) {
+        return;
+    }
+    StartPipingSession(ePipe_chunk_spark);
+    for (i = 0; i < COUNT_OF(gSparks); i++) {
+        if (!TEST_BIT(gSpark_flags, i)) {
+            continue;
+        }
+        if (gSparks[i].count <= 0) {
+            gSparks[i].count = 0;
+            CLEAR_BIT(gSpark_flags, i);
+        }
+        // in steps of 1 ms, so sparks and drops fly the same way at every frame rate
+        ms = (int)gSparks[i].time_sync > 0 ? (int)gSparks[i].time_sync : (int)pTime;
+        gSparks[i].time_sync = 0;
+        gSparks[i].count -= ms;
+        BrVector3SetFloat(&down, 0.0f, 10.0f / 6900.0f, 0.0f);
+        if (gSparks[i].car) {
+            down.v[0] = gSparks[i].car->car_master_actor->t.t.mat.m[0][1] * (10.0f / 6900.0f);
+            down.v[1] = gSparks[i].car->car_master_actor->t.t.mat.m[1][1] * (10.0f / 6900.0f);
+            down.v[2] = gSparks[i].car->car_master_actor->t.t.mat.m[2][1] * (10.0f / 6900.0f);
+        }
+        for (step = 0; step < ms; step++) {
+            ts = BrVector3Dot(&gSparks[i].normal, &gSparks[i].v);
+            BrVector3Scale(&tv, &gSparks[i].normal, ts);
+            BrVector3Sub(&gSparks[i].v, &gSparks[i].v, &tv);
+            BrVector3Scale(&pos, &gSparks[i].v, 0.001f);
+            BrVector3Accumulate(&gSparks[i].pos, &pos);
+            BrVector3Sub(&gSparks[i].v, &gSparks[i].v, &down);
+            ts = 1.0f / (1.0f + BrVector3Length(&gSparks[i].v) / 1400.0f);
+            BrVector3Scale(&gSparks[i].v, &gSparks[i].v, ts);
+        }
+        time = 1000 - gSparks[i].count;
+        if (time > 150) {
+            time = 150;
+        }
+        ts = -time / 1000.0f;
+        if (gSparks[i].colour) {
+            ts = ts / 2.0f;
+        }
+        BrVector3Scale(&gSparks[i].length, &gSparks[i].v, ts);
+        if (gSparks[i].car) {
+            BrMatrix34ApplyV(&tv, &gSparks[i].length, &gSparks[i].car->car_master_actor->t.t.mat);
+            BrVector3Copy(&gSparks[i].length, &tv);
+            BrMatrix34ApplyP(&new_pos, &gSparks[i].pos, &gSparks[i].car->car_master_actor->t.t.mat);
+        } else {
+            BrVector3Copy(&new_pos, &gSparks[i].pos);
+        }
+        AddSparkToPipingSession(i + (gSparks[i].colour << 8), &new_pos, &gSparks[i].length);
+        BrVector3SetFloat(&tv, FRandomBetween(-0.1f, 0.1f), FRandomBetween(-0.1f, 0.1f), FRandomBetween(-0.1f, 0.1f));
+        // random steps add up with the square root of their number: this spreads the sparks equally at every frame rate
+        BrVector3Scale(&tv, &tv, (float)sqrt(ms / (double)WIDE_TICK_MS));
+        BrVector3Accumulate(&gSparks[i].v, &tv);
+    }
+    EndPipingSession();
+}
+
+void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
+    int i;
+    br_vector3 pos;
+    br_vector3 new_pos;
+    br_vector3 o;
+    br_vector3 p;
+    br_vector3 tv;
+
+    gSpark_cam = pCamera->type_data;
+    SetWorldToScreen(pRender_screen);
+
+    if (!gSparks_shown) {
+        return;
+    }
+#ifdef DETHRACE_3DFX_PATCH
+    if (gNo_2d_effects) {
+        BrActorRemove(gLine_actor);
+        BrActorAdd(pCamera, gLine_actor);
+    }
+#endif
+    for (i = 0; i < COUNT_OF(gSparks); i++) {
+        if (!TEST_BIT(gSparks_shown, i)) {
+            continue;
+        }
+        if (gSparks[i].car != NULL) {
+            BrMatrix34ApplyP(&new_pos, &gSparks[i].pos, &gSparks[i].car->car_master_actor->t.t.mat);
+        } else {
+            BrVector3Copy(&new_pos, &gSparks[i].pos);
+        }
+        BrVector3Add(&pos, &gSparks[i].length, &new_pos);
+        // from this view's camera: the original draws the sparks in the mirror as the front camera sees them
+        BrVector3Sub(&tv, &new_pos, (br_vector3*)pCamera_to_world->m[3]);
+        BrMatrix34TApplyV(&p, &tv, pCamera_to_world);
+        BrVector3Sub(&tv, &pos, (br_vector3*)pCamera_to_world->m[3]);
+        BrMatrix34TApplyV(&o, &tv, pCamera_to_world);
+#ifdef DETHRACE_3DFX_PATCH
+        if (gNo_2d_effects) {
+            SetLineModelCols(gSparks[i].colour);
+        }
+#endif
+        DrawLine3D(&o, &p, pRender_screen, pDepth_buffer, gSparks[i].colour ? gFog_shade_table : gAcid_shade_table);
+    }
+#ifdef DETHRACE_3DFX_PATCH
+    if (gNo_2d_effects) {
+        BrActorRemove(gLine_actor);
+        BrActorAdd(gDont_render_actor, gLine_actor);
+    }
+#endif
+}
+#else
 // IDA: void __usercall RenderSparks(br_pixelmap *pRender_screen@<EAX>, br_pixelmap *pDepth_buffer@<EDX>, br_actor *pCamera@<EBX>, br_matrix34 *pCamera_to_world@<ECX>, tU32 pTime)
 // FUNCTION: CARM95 0x0046636c
 void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
-#ifdef DETHRACE_FIX_BUGS
-    br_vector3 down;
-    int step;
-    int ms;
-#endif
     int i;
     int time;
     br_vector3 tv;
@@ -514,28 +634,6 @@ void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
             gSparks[i].count = 0;
             CLEAR_BIT(gSpark_flags, i);
         }
-#ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: in steps of 1 ms, so sparks and drops fly the same way at every frame rate
-        ms = (int)gSparks[i].time_sync > 0 ? (int)gSparks[i].time_sync : (int)pTime;
-        gSparks[i].time_sync = 0;
-        gSparks[i].count -= ms;
-        BrVector3SetFloat(&down, 0.0f, 10.0f / 6900.0f, 0.0f);
-        if (gSparks[i].car) {
-            down.v[0] = gSparks[i].car->car_master_actor->t.t.mat.m[0][1] * (10.0f / 6900.0f);
-            down.v[1] = gSparks[i].car->car_master_actor->t.t.mat.m[1][1] * (10.0f / 6900.0f);
-            down.v[2] = gSparks[i].car->car_master_actor->t.t.mat.m[2][1] * (10.0f / 6900.0f);
-        }
-        for (step = 0; step < ms; step++) {
-            ts = BrVector3Dot(&gSparks[i].normal, &gSparks[i].v);
-            BrVector3Scale(&tv, &gSparks[i].normal, ts);
-            BrVector3Sub(&gSparks[i].v, &gSparks[i].v, &tv);
-            BrVector3Scale(&pos, &gSparks[i].v, 0.001f);
-            BrVector3Accumulate(&gSparks[i].pos, &pos);
-            BrVector3Sub(&gSparks[i].v, &gSparks[i].v, &down);
-            ts = 1.0f / (1.0f + BrVector3Length(&gSparks[i].v) / 1400.0f);
-            BrVector3Scale(&gSparks[i].v, &gSparks[i].v, ts);
-        }
-#else
         ts = BrVector3Dot(&gSparks[i].normal, &gSparks[i].v);
         BrVector3Scale(&tv, &gSparks[i].normal, ts);
         BrVector3Sub(&gSparks[i].v, &gSparks[i].v, &tv);
@@ -548,7 +646,6 @@ void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
             gSparks[i].count -= pTime;
         }
         BrVector3Accumulate(&gSparks[i].pos, &pos);
-#endif
         time = 1000 - gSparks[i].count;
         if (time > 150) {
             time = 150;
@@ -564,16 +661,12 @@ void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
             BrVector3Copy(&gSparks[i].length, &tv);
             BrMatrix34ApplyP(&new_pos, &gSparks[i].pos, &gSparks[i].car->car_master_actor->t.t.mat);
             BrVector3Copy(&pos, &tv);
-#ifndef DETHRACE_FIX_BUGS
             gSparks[i].v.v[0] = gSparks[i].v.v[0] - gSparks[i].car->car_master_actor->t.t.mat.m[0][1] * ts;
             gSparks[i].v.v[1] = gSparks[i].v.v[1] - gSparks[i].car->car_master_actor->t.t.mat.m[1][1] * ts;
             gSparks[i].v.v[2] = gSparks[i].v.v[2] - gSparks[i].car->car_master_actor->t.t.mat.m[2][1] * ts;
-#endif
         } else {
             BrVector3Copy(&new_pos, &gSparks[i].pos);
-#ifndef DETHRACE_FIX_BUGS
             gSparks[i].v.v[1] = gSparks[i].v.v[1] - ts;
-#endif
         }
         AddSparkToPipingSession(i + (gSparks[i].colour << 8), &new_pos, &gSparks[i].length);
         BrVector3Add(&pos, &gSparks[i].length, &new_pos);
@@ -582,18 +675,12 @@ void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
         BrVector3Sub(&tv, &pos, (br_vector3*)gCamera_to_world.m[3]);
         BrMatrix34TApplyV(&o, &tv, &gCamera_to_world);
         BrVector3SetFloat(&tv, FRandomBetween(-0.1f, 0.1f), FRandomBetween(-0.1f, 0.1f), FRandomBetween(-0.1f, 0.1f));
-#ifdef DETHRACE_FIX_BUGS
-        // random steps add up with the square root of their number: this spreads the sparks equally at every frame rate
-        BrVector3Scale(&tv, &tv, (float)sqrt(ms / (double)WIDE_TICK_MS));
-#endif
         BrVector3Accumulate(&gSparks[i].v, &tv);
-#ifndef DETHRACE_FIX_BUGS
         ts = 1.0f - BrVector3Length(&gSparks[i].v) / 1.4f * pTime / 1000.0f;
         if (ts < 0.1f) {
             ts = 0.1f;
         }
         BrVector3Scale(&gSparks[i].v, &gSparks[i].v, ts);
-#endif
 #ifdef DETHRACE_3DFX_PATCH
         if (gNo_2d_effects) {
             SetLineModelCols(gSparks[i].colour);
@@ -609,6 +696,7 @@ void RenderSparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
     }
 #endif
 }
+#endif
 
 // IDA: void __usercall CreateSingleSpark(tCar_spec *pCar@<EAX>, br_vector3 *pPos@<EDX>, br_vector3 *pVel@<EBX>)
 // FUNCTION: CARM95 0x0046e43e
@@ -1329,7 +1417,7 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
                 l -= 2;
                 r_squared += 2 * x - 1;
             }
-            gOffset += IRandomBetween(-1, 1);
+            gOffset += IPictureBetween(-1, 1);
             if (gOffset > r / 5.f) {
                 gOffset = r / 5.f;
             }
@@ -1401,7 +1489,7 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
         } else {
             line(l, x, zbuff, r_squared, scr_ptr, depth_ptr, shade_ptr, r_multiplier, z_multiplier, shade_offset);
         }
-        gOffset += IRandomBetween(-1, 1);
+        gOffset += IPictureBetween(-1, 1);
         if (gOffset > r / 5.0f) {
             gOffset = r / 5.0f;
         }
@@ -1506,7 +1594,7 @@ void SmokeCircle3D(br_vector3* o, br_scalar r, br_scalar strength, br_scalar pAs
 #endif
 
 #ifdef DETHRACE_FIX_BUGS
-    srand((GetTotalTime() / WIDE_TICK_MS) * 7919u + (tU32)gSmoke_shape * 104729u);
+    PictureSeed((GetTotalTime() / WIDE_TICK_MS) * 7919u + (tU32)gSmoke_shape * 104729u);
 #else
     srand(DR_FF(o->v[2] * 16777216.0f) + o->v[1] * 65536.0f + o->v[0] * 256.0f + r);
 #endif
@@ -1625,14 +1713,149 @@ void DustRotate(void) {
     NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -kFont_MEDIUMHD, "Dust colour rotated");
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: moves the smoke, once per frame. RenderSmoke draws it, once for every view.
+void UpdateSmoke(tU32 pTime) {
+    const br_scalar slower = expf(-0.002f);
+    int i;
+    int j;
+    int step;
+    int ms;
+    br_vector3 tv;
+    br_scalar ts;
+    tU32 not_lonely;
+
+    // The drawing used to borrow the game's random numbers and to start them again after that, for the glow of a fire and for the smoke.
+    // It has its own now, but the game's go on as they did.
+    if (gColumn_flags) {
+        srand(rand());
+    }
+    if (gSmoke_flags == 0) {
+        return;
+    }
+    srand(rand());
+    if (gAction_replay_mode) {
+        return;
+    }
+    not_lonely = 0;
+    StartPipingSession(ePipe_chunk_smoke);
+    for (i = 0; i < COUNT_OF(gSmoke); i++) {
+        if (!TEST_BIT(gSmoke_flags, i)) {
+            continue;
+        }
+        if (gSmoke[i].strength <= 0.0f) {
+            CLEAR_BIT(gSmoke_flags, i);
+            continue;
+        }
+        // moves, grows and fades in steps of 1 ms, so it does the same at every frame rate
+        ms = (int)gSmoke[i].time_sync > 0 ? (int)gSmoke[i].time_sync : (int)pTime;
+        gSmoke[i].time_sync = 0;
+        for (step = 0; step < ms && gSmoke[i].strength > 0.0f; step++) {
+            BrVector3Scale(&tv, &gSmoke[i].v, 0.001f);
+            BrVector3Accumulate(&gSmoke[i].pos, &tv);
+            gSmoke[i].radius += gSmoke[i].strength * 0.0005f;
+            if (gSmoke[i].radius > 0.3f) {
+                gSmoke[i].radius = 0.3f;
+            }
+            gSmoke[i].strength -= gSmoke[i].decay_factor * 0.001f;
+            BrVector3Scale(&gSmoke[i].v, &gSmoke[i].v, slower);
+            ts = 0.43478259f;
+            if (fabs(gSmoke[i].v.v[1]) < ts && (gSmoke[i].type & 0xFu) < 7) {
+                if (gSmoke[i].v.v[1] < 0.0f) {
+                    gSmoke[i].v.v[1] += ts;
+                } else {
+                    gSmoke[i].v.v[1] = ts;
+                }
+            }
+        }
+        if (gSmoke[i].strength <= 0.0f) {
+            CLEAR_BIT(gSmoke_flags, i);
+        }
+    }
+    for (i = 0; i < COUNT_OF(gSmoke); i++) {
+        if (!TEST_BIT(gSmoke_flags, i)) {
+            continue;
+        }
+        if ((gSmoke[i].type & 0xf) == 7) {
+            SET_BIT(not_lonely, i);
+        } else if (!TEST_BIT(not_lonely, i)) {
+            for (j = i + 1; j < COUNT_OF(gSmoke); j++) {
+                if (!TEST_BIT(gSmoke_flags, j)) {
+                    continue;
+                }
+                BrVector3Sub(&tv, &gSmoke[i].pos, &gSmoke[i].pos);
+                ts = BrVector3LengthSquared(&tv);
+                if ((gSmoke[i].radius + gSmoke[j].radius) * (gSmoke[i].radius + gSmoke[j].radius) > ts) {
+                    SET_BIT(not_lonely, i);
+                    SET_BIT(not_lonely, j);
+                    break;
+                }
+            }
+        }
+        if (!TEST_BIT(not_lonely, i)) {
+            gSmoke[i].strength = gSmoke[i].strength * (float)pow(0.5, pTime / (double)WIDE_TICK_MS);
+        }
+        if (gSmoke[i].pipe_me) {
+            AddSmokeToPipingSession(i, gSmoke[i].type, &gSmoke[i].pos, gSmoke[i].radius, gSmoke[i].strength);
+        }
+    }
+    EndPipingSession();
+}
+
+void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
+    int i;
+    br_scalar aspect;
+
+    // Fix opponent smoke rendering in cockpit view with rearview mirror enabled
+    // SetWorldToScreen sets gCameraToScreen matrix, which is used by SmokeCircle3D
+    gSpark_cam = pCamera->type_data;
+    SetWorldToScreen(pRender_screen);
+
+    // Smoke in mirror should use correct transform matrix
+    gSmoke_camera_to_world = *pCamera_to_world;
+
+#ifdef DETHRACE_3DFX_PATCH
+    if (gNo_2d_effects) {
+        gBlend_actor->render_style = BR_RSTYLE_FACES;
+        BrActorRemove(gBlend_actor);
+        BrActorAdd(pCamera, gBlend_actor);
+        gN_BR_smoke_structs = 0;
+    }
+#endif
+    DrawTheGlow(pRender_screen, pDepth_buffer, pCamera);
+
+    if (gSmoke_flags != 0) {
+        if (gAction_replay_mode) {
+            ReplaySmoke(pRender_screen, pDepth_buffer, pCamera);
+        } else {
+            for (i = 0; i < COUNT_OF(gSmoke); i++) {
+                if (!TEST_BIT(gSmoke_flags, i)) {
+                    continue;
+                }
+                gSmoke_shape = i;
+                aspect = (gSmoke[i].radius - 0.05f) / 0.25f * 0.5 + 1.0;
+                if ((gSmoke[i].type & 0x10) != 0) {
+                    SmokeCircle3D(&gSmoke[i].pos, gSmoke[i].radius / aspect, gSmoke[i].strength, 1.0, pRender_screen, pDepth_buffer, gShade_list[gSmoke[i].type & 0xf], pCamera);
+                } else {
+                    SmokeCircle3D(&gSmoke[i].pos, gSmoke[i].radius, gSmoke[i].strength, aspect, pRender_screen, pDepth_buffer, gShade_list[gSmoke[i].type & 0xf], pCamera);
+                }
+            }
+        }
+    }
+#ifdef DETHRACE_3DFX_PATCH
+    if (gNo_2d_effects) {
+        if (gSmoke_flags != 0) {
+            RenderRecordedSmokeCircles();
+        }
+        BrActorRemove(gBlend_actor);
+        BrActorAdd(gDont_render_actor, gBlend_actor);
+    }
+#endif
+}
+#else
 // IDA: void __usercall RenderSmoke(br_pixelmap *pRender_screen@<EAX>, br_pixelmap *pDepth_buffer@<EDX>, br_actor *pCamera@<EBX>, br_matrix34 *pCamera_to_world@<ECX>, tU32 pTime)
 // FUNCTION: CARM95 0x00468c09
 void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
-#ifdef DETHRACE_FIX_BUGS
-    const br_scalar slower = expf(-0.002f);
-    int step;
-    int ms;
-#endif
     int i;
     int j;
     br_vector3 tv;
@@ -1641,15 +1864,6 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
     tU32 seed;
     tU32 not_lonely;
 
-#ifdef DETHRACE_FIX_BUGS
-    // Fix opponent smoke rendering in cockpit view with rearview mirror enabled
-    // SetWorldToScreen sets gCameraToScreen matrix, which is used by SmokeCircle3D
-    gSpark_cam = pCamera->type_data;
-    SetWorldToScreen(pRender_screen);
-
-    // Smoke in mirror should use correct transform matrix
-    gSmoke_camera_to_world = *pCamera_to_world;
-#endif
 
     BrVector3Set(&tv, 0, 0, 0);
     not_lonely = 0;
@@ -1695,32 +1909,6 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
             CLEAR_BIT(gSmoke_flags, i);
             continue;
         }
-#ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: moves, grows and fades in steps of 1 ms, so it does the same at every frame rate
-        ms = (int)gSmoke[i].time_sync > 0 ? (int)gSmoke[i].time_sync : (int)pTime;
-        gSmoke[i].time_sync = 0;
-        for (step = 0; step < ms && gSmoke[i].strength > 0.0f; step++) {
-            BrVector3Scale(&tv, &gSmoke[i].v, 0.001f);
-            BrVector3Accumulate(&gSmoke[i].pos, &tv);
-            gSmoke[i].radius += gSmoke[i].strength * 0.0005f;
-            if (gSmoke[i].radius > 0.3f) {
-                gSmoke[i].radius = 0.3f;
-            }
-            gSmoke[i].strength -= gSmoke[i].decay_factor * 0.001f;
-            BrVector3Scale(&gSmoke[i].v, &gSmoke[i].v, slower);
-            ts = 0.43478259f;
-            if (fabs(gSmoke[i].v.v[1]) < ts && (gSmoke[i].type & 0xFu) < 7) {
-                if (gSmoke[i].v.v[1] < 0.0f) {
-                    gSmoke[i].v.v[1] += ts;
-                } else {
-                    gSmoke[i].v.v[1] = ts;
-                }
-            }
-        }
-        if (gSmoke[i].strength <= 0.0f) {
-            CLEAR_BIT(gSmoke_flags, i);
-        }
-#else
         if (gSmoke[i].time_sync) {
             BrVector3Scale(&tv, &gSmoke[i].v, gSmoke[i].time_sync / 1000.0f);
             gSmoke[i].time_sync = 0;
@@ -1728,7 +1916,6 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
             BrVector3Scale(&tv, &gSmoke[i].v, pTime / 1000.0f);
         }
         BrVector3Accumulate(&gSmoke[i].pos, &tv);
-#endif
     }
     for (i = 0; i < COUNT_OF(gSmoke); i++) {
         if (!TEST_BIT(gSmoke_flags, i)) {
@@ -1751,11 +1938,7 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
             }
         }
         if (!TEST_BIT(not_lonely, i)) {
-#ifdef DETHRACE_FIX_BUGS
-            gSmoke[i].strength = gSmoke[i].strength * (float)pow(0.5, pTime / (double)WIDE_TICK_MS);
-#else
             gSmoke[i].strength = gSmoke[i].strength / 2.0f;
-#endif
         }
         gSmoke_shape = i;
         aspect = (gSmoke[i].radius - 0.05f) / 0.25f * 0.5 + 1.0;
@@ -1767,7 +1950,6 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
         if (gSmoke[i].pipe_me) {
             AddSmokeToPipingSession(i, gSmoke[i].type, &gSmoke[i].pos, gSmoke[i].radius, gSmoke[i].strength);
         }
-#ifndef DETHRACE_FIX_BUGS
         gSmoke[i].radius = pTime / 1000.0f * gSmoke[i].strength * 0.5 + gSmoke[i].radius;
         gSmoke[i].strength = gSmoke[i].strength - pTime * gSmoke[i].decay_factor / 1000.0f;
         if (gSmoke[i].radius > 0.3f) {
@@ -1791,7 +1973,6 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
                 gSmoke[i].v.v[1] = ts;
             }
         }
-#endif
     }
     EndPipingSession();
     srand(seed);
@@ -1803,6 +1984,7 @@ void RenderSmoke(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
     }
 #endif
 }
+#endif
 
 // IDA: void __usercall CreatePuffOfSmoke(br_vector3 *pos@<EAX>, br_vector3 *v@<EDX>, br_scalar strength, br_scalar pDecay_factor, int pType, tCar_spec *pC)
 // FUNCTION: CARM95 0x0046a225
@@ -2053,6 +2235,12 @@ void ReplayFlame(tSmoke_column* col, br_actor* actor) {
     }
 }
 
+static void TurnFlame(br_actor* pActor, br_vector3* pPos) {
+
+    DRMatrix34RotateY(&pActor->t.t.mat, FastScalarArcTan2Angle(gCamera_to_world.m[2][0], gCamera_to_world.m[2][2]));
+    BrVector3Copy(&pActor->t.t.translate.t, pPos);
+}
+
 // IDA: void __usercall FlameAnimate(int c@<EAX>, br_vector3 *pPos@<EDX>, tU32 pTime@<EBX>)
 // FUNCTION: CARM95 0x0046b391
 void FlameAnimate(int c, br_vector3* pPos, tU32 pTime) {
@@ -2062,8 +2250,7 @@ void FlameAnimate(int c, br_vector3* pPos, tU32 pTime) {
 
     col = &gSmoke_column[c];
     actor = col->flame_actor;
-    DRMatrix34RotateY(&actor->t.t.mat, FastScalarArcTan2Angle(gCamera_to_world.m[2][0], gCamera_to_world.m[2][2]));
-    BrVector3Copy(&actor->t.t.translate.t, pPos);
+    TurnFlame(actor, pPos);
     actor = actor->children;
 
     if (gAction_replay_mode) {
@@ -2469,13 +2656,17 @@ void DrawTheGlow(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
     int i;
     br_scalar strength;
     br_vector3 tv;
+#ifndef DETHRACE_FIX_BUGS
     tU32 seed;
+#endif
 
     if (!gColumn_flags) {
         return;
     }
 
+#ifndef DETHRACE_FIX_BUGS
     seed = rand();
+#endif
     for (i = 0; i < MAX_SMOKE_COLUMNS; i++) {
         if (!TEST_BIT(gColumn_flags, i) || gSmoke_column[i].colour > 1) {
             continue;
@@ -2486,10 +2677,12 @@ void DrawTheGlow(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_act
         }
         BrVector3Set(&tv, gSmoke_column[i].pos.v[0], gSmoke_column[i].pos.v[1] + 0.02, gSmoke_column[i].pos.v[2]);
         gSmoke_shape = 1000 + i;
-        srand((GetTotalTime() / WIDE_TICK_MS) * 7919u + (tU32)gSmoke_shape * 611953u);
-        SmokeCircle3D(&tv, 0.07f, strength, SRandomBetween(0.5f, 0.99f), pRender_screen, pDepth_buffer, gAcid_shade_table, pCamera);
+        PictureSeed((GetTotalTime() / WIDE_TICK_MS) * 7919u + (tU32)gSmoke_shape * 611953u);
+        SmokeCircle3D(&tv, 0.07f, strength, SPictureBetween(0.5f, 0.99f), pRender_screen, pDepth_buffer, gAcid_shade_table, pCamera);
     }
+#ifndef DETHRACE_FIX_BUGS
     srand(seed);
+#endif
 }
 
 // IDA: void __usercall PipeInstantUnSmudge(tCar_spec *pCar@<EAX>)
@@ -3035,13 +3228,28 @@ void CreateSplash(tCar_spec* pCar, tU32 pTime) {
     }
 }
 
+static void TurnSplash(int i) {
+    br_scalar ts;
+
+    ts = gSplash[i].size * gSplash[i].scale_x;
+    BrVector3Scale((br_vector3*)gSplash[i].actor->t.t.mat.m[0], (br_vector3*)gCamera_to_world.m[0], ts);
+    gSplash[i].actor->t.t.mat.m[1][0] = gSplash[i].size * gCamera_to_world.m[1][0];
+    gSplash[i].actor->t.t.mat.m[1][1] = gSplash[i].size * gCamera_to_world.m[1][1];
+    gSplash[i].actor->t.t.mat.m[1][2] = gSplash[i].size * gCamera_to_world.m[1][2];
+    gSplash[i].actor->t.t.mat.m[2][0] = gSplash[i].size * gCamera_to_world.m[2][0];
+    gSplash[i].actor->t.t.mat.m[2][1] = gSplash[i].size * gCamera_to_world.m[2][1];
+    gSplash[i].actor->t.t.mat.m[2][2] = gSplash[i].size * gCamera_to_world.m[2][2];
+    if (gProgram_state.cockpit_on) {
+        DRMatrix34PreRotateZ(&gSplash[i].actor->t.t.mat, -FastScalarArcTan2Angle(gCamera_to_world.m[0][1], sqrt(gCamera_to_world.m[0][2] * gCamera_to_world.m[0][2] + gCamera_to_world.m[0][0] * gCamera_to_world.m[0][0])));
+    }
+}
+
 // IDA: void __usercall MungeSplash(tU32 pTime@<EAX>)
 // FUNCTION: CARM95 0x0046e559
 void MungeSplash(tU32 pTime) {
     int i;
     br_vector3 tv;
     br_scalar dt;
-    br_scalar ts;
     tCar_spec* car;
     tVehicle_type type;
 #ifdef DETHRACE_FIX_BUGS
@@ -3125,17 +3333,7 @@ void MungeSplash(tU32 pTime) {
             BrActorRemove(gSplash[i].actor);
             continue;
         }
-        ts = gSplash[i].size * gSplash[i].scale_x;
-        BrVector3Scale((br_vector3*)gSplash[i].actor->t.t.mat.m[0], (br_vector3*)gCamera_to_world.m[0], ts);
-        gSplash[i].actor->t.t.mat.m[1][0] = gSplash[i].size * gCamera_to_world.m[1][0];
-        gSplash[i].actor->t.t.mat.m[1][1] = gSplash[i].size * gCamera_to_world.m[1][1];
-        gSplash[i].actor->t.t.mat.m[1][2] = gSplash[i].size * gCamera_to_world.m[1][2];
-        gSplash[i].actor->t.t.mat.m[2][0] = gSplash[i].size * gCamera_to_world.m[2][0];
-        gSplash[i].actor->t.t.mat.m[2][1] = gSplash[i].size * gCamera_to_world.m[2][1];
-        gSplash[i].actor->t.t.mat.m[2][2] = gSplash[i].size * gCamera_to_world.m[2][2];
-        if (gProgram_state.cockpit_on) {
-            DRMatrix34PreRotateZ(&gSplash[i].actor->t.t.mat, -FastScalarArcTan2Angle(gCamera_to_world.m[0][1], sqrt(gCamera_to_world.m[0][2] * gCamera_to_world.m[0][2] + gCamera_to_world.m[0][0] * gCamera_to_world.m[0][0])));
-        }
+        TurnSplash(i);
         gSplash[i].just_done = 0;
     }
 }
@@ -3154,6 +3352,25 @@ void RenderSplashes(void) {
         BrActorRelink(gDont_render_actor, gSplash[i].actor);
     }
 }
+
+#ifdef DETHRACE_FIX_BUGS
+void TurnEffectsToView(void) {
+    int i;
+
+    for (i = 0; i < MAX_SMOKE_COLUMNS; i++) {
+        if (TEST_BIT(gColumn_flags, i) && gSmoke_column[i].colour == 0) {
+            View_Keep(&gSmoke_column[i].flame_actor->t, sizeof(br_transform));
+            TurnFlame(gSmoke_column[i].flame_actor, &gSmoke_column[i].pos);
+        }
+    }
+    for (i = 0; i < COUNT_OF(gSplash); i++) {
+        if (TEST_BIT(gSplash_flags, i)) {
+            View_Keep(&gSplash[i].actor->t, sizeof(br_transform));
+            TurnSplash(i);
+        }
+    }
+}
+#endif
 
 // IDA: void __usercall GetSmokeShadeTables(FILE *f@<EAX>)
 // FUNCTION: CARM95 0x0046eaa6

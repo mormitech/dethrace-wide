@@ -28,6 +28,7 @@
 #include "structur.h"
 #include "trig.h"
 #include "utility.h"
+#include "view.h"
 #include "world.h"
 #include <stdlib.h>
 #include <time.h>
@@ -1265,6 +1266,66 @@ void MungePedModel(tPedestrian_data* pPedestrian) {
     }
     gCurrent_lollipop_index = AddToLollipopQueue(pPedestrian->actor, gCurrent_lollipop_index);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+// The pictures that show the pedestrian from where this view's camera is, and turned towards it. Only for drawing: View_End undoes it.
+static void TurnPedestrianToView(tPedestrian_data* pPedestrian) {
+    tPedestrian_action* the_action;
+    tPedestrian_sequence* before;
+    tPedestrian_sequence* now;
+    float bearing;
+    float angle;
+    int frame;
+    int i;
+
+    the_action = &pPedestrian->action_list[pPedestrian->current_action];
+    if (pPedestrian->ref_number < 100) {
+        angle = FastScalarArcTan2(pPedestrian->direction.v[X], pPedestrian->direction.v[Z]);
+        bearing = FastScalarArcTan2(pPedestrian->pos.v[X] - gCamera_to_world.m[3][X], pPedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]);
+        if (angle < bearing) {
+            angle += 360.f;
+        }
+        bearing = angle - bearing;
+    } else {
+        bearing = gCamera_to_horiz_angle;
+    }
+    for (i = 0; i < the_action->number_of_bearings; i++) {
+        if (bearing <= the_action->sequences[i].max_bearing) {
+            break;
+        }
+    }
+    if (i < the_action->number_of_bearings && the_action->sequences[i].sequence_index != pPedestrian->current_sequence) {
+        // as far into the movement as it is now
+        before = &pPedestrian->sequences[pPedestrian->current_sequence];
+        now = &pPedestrian->sequences[the_action->sequences[i].sequence_index];
+        frame = MAX(pPedestrian->current_frame, 0);
+        if (frame >= before->looping_frame_start) {
+            frame += now->looping_frame_start - before->looping_frame_start;
+        }
+        frame = MIN(frame, now->number_of_frames - 1);
+        pPedestrian->current_sequence = the_action->sequences[i].sequence_index;
+        pPedestrian->current_frame = MAX(frame, 0);
+        pPedestrian->colour_map = now->frames[pPedestrian->current_frame].pixelmap;
+    }
+    MungePedModel(pPedestrian);
+}
+
+void TurnPedestriansToView(void) {
+    int old_index;
+    int i;
+    br_actor* actor;
+
+    old_index = gCurrent_lollipop_index;
+    for (i = 0; i < gNumber_of_lollipops; i++) {
+        actor = gLollipops[i];
+        View_Keep(&actor->t, sizeof(actor->t));
+        View_Keep(actor->type_data, sizeof(tPedestrian_data));
+        gCurrent_lollipop_index = i; // its own place in the queue, not another one
+        TurnPedestrianToView(ActorToPedestrianData(actor));
+    }
+    gCurrent_lollipop_index = old_index;
+}
+#endif
 
 // IDA: void __usercall ChangeActionTo(tPedestrian_data *pPedestrian@<EAX>, int pAction_index@<EDX>, int pRedo_frames_etc@<EBX>)
 // FUNCTION: CARM95 0x0045654d
@@ -4015,6 +4076,30 @@ void DoPedReport(void) {
     fclose(f);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: ends and records the rays, once per frame. RenderProximityRays draws them, once for every view.
+void UpdateProximityRays(void) {
+    int i;
+    tU32 the_time;
+
+    the_time = GetTotalTime();
+    StartPipingSession(ePipe_chunk_prox_ray);
+    for (i = 0; i < COUNT_OF(gProximity_rays); i++) {
+        if (gProximity_rays[i].start_time != 0) {
+            if (the_time - gProximity_rays[i].start_time >= 500) {
+                gProximity_rays[i].start_time = 0;
+            } else {
+                AddProxRayToPipingSession(i,
+                    gProximity_rays[i].car,
+                    GET_PEDESTRIAN_INDEX(gProximity_rays[i].ped),
+                    gProximity_rays[i].start_time);
+            }
+        }
+    }
+    EndPipingSession();
+}
+#endif
+
 // IDA: void __usercall RenderProximityRays(br_pixelmap *pRender_screen@<EAX>, br_pixelmap *pDepth_buffer@<EDX>, br_actor *pCamera@<EBX>, br_matrix34 *pCamera_to_world@<ECX>, tU32 pTime)
 // FUNCTION: CARM95 0x00460696
 void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
@@ -4037,16 +4122,22 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
     br_scalar t;
 
     the_time = GetTotalTime();
+#ifndef DETHRACE_FIX_BUGS
     StartPipingSession(ePipe_chunk_prox_ray);
+#endif
     for (i = 0; i < COUNT_OF(gProximity_rays); i++) {
         if (gProximity_rays[i].start_time != 0) {
             if (the_time - gProximity_rays[i].start_time >= 500) {
+#ifndef DETHRACE_FIX_BUGS
                 gProximity_rays[i].start_time = 0;
+#endif
             } else {
+#ifndef DETHRACE_FIX_BUGS
                 AddProxRayToPipingSession(i,
                     gProximity_rays[i].car,
                     GET_PEDESTRIAN_INDEX(gProximity_rays[i].ped),
                     gProximity_rays[i].start_time);
+#endif
                 car_model = gProximity_rays[i].car->car_model_actors[gProximity_rays[i].car->principal_car_actor].actor->model;
 
                 BrVector3Set(&car_add, 0.f, (car_model->bounds.max.v[Y] - car_model->bounds.min.v[Y]) / -5.f, 0.f);
@@ -4068,7 +4159,7 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
 #ifdef DETHRACE_FIX_BUGS
                 // avoid punning
                 memcpy(&pTime, &seed, sizeof(seed));
-                srand(the_time + pTime);
+                PictureSeed(the_time + pTime);
 #else
                 srand(the_time + *(int*)&seed);
 #endif
@@ -4077,9 +4168,9 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
                 do {
                     BrVector3Scale(&r1, &ray, t);
                     BrVector3Add(&to_pos, &r1, &car_pos_cam);
-                    to_pos.v[X] += SRandomPosNeg(0.1f);
-                    to_pos.v[Y] += SRandomPosNeg(0.1f);
-                    to_pos.v[Z] += SRandomPosNeg(0.1f);
+                    to_pos.v[X] += SPictureBetween(-0.1f, 0.1f);
+                    to_pos.v[Y] += SPictureBetween(-0.1f, 0.1f);
+                    to_pos.v[Z] += SPictureBetween(-0.1f, 0.1f);
                     DrawLine3D(&to_pos, &from_pos, pRender_screen, pDepth_buffer, gProx_ray_shade_table);
                     BrVector3Copy(&from_pos, &to_pos);
                     t += 0.05f;
@@ -4088,7 +4179,9 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
             }
         }
     }
+#ifndef DETHRACE_FIX_BUGS
     EndPipingSession();
+#endif
 }
 
 // IDA: void __usercall AdjustProxRay(int pRay_index@<EAX>, tU16 pCar_ID@<EDX>, tU16 pPed_index@<EBX>, tU32 pTime@<ECX>)

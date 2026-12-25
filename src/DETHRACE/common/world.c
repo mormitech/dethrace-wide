@@ -27,6 +27,7 @@
 #include "spark.h"
 #include "trig.h"
 #include "utility.h"
+#include "view.h"
 
 #include <ctype.h>
 #include <float.h>
@@ -4031,6 +4032,10 @@ void GrooveThisDelic(tGroovidelic_spec* pGroove, tU32 pTime, int pInterrupt_it) 
         the_mat->m[3][1] += pGroove->object_position.v[1] + pGroove->object_centre.v[1];
         the_mat->m[3][2] += pGroove->object_position.v[2] + pGroove->object_centre.v[2];
         if (pGroove->lollipop_mode != eLollipop_none) {
+#ifdef DETHRACE_FIX_BUGS
+            pGroove->unturned = *the_mat;
+            pGroove->turned = 1;
+#endif
             LollipopizeActor(pGroove->actor, &gCamera_to_world, pGroove->lollipop_mode);
         }
     }
@@ -4092,7 +4097,25 @@ void SetGrooveInterrupt(int pGroove_index, br_matrix34* pMatrix, int pPath_inter
     the_groove->path_resumption_value = pPath_resumption;
     the_groove->object_resumption_value = pObject_resumption;
     BrMatrix34Copy(&the_groove->actor->t.t.mat, pMatrix);
+#ifdef DETHRACE_FIX_BUGS
+    the_groove->turned = 0;
+#endif
 }
+
+#ifdef DETHRACE_FIX_BUGS
+void TurnGroovesToView(void) {
+    int i;
+    tGroovidelic_spec* the_groove;
+
+    for (i = 0, the_groove = gGroovidelics_array; i < gGroovidelics_array_size; i++, the_groove++) {
+        if (the_groove->owner != NO_OWNER && the_groove->lollipop_mode != eLollipop_none && the_groove->turned) {
+            View_Keep(&the_groove->actor->t, sizeof(the_groove->actor->t));
+            the_groove->actor->t.t.mat = the_groove->unturned;
+            LollipopizeActor(the_groove->actor, &gCamera_to_world, the_groove->lollipop_mode);
+        }
+    }
+}
+#endif
 
 // IDA: void __cdecl ResetGrooveFlags()
 // FUNCTION: CARM95 0x0044325f

@@ -260,6 +260,13 @@ void DisposePedestrians(void);
 
 void DoPedReport(void);
 
+#ifdef DETHRACE_FIX_BUGS
+// Once per frame, before anything is drawn
+void UpdateProximityRays(void);
+// The pedestrians near the camera as the view that is drawn next sees them
+void TurnPedestriansToView(void);
+#endif
+
 void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime);
 
 void AdjustProxRay(int pRay_index, tU16 pCar_ID, tU16 pPed_index, tU32 pTime);

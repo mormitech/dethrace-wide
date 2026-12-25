@@ -262,6 +262,10 @@ void SetAmbientPratCam(tCar_spec* pCar);
 
 void MungeCarGraphics(tU32 pFrame_period);
 
+#ifdef DETHRACE_FIX_BUGS
+void ChooseCarsForView(void);
+#endif
+
 void ResetCarScreens(void);
 
 tCar_spec* GetRaceLeader(void);

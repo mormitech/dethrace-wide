@@ -174,6 +174,14 @@ void MungeSplash(tU32 pTime);
 
 void RenderSplashes(void);
 
+#ifdef DETHRACE_FIX_BUGS
+// Once per frame, before anything is drawn
+void UpdateSmoke(tU32 pTime);
+void UpdateSparks(tU32 pTime);
+// Flames and splashes face the camera of the view that is drawn next
+void TurnEffectsToView(void);
+#endif
+
 void GetSmokeShadeTables(FILE* f);
 
 void FreeSmokeShadeTables(void);

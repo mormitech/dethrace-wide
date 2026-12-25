@@ -3386,6 +3386,10 @@ typedef struct tGroovidelic_spec {             // size: 0x80
             float z_magnitude;                 // @0x14
         } shear_info;                          // @0x0
     } object_data;                             // @0x68
+#ifdef DETHRACE_FIX_BUGS
+    br_matrix34 unturned; // before it was turned to the camera, if "turned"
+    int turned;
+#endif
 } tGroovidelic_spec;
 
 typedef struct tMem_info {

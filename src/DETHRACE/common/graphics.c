@@ -16,6 +16,8 @@
 #include "grafdata.h"
 #include "harness/hooks.h"
 #include "harness/os.h"
+#include "harness/camtune.h"
+#include "harness/lab.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
 #include "init.h"
@@ -35,6 +37,7 @@
 #include "spark.h"
 #include "trig.h"
 #include "utility.h"
+#include "view.h"
 #include "weather.h"
 #include "world.h"
 #include <limits.h>
@@ -507,12 +510,18 @@ void RenderLollipops(void) {
     int must_relink;
     br_actor** the_actor;
     br_actor* old_parent;
+#ifdef DETHRACE_FIX_BUGS
+    br_transform old_t;
+#endif
 
     for (i = 0, the_actor = gLollipops; i < gNumber_of_lollipops; i++, the_actor++) {
         if ((*the_actor)->render_style == BR_RSTYLE_NONE) {
             must_relink = (*the_actor)->parent != gDont_render_actor;
             if (must_relink) {
                 old_parent = (*the_actor)->parent;
+#ifdef DETHRACE_FIX_BUGS
+                old_t = (*the_actor)->t;
+#endif
                 BrActorRelink(gDont_render_actor, *the_actor);
             }
             (*the_actor)->render_style = BR_RSTYLE_FACES;
@@ -521,6 +530,10 @@ void RenderLollipops(void) {
             (*the_actor)->render_style = BR_RSTYLE_NONE;
             if (must_relink) {
                 BrActorRelink(old_parent, *the_actor);
+#ifdef DETHRACE_FIX_BUGS
+                // there and back is not exact: every drawing would move it a little
+                (*the_actor)->t = old_t;
+#endif
             }
         }
     }
@@ -1967,13 +1980,33 @@ int ConditionallyFillWithSky(br_pixelmap* pPixelmap) {
     }
 }
 
-// IDA: void __usercall RenderAFrame(int pDepth_mask_on@<EAX>)
-// FUNCTION: CARM95 0x004b59ce
-void RenderAFrame(int pDepth_mask_on) {
-    int cat;
+// dethrace-wide: a frame is made in four steps: everything moves once (UpdateForDrawing), then each view (DrawView) and what lies on top
+// of it (DrawHud) is drawn, and at last the frame is shown. The original does it all in RenderAFrame.
+static void UpdateForDrawing(tU32 the_time) {
+
+    if (!gAction_replay_mode) {
+        CalculateWobblitude(the_time);
+    }
+#ifdef DETHRACE_FIX_BUGS
+    View_WorldMoved();
+    WeatherUpdate(&gCamera_to_world);
+    WeatherFall();
+    WeatherSeatMoved(&gCamera_to_world);
+    // in this order: they take the game's random numbers one after the other
+    UpdateSmoke(gFrame_period);
+    UpdateSparks(gFrame_period);
+    UpdateProximityRays();
+    if (!gMap_mode && (!gAction_replay_mode || gAR_fudge_headups)) {
+        UpdatePratcam(the_time);
+        UpdateHeadups(the_time);
+        UpdatePowerupIcons(the_time);
+    }
+#endif
+}
+
+// The 3D world from gCamera, in gRender_screen, with the map behind it or the cockpit and its mirror in front of it
+static void DrawView(tU32 the_time) {
     int i;
-    int car_count;
-    int flags;
     int x_shift;
     int y_shift;
     int cockpit_on;
@@ -1981,17 +2014,9 @@ void RenderAFrame(int pDepth_mask_on) {
     int real_origin_y;
     int real_base_x;
     int real_base_y;
-    int map_timer_x;
-    int map_timer_width;
-    int ped_type;
     char* old_pixels;
     br_matrix34 old_camera_matrix;
     br_matrix34 old_mirror_cam_matrix;
-    tU32 the_time;
-    br_vector3* car_pos;
-    br_vector3 pos;
-    char the_text[256];
-    tCar_spec* car;
 
 #ifdef DETHRACE_FIX_BUGS
     real_origin_x = 0;
@@ -2000,18 +2025,6 @@ void RenderAFrame(int pDepth_mask_on) {
     real_base_y = 0;
 #endif
 
-#ifdef DETHRACE_3DFX_PATCH
-    if (gVoodoo_rush_mode >= 1) {
-        gRender_screen->pixels = gBack_screen->pixels;
-    }
-#else
-    gRender_screen->pixels = gBack_screen->pixels;
-#endif
-
-#ifdef DETHRACE_FIX_BUGS
-    Perf_Part(ePerf_background);
-#endif
-    the_time = GetTotalTime();
     old_pixels = gRender_screen->pixels;
     cockpit_on = gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0 && !gMap_mode;
     gMirror_on__graphics = gProgram_state.mirror_on && cockpit_on && gProgram_state.which_view == eView_forward;
@@ -2096,9 +2109,6 @@ void RenderAFrame(int pDepth_mask_on) {
             (gCurrent_graf_data->map_render_y_marg + gMap_render_height_i) + gMap_render_y_i,
             1);
     }
-    if (!gAction_replay_mode) {
-        CalculateWobblitude(the_time);
-    }
     if (cockpit_on) {
         if (-gScreen_wobble_x > gX_offset) {
             x_shift = -gX_offset;
@@ -2119,9 +2129,14 @@ void RenderAFrame(int pDepth_mask_on) {
         y_shift = 0;
     }
     old_camera_matrix = gCamera->t.t.mat;
+#ifdef DETHRACE_FIX_BUGS
+    // always: concussion shakes this camera too, also while the mirror is off, and that would stay
+    old_mirror_cam_matrix = gRearview_camera->t.t.mat;
+#else
     if (gMirror_on__graphics) {
         old_mirror_cam_matrix = gRearview_camera->t.t.mat;
     }
+#endif
     if (cockpit_on) {
         gSheer_mat.m[2][1] = y_shift / (float)gRender_screen->height;
         gSheer_mat.m[2][0] = -x_shift / (float)gRender_screen->width;
@@ -2190,9 +2205,6 @@ void RenderAFrame(int pDepth_mask_on) {
 #endif
     gRendering_mirror = 0;
     DoSpecialCameraEffect(gCamera, &gCamera_to_world);
-#ifdef DETHRACE_FIX_BUGS
-    WeatherUpdate(&gCamera_to_world);
-#endif
 
 #ifdef DETHRACE_3DFX_PATCH
     if (!ConditionallyFillWithSky(gRender_screen->width == gBack_screen->width ? gBack_screen : gRender_screen)
@@ -2345,9 +2357,39 @@ void RenderAFrame(int pDepth_mask_on) {
         Perf_Part(ePerf_hud);
 #endif
     }
+#ifdef DETHRACE_FIX_BUGS
+    gRearview_camera->t.t.mat = old_mirror_cam_matrix;
+#endif
+    if (gMap_mode) {
+        gBack_screen->origin_x = real_origin_x;
+        gBack_screen->origin_y = real_origin_y;
+        gBack_screen->base_x = real_base_x;
+        gBack_screen->base_y = real_base_y;
+    }
+    gRender_screen->pixels = old_pixels;
+}
+
+// What lies on the picture: instruments, messages, the driver's face, or the marks on the map
+static void DrawHud(tU32 the_time) {
+    int cat;
+    int i;
+    int car_count;
+    int flags;
+    int real_origin_x;
+    int real_origin_y;
+    int real_base_x;
+    int real_base_y;
+    int map_timer_x;
+    int map_timer_width;
+    int ped_type;
+    br_vector3* car_pos;
+    br_vector3 pos;
+    char the_text[256];
+    tCar_spec* car;
+
     if (!gMap_mode) {
 #if !defined(DETHRACE_3DFX_PATCH)
-        if (cockpit_on) {
+        if (gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0) {
             CopyStripImage(
                 gBack_screen,
                 CockpitDestX(),
@@ -2384,6 +2426,14 @@ void RenderAFrame(int pDepth_mask_on) {
             DrawPowerups(the_time);
         }
     } else {
+        real_origin_x = gBack_screen->origin_x;
+        real_origin_y = gBack_screen->origin_y;
+        real_base_x = gBack_screen->base_x;
+        real_base_y = gBack_screen->base_y;
+        gBack_screen->origin_x = 0;
+        gBack_screen->origin_y = 0;
+        gBack_screen->base_x = 0;
+        gBack_screen->base_y = 0;
         if (gNet_mode == eNet_mode_none) {
             GetTimerString(the_text, 0);
             map_timer_width = DRTextWidth(&gFonts[kFont_BLUEHEAD], the_text);
@@ -2475,6 +2525,75 @@ void RenderAFrame(int pDepth_mask_on) {
         gBack_screen->base_x = real_base_x;
         gBack_screen->base_y = real_base_y;
     }
+}
+
+#ifdef DETHRACE_FIX_BUGS
+// For testing (setting draw_times): the frame's picture is drawn again and again, now and then from somewhere else. Nothing of that may be
+// seen: not in the last picture, which is the real one, and not in the speed of anything.
+static void DrawAgain(tU32 the_time) {
+    int i;
+    br_matrix34 old_camera;
+    br_matrix34 old_camera_to_world;
+    float old_angle;
+
+    for (i = (int)gCamTune.draw_times - 1; i > 0; i--) {
+        if (i % 2 != 0) {
+            DrawView(the_time);
+        } else {
+            old_camera = gCamera->t.t.mat;
+            old_camera_to_world = gCamera_to_world;
+            old_angle = gCamera_to_horiz_angle;
+            BrMatrix34PreTranslate(&gCamera->t.t.mat, 0.3f, 0.5f, 0.4f);
+            BrMatrix34PreRotateY(&gCamera->t.t.mat, BR_ANGLE_DEG(130));
+            BrActorToActorMatrix34(&gCamera_to_world, gCamera, gUniverse_actor);
+            gCamera_to_horiz_angle = FastScalarArcTan2(gCamera_to_world.m[2][1], gCamera_to_world.m[1][1]);
+            View_Begin();
+            DrawView(the_time);
+            View_End();
+            gCamera->t.t.mat = old_camera;
+            gCamera_to_world = old_camera_to_world;
+            gCamera_to_horiz_angle = old_angle;
+        }
+        DrawHud(the_time);
+#ifdef DETHRACE_PLATFORM_LAB
+        if (i % 2 != 0) {
+            Lab_Drawn(gBack_screen, 0);
+        }
+#endif
+    }
+}
+#endif
+
+// IDA: void __usercall RenderAFrame(int pDepth_mask_on@<EAX>)
+// FUNCTION: CARM95 0x004b59ce
+void RenderAFrame(int pDepth_mask_on) {
+    tU32 the_time;
+
+#ifdef DETHRACE_3DFX_PATCH
+    if (gVoodoo_rush_mode >= 1) {
+        gRender_screen->pixels = gBack_screen->pixels;
+    }
+#else
+    gRender_screen->pixels = gBack_screen->pixels;
+#endif
+
+#ifdef DETHRACE_FIX_BUGS
+    Perf_Part(ePerf_background);
+#endif
+    the_time = GetTotalTime();
+    UpdateForDrawing(the_time);
+#ifdef DETHRACE_FIX_BUGS
+    DrawAgain(the_time);
+    View_Begin();
+#endif
+    DrawView(the_time);
+#ifdef DETHRACE_FIX_BUGS
+    View_End();
+#endif
+    DrawHud(the_time);
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_Drawn(gBack_screen, 1);
+#endif
     DevRosterDraw();
     if (gNet_mode != eNet_mode_none) {
         DisplayUserMessage();
@@ -2490,7 +2609,6 @@ void RenderAFrame(int pDepth_mask_on) {
 #ifdef DETHRACE_FIX_BUGS
     Perf_Part(ePerf_game);
 #endif
-    gRender_screen->pixels = old_pixels;
     if (!gPalette_fade_time || GetRaceTime() > gPalette_fade_time + 500) {
         PDScreenBufferSwap(0);
     }

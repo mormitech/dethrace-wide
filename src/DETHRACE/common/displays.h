@@ -67,6 +67,10 @@ void DoPSPowerupHeadups(void);
 
 void DoHeadups(tU32 pThe_time);
 
+#ifdef DETHRACE_FIX_BUGS
+void UpdateHeadups(tU32 pThe_time);
+#endif
+
 int FindAHeadupHoleWoofBarkSoundsABitRude(int pSlot_index);
 
 int DRTextWidth(tDR_font* pFont, char* pText);

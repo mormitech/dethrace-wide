@@ -15,7 +15,7 @@ seat controls gAuto_repair gHad_auto_recover gInstant_handbrake gLast_repair_tim
 seat controls EnterUserMessage.* gEntering_message gString
 seat crush DoCrashEarnings.last_earn_time DoWheelDamage.kev_index gWobble_spam_y gWobble_spam_z
 seat depth gLast_depth_change gOld_fov gOld_yon gSwap_depth_effect_* gSwap_sky_texture
-seat displays DoHeadups.fancy_rest gCredits_lost_headup gCredits_won_headup gHeadups gLaps_headup gLast_* gNet_cash_headup gNet_ped_headup gOld_times gQueued_* gTime_awarded_headup gTimer_headup
+seat displays UpdateHeadups.fancy_rest gCredits_lost_headup gCredits_won_headup gHeadups gLaps_headup gLast_* gNet_cash_headup gNet_ped_headup gOld_times gQueued_* gTime_awarded_headup gTimer_headup
 seat drive
 session globvars gSeat_cars
 session seat
@@ -40,7 +40,7 @@ seat globvars gKeys_pressed
 machine vibrate
 machine devices
 machine seatinput
-seat weather gCover* gSnow_camera_speed gSnow_drift gSnow_have_camera gSnow_last_camera gFlakes
+seat weather gCover* gSnow_camera_speed gSnow_have_camera gSnow_last_camera gWeather_count_seen WeatherUpdate.last_columns
 seat network ReceivedWasted.*
 seat netgame DoNetworkHeadups.*
 
@@ -76,7 +76,9 @@ session replay
 session skidmark
 session spark gSparks gShrapnel gSmoke gSplash gSplash_* gNext_* gSmoke_flags gSmoke_num gSmoke_on gSpark_flags gColumn_flags gSmoke_column gBR_smoke_* gN_BR_smoke_structs gIt_type MungeSplash.* gFlame_map gDust_rotate gOffset gSmoke_shape
 session structur gOpponent_mix gRace_over_reason
-session weather gWeather gSnow_wind gSnow_last_time gFlakes_ready WeatherUpdate.*
+session weather gWeather gWeather_count gWeather_falling gWeather_dt gSnow_wind gSnow_last_time gSnow_drift
+machine weather gFlakes gFlakes_ready
+temp view
 session world gActor_array gFunkotronics_array* gGroovidelics_array* gGroove_by_proxy_actor gKnown_actor gLast_actor gLight_array gNumber_of_* gPrevious_groove_times gRace_file_version gRendering_accessories gStandard_lamp
 
 session car CheckForDeAttachmentOfNonCars.total_time

@@ -118,6 +118,8 @@ typedef struct tCam_tune {
     double roster_pointer_from;
     /* 1 = wait for the display. The platform code applies a change at the next frame */
     double vsync;
+    /* for testing: how often the picture of a frame is drawn, 1 = as usual, see DrawAgain in common/graphics.c */
+    double draw_times;
 } tCam_tune;
 
 extern tCam_tune gCamTune;

@@ -466,6 +466,76 @@ void DoPSPowerupHeadups(void) {
     DoPSPowerHeadup(gCurrent_graf_data->offense_headup_y[gProgram_state.cockpit_on], gProgram_state.current_car.power_up_levels[2], "O", 4);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: messages come, move and go here, once per frame. DoHeadups only draws them.
+void UpdateHeadups(tU32 pThe_time) {
+    // half a pixel per ms: keep the half that is left, or the big messages come in slower the shorter the frames are
+    SEAT_VAR static tU32 fancy_rest;
+    int fancy_step;
+    int i;
+    tHeadup* the_headup;
+
+    fancy_rest += 500 * gFrame_period;
+    fancy_step = fancy_rest / 1000;
+    fancy_rest %= 1000;
+
+    if (gQueued_headup_count && PDGetTotalTime() - gLast_centre_headup >= 1000) {
+        NewTextHeadupSlot(eHeadupSlot_misc, gQueued_headups[0].flash_rate,
+            gQueued_headups[0].lifetime,
+            gQueued_headups[0].font_index,
+            gQueued_headups[0].text);
+        KillOldestQueuedHeadup();
+    }
+    for (i = 0, the_headup = gHeadups; i < COUNT_OF(gHeadups); i++, the_headup++) {
+        if (the_headup->type == eHeadup_unused || (gProgram_state.which_view != eView_forward && the_headup->cockpit_anchored)) {
+            continue;
+        }
+        if (the_headup->type != eHeadup_fancy) {
+            if (the_headup->end_time != 0 && the_headup->end_time <= pThe_time
+                && (the_headup->type == eHeadup_image || the_headup->data.text_info.text[0] != '\0')) {
+                ClearHeadup(i);
+            }
+            continue;
+        }
+        switch (the_headup->data.fancy_info.fancy_stage) {
+        case eFancy_stage_incoming:
+            the_headup->data.fancy_info.offset -= fancy_step;
+            if (the_headup->data.fancy_info.offset <= the_headup->data.fancy_info.shear_amount) {
+                the_headup->data.fancy_info.offset = the_headup->data.fancy_info.shear_amount;
+                the_headup->data.fancy_info.fancy_stage = eFancy_stage_halting;
+                the_headup->data.fancy_info.start_time = pThe_time;
+            }
+            break;
+        case eFancy_stage_halting:
+            if (pThe_time - the_headup->data.fancy_info.start_time > 150) {
+                the_headup->data.fancy_info.fancy_stage = eFancy_stage_waiting;
+                the_headup->data.fancy_info.start_time = pThe_time;
+            }
+            break;
+        case eFancy_stage_waiting:
+            if (pThe_time - the_headup->data.fancy_info.start_time > 1000) {
+                the_headup->data.fancy_info.fancy_stage = eFancy_stage_readying;
+                the_headup->data.fancy_info.start_time = pThe_time;
+            }
+            break;
+        case eFancy_stage_readying:
+            if (pThe_time - the_headup->data.fancy_info.start_time > 100) {
+                the_headup->data.fancy_info.fancy_stage = eFancy_stage_leaving;
+                the_headup->data.fancy_info.start_time = pThe_time;
+                the_headup->data.fancy_info.offset = 0;
+            }
+            break;
+        case eFancy_stage_leaving:
+            the_headup->data.fancy_info.offset -= fancy_step;
+            if (the_headup->data.fancy_info.offset <= the_headup->data.fancy_info.end_offset) {
+                ClearHeadup(i);
+            }
+            break;
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall DoHeadups(tU32 pThe_time@<EAX>)
 // FUNCTION: CARM95 0x004c4906
 void DoHeadups(tU32 pThe_time) {
@@ -474,15 +544,9 @@ void DoHeadups(tU32 pThe_time) {
     int y_offset;
     tHeadup* the_headup;
     int time_factor;
+#ifndef DETHRACE_FIX_BUGS
     int fancy_step;
-#ifdef DETHRACE_FIX_BUGS
-    // half a pixel per ms: keep the half that is left, or the big messages come in slower the shorter the frames are
-    SEAT_VAR static tU32 fancy_rest;
 
-    fancy_rest += 500 * gFrame_period;
-    fancy_step = fancy_rest / 1000;
-    fancy_rest %= 1000;
-#else
     fancy_step = 500 * gFrame_period / 1000;
 #endif
 
@@ -493,6 +557,7 @@ void DoHeadups(tU32 pThe_time) {
     if (gNet_mode) {
         DoNetScores();
     }
+#ifndef DETHRACE_FIX_BUGS
     if (gQueued_headup_count && PDGetTotalTime() - gLast_centre_headup >= 1000) {
         NewTextHeadupSlot(eHeadupSlot_misc, gQueued_headups[0].flash_rate,
             gQueued_headups[0].lifetime,
@@ -500,6 +565,7 @@ void DoHeadups(tU32 pThe_time) {
             gQueued_headups[0].text);
         KillOldestQueuedHeadup();
     }
+#endif
 
     for (i = 0; i < COUNT_OF(gHeadups); i++, the_headup++) {
         if (the_headup->type != eHeadup_unused
@@ -509,9 +575,12 @@ void DoHeadups(tU32 pThe_time) {
                 || (the_headup->type == eHeadup_text && the_headup->data.text_info.text[0] != '\0')
                 || ((the_headup->type == eHeadup_coloured_text || the_headup->type == eHeadup_box_text)
                     && the_headup->data.text_info.text[0] != '\0'))) {
+#ifndef DETHRACE_FIX_BUGS
             if (the_headup->type != eHeadup_fancy && the_headup->end_time != 0 && the_headup->end_time <= pThe_time) {
                 ClearHeadup(i);
-            } else {
+            } else
+#endif
+            {
                 if (the_headup->dimmed_background) {
                     DimRectangle(
                         gBack_screen,
@@ -578,12 +647,14 @@ void DoHeadups(tU32 pThe_time) {
                     case eHeadup_fancy:
                         switch (the_headup->data.fancy_info.fancy_stage) {
                         case eFancy_stage_incoming:
+#ifndef DETHRACE_FIX_BUGS
                             the_headup->data.fancy_info.offset -= fancy_step;
                             if (the_headup->data.fancy_info.offset <= the_headup->data.fancy_info.shear_amount) {
                                 the_headup->data.fancy_info.offset = the_headup->data.fancy_info.shear_amount;
                                 the_headup->data.fancy_info.fancy_stage = eFancy_stage_halting;
                                 the_headup->data.fancy_info.start_time = GetTotalTime();
                             }
+#endif
                             DRPixelmapRectangleShearedCopy(
                                 gBack_screen,
                                 the_headup->x + the_headup->data.fancy_info.offset + x_offset,
@@ -615,8 +686,10 @@ void DoHeadups(tU32 pThe_time) {
                             } else {
                                 if (time_factor > 1500) {
                                     time_factor = 1500;
+#ifndef DETHRACE_FIX_BUGS
                                     the_headup->data.fancy_info.fancy_stage = eFancy_stage_waiting;
                                     the_headup->data.fancy_info.start_time = GetTotalTime();
+#endif
                                 }
                                 DRPixelmapRectangleShearedCopy(
                                     gBack_screen,
@@ -632,10 +705,12 @@ void DoHeadups(tU32 pThe_time) {
                             }
                             break;
                         case eFancy_stage_waiting:
+#ifndef DETHRACE_FIX_BUGS
                             if (pThe_time - the_headup->data.fancy_info.start_time > 1000) {
                                 the_headup->data.fancy_info.fancy_stage = eFancy_stage_readying;
                                 the_headup->data.fancy_info.start_time = GetTotalTime();
                             }
+#endif
                             DRPixelmapRectangleMaskedCopy(
                                 gBack_screen,
                                 the_headup->x + x_offset,
@@ -650,9 +725,11 @@ void DoHeadups(tU32 pThe_time) {
                             time_factor = 1000 * (pThe_time - the_headup->data.fancy_info.start_time) / 100;
                             if (time_factor > 1000) {
                                 time_factor = 1000;
+#ifndef DETHRACE_FIX_BUGS
                                 the_headup->data.fancy_info.fancy_stage = eFancy_stage_leaving;
                                 the_headup->data.fancy_info.start_time = GetTotalTime();
                                 the_headup->data.fancy_info.offset = 0;
+#endif
                             }
                             DRPixelmapRectangleShearedCopy(
                                 gBack_screen,
@@ -667,10 +744,13 @@ void DoHeadups(tU32 pThe_time) {
                                     / the_headup->data.image_info.image->height);
                             break;
                         case eFancy_stage_leaving:
+#ifndef DETHRACE_FIX_BUGS
                             the_headup->data.fancy_info.offset -= fancy_step;
                             if (the_headup->data.fancy_info.offset <= the_headup->data.fancy_info.end_offset) {
                                 ClearHeadup(i);
-                            } else {
+                            } else
+#endif
+                            {
                                 DRPixelmapRectangleShearedCopy(
                                     gBack_screen,
                                     the_headup->data.fancy_info.offset + the_headup->x + x_offset,

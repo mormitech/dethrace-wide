@@ -33,6 +33,11 @@ void InitCarSkidStuff(tCar_spec* pCar);
 
 void SkidsPerFrame(void);
 
+#ifdef DETHRACE_FIX_BUGS
+// The marks lie a little above the ground, towards the camera of the view that is drawn next
+void MoveSkidsToView(void);
+#endif
+
 void RemoveMaterialsFromSkidmarks(void);
 
 #endif
