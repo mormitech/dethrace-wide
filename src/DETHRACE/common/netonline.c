@@ -836,6 +836,9 @@ static void ComputerGone(int pComputer, tNet_reason pReason) {
     contents.header.type = NETMSGID_LEAVE;
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (NetOnline_ComputerOf(i) == pComputer && Arrive(&contents, gNet_players[i].ID, PDGetTotalTime()) != NULL) {
+            if (Net_IsGone(i)) {
+                continue; // everybody knows
+            }
             sprintf(s, "%s %s", gNet_players[i].player_name, GetMiscString(pReason == eNet_reason_lost ? kMiscString_IS_NO_LONGER_RESPONDING : kMiscString_HasLeftTheGame));
             NetSendHeadupToEverybody(s);
         }

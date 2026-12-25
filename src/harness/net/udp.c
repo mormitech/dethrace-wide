@@ -360,8 +360,8 @@ static void RepeatSooner(tUdp* pUdp) {
         enet_uint32 next = 0;
         ENetListIterator c;
 
-        if (p->state != ENET_PEER_STATE_CONNECTED && p->state != ENET_PEER_STATE_DISCONNECT_LATER) {
-            continue;
+        if (p->state == ENET_PEER_STATE_DISCONNECTED || p->state == ENET_PEER_STATE_ZOMBIE) {
+            continue; // all others, also while they connect: ENet would wait twice as long after every lost request
         }
         for (c = enet_list_begin(&p->sentReliableCommands); c != enet_list_end(&p->sentReliableCommands); c = enet_list_next(c)) {
             ENetOutgoingCommand* o = (ENetOutgoingCommand*)c;

@@ -2018,6 +2018,17 @@ void ReceivedConfirm(tNet_contents* pContents) {
 // IDA: void __usercall ReceivedDisableCar(tNet_contents *pContents@<EAX>)
 // FUNCTION: CARM95 0x00448914
 void ReceivedDisableCar(tNet_contents* pContents) {
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+
+    // dethrace-wide: the original never sent it. The host has thrown out one of the players here (Net_ThrowOut)
+    for (i = 0; gNet_mode == eNet_mode_client && i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].ID == pContents->data.disable_car.player) {
+            Net_PlayerLeaves(i);
+            return;
+        }
+    }
+#endif
 }
 
 // IDA: void __usercall ReceivedEnableCar(tNet_contents *pContents@<EAX>)

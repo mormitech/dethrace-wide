@@ -14,6 +14,7 @@
 #include "graphics.h"
 #include "harness/trace.h"
 #include "loading.h"
+#include "netonline.h"
 #include "network.h"
 #include "newgame.h"
 #include "opponent.h"
@@ -1167,6 +1168,28 @@ void Net_PlayerLeaves(int pIndex) {
     } else if ((type == eNet_game_type_tag || type == eNet_game_type_foxy) && gIt_or_fox == pIndex) {
         SelectRandomItOrFox(pIndex);
     }
+}
+
+// The host throws a player out. If somebody else plays at the same computer, only that player goes; if not, the computer, and it cannot come back
+void Net_ThrowOut(int pIndex) {
+    tNet_message* message;
+    int computer;
+    int i;
+
+    if (gNet_mode != eNet_mode_host || pIndex < 0 || pIndex >= gNumber_of_net_players || Session_SeatOfPlayer(pIndex) >= 0) {
+        return;
+    }
+    computer = NetOnline_ComputerOf(pIndex);
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (i != pIndex && NetOnline_ComputerOf(i) == computer && !Net_IsGone(i)) {
+            message = NetBuildMessage(NETMSGID_DISABLECAR, 0);
+            message->contents.data.disable_car.player = gNet_players[pIndex].ID;
+            NetGuaranteedSendMessageToPlayer(gCurrent_net_game, message, gNet_players[pIndex].ID, NULL);
+            Net_PlayerLeaves(pIndex);
+            return;
+        }
+    }
+    NetOnline_Kick(computer);
 }
 
 // Of everybody at this computer. The original counts the pedestrians of all players in one number; here each player has their own

@@ -248,6 +248,8 @@ static void DoThings(void) {
                 NetOnline_ChangeAddress();
             } else if (strcmp(what, "gone") == 0 && number < gNumber_of_net_players) {
                 Net_PlayerLeaves(number);
+            } else if (strcmp(what, "throw") == 0) {
+                Net_ThrowOut(number);
             } else if (strcmp(what, "kick") == 0) {
                 NetOnline_Kick(number);
             } else if (strcmp(what, "abandon") == 0) {

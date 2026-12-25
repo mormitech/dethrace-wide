@@ -976,7 +976,7 @@ static void DrawFps(void) {
     DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text), margin, text);
 }
 
-// In a game with other computers, under it: ping, lost packets, what goes in and out per second, and how far the cars of the others had to be put right on
+// In a game with other computers, further down on the right: ping, lost packets, what goes in and out per second, and how far the cars of the others had to be put right on
 // average. At the host it is the worst of the connections.
 static void DrawNetwork(void) {
     static tU32 last;
@@ -989,6 +989,7 @@ static void DrawNetwork(void) {
     float corrected = 0.0f;
     int margin = gBack_screen->height >= 480 ? 6 : 3;
     int height = gFonts[kFont_ORANGHED].height;
+    int top = gBack_screen->height * 27 / 100; // below the credits and the three bars
     int cars = 0;
     int i;
 
@@ -1024,7 +1025,7 @@ static void DrawNetwork(void) {
     snprintf(text[1], sizeof(text[1]), "%.0f/%.0f KB", out, in);
     snprintf(text[2], sizeof(text[2]), "%d CM", (int)(corrected / cars * 100.0f));
     for (i = 0; i < 3; i++) {
-        DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text[i]), margin + (i + 1) * (height + margin / 3), text[i]);
+        DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text[i]), top + i * (height + margin / 3), text[i]);
     }
 }
 
