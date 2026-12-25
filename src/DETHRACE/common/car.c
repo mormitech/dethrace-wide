@@ -24,6 +24,7 @@
 #include "harness/camtune.h"
 #include "seatinput.h"
 #include "harness/wide_tuning.h"
+#include "netcars.h"
 #include "netgame.h"
 #include "network.h"
 #include "oil.h"
@@ -587,6 +588,9 @@ void InitialiseCarsEtc(tRace_info* pThe_race) {
     CAM_WHY("InitialiseCars: new race, offset set to 0");
     InitialiseExternalCamera();
     gLast_mechanics_time = 0;
+#ifdef DETHRACE_FIX_BUGS
+    NetCars_Reset();
+#endif
 }
 
 // IDA: void __usercall GetAverageGridPosition(tRace_info *pThe_race@<EAX>)
@@ -1341,6 +1345,11 @@ void InterpolateCars(tU32 pLast_frame_time, tU32 pTime) {
         SimpleRotate((tCollision_info*)car, -dt);
 #endif
         TranslateCar((tCollision_info*)car, -dt);
+#ifdef DETHRACE_FIX_BUGS
+        if (Session_IsOnline()) {
+            NetCars_Draw((tCollision_info*)car, pTime);
+        }
+#endif
         BrMatrix34ApplyP(&car->pos, &car->cmpos, &car->car_master_actor->t.t.mat);
         BrVector3InvScale(&car->pos, &car->pos, WORLD_SCALE);
     }
@@ -1480,10 +1489,15 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     if (gNet_mode == eNet_mode_client) {
         ForceRebuildActiveCarList();
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (Session_IsOnline() && gLast_mechanics_time > last_frame_time + 1000) {
+        gLast_mechanics_time = 0; // the host's clock was taken over (ReceivedTimeSync), and the physics is far ahead of it
+    }
+#endif
     if (gLast_mechanics_time < last_frame_time) {
         gLast_mechanics_time = PHYSICS_STEP_TIME * (last_frame_time / PHYSICS_STEP_TIME);
 #ifdef DETHRACE_FIX_BUGS
-        if (harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME) {
+        if (harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME && !Session_IsOnline()) {
             gLast_mechanics_time = last_frame_time;
         }
 #endif
@@ -1503,7 +1517,7 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     gDt = PHYSICS_STEP_TIME / 1000.0f;
 
 #ifdef DETHRACE_FIX_BUGS
-    if (harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME) {
+    if (harness_game_config.physics_per_frame && pTime_difference < PHYSICS_STEP_TIME && !Session_IsOnline()) {
         time_step = pTime_difference > 0 ? pTime_difference : 1;
         gDt = time_step / 1000.0f;
     }
@@ -1526,6 +1540,11 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
             car = gActive_car_list[i];
             car_info = (tCollision_info*)car;
             car->dt = -1.f;
+#ifdef DETHRACE_FIX_BUGS
+            if (Session_IsOnline()) {
+                NetCars_BeforeStep(car_info); // the original throws away what is older than this step, and over the internet everything is
+            } else
+#endif
             if (car->message.type == NETMSGID_MECHANICS && car->message.time >= gLast_mechanics_time && car->message.time <= gLast_mechanics_time + time_step) {
                 // time between car message and next mechanics
                 car->dt = (gLast_mechanics_time + time_step - car->message.time) / 1000.0f;
@@ -1578,6 +1597,11 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
             }
             car_info = (tCollision_info*)non_car;
             car_info->dt = -1.f;
+#ifdef DETHRACE_FIX_BUGS
+            if (Session_IsOnline()) {
+                NetCars_BeforeStep(car_info);
+            } else
+#endif
             if (car_info->message.type == NETMSGID_NONCAR_INFO && car_info->message.time >= gLast_mechanics_time && gLast_mechanics_time + time_step >= car_info->message.time) {
                 car_info->dt = (gLast_mechanics_time + time_step - car_info->message.time) / 1000.0f;
                 GetNetPos((tCar_spec*)car_info);

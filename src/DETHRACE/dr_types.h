@@ -1119,6 +1119,11 @@ typedef struct tNet_message_join {
     tU8 contents_size;
     tNet_message_type type;
     tNet_game_player_info player_info;
+#if _MSC_VER != 1020
+    // dethrace-wide: several players at one computer join together or not at all
+    int group_index;
+    int group_count;
+#endif
 } tNet_message_join;
 
 typedef struct tNet_message_leave {

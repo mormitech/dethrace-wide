@@ -2,6 +2,7 @@
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "seat.h"
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
@@ -460,6 +461,8 @@ void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
         Details(c, &pContents->data.details.details);
         break;
     case NETMSGID_JOIN:
+        Codec_Int(c, &pContents->data.join.group_count, 1, MAX_SEATS);
+        Codec_Int(c, &pContents->data.join.group_index, 0, c->bad ? 0 : pContents->data.join.group_count - 1);
         Player(c, &pContents->data.join.player_info);
         break;
     case NETMSGID_NEWPLAYERLIST:
@@ -628,6 +631,7 @@ int Codec_NeedsGuarantee(tNet_message_type pType) {
     case NETMSGID_COPINFO:
     case NETMSGID_TIMESYNC:
     case NETMSGID_RECOVER:
+    case NETMSGID_SCORES:
     case NETMSGID_PEDESTRIAN: // the ones that count are sent guaranteed by pedestrn.c itself
         return 0;
     default:

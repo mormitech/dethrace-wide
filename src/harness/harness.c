@@ -6,6 +6,7 @@
 #include "include/harness/os.h"
 #include "ini.h"
 #include "harness/camtune.h"
+#include "harness/udp.h"
 #include "harness/mcp.h"
 #include "harness/perf.h"
 #include "version.h"
@@ -368,6 +369,9 @@ static int SplitDirection(const char* pName) {
 int Harness_ProcessCommandLine(int* argc, char* argv[]) {
     int i, j;
     char* val;
+    int net_lag = 0;
+    int net_jitter = 0;
+    double net_loss = 0.0;
     for (i = 1; i < *argc;) {
         int consumed = -1;
 
@@ -528,6 +532,36 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             consumed = 1;
         } else if (strcasecmp(argv[i], "--game-completed") == 0) {
             harness_game_config.game_completed = 1;
+            consumed = 1;
+        } else if (strcasecmp(argv[i], "--host") == 0) {
+            harness_game_config.net_host = 1;
+            harness_game_config.quickstart = 1;
+            consumed = 1;
+        } else if (strstr(argv[i], "--connect=") == argv[i]) {
+            safe_strcpy(harness_game_config.net_connect, argv[i] + strlen("--connect="));
+            harness_game_config.quickstart = 1;
+            consumed = 1;
+        } else if (strstr(argv[i], "--name=") == argv[i]) {
+            safe_strcpy(harness_game_config.net_name, argv[i] + strlen("--name="));
+            consumed = 1;
+        } else if (strstr(argv[i], "--port=") == argv[i]) {
+            harness_game_config.net_port = atoi(argv[i] + strlen("--port="));
+            consumed = 1;
+        } else if (strstr(argv[i], "--wait-for=") == argv[i]) {
+            harness_game_config.net_wait = atoi(argv[i] + strlen("--wait-for="));
+            consumed = 1;
+        } else if (strstr(argv[i], "--net-lag=") == argv[i]) {
+            // for testing: ms that this copy adds to the way there and back
+            net_lag = atoi(argv[i] + strlen("--net-lag="));
+            Udp_Worsen(net_lag, net_jitter, net_loss);
+            consumed = 1;
+        } else if (strstr(argv[i], "--net-jitter=") == argv[i]) {
+            net_jitter = atoi(argv[i] + strlen("--net-jitter="));
+            Udp_Worsen(net_lag, net_jitter, net_loss);
+            consumed = 1;
+        } else if (strstr(argv[i], "--net-loss=") == argv[i]) {
+            net_loss = atof(argv[i] + strlen("--net-loss=")); // percent
+            Udp_Worsen(net_lag, net_jitter, net_loss);
             consumed = 1;
         } else if (strcasecmp(argv[i], "--no-bind") == 0) {
             harness_game_config.no_bind = 1;

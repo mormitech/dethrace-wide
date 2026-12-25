@@ -20,6 +20,7 @@
 #include "harness/lab.h"
 #include "harness/wide_tuning.h"
 #include "mainloop.h"
+#include "netcars.h"
 #include "netgame.h"
 #include "network.h"
 #include "controls.h"
@@ -34,9 +35,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 static double gLab_time = 1000.0; // ms, the moment the picture is shown
 static double gLab_late;          // ms, by how much the game starts its frame later than that (LAB_JITTER)
+static double gLab_real = -1.0;   // LAB_REALTIME: this much real time had passed at 0
 static int gLab_reads;            // of the clock since the last picture
 static int gLab_waits;            // the game waits for the clock, as when it fades the screen
 static double gLab_race_start = -1.0;
@@ -319,7 +326,21 @@ int Lab_Pick(const char* pName, int pCount) {
     return n >= 0 && n < pCount ? n : 0;
 }
 
+// LAB_REALTIME=1: the clock is the real one, for copies that play with each other over the network
+static int RealTime(void) {
+    static int on = -1;
+
+    if (on < 0) {
+        on = Setting("LAB_REALTIME", 0.0) != 0.0;
+        gLab_real = Perf_NowMs() - gLab_time;
+    }
+    return on;
+}
+
 static br_uint_32 Lab_GetTicks(void) {
+    if (RealTime()) {
+        return (br_uint_32)(Perf_NowMs() - gLab_real);
+    }
     // Code that waits for the time to pass without drawing would wait for ever
     // (the fades before the race do little else, so they need not take long)
     if (++gLab_reads > (gLab_waits || gLab_race_start < 0.0 || !gProgram_state.racing ? 20 : 20000)) {
@@ -330,7 +351,19 @@ static br_uint_32 Lab_GetTicks(void) {
     return (br_uint_32)(gLab_time + gLab_late);
 }
 
+static void RealSleep(double pMs) {
+#ifdef _WIN32
+    Sleep((DWORD)pMs);
+#else
+    usleep((unsigned)(pMs * 1000.0));
+#endif
+}
+
 static void Lab_Sleep(br_uint_32 pMs) {
+    if (RealTime()) {
+        RealSleep(pMs);
+        return;
+    }
     gLab_time += pMs;
 }
 
@@ -613,6 +646,36 @@ static void Menus(const br_pixelmap* pPicture) {
     }
 }
 
+// In a network game: <LAB_OUT>.net, one line per player and frame: where this copy shows them at which moment of the race
+static void WriteNet(void) {
+    static FILE* f;
+    char name[500];
+    tNet_car_stats s;
+    int i;
+
+    if (!Session_IsOnline() || getenv("LAB_OUT") == NULL) {
+        return;
+    }
+    if (f == NULL) {
+        snprintf(name, sizeof(name), "%s.net", getenv("LAB_OUT"));
+        f = fopen(name, "w");
+        if (f == NULL) {
+            return;
+        }
+        fprintf(f, "race_ms,player,here,x,y,z,yaw,px,pz,speed,news,age,corrected,worst,jumps,offset,credits,disabled\n");
+    }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        tCar_spec* c = gNet_players[i].car;
+        br_matrix34* m = &c->car_master_actor->t.t.mat;
+
+        NetCars_Stats((tCollision_info*)c, &s);
+        fprintf(f, "%d,%s,%d,%.4f,%.4f,%.4f,%.3f,%.4f,%.4f,%.2f,%d,%d,%.3f,%.3f,%d,%.3f,%d,%d\n", (int)(gLast_tick_count - gRace_start), gNet_players[i].player_name, Session_SeatOfPlayer(i),
+            m->m[3][0] * WORLD_SCALE, m->m[3][1] * WORLD_SCALE, m->m[3][2] * WORLD_SCALE, Degrees(m->m[2][0], m->m[2][2]), c->oldmat.m[3][0], c->oldmat.m[3][2], c->speedo_speed * 2236.94,
+            s.news, s.age, s.corrected, s.worst, s.jumps, s.offset, gNet_players[i].score, c->disabled);
+    }
+    fflush(f);
+}
+
 static void Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
@@ -625,7 +688,9 @@ static void Swap(br_pixelmap* pBack_buffer) {
             const char* name = getenv("LAB_OUT");
 
             // what happened before the race, and how often the clock was read for it, must not matter
-            gLab_time = ceil(gLab_time / 1000.0) * 1000.0;
+            if (!RealTime()) {
+                gLab_time = ceil(gLab_time / 1000.0) * 1000.0;
+            }
             gLab_late = 0.0;
             gLab_reads = 0;
             noise = 1;
@@ -662,6 +727,7 @@ static void Swap(br_pixelmap* pBack_buffer) {
             }
             fprintf(gLab_out, "\n");
         }
+        WriteNet();
         Script(seconds);
         if (Replaying()) {
             if (gRow < 1) {
@@ -723,6 +789,16 @@ static void Swap(br_pixelmap* pBack_buffer) {
         return;
     }
     gLab_time += 1000.0 / fps;
+    if (RealTime()) {
+        double now = Perf_NowMs() - gLab_real;
+
+        if (gLab_time > now) {
+            RealSleep(gLab_time - now);
+        } else {
+            gLab_time = now;
+        }
+        return;
+    }
     noise = noise * 1664525u + 1013904223u;
     gLab_late = jitter * ((noise >> 8) % 1000) / 1000.0;
     gLab_reads = 0;

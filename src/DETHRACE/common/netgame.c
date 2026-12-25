@@ -87,12 +87,21 @@ void SendCarData(tU32 pNext_frame_time) {
     if (!Session_IsOnline()) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (time > last_time && last_time + 30 > time) { // dethrace-wide: every step of the physics, 25 per second
+#else
     if (time > last_time && last_time + 80 > time) {
+#endif
         return;
     }
     last_time = time;
-    contents = NetGetBroadcastContents(NETMSGID_TIMESYNC, 0);
-    contents->data.time_sync.race_start_time = gRace_start;
+#ifdef DETHRACE_FIX_BUGS
+    if (gNet_mode == eNet_mode_host) // nobody else's clock counts
+#endif
+    {
+        contents = NetGetBroadcastContents(NETMSGID_TIMESYNC, 0);
+        contents->data.time_sync.race_start_time = gRace_start;
+    }
 
     if (gNet_mode == eNet_mode_host) {
         for (i = 0; i < gNumber_of_net_players; i++) {
@@ -159,19 +168,32 @@ void SendCarData(tU32 pNext_frame_time) {
                     contents->data.cop_info.damage[j] = car->damage_units[j].damage_level;
                 }
                 for (j = 0; j < COUNT_OF(contents->data.cop_info.d); j++) {
+#ifdef DETHRACE_FIX_BUGS
+                    contents->data.cop_info.d[j] = (int)(car->oldd[j] / car->susp_height[j >> 1] * 255.0f); // as it is read
+#else
                     contents->data.cop_info.d[j] = car->oldd[j];
+#endif
                 }
             }
         }
     } else if (gNet_mode == eNet_mode_client) {
+#ifdef DETHRACE_FIX_BUGS
+        for (i = 0; i < gNumber_of_net_players; i++) { // dethrace-wide: everybody at this computer
+            if (Session_SeatOfPlayer(i) < 0 || gNet_players[i].car->disabled) {
+                continue;
+            }
+            car = gNet_players[i].car;
+#else
+        i = gThis_net_player_index;
         car = &gProgram_state.current_car;
         if (car->disabled) {
             return;
         }
+#endif
         damaged_wheels = car->damage_units[eDamage_lf_wheel].damage_level > 30 || car->damage_units[eDamage_rf_wheel].damage_level > 30 || car->damage_units[eDamage_lr_wheel].damage_level > 30 || car->damage_units[eDamage_rr_wheel].damage_level > 30;
         contents = NetGetToHostContents(NETMSGID_MECHANICS, damaged_wheels);
         GetReducedMatrix(&contents->data.mech.mat, &car->car_master_actor->t.t.mat);
-        contents->data.mech.ID = gNet_players[gThis_net_player_index].ID;
+        contents->data.mech.ID = gNet_players[i].ID;
         contents->data.mech.time = pNext_frame_time;
         BrVector3Copy(&contents->data.mech.omega, &car->omega);
         BrVector3Copy(&contents->data.mech.v, &car->v);
@@ -199,9 +221,12 @@ void SendCarData(tU32 pNext_frame_time) {
         }
         if (car->time_to_recover != 0 && car->time_to_recover - 500 < pNext_frame_time) {
             contents = NetGetToHostContents(NETMSGID_RECOVER, 0);
-            contents->data.recover.ID = gNet_players[gThis_net_player_index].ID;
+            contents->data.recover.ID = gNet_players[i].ID;
             contents->data.recover.time_to_recover = car->time_to_recover;
         }
+#ifdef DETHRACE_FIX_BUGS
+        }
+#endif
     }
 }
 
@@ -271,7 +296,7 @@ void ReceivedMechanics(tNet_contents* pContents) {
         return;
     }
     if (gNet_mode == eNet_mode_host) {
-        if (gThis_net_player_index != i) {
+        if (Session_SeatOfPlayer(i) < 0) {
             if (DR_FF(car->last_car_car_collision) <= pContents->data.mech.cc_coll_time) {
                 CopyMechanics(car, pContents);
             }
@@ -291,7 +316,7 @@ void ReceivedMechanics(tNet_contents* pContents) {
             }
         }
     } else if (gNet_mode == eNet_mode_client) {
-        if (gThis_net_player_index != i) {
+        if (Session_SeatOfPlayer(i) < 0) {
             CopyMechanics(car, pContents);
             car->power_up_levels[0] = pContents->data.mech.powerups & 7;
             car->power_up_levels[1] = (pContents->data.mech.powerups >> 3) & 7;
@@ -332,6 +357,11 @@ void ReceivedCopInfo(tNet_contents* pContents) {
     if (gNet_mode != eNet_mode_client) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (pContents->data.cop_info.ID >> 8 != eVehicle_rozzer || (int)(pContents->data.cop_info.ID & 0xff) >= GetCarCount(eVehicle_rozzer)) {
+        return;
+    }
+#endif
     if (pContents->data.cop_info.ID >> 8 == 0) {
         c = &gProgram_state.current_car;
     } else {
@@ -396,6 +426,11 @@ void SendAllNonCarPositions(void) {
 void ReceivedNonCarPosition(tNet_contents* pContents) {
     br_actor* actor;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (pContents->data.non_car_position.ID >= (tU32)gProgram_state.track_spec.ampersand_digits) {
+        return;
+    }
+#endif
     actor = gProgram_state.track_spec.non_car_list[pContents->data.non_car_position.ID];
     if (actor == NULL || gNet_mode == eNet_mode_host) {
         return;
@@ -1629,6 +1664,16 @@ void DoNetGameManagement(void) {
 
     if (gNet_mode == eNet_mode_host) {
         CalcPlayerScores();
+#ifdef DETHRACE_FIX_BUGS
+        {
+            static tU32 last;
+
+            if (!Session_IsOnline() || PDGetTotalTime() - last < 50) { // not with every frame that is drawn
+                return;
+            }
+            last = PDGetTotalTime();
+        }
+#endif
         SendPlayerScores();
     }
 }

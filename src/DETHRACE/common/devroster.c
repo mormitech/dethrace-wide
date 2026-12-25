@@ -1058,14 +1058,22 @@ static int QuickCar(void) {
     return -1;
 }
 
-// --local-players=N: a split screen game without the join screen
+// --local-players=N: a split screen game without the join screen; with --host others can join, --connect=address joins them
 static int QuickStartLocalGame(int pPlayers) {
     tNet_game_type type;
     tNet_game_options options;
     int cars[MAX_SEATS];
     int race;
     int i;
+    char names[MAX_SEATS][32];
+    const char* own = harness_game_config.net_name[0] != '\0' ? harness_game_config.net_name : gProgram_state.player_name[0];
 
+    for (i = 0; i < MAX_SEATS; i++) {
+        snprintf(names[i], sizeof(names[i]), i == 0 ? "%.12s" : "%.12s %d", own, i + 1);
+    }
+    if (harness_game_config.net_connect[0] != '\0') {
+        return JoinScreen_JoinGame(harness_game_config.net_connect, pPlayers, names);
+    }
     if (harness_game_config.game_type >= 0 && harness_game_config.game_type < eNet_game_type_count) {
         gLast_game_type = harness_game_config.game_type;
     }
@@ -1085,11 +1093,14 @@ static int QuickStartLocalGame(int pPlayers) {
 #endif
         gCar_details[cars[i]].ownership = eCar_owner_someone;
     }
-    if (!JoinScreen_StartGame(type, &options, race, pPlayers, cars, NULL)) {
+    if (!JoinScreen_StartGame(type, &options, race, pPlayers, cars, harness_game_config.net_host ? names : NULL, harness_game_config.net_host)) {
         return 0;
     }
     gQuickstart_active = 1;
+    gQuickstart_instant = !harness_game_config.net_host; // friends want the countdown
+#ifdef DETHRACE_PLATFORM_LAB
     gQuickstart_instant = 1;
+#endif
     return 1;
 }
 
@@ -1100,7 +1111,7 @@ int QuickStartNewGame(void) {
     if (gNumber_of_racers <= 0 || gNumber_of_races <= 0) {
         return 0;
     }
-    if (harness_game_config.local_players > 1) {
+    if (harness_game_config.local_players > 1 || harness_game_config.net_host || harness_game_config.net_connect[0] != '\0') {
         return QuickStartLocalGame(harness_game_config.local_players);
     }
     car_index = QuickCar();

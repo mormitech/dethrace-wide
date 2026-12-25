@@ -1,3 +1,4 @@
+#include "session.h"
 #include "opponent.h"
 #include "brender.h"
 #include "car.h"
@@ -1833,6 +1834,12 @@ void ProcessThisOpponent(tOpponent_spec* pOpponent_spec) {
 int IsNetCarActive(br_vector3* pPoint) {
     br_vector3 tv;
 
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: the original calculates only the cars within 69 metres itself, the others jump from message to message. Six cars are no work today
+    if (Session_IsOnline()) {
+        return 1;
+    }
+#endif
     BrVector3Sub(&tv, &gProgram_state.current_car.car_master_actor->t.t.translate.t, pPoint);
     if (BrVector3LengthSquared(&tv) < 100.f) {
         return 1;
