@@ -3,6 +3,12 @@
 ### Beta: split screen for 2 to 4 players
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen is new and was tested in a simulator only, so expect rough edges and please report them.
 
+**New in beta 4**
+- Sound for every player: you hear what is near any player's car, not only player 1's. Each sound plays once, as the nearest player hears it.
+- Every player's engine can be heard, a little quieter with more players. Side by side, a player's sounds come a little more from their side.
+- Every player's horn has its own pitch, and letting go no longer silences the others.
+- The volumes were not judged by ear yet. Please tell us what is too loud or too quiet.
+
 **New in beta 3**
 - After every race a table: who won, the points, and what comes next. Any player can choose the next track, the same one again, another game or other cars with the same players, or the main menu.
 - A race is decided once. Wrecking your car after you had won made you lose, and gave all points twice.
@@ -24,7 +30,7 @@
 - **Player 1 chooses** the game type, the options and the track. Then everybody chooses a car at the same time.
 - **Everyone for themselves**: each player drives, crashes, earns, repairs, recovers and collects power-ups on their own. All seven game types of the original are there. Three players get the map in the fourth part of the screen.
 - **Controller gone?** Press a button on another one and drive on.
-- **Not finished yet**: sound is not separate for each player, only the outside view, no computer opponents or police.
+- **Not finished yet**: only the outside view, no computer opponents or police.
 
 Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **game controller support**, in the original software renderer. Get it the easy way with [DOSlib](https://github.com/mormitech/dos-library), or put the program in your Carmageddon folder.
 
