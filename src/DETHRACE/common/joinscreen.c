@@ -122,7 +122,7 @@ static void LoadPlayers(void) {
     for (i = 0; i < MAX_SEATS; i++) {
         gJoin[i].car = -1;
         if (i == 0 && gProgram_state.player_name[0][0] != '\0') {
-            snprintf(gJoin[i].name, sizeof(gJoin[i].name), "%s", gProgram_state.player_name[0]);
+            snprintf(gJoin[i].name, sizeof(gJoin[i].name), "%.12s", gProgram_state.player_name[0]);
         } else {
             sprintf(gJoin[i].name, "PLAYER %d", i + 1);
         }
@@ -423,7 +423,7 @@ static void ChangeName(int pIndex, int pStep) {
             taken |= k != pIndex && strncmp(NameChoice(at), gJoin[k].name, 12) == 0;
         }
         if (!taken) {
-            snprintf(p->name, 13, "%s", NameChoice(at));
+            snprintf(p->name, sizeof(p->name), "%.12s", NameChoice(at));
             return;
         }
     }
