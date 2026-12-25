@@ -676,6 +676,19 @@ int MungeRaceFinished(void) {
         gTime_bonus_state = eTime_bonus_initial_pause;
     }
 #ifdef DETHRACE_FIX_BUGS
+    if (gSeat_count > 1) {
+        int i;
+
+        // Everybody shall see who won, and Enter can be somebody's recovery key. After two seconds each player can go on
+        if (gRace_finished > 6000) {
+            return 0;
+        }
+        for (i = 0; i < gSeat_count; i++) {
+            if (SEAT_VALUE(int, i, gGamepad_go_ahead)) {
+                return 1;
+            }
+        }
+    }
     if (gGamepad_go_ahead) {
         return 1; // the controller's A does the same as Return
     }

@@ -13,6 +13,7 @@
 #include "harness/trace.h"
 #include "input.h"
 #include "intrface.h"
+#include "joinscreen.h"
 #include "loading.h"
 #include "main.h"
 #include "network.h"
@@ -1491,6 +1492,12 @@ void DoNetRaceSummary(void) {
     tS32 start_time;
 
     NetPlayerStatusChanged(ePlayer_status_summary);
+#ifdef DETHRACE_FIX_BUGS
+    if (JoinScreen_EndOfRace()) {
+        NetPlayerStatusChanged(ePlayer_status_loading);
+        return;
+    }
+#endif
     start_time = PDGetTotalTime();
     while (!gReceived_game_scores && PDGetTotalTime() - start_time < 20000) {
         NetService(0);

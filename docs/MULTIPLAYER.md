@@ -181,6 +181,23 @@ first player, and on a device nobody has, back leaves the screen. A keyboard bel
 During the race a player whose controller is gone reads so in their own part of the screen, and goes on with any free device by pressing a button on it
 (`CheckPlayersDevices` in mainloop.c).
 
+## Rules and the end of a race
+
+The rules of the seven game types are the original's (`CalcPlayerScores` in `netgame.c`): sudden death puts out whoever is last at each checkpoint, tag
+whoever has been "it" for the time limit. Changed, for network games too:
+
+- **A race is decided once** (`gRace_winner`, `Net_RaceWinner`). In the original the winner who wrecked their car in the eight seconds after the race
+  lost it, and all points were given twice.
+- **Two wrecks in the same moment** in a fight to the death: whoever is left has won; if nobody is, nobody has, and both get the points of the second
+  place. The original gave it to a wreck and counted the race twice. When nobody wins, the table is shown at once, not after 20 seconds of waiting.
+- **Carnage** counts the pedestrians of all players at this computer for the target. If none is left and the best two are level, nobody wins;
+  the original went on for ever.
+- **Fox**: a wrecked fox is never chosen as the next one. **Tag and sudden death**: who is out does not come back with a new car.
+
+After a race any player goes on with A after two seconds, else it takes eight. Then comes `JoinScreen_EndOfRace`, also when the race was abandoned: the
+winner, the points of this race and in all, and what is next. Everybody can choose: the next track (left and right change it), the same one again, another
+game or other cars with the same players (`gJoin_again`: the game ends, and the choice of the game type opens without "Who plays?"), or the main menu.
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.

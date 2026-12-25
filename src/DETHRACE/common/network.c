@@ -1820,6 +1820,11 @@ void ReceivedWasted(tNet_contents* pContents) {
     }
     car = victim->car;
     car->knackered = 1;
+#ifdef DETHRACE_FIX_BUGS
+    if (gProgram_state.racing && gRace_over_reason >= eRace_over_network_victory) {
+        return; // it is decided already: who won stays the winner, and nothing counts any more
+    }
+#endif
     if (pContents->data.wasted.victim == gLocal_net_ID) {
         if (gCurrent_net_game->type != eNet_game_type_fight_to_death) {
             last_got_wasted_time = PDGetTotalTime();

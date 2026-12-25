@@ -65,6 +65,8 @@ typedef struct {
 
 static tJoin_player gJoin[MAX_SEATS];
 static int gJoin_loaded;
+static int gJoin_again;  // the same players set up another game
+static int gJoin_played; // the race before
 static int gJoin_frame; // of this screen: in the first one everything that is down was down before
 
 // What is chosen, until the game starts
@@ -927,8 +929,14 @@ static int StartChosen(void) {
     return 1;
 }
 
+static int SetUpGame(int pSame_players);
+
 int JoinScreen_StartPending(void) {
 
+    if (gJoin_again) {
+        gJoin_again = 0;
+        return SetUpGame(1) == eJoin_started && StartChosen();
+    }
     if (!gJoin_game.pending) {
         return 0;
     }
@@ -936,14 +944,17 @@ int JoinScreen_StartPending(void) {
     return StartChosen();
 }
 
-static int SetUpGame(void) {
+static int SetUpGame(int pSame_players) {
     int i, first, result;
 
     LoadPlayers();
     for (;;) {
-        if (!PlayersScreen()) {
+        if (pSame_players && !CheckDevices() && CountPlayers(&i) >= 2) {
+            LOG_INFO("another game with the same %d players", CountPlayers(&i));
+        } else if (!PlayersScreen()) {
             return eJoin_cancelled;
         }
+        pSame_players = 0;
         for (first = 0; gJoin[first].device == 0;) {
             first++;
         }
@@ -993,6 +1004,152 @@ static int SetUpGame(void) {
     return eJoin_started;
 }
 
+void JoinScreen_RacePlayed(int pRace) {
+
+    gJoin_played = pRace;
+}
+
+enum { eEnd_next, eEnd_same, eEnd_other_game, eEnd_leave, eEnd_count };
+
+// The players by their points, the best first
+static void SortPlayers(int* pOrder) {
+    int i, k, p;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        p = i;
+        for (k = i; k > 0 && gNet_players[pOrder[k - 1]].games_score < gNet_players[p].games_score; k--) {
+            pOrder[k] = pOrder[k - 1];
+        }
+        pOrder[k] = p;
+    }
+}
+
+static void RightText(int pRight, int pY, int pColour, const char* pText) {
+
+    Text(pRight - TextWidth(pText), pY, pColour, pText);
+}
+
+static void DrawTable(const int* pOrder) {
+    const tNet_game_player_info* p;
+    char s[64];
+    int i, y, colour, seat;
+
+    y = INSIDE_TOP + 8;
+    Text(INSIDE_LEFT + 22, y, GREY, "PLAYER");
+    RightText(INSIDE_LEFT + 152, y, GREY, "THIS RACE");
+    RightText(INSIDE_LEFT + 196, y, GREY, "POINTS");
+    RightText(INSIDE_LEFT + 242, y, GREY, "WON");
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        p = &gNet_players[pOrder[i]];
+        seat = Session_SeatOfPlayer(pOrder[i]);
+        colour = seat < 0 ? GREY : Split_PlayersColour(seat, gCurrent_palette);
+        y = INSIDE_TOP + 20 + i * 13;
+        BrPixelmapRectangleFill(gBack_screen, INSIDE_LEFT + 7, y - 2, 11, 11, colour);
+        sprintf(s, "%d", seat + 1);
+        TransBrPixelmapText(gBack_screen, INSIDE_LEFT + 7 + (11 - TextWidth(s)) / 2, y, 0, gFont_7, s);
+        snprintf(s, sizeof(s), "%.12s", p->player_name);
+        Text(INSIDE_LEFT + 22, y, pOrder[i] == Net_RaceWinner() ? GREEN : WHITE, s);
+        sprintf(s, "+%d", Net_RacePoints(pOrder[i]));
+        RightText(INSIDE_LEFT + 152, y, WHITE, s);
+        sprintf(s, "%d", p->games_score);
+        RightText(INSIDE_LEFT + 196, y, WHITE, s);
+        sprintf(s, "%d OF %d", p->won, p->played);
+        RightText(INSIDE_LEFT + 242, y, WHITE, s);
+    }
+}
+
+static void DrawEndChoices(int pChoice, int pNext) {
+    char s[eEnd_count][64];
+    int i, y;
+
+    snprintf(s[eEnd_next], sizeof(s[0]), "NEXT TRACK: %s", gRace_list[pNext].name);
+    snprintf(s[eEnd_same], sizeof(s[0]), "AGAIN: %s", gRace_list[gJoin_played].name);
+    strcpy(s[eEnd_other_game], "OTHER GAME OR CARS");
+    strcpy(s[eEnd_leave], "MAIN MENU");
+    for (i = 0; i < eEnd_count; i++) {
+        y = INSIDE_TOP + 80 + i * 13;
+        while (TextWidth(s[i]) > INSIDE_RIGHT - INSIDE_LEFT - 34) {
+            s[i][strlen(s[i]) - 1] = '\0';
+        }
+        if (i == pChoice) {
+            Frame(INSIDE_LEFT + 6, y - 3, INSIDE_RIGHT - 6, y + 10, GREEN);
+        }
+        Text(INSIDE_LEFT + 22, y, i == pChoice ? WHITE : GREY, s[i]);
+    }
+}
+
+int JoinScreen_EndOfRace(void) {
+    int order[COUNT_OF(gNet_players)];
+    int winner = Net_RaceWinner();
+    int choice = eEnd_next;
+    int next = gProgram_state.current_race_index;
+    int done = 0;
+    unsigned pressed;
+    char title[64];
+    int n;
+
+    if (gSeat_count < 2 || gNet_mode == eNet_mode_none || Session_IsOnline() || gProgram_state.prog_status != eProg_game_ongoing) {
+        return 0;
+    }
+    if (next < 0 || next >= gNumber_of_races) {
+        next = PickNetRace(gJoin_played, gCurrent_net_game->options.race_sequence_type);
+    }
+    SortPlayers(order);
+    if (winner >= 0) {
+        snprintf(title, sizeof(title), "%.12s WINS", gNet_players[winner].player_name);
+    } else {
+        strcpy(title, winner == eRace_nobody_won ? "NOBODY WINS" : "RACE ENDED");
+    }
+    OpenScreen();
+    while (!done) {
+        ReadSources();
+        for (n = 0; n < COUNT_OF(gSources) && !done; n++) { // everybody can choose
+            pressed = Pressed(n);
+            if (pressed & eMenu_ok) {
+                DRS3StartSound(gEffects_outlet, 3004);
+                done = 1;
+            } else if (pressed & (eMenu_up | eMenu_down)) {
+                DRS3StartSound(gEffects_outlet, 3000);
+                choice = (choice + (pressed & eMenu_down ? 1 : eEnd_count - 1)) % eEnd_count;
+            } else if (pressed & (eMenu_left | eMenu_right)) {
+                DRS3StartSound(gEffects_outlet, 3000);
+                choice = eEnd_next;
+                next = (next + (pressed & eMenu_right ? 1 : gNumber_of_races - 1)) % gNumber_of_races;
+            } else if (pressed & (eMenu_back | eMenu_escape)) {
+                DRS3StartSound(gEffects_outlet, 3005);
+                choice = eEnd_leave;
+            }
+        }
+        DrawBackground(title);
+        DrawTable(order);
+        DrawEndChoices(choice, next);
+        DrawHelp("UP, DOWN: CHOOSE   LEFT, RIGHT: OTHER TRACK", "A, SPACE OR ENTER: GO ON");
+        ShowFrame();
+        if (gProgram_state.prog_status == eProg_quit) {
+            done = 1;
+        }
+    }
+    CloseScreen();
+    FadePaletteDown();
+    if (gProgram_state.prog_status == eProg_quit) {
+        return 1;
+    }
+    switch (choice) {
+    case eEnd_next:
+    case eEnd_same:
+        gProgram_state.current_race_index = choice == eEnd_next ? next : gJoin_played;
+        gCurrent_net_game->start_race = gProgram_state.current_race_index;
+        break;
+    case eEnd_other_game:
+        gJoin_again = 1;
+        // fallthrough
+    default:
+        gProgram_state.prog_status = eProg_idling;
+        break;
+    }
+    return 1;
+}
+
 int JoinScreen_Do(void) {
     int result;
 
@@ -1005,7 +1162,7 @@ int JoinScreen_Do(void) {
             DoErrorInterface(kMiscString_NetworkPlayIsNotAvailable);
             return eJoin_cancelled;
         }
-        if (SetUpGame() != eJoin_cancelled) {
+        if (SetUpGame(0) != eJoin_cancelled) {
             break;
         }
         if (gProgram_state.prog_status == eProg_quit) {
@@ -1020,6 +1177,13 @@ int JoinScreen_Do(void) {
 }
 
 #else
+
+int JoinScreen_EndOfRace(void) {
+    return 0;
+}
+
+void JoinScreen_RacePlayed(int pRace) {
+}
 
 int JoinScreen_Do(void) {
     return eJoin_network;

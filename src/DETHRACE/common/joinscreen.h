@@ -18,6 +18,12 @@ int JoinScreen_Do(void);
 // Starts what was chosen while another game was running. 0 = nothing was
 int JoinScreen_StartPending(void);
 
+// After a race with several players at this computer: the table, and what comes next. It sets the race (gProgram_state.current_race_index) or ends the
+// game. 0 = this is another kind of game, nothing was shown
+int JoinScreen_EndOfRace(void);
+// Which race that was; the game has chosen the next one by then
+void JoinScreen_RacePlayed(int pRace);
+
 // The way from the choices to the race, the same steps as a host takes in DoMultiPlayerStart. pNames may be NULL
 int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int pRace, int pCount, const int* pCars, char (*pNames)[32]);
 

@@ -3,6 +3,7 @@
 #include "brender.h"
 #include "crush.h"
 #include "common/drivelog.h"
+#include "constants.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "globvrpb.h"
@@ -146,6 +147,33 @@ static void GiveControllers(void) {
     }
 }
 
+// Puts the car right behind the checkpoint this player needs next, as if it had just driven through it
+static void PassCheckpoint(int pPlayer) {
+    tNet_game_player_info* p = &gNet_players[pPlayer];
+    br_matrix34* m = &p->car->car_master_actor->t.t.mat;
+    const br_vector3* v;
+    br_vector3 n;
+    int i = 0;
+    int k;
+
+    if (gCurrent_net_game->type == eNet_game_type_checkpoint) {
+        while (i < gCurrent_race.check_point_count - 1 && !(p->score & (1 << i))) {
+            i++;
+        }
+    } else {
+        i = p->score % gCurrent_race.check_point_count;
+    }
+    v = gCurrent_race.checkpoints[i].vertices[0];
+    n = gCurrent_race.checkpoints[i].normal[0];
+    for (k = 0; k < 3; k++) {
+        float middle = (v[0].v[k] + v[1].v[k] + v[2].v[k]) / 3.0f;
+
+        m->m[3][k] = middle + n.v[k] * 0.5f;
+        p->car->old_frame_mat.m[3][k] = middle - n.v[k] * 0.5f;
+        p->car->oldmat.m[3][k] = m->m[3][k] * WORLD_SCALE;
+    }
+}
+
 // LAB_DO is a list of "second:what", done once at that second of the race: "1:snow,3:cockpit,5:power_12"
 static void DoThings(void) {
     static double done = -1.0;
@@ -180,6 +208,10 @@ static void DoThings(void) {
                 KnackerThisCar(gNet_players[number].car);
             } else if (strcmp(what, "win") == 0 && number < gNumber_of_net_players) {
                 DeclareWinner(number);
+            } else if (strcmp(what, "target") == 0 && Session_IsMultiplayer()) {
+                gCurrent_net_game->options.race_end_target = number;
+            } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
+                PassCheckpoint(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
                 // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), and s = Start
                 // (once more after a second, which closes the menu)
@@ -537,6 +569,11 @@ static void Menus(const br_pixelmap* pPicture) {
         if (p != NULL) {
             p++;
         }
+    }
+    // the screen after a race in a game with several players waits for a button
+    if (p == NULL && getenv("LAB_MENU_RACE") == NULL && gLab_race_start >= 0.0 && !gProgram_state.racing && Session_IsMultiplayer()
+        && fmod(gLab_time, 1000.0) < 100.0) {
+        gLab_menu_buttons[0] |= eGamepad_a;
     }
     if (getenv("LAB_MENU_PICTURE") != NULL && seconds >= next && pPicture->type == BR_PMT_INDEX_8) {
         char name[500];

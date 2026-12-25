@@ -18,7 +18,7 @@ tools/lab/measure.py turn.csv
 | `LAB_JITTER` | the game starts each frame up to this many ms late | 0 |
 | `LAB_RACE`, `LAB_CAR` | numbers of the race and the car | 0, 0 |
 | `LAB_DRIVE_2` to `LAB_DRIVE_4` | the same for the other players of `--local-players`, who each have a controller | stands still |
-| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `cockpit`, `mirror`, `map`, `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `press<a, b, x, y, m = map, l = the developer wheel for 2.5 s, or s = Start>_<player>`, `pull_<player>` (their controller is gone), `abandon` and `leave` | |
+| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `cockpit`, `mirror`, `map`, `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `check_<player>` (through the checkpoint they need next), `target_<number>` (kills, or milliseconds, to win), `press<a, b, x, y, m = map, l = the developer wheel for 2.5 s, or s = Start>_<player>`, `pull_<player>` (their controller is gone), `abandon` and `leave` | |
 | `LAB_DRAWS` | 1 to 4: draws every frame that often and tells at the end how many of the pictures differed from the real one; it must be none | 1 |
 | `LAB_SHOW` | 1: prints the pixels that differed | |
 | `LAB_PICTURE` | adds a checksum of every picture to the file; with `LAB_PICTURE_EVERY=<seconds>` also saves pictures, with names that start with this | |
@@ -28,7 +28,7 @@ tools/lab/measure.py turn.csv
 
 Add `--local-players=2` (1 to 4) and `--game-type=0` to `6` instead of `--quickstart` to the command of the program: a multiplayer game without a network
 (docs/MULTIPLAYER.md, "Session"). The lab then prints a line for a player whenever their state changes: seat, car, wrecked, score, games won. After the end
-of a race the next one starts by itself. At the end it says how many views were drawn, and in how many something was drawn outside the player's part of the
+of a race the lab presses A in the table, and the next one starts; with `LAB_MENU_RACE` it waits for the buttons given there. At the end it says how many views were drawn, and in how many something was drawn outside the player's part of the
 screen: it must be none. `--split=side` and `--split=stacked` place two players side by side or one above the other.
 
 ## Menus

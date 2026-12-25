@@ -29,6 +29,7 @@
 #include "pratcam.h"
 #include "racestrt.h"
 #include "racesumm.h"
+#include "joinscreen.h"
 #include "seat.h"
 #include "session.h"
 #include "sound.h"
@@ -647,6 +648,9 @@ void DoGame(void) {
                         SwitchToLoresMode();
                         DisposeRace();
                         if (gNet_mode != eNet_mode_none) {
+#ifdef DETHRACE_FIX_BUGS
+                            JoinScreen_RacePlayed(gProgram_state.current_race_index);
+#endif
                             gProgram_state.current_race_index = gPending_race;
                             gCurrent_net_game->start_race = gProgram_state.current_race_index;
                             gPending_race = -1;
@@ -661,6 +665,11 @@ void DoGame(void) {
                                 }
                             } while (options_result == eSO_main_menu_invoked && gProgram_state.prog_status == eProg_game_ongoing);
                         }
+#ifdef DETHRACE_FIX_BUGS
+                        if (race_result == eRace_aborted) {
+                            JoinScreen_EndOfRace(); // with several players at this computer: what now?
+                        }
+#endif
                         if (gNet_mode) {
                             for (i = 0; i < gNumber_of_net_players; i++) {
                                 TotallyRepairACar(gNet_players[i].car);
