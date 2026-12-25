@@ -28,6 +28,13 @@ const char* Capture_TakeNotice(void) {
     return NULL;
 }
 
+void Capture_NewPath(char* pOut, size_t pSize, const char* pExt) {
+
+    if (pSize > 0) {
+        pOut[0] = 0; // no files in the web build
+    }
+}
+
 int Capture_ListFiles(tCapture_file* pOut, int pMax) {
     return 0;
 }

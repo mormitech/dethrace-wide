@@ -571,6 +571,10 @@ int DriveLog_Save(char* pName, int pName_size) {
         return 0;
     }
     Capture_NewPath(path, sizeof(path), "csv");
+    if (path[0] == 0) {
+        snprintf(pName, pName_size, "Not in the web version");
+        return 0;
+    }
     n = DriveLog_SaveTo(path);
     name = strrchr(path, '/');
     snprintf(pName, pName_size, "%s", n ? (name != NULL ? name + 1 : path) : "Could not write the drive");
