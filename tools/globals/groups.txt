@@ -1,0 +1,184 @@
+# Which variables belong to a player (seat), a game (session), the program (machine), are scratch (temp) or never change (fixed).
+# One line: <group> <file> [names...]; no names = the rest of that file; name* = a prefix. A line with names wins over the file's rest.
+# tools/globals/check.py compares this with the compiled program and writes the tables of docs/MULTIPLAYER.md.
+
+# ---- seat: one per local player
+seat car AmIGettingBored* ApplyPhysicsToCars.steering_locked ControlOurCar.steering_locked CheckCameraHither.old_hither CrashNoise.* ScrapeNoise.* SkidNoise.* FlyCar.vel IncidentCam.*
+seat car NormalPositionExternalCamera.* PanningExternalCamera.* PositionExternalCamera.* RememberSafePosition.* SetAmbientPratCam.* SwingCamera.* ViewOpponent.n MoveWithWheels.*
+seat car gCamera_* gOld_yaw__car gOld_zoom gOur_yaw__car gGas_gentle gGas_pull gReverse_pull gLast_cunning_stunt gOn_me_wheels_start gQuite_wild_* gWild_start gWoz_upside_down_at_all
+seat car gInTheSea gOpponent_viewing_mode gNet_player_to_view_index gPanning_camera_* gSave_camera gSwitch_time gSkid_tag gLast_car_to_skid gDouble_pling_water gPed_actor
+seat camflip
+seat camstick gAxis gCamStick
+seat camtune gCamFrame gCamPending_* gCamTelemetry gAccum gSh_sign gSh_yaw gUnattr_pending gCamTune_idle_why gCamTune_why
+seat controls CheckForBeingOutOfThisWorld.* CheckMapRenderMove.rest CheckOtherRacingKeys.* LookBackFromCockpit.borrowed PollCameraControls.* PollCameraControlsOriginal.* PollStickPitch.* PollStickYaw.* SortOutRecover.old_time ToggleArrow.old_actor ToggleMap.*
+seat controls gAuto_repair gHad_auto_recover gInstant_handbrake gLast_repair_time gPalette_fade_time gPitch_idle_ms gYaw_idle_ms gRecover_timer gRecovery_voucher_count gRepair_last_time gToo_late
+seat controls EnterUserMessage.* gEntering_message gString
+seat crush DoCrashEarnings.last_earn_time DoWheelDamage.kev_index gWobble_spam_y gWobble_spam_z
+seat depth gLast_depth_change gOld_fov gOld_yon gSwap_depth_effect_* gSwap_sky_texture
+seat displays DoHeadups.fancy_rest gCredits_lost_headup gCredits_won_headup gHeadups gLaps_headup gLast_* gNet_cash_headup gNet_ped_headup gOld_times gQueued_* gTime_awarded_headup gTimer_headup
+seat drive
+seat globvars gSeat_cars gArrow_mode gCamera gCamera_to_world gRearview_camera gRearview_camera_to_world gRearview_screen gRearview_depth_buffer gRender_screen gMap_mode gCheckpoint gLap gOn_drugs gFree_repairs gRace_finished gRecover_car gOur_pos gSelf gOur_car_storage_space gKey_map_index gNet_player_name gWasted_creds gWasted_time gDont_render_actor gShow_opponents gShow_peds_on_map gLast_credit_tick gProgram_state
+seat globvrkm gCamera_* gView_direction gCar_flying gCar_to_view gGamepad_camera_tilt
+seat globvrpb gCamera_direction gRoot_to_camera gThis_net_player_index
+seat graphics MungePalette.* gCamera_to_horiz_angle gConcussion gCosine_array gMap_render_* gScreen_wobble_* gMirror_on__graphics gX_offset gY_offset gWidth gHeight gYon_squared gSheer_mat gWobble_array gAR_fudge_headups gCurrent_ambience
+seat depth DoDrugWobbleCamera.* DoWobbleCamera.*
+seat input SetJoystickArrays.* gGamepad_* gJoy_array gKey_mapping gKey_array gLast_roll
+seat mainloop CameraPeriod.rest CheckTimer.* MungeHeadups.* gLast_credit_headup__mainloop gLast_time_headup gLast_wasted_massage_start gMr_odo gNasty_kludgey_cockpit_variable gOld_camera_time gQueued_* gRace_bonus_headup gTime_bonus* gWasted_*
+seat allsys PollGamepad.* gJoystick_* gRaw_joystick*
+seat pedestrn gCurrent_ped_multiplier gLast_ped_splat_time gPed_pos_camera gPedestrian_harvest
+seat pratcam gCurrent_* gLast_pratcam_frame_time gPending_ambient_prat gPrat_buffer gPrat_flic gWhirr_noise
+seat racestrt gChallenge_time gCurrent_car_index gDead_car gJust_bought_part gOur_starting_position gPart_category gPart_index
+seat sound gCamera_left gCamera_position gCamera_velocity gOld_camera_position MungeEngineNoise.* gDriver_outlet
+seat spark gSpark_cam gCameraToScreen gSmoke_camera_to_world gSplash_rounds
+seat structur gCockpit_on gLast_checkpoint_time gLast_wrong_checkpoint gMirror_on__structur gPratcam_on
+seat vibrate
+seat weather gCover* gSnow_camera_speed gSnow_drift gSnow_have_camera gSnow_last_camera gFlakes
+seat network ReceivedWasted.*
+seat netgame DoNetworkHeadups.*
+
+seat displays gCar_kill_count_headup gPed_kill_count_headup
+seat depth gLast_camera_special_volume
+seat globvrpb gLocal_net_ID
+seat racestrt gOriginal_position
+
+# ---- session: one per game or race; the world and its rules
+session camtune gCamTune gParams
+session car PrepareCars.* ResetOldmat.* CalcForce.* gActive_non_car_list gAverage_grid_position gCar_car_collisions gCollision_count gCollision_detection_on__car gDoing_physics gFreeze_mechanics gGravity__car gLast_mechanics_time gMechanics_time_sync gMin_world_y gNon_car_spec_list gNum_active_non_cars gNum_cars_and_non_cars gStop_opponents_moving gOver_shoot
+session controls GameStateUpdate.* gAllow_car_flying
+session depth gFog_* gDepth_* gAcid_* gWater_* gDistance_depth_effects gForward_sky_* gRearview_sky_* gHorizon_material gSky_*
+session gamestate
+session globvars gAbandon_game gAction_replay_mode gAustere_override gAusterity_mode gCheck_point_cash gCheckpoint_count gCountdown gCredit_period gCurrent_race gDisallow_abandon_race gFrame_period gFrame_rate gFrame_start_time gFreeze_timer gGravity_multiplier gHost_abandon_game gLast_replay_frame_time gNet_cars_storage_space gNo_races_yet gNon_track_actor gNumber_of_racers gPedestrians_storage_space gPipe_reg_* gPre_race_saved_game gRace_start gTag_start_time gTheir_cars_storage_space gTimer gTrack_actor gTrack_storage_space gUniverse_actor gWait_for_it gKnobbled_frame_period gArrow_actor
+session globvrkm gActive_car_list gNum_active_cars
+session globvrme
+session globvrpb
+session init gNet_mode_of_last_game gAustere_time gDefault_track_material gRender_indent
+session mainloop UpdateFramePeriod.* UpdateTick.* CalculateFrameRate.* gAverage_frame_period gLast_tick_count gTick_period
+session mcpgame gMcp_in_race gOriginals
+session netgame
+session network
+session allnet
+session newgame gCurrent_* gGames_to_join gLast_game_type gLast_net_choose_box gNet_* gOptions gRace_index gShifted_default_yet
+session oil
+session opponent
+session pedestrn
+session piping
+session powerup gPowerup_array gNumber_of_powerups gIcon_list gNumber_of_icons
+session racestrt gCurrent_race_index gChallenger_* gChange_race_net_mode gChoose_car_net_game gGrid_number_* gLast_host_query gNet_* gOpponent_index gBest_pos_available
+session replay
+session skidmark
+session spark gSparks gShrapnel gSmoke gSplash gSplash_* gNext_* gSmoke_flags gSmoke_num gSmoke_on gSpark_flags gColumn_flags gSmoke_column gBR_smoke_* gN_BR_smoke_structs gIt_type MungeSplash.* gFlame_map gDust_rotate gOffset gSmoke_shape
+session structur gOpponent_mix gRace_over_reason
+session weather gWeather gSnow_wind gSnow_last_time gFlakes_ready WeatherUpdate.*
+session world gActor_array gFunkotronics_array* gGroovidelics_array* gGroove_by_proxy_actor gKnown_actor gLast_actor gLight_array gNumber_of_* gPrevious_groove_times gRace_file_version gRendering_accessories gStandard_lamp
+
+session car CheckForDeAttachmentOfNonCars.total_time
+session globvars gTotal_laps gPinball_factor
+session spark gShrapnel_flags
+session mainloop gActual_last_tick_count
+session world gAdditional_* gSpec_vol_actors
+
+# ---- temp: worked out anew in every call; safe as long as one thread does it
+temp brucetrk
+temp car AddCollPoint.d CollCheck.oldk CollideTwoCars.* RotateCarFirstOrder.max_rad gAccel gDt gEliminate_faces gFace_* 
+temp crashreports CrashReports_Sha256.* CrashReports_List.* CrashReports_Path.*
+temp finteray
+temp graphics gShadow_* gScratch_* gSaved_shade_tables gSaved_table_count gLollipops gNumber_of_lollipops gIdentity34
+temp mcp CallTool.* TelemetryGet.*
+temp oppocar
+temp raycast
+temp spark gLollipop_model gSmoke_dep_* gSmoke_last_* gSmoke_scr_* gSmoke_rejected gSmoke_shade_max_offset
+temp trig mat23tmp* mattmp*
+temp world FunkThoseTronics.* gTemp gNearest_* gDelete_* gSight_distance_squared gActor_centre gCurrent_rotate_mode gCurrent_scale_mode
+temp opponent SearchForSection.* RematerialiseOpponent.* gSFS_* gFrame_period_for_this_* gTime_stamp_for_this_munging
+temp pedestrn gPed_colliding
+temp piping gCar_pos gCar_ptr gReference_pos gMr_chunky* gTrigger_time gMax_distance
+temp displays gDim_amount
+temp drivelog DriveLog_Load.line
+
+temp car gControl__car gGround_normal__car gNew_ground_normal__car gMaterial_index gMetal_*
+temp globvrpb gRendering_mirror
+
+# ---- fixed: tables and pictures, filled while loading and only read after that
+fixed car ControlCar gCar_simplification_factor gDefensive_powerup_factor gEngine_powerup_factor gOffensive_powerup_factor gZero_v__car
+fixed cockpit
+fixed controls gAbuse_text gEdit_funcs gEdit_mode_names gKev_keys gToggle_array
+fixed crush gSmoke_damage_step gSteal_ranks gWheel_circ_to_width
+fixed displays gBR_fonts gHeadup_images gCached_font
+fixed drmem gMem_names gStainless_classes
+fixed errors gError_messages
+fixed flicplay gFlic_bunch* gMain_flic_list gTranslations gTranslation_count gTrans_fonts
+fixed globvars gBig_font gCar_* gCop_speed_factor gCredit_period_* gCunning_stunt_bonus gCut_delay_* gDefault_* gDigits_pix gDir_separator gDisabled_vector gFont_7 gFox_start_time gHeadup_font gIcons_pix* gJump_start_fine gNet_offensive gNet_recovery_cost gNet_repair_cost gNet_softness gNumber_of_races gOpponent_speed_factor gOpponents gPed_time_value gPoints_per_second gRace_list gRepair_cost gYon_multiplier gCamera_angle gCamera_hither gCamera_yon gRender_shade_table gJoystick_deadzone gApplication_path
+fixed globvrkm gMin_camera_car_distance gRecovery_cost gCamera_list
+fixed globvrpb gHighest_pedestrian_value gPedestrian_distance_squared gPedestrian_image
+fixed grafdata gGraf_data
+fixed graphics gArrows gColourValues gColours gRGB_colours gCursor* gFont_names gFonts gMap_colours gShadow_actor gShadow_model gShadow_material gShadow_points gShadow_dim_amount gAmbient_adjustment gPalette_conversion_table
+fixed harness carmageddon_* demo_* xmas_* platform_bootstraps
+fixed input gGo_ahead_keys gLetter_*
+fixed loading gDamage_names gDecode_* gDef_def_water_screen_name gDemo_* gDrivable_car_names gFloorpan_names gHeadup_image_info gRaces_file_names gYour_car_names gFunk_groove_flags gDestn_screen_mat gSource_screen_mat gGroove_funk_offset
+fixed mcp kDeferredReply kToolsJson IsGameTool.names StickJson.names
+fixed mcpgame
+fixed netgame gPowerup_cost
+fixed network gMax_messages gMid_messages gMin_messages gMess_* gRace_only_flags gMessage_header_size
+fixed newgame gAnne_* gFrank_* gBasic_car_names _name1 _name2
+fixed opponent gBIG_APC_index gCop_name gDrone_name gBit_per_node gGrudge_reduction_per_period gHead_on_cos_value gIn_view_distance gMat_* gMax_bangness gMin_bangness gMinimum_yness* gOpponent_nastyness_frigger gPath_section_type_names gDefinite_* gCop_pursuit_speed*
+fixed options gKey_defns gKey_names gKey_count gOrig_key_mapping gDials_pix
+fixed pedestrn gInstruc_commands gCollide_commands gRate_commands gPed_geb_names gPed_gib_* gMin_ped_gib_speeds gPed_size_counts gPed_sound_disable gZero_v__pedestrn gExploding_ped_scale gProx_ray_shade_table
+fixed piping gReset_procs gZero_vector
+fixed powerup
+fixed pratcam
+fixed replay gReplay_pixie*
+fixed racestrt gBullet_image gDeceased_image gTaken_image gGrid_y_adjust gRefund_rate
+fixed racesumm gChrome_font
+fixed spark GenerateSmokeShades.* MakeCarIt.* g*_smoke_shade_table gIt_shade_table gShade_list gDust_table gNum_* gBlack_material
+fixed trig
+fixed utility gMisc_strings gLong_key gOther_long_key
+fixed world *_names gCar_texturing_level gRoad_texturing_level gAxis_names DisposeSuffixedMaterials.suffixes gDepth_effect_names gTime_mode_names gLollipop_names
+
+fixed globvars gInitial_net_credits gRoll_over_*
+fixed init gInitial_credits gInitial_rank
+fixed allnet gMsg_header_strlen
+fixed loading gNet_avail_names gWheel_actor_names
+fixed oil gOil_pixie_names
+fixed skidmark gMaterial_names gBoring_material_names
+
+# ---- machine: one per running program: window, settings, devices, menus (one at a time), files, tools
+machine allsys
+machine camstick
+machine camtune
+machine capture
+machine car
+machine controls
+machine crashreports
+machine cutscene
+machine demo
+machine depth
+machine devroster
+machine displays
+machine drfile
+machine drivelog
+machine drmem
+machine errors
+machine flicplay
+machine globvars
+machine globvrbm
+machine grafdata
+machine graphics
+machine harness
+machine harness_trace
+machine init
+machine input
+machine intrface
+machine loading
+machine loadsave
+machine mainloop
+machine mainmenu
+machine mcp
+machine newgame
+machine options
+machine perf
+machine racestrt
+machine racesumm
+machine sound
+machine spark
+machine utility
+machine world

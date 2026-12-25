@@ -195,7 +195,12 @@ tU32 gRace_finished;
 tU32 gFrame_start_time;
 
 // GLOBAL: CARM95 0x00546930
+#ifdef DETHRACE_FIX_BUGS
+tCar_spec gSeat_cars[MAX_SEATS];
+tProgram_state gProgram_state = { .own_car = &gSeat_cars[0] };
+#else
 tProgram_state gProgram_state;
+#endif
 
 // GLOBAL: CARM95 0x00545370
 tU32 gCredit_period_single[3];

@@ -23,7 +23,11 @@ int gCar_flying;
 int gCamera_reset;
 
 // GLOBAL: CARM95 0x0050d3a0
+#ifdef DETHRACE_FIX_BUGS
+tCar_spec* gCar_to_view = &gSeat_cars[0];
+#else
 tCar_spec* gCar_to_view = &gProgram_state.current_car;
+#endif
 
 // GLOBAL: CARM95 0x00551438
 br_actor* gCamera_list[2];

@@ -54,4 +54,10 @@ The physics makes random choices when tyres slip, so without `LAB_RESYNC` a slid
 objects and the start countdown are not part of the scene. A drive from another version may lack columns; they count as 0.
 
 `measure.py` compares the turning speed of every frame with that of its neighbours, for the car, the camera and the car as seen on the screen.
-Several drives can run at the same time. Everything but the picture on a screen, the sound and a real controller is the game's own code.
+Several drives can run at the same time.
+
+A drive is not perfectly repeatable: about one in ten differs in the last digits from some moment on (seen at a collision with another car), always in
+the same few ways. The cause is not found. It is not the clock, a thread, an unset local variable or the place of the program in memory. Compare several
+drives before calling a small difference a change.
+
+`same.sh` compares two builds in six races, frame by frame, for changes that must not change the game; it runs one drive at a time. Everything but the picture on a screen, the sound and a real controller is the game's own code.
