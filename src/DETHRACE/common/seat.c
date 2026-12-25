@@ -180,6 +180,15 @@ void Seat_Leave(void) {
     Activate(0);
 }
 
+int Seat_Switch(int pSeat) {
+    int before = gSeat_active;
+
+    if (pSeat >= 0 && pSeat < gSeat_count) {
+        Activate(pSeat);
+    }
+    return before;
+}
+
 void* Seat_Var(int pSeat, void* pVariable) {
     uintptr_t at = (uintptr_t)pVariable;
 

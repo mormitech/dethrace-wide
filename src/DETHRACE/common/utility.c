@@ -18,6 +18,8 @@
 #include "mainmenu.h"
 #include "network.h"
 #include "pd/sys.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "world.h"
 
@@ -923,7 +925,7 @@ tU32 GetTotalTime(void) {
 
     if (gAction_replay_mode) {
         return gLast_replay_frame_time;
-    } else if (gNet_mode != eNet_mode_none) {
+    } else if (Session_IsOnline()) { // dethrace-wide: a game with everybody at this computer waits while the menu is open, like one alone
         return PDGetTotalTime();
     }
 

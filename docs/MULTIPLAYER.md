@@ -101,6 +101,29 @@ place, and must look and play the same, only slower. The lab compares the pictur
 Still done for one camera only, to be solved with the split screen: pedestrians, animated objects, damage and smoke of cars are only calculated
 near that camera; at most 100 sprites are drawn (`gLollipops`); another local player's car has to be drawn from outside.
 
+## Session: the players and the rules
+
+`session.c` knows who plays; `netlink.c` is the way to the other computers. A shared screen game is a normal network game of the original whose host has
+no connection: rules, scores, respawning and the waiting room before a race are the original's.
+
+- **What to ask.** `Session_IsMultiplayer()`: do the multiplayer rules count? `Session_IsHost()`: does this computer decide?
+  `Session_IsOnline()`: is there a connection? `Session_HasRemotePlayers()`: is a player at another computer?
+- **Who is here.** `Session_SeatOfPlayer(index)` gives the seat of a player of `gNet_players`, or -1 for one at another computer;
+  `Session_SeatOfID(id)` and `Session_PlayerOfSeat(seat)` likewise. `gThis_net_player_index` stays the player of the active seat.
+- **IDs.** Every seat has its own (`Session_IDOfSeat`): a random number for the computer, with the seat in the last three bits. It used to be the clock
+  at the start of the program, which two computers can share.
+- **Sending.** All of `network.c` goes through `gNet_link`: `gLink_network` (the original messages, until stage N) or `gLink_nothing` (opens no socket).
+  Messages for other players at this computer do not travel: `Session_Deliver` hands them over at once, as the player they are for.
+- **Cars.** Until the main loop drives every seat (S2), the car of seat 1 to 3 is loaded and moved like the car of a player elsewhere, without anybody
+  at the wheel. It stands still and is drawn from outside.
+- **Pause.** Without a connection the race stops while the menu is open.
+
+To try it: `--local-players=2` (1 to 4) starts such a game at once, `--game-type=0` to `6` chooses the rules (fight to the death, car crusher, carnage,
+checkpoint, sudden death, tag, fox). It is for development: the others cannot drive yet. The lab program knows both options too, see LAB.md.
+
+The original's waiting room (`NetSynchRaceStart2` in `racestrt.c`: all players with car and state, the host starts) comes before every race. The join
+screen and the lobby are to be built on it.
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.
@@ -147,11 +170,11 @@ powerup messages, earnings. These need more:
 
 Hardly any place asks whether there is a network. `!= eNet_mode_none` means "multiplayer rules", `== eNet_mode_host` means "this computer decides" and
 `== eNet_mode_client` means "another computer decides". So shared screen runs as **a host without a connection**, and the rules, scores and respawning of the
-original network game work as they are. Only these ask for a real connection:
+original network game work as they are. Only these ask for a real connection, with the questions of `session.h`:
 
-- sending, receiving and searching: `network.c`, `pc-all/allnet.c`
+- sending, receiving and searching: `network.c`, through `gNet_link`
 - waiting for others: `racestrt.c` (`NetSynchRaceStart`), `structur.c`, `mainloop.c`
-- the pause (`controls.c`, `mainmenu.c`): with nobody elsewhere the game can stop
+- the pause (`GetTotalTime` in `utility.c`): with nobody elsewhere the game can stop
 
 ## The tables
 
@@ -175,7 +198,7 @@ original network game work as they are. Only these ask for a real connection:
 | `graphics.c` | `MungePalette.last_omega` `MungePalette.last_sound` `MungePalette.next_repair_time` `MungePalette.palette_spammed` `gAR_fudge_headups` `gCamera_to_horiz_angle` `gConcussion` `gCosine_array` `gCurrent_ambience` `gHeight` `gMap_render_height` `gMap_render_height_i` `gMap_render_width` `gMap_render_width_i` `gMap_render_x` `gMap_render_x_i` `gMap_render_y` `gMap_render_y_i` `gMirror_on__graphics` `gScreen_wobble_x` `gScreen_wobble_y` `gSheer_mat` `gWidth` `gWobble_array` `gX_offset` `gY_offset` `gYon_squared` |
 | `input.c` | `SetJoystickArrays.old_joy1X` `SetJoystickArrays.old_joy1Y` `SetJoystickArrays.old_joy2X` `SetJoystickArrays.old_joy2Y` `gGamepad_acc` `gGamepad_camera_yaw` `gGamepad_connected` `gGamepad_dec` `gGamepad_go_ahead` `gGamepad_look_back` `gGamepad_raw_lt` `gGamepad_raw_rt` `gGamepad_steer` `gJoy_array` `gKey_array` `gKey_mapping` `gKey_poll_counter` `gLast_key_down` `gLast_key_down_time` `gLast_poll_keys` `gLast_roll` |
 | `mainloop.c` | `CameraPeriod.rest` `CheckTimer.last_demo_time_in_seconds` `CheckTimer.last_time_in_seconds` `MungeHeadups.last_rattle_time` `MungeHeadups.rest` `gLast_credit_headup__mainloop` `gLast_time_headup` `gLast_wasted_massage_start` `gMr_odo` `gNasty_kludgey_cockpit_variable` `gOld_camera_time` `gQueued_wasted_massages` `gQueued_wasted_massages_count` `gRace_bonus_headup` `gTime_bonus` `gTime_bonus_headup` `gTime_bonus_start` `gTime_bonus_state` `gWasted_flash_state` `gWasted_last_flash` |
-| `netgame.c` | `DoNetworkHeadups.flash_state` `DoNetworkHeadups.last_flash` |
+| `netgame.c` | `DoNetworkHeadups.flash_state` `DoNetworkHeadups.last_flash` `gTime_for_punishment` |
 | `network.c` | `ReceivedWasted.last_culprit` `ReceivedWasted.last_got_wasted_time` `ReceivedWasted.last_victim` `ReceivedWasted.last_wasted_em_time` `ReceivedWasted.last_wasty_message_time` |
 | `pedestrn.c` | `gCurrent_ped_multiplier` `gLast_ped_splat_time` `gPed_pos_camera` `gPedestrian_harvest` |
 | `pratcam.c` | `gCurrent_ambient_prat_sequence` `gCurrent_pratcam_alternative` `gCurrent_pratcam_chunk` `gCurrent_pratcam_index` `gCurrent_pratcam_precedence` `gLast_pratcam_frame_time` `gPending_ambient_prat` `gPrat_buffer` `gPrat_flic` `gWhirr_noise` |
@@ -183,7 +206,7 @@ original network game work as they are. Only these ask for a real connection:
 | `seattest.c` | `Count.calls` `gHidden` `gHidden_zero` |
 | `sound.c` | `MungeEngineNoise.dethrace_last_executed` `gCamera_left` `gCamera_position` `gCamera_velocity` `gDriver_outlet` `gOld_camera_position` |
 | `spark.c` | `gCameraToScreen` `gSmoke_camera_to_world` `gSpark_cam` `gSplash_rounds` |
-| `structur.c` | `gCockpit_on` `gLast_checkpoint_time` `gLast_wrong_checkpoint` `gMirror_on__structur` `gPratcam_on` |
+| `structur.c` | `gCockpit_on` `gLast_checkpoint_time` `gLast_wrong_checkpoint` `gMirror_on__structur` `gPratcam_on` `gRace_over_reason` |
 | `weather.c` | `WeatherUpdate.last_columns` `gCover` `gCover_next` `gSnow_camera_speed` `gSnow_have_camera` `gSnow_last_camera` `gWeather_count_seen` |
 <!-- end -->
 
@@ -204,8 +227,9 @@ original network game work as they are. Only these ask for a real connection:
 | `init.c` | `gAustere_time` `gDefault_track_material` `gNet_mode_of_last_game` `gRender_indent` |
 | `mainloop.c` | `CalculateFrameRate.frames` `CalculateFrameRate.since` `UpdateFramePeriod.last_AR_mode` `UpdateTick.waiting` `gActual_last_tick_count` `gAverage_frame_period` `gLast_tick_count` `gTick_period` |
 | `mcpgame.c` | `gMcp_in_race` `gOriginals` |
-| `netgame.c` | `DoNetScores2.flash_state` `DoNetScores2.last_flash` `ReceivedGameplay.pause_semaphore` `SendCarData.last_time` `gGame_scores` `gInitialised_grid` `gIt_or_fox` `gLast_it_change` `gLast_lepper` `gNot_shown_race_type_headup` `gPed_target` `gTime_for_punishment` |
-| `network.c` | `NetAllocateMessage.rr_max` `NetAllocateMessage.rr_mid` `NetAllocateMessage.rr_min` `NetService.last_status_broadcast` `gAdd_proc` `gAsk_time` `gBastard_has_answered` `gBroadcast_stack` `gCar_was_taken` `gCurrent_join_poll_game` `gDont_allow_joiners` `gGuarantee_list` `gGuarantee_number` `gHost_died` `gIn_net_service` `gJoin_list_mode` `gJoin_poll_index` `gJoin_request_denied` `gLast_flush_message` `gLast_player_list_received` `gMessage_to_free` `gNet_initialised` `gNet_service_disable` `gNew_net_players` `gNext_guarantee` `gOnly_receive_guarantee_replies` `gPlayer_list_batch_number` `gReceived_game_scores` `gReceiving_batch_number` `gReceiving_new_players` `gTime_for_next_one` `gTo_host_stack` |
+| `netgame.c` | `DoNetScores2.flash_state` `DoNetScores2.last_flash` `ReceivedGameplay.pause_semaphore` `SendCarData.last_time` `gGame_scores` `gInitialised_grid` `gIt_or_fox` `gLast_it_change` `gLast_lepper` `gNot_shown_race_type_headup` `gPed_target` |
+| `netlink.c` | `gNet_link` |
+| `network.c` | `NetAllocateMessage.rr_max` `NetAllocateMessage.rr_mid` `NetAllocateMessage.rr_min` `NetService.last_status_broadcast` `gAdd_proc` `gAsk_time` `gBastard_has_answered` `gBroadcast_stack` `gCar_was_taken` `gCurrent_join_poll_game` `gDont_allow_joiners` `gGuarantee_list` `gGuarantee_number` `gHost_died` `gIn_net_service` `gJoin_list_mode` `gJoin_poll_index` `gJoin_request_denied` `gLast_flush_message` `gLast_player_list_received` `gMessage_to_free` `gNet_initialised` `gNet_service_disable` `gNew_net_players` `gNext_guarantee` `gOnly_receive_guarantee_replies` `gPlayer_list_batch_number` `gReceived_game_scores` `gReceiving_batch_number` `gReceiving_new_players` `gTime_for_next_one` `gTo_host_stack` `gWasted_news` |
 | `newgame.c` | `gCurrent_game_selection` `gCurrent_net_game_count` `gGames_to_join` `gLast_game_type` `gLast_net_choose_box` `gNet_name` `gNet_race_sequence__newgame` `gNet_settings` `gNet_storage_allocated` `gNet_target` `gOptions` `gRace_index` `gShifted_default_yet` |
 | `oil.c` | `gMin_z_diff` `gNext_oil_pixie` `gOil_pixies` `gOily_spills` `gZ_buffer_diff` |
 | `opponent.c` | `RebuildOppoPathModel.nfaces_last_time` `RebuildOppoPathModel.nvertices_last_time` `gAcknowledged_start` `gAcme_frame_count` `gActive_car_list_rebuild_required` `gAlready_elasticating` `gBig_bang` `gChallenger_index__opponent` `gFaces_used_in_non_edit_paths` `gFirst_frame` `gMade_path_filename` `gMats_allocated` `gMellow_opponents` `gMobile_section` `gNext_elastication` `gNext_grudge_reduction` `gNext_write_during_elastication` `gNum_of_opponents_completing_race` `gNum_of_opponents_getting_near` `gNum_of_opponents_pursuing` `gNumber_of_cops_before_faffage` `gOppo_path_actor` `gOppo_path_filename` `gOppo_path_model` `gOppo_paths_shown` `gProcessing_opponents` `gStart_jumped` `gTest_toggle` `gVertices_used_in_non_edit_paths` `gWanky_arse_tit_fuck` |
@@ -215,9 +239,10 @@ original network game work as they are. Only these ask for a real connection:
 | `racestrt.c` | `gBest_pos_available` `gChallenger_index__racestrt` `gChallenger_position` `gChange_race_net_mode` `gChoose_car_net_game` `gCurrent_race_index` `gGrid_number_colour` `gGrid_number_x_coords` `gLast_host_query` `gNet_race_sequence__racestrt` `gNet_synch_start` `gOpponent_index` |
 | `replay.c` | `DoActionReplay.behind` `DoActionReplay.last_real_time` `PollActionReplayControls.last_real_time` `PollActionReplayControls.mouse_areas` `PollActionReplayControls.psuedo_mouse_keys` `ReverseSound.stub_printed` `SynchronizeActionReplay.gLast_synch_time` `gAction_replay_camera_mode` `gAction_replay_end_time` `gAction_replay_start_time` `gCam_change_button_down` `gCam_change_time` `gKey_down` `gLast_replay_zappy_screen` `gNo_cursor` `gPaused` `gPending_replay_rate` `gPlay_direction` `gProgress_line_left` `gProgress_line_right` `gProgress_line_top` `gReplay_rate` `gSave_bunch_ID` `gSave_file` `gSave_frame_number` `gSingle_frame_mode` `gStopped_time` |
 | `seat.c` | `Activate.state` `gInside` `gSeat_active` `gSeat_count` `gStored` |
+| `session.c` | `gDelivering` `gID_base` `gSession_cars` |
 | `skidmark.c` | `SkidSection.skid` `gSkids` |
 | `spark.c` | `MungeSplash.splash_ms` `MungeSplash.splash_time` `gBR_smoke_pointers` `gBR_smoke_structs` `gColumn_flags` `gDust_rotate` `gFlame_map` `gIt_type` `gN_BR_smoke_structs` `gNext_column` `gNext_shrapnel` `gNext_spark` `gNext_splash` `gOffset` `gShrapnel` `gShrapnel_flags` `gSmoke` `gSmoke_column` `gSmoke_flags` `gSmoke_num` `gSmoke_on` `gSmoke_shape` `gSpark_flags` `gSparks` `gSplash` `gSplash_car` `gSplash_flags` `gSplash_material` `gSplash_model` `gSplash_point` |
-| `structur.c` | `gOpponent_mix` `gRace_over_reason` |
+| `structur.c` | `gOpponent_mix` |
 | `weather.c` | `gSnow_drift` `gSnow_last_time` `gSnow_wind` `gWeather` `gWeather_count` `gWeather_dt` `gWeather_falling` |
 | `world.c` | `gActor_array` `gAdditional_actor_path` `gAdditional_actors` `gAdditional_model_path` `gAdditional_models` `gFunkotronics_array` `gFunkotronics_array_size` `gGroove_by_proxy_actor` `gGroovidelics_array` `gGroovidelics_array_size` `gKnown_actor` `gLast_actor` `gLight_array` `gNumber_of_actors` `gNumber_of_additional_models` `gNumber_of_lights` `gPrevious_groove_times` `gRace_file_version` `gRendering_accessories` `gSpec_vol_actors` `gStandard_lamp` |
 <!-- end -->
@@ -264,6 +289,7 @@ original network game work as they are. Only these ask for a real connection:
 | `seatinput.c` | `gKeys_any` `gKeys_one_player` `gKeys_own` `gSeat_input` `gSeen` |
 | `seatinputtest.c` | `gInput_failed` `gMade_up` `gTicks` |
 | `seattest.c` | `gFailed` `gShared` |
+| `sessiontest.c` | `Session_Test.game` `Session_Test.message` `gSession_failed` |
 | `sound.c` | `gCDA_is_playing` `gCDA_tag` `gCD_fully_installed` `gCD_is_disabled` `gCar_outlet` `gEffects_outlet` `gEngine_outlet` `gIndexed_outlets` `gLast_sound_service` `gLast_tune` `gMIDI_id` `gMusic_available` `gMusic_outlet` `gOld_sound_detail_level` `gPedestrians_outlet` `gRandom_CDA_tunes` `gRandom_MIDI_tunes` `gRandom_Rockin_MIDI_tunes` `gServicing_sound` `gSong_repeat_count` `gSound_detail_level` `gSound_sources_inited` `gVirgin_pass` |
 | `spark.c` | `gShrapnel_model` `gSparks_shown` |
 | `utility.c` | `BlendifyMaterialPrimitively.alpha25` `BlendifyMaterialPrimitively.alpha50` `BlendifyMaterialPrimitively.alpha75` `DRMaterialClone.name_suffix` `PossibleService.last_service` `g16bit_palette` `gEncryption_method` `gIn_check_quit` `gLost_time` `gPicture_random` `gSource_for_16bit_palette` |

@@ -3468,16 +3468,12 @@ void DoTrueColModelThing(br_actor* actor, br_model* pModel, br_material* materia
     NOT_IMPLEMENTED();
 }
 
-// IDA: void __cdecl DoModelThing(br_actor *actor, br_model *pModel, br_material *material, void *render_data, br_uint_8 style, int on_screen)
-// FUNCTION: CARM95 0x0046f52a
-void DoModelThing(br_actor* actor, br_model* pModel, br_material* material, void* render_data, br_uint_8 style, int on_screen) {
+// The surface of a car that is "it" shimmers: every corner gets brighter and darker
+static void ShimmerModel(br_model* pModel) {
     int j;
-    int i;
     int group;
-    tU32 t;
     int val;
 
-    GetRaceTime();
     for (group = 0; group < V11MODEL(pModel)->ngroups; group++) {
         for (j = 0; j < V11MODEL(pModel)->groups[group].nvertices; j++) {
             if (!(((V11MODEL(pModel)->groups[group].vertex_colours[j]) >> 24) & 1)) {
@@ -3511,8 +3507,41 @@ void DoModelThing(br_actor* actor, br_model* pModel, br_material* material, void
         BrModelUpdate(pModel, BR_MODU_VERTEX_POSITIONS);
     }
     pModel->user = NULL;
+}
+
+// IDA: void __cdecl DoModelThing(br_actor *actor, br_model *pModel, br_material *material, void *render_data, br_uint_8 style, int on_screen)
+// FUNCTION: CARM95 0x0046f52a
+void DoModelThing(br_actor* actor, br_model* pModel, br_material* material, void* render_data, br_uint_8 style, int on_screen) {
+#ifndef DETHRACE_FIX_BUGS
+    ShimmerModel(pModel);
+#endif
     BrZbModelRender(actor, pModel, material, style, BrOnScreenCheck(&pModel->bounds), 0);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: it moved every time it was drawn. Now once per step of the game, however often and for how many players it is drawn
+void MungeItCars(void) {
+    br_model* first;
+    br_model* second;
+    tCar_spec* car;
+    int i;
+
+    if (gNet_mode == eNet_mode_none || gTick_period == 0) {
+        return;
+    }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        car = gNet_players[i].car;
+        first = car->car_model_actors[car->principal_car_actor].actor->model;
+        second = car->car_model_actors[car->car_actor_count - 1].actor->model;
+        if (first->custom == DoModelThing) {
+            ShimmerModel(first);
+        }
+        if (second != first && second->custom == DoModelThing) {
+            ShimmerModel(second);
+        }
+    }
+}
+#endif
 
 // IDA: void __usercall SetModelShade(br_actor *pActor@<EAX>, br_pixelmap *pShade@<EDX>)
 // FUNCTION: CARM95 0x0046f9b3

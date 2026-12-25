@@ -200,6 +200,9 @@ void SetModelShade(br_actor* pActor, br_pixelmap* pShade);
 
 void MakeCarIt(tCar_spec* pCar);
 
+// dethrace-wide: the shimmer of the car that is "it", once per frame
+void MungeItCars(void);
+
 void StopCarBeingIt(tCar_spec* pCar);
 
 #endif

@@ -18,9 +18,13 @@
 #include "harness/os.h"
 #include "init.h"
 #include "loading.h"
+#include "netlink.h"
+#include "network.h"
 #include "newgame.h"
 #include "pd/sys.h"
 #include "racestrt.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "structur.h"
 #include "utility.h"
@@ -1001,6 +1005,72 @@ static unsigned QuickRandom(unsigned pRange) {
     return (seed >> 8) % pRange;
 }
 
+static int QuickCar(void) {
+    int i;
+
+    for (i = 0; i < 100; i++) {
+        int c = (int)QuickRandom((unsigned)gNumber_of_racers);
+
+        if (gOpponents[c].car_file_name[0] != '\0') {
+            return c;
+        }
+    }
+    return -1;
+}
+
+// --local-players=N: the original network game without a network, everybody at this computer. The same steps as a host takes in the menus
+// (DoMultiPlayerStart), up to the waiting room, which starts the race at once.
+static int QuickStartLocalGame(int pPlayers) {
+    tNet_game_type type;
+    tNet_game_options options;
+    int cars[MAX_SEATS];
+    int race;
+    int i;
+
+    gNet_link = &gLink_nothing;
+    if (NetInitialise()) {
+        return 0;
+    }
+    gSynch_race_start = 0;
+    gPending_race = -1;
+    gCurrent_race.number_of_racers = 0;
+    AboutToLoadFirstCar();
+    gProgram_state.frank_or_anniness = eFrankie;
+    gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+    if (harness_game_config.game_type >= 0 && harness_game_config.game_type < eNet_game_type_count) {
+        gLast_game_type = harness_game_config.game_type;
+    }
+    ReadNetGameChoices(&type, &options, &race);
+    LoadRaces(gRace_list, &gNumber_of_races, type);
+    race = PickNetRace(-1, options.race_sequence_type);
+#ifdef DETHRACE_PLATFORM_LAB
+    race = Lab_Pick("LAB_RACE", gNumber_of_races);
+#endif
+    SetNetAvailability(&options);
+    for (i = 0; i < pPlayers; i++) {
+        cars[i] = PickARandomCar();
+#ifdef DETHRACE_PLATFORM_LAB
+        if (i == 0) {
+            cars[i] = Lab_Pick("LAB_CAR", gNumber_of_racers);
+        }
+#endif
+        gCar_details[cars[i]].ownership = eCar_owner_someone;
+    }
+    StartLoadingScreen();
+    InitNetStorageSpace();
+    if (!Session_SeatPlayers(pPlayers, cars) || NetHostGame(type, &options, race, gProgram_state.player_name[0], cars[0]) == NULL) {
+        Session_Ended();
+        DisposeNetStorageSpace();
+        ReenableNetService();
+        return 0;
+    }
+    SetUpOtherNetThings(gCurrent_net_game);
+    ReenableNetService();
+    gQuickstart_active = 1;
+    gQuickstart_instant = 1;
+    return 1;
+}
+
 int QuickStartNewGame(void) {
     int car_index = -1;
     int i;
@@ -1008,13 +1078,10 @@ int QuickStartNewGame(void) {
     if (gNumber_of_racers <= 0 || gNumber_of_races <= 0) {
         return 0;
     }
-    for (i = 0; i < 100 && car_index < 0; i++) {
-        int c = (int)QuickRandom((unsigned)gNumber_of_racers);
-
-        if (gOpponents[c].car_file_name[0] != '\0') {
-            car_index = c;
-        }
+    if (harness_game_config.local_players > 1) {
+        return QuickStartLocalGame(harness_game_config.local_players);
     }
+    car_index = QuickCar();
 #ifdef DETHRACE_PLATFORM_LAB
     car_index = Lab_Pick("LAB_CAR", gNumber_of_racers);
 #endif

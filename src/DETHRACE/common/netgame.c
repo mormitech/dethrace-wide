@@ -22,6 +22,8 @@
 #include "powerup.h"
 #include "pratcam.h"
 #include "racestrt.h"
+#include "seat.h"
+#include "session.h"
 #include "spark.h"
 #include "structur.h"
 #include "utility.h"
@@ -45,7 +47,7 @@ int gNot_shown_race_type_headup;
 tU32 gLast_it_change;
 
 // GLOBAL: CARM95 0x00532208
-tU32 gTime_for_punishment;
+SEAT_VAR tU32 gTime_for_punishment;
 
 // GLOBAL: CARM95 0x00532200
 tNet_game_player_info* gLast_lepper;
@@ -72,7 +74,7 @@ void SendCarData(tU32 pNext_frame_time) {
     int damaged_wheels;
 
     time = GetRaceTime();
-    if (gNet_mode == eNet_mode_none) {
+    if (!Session_IsOnline()) {
         return;
     }
     if (time > last_time && last_time + 80 > time) {
@@ -595,9 +597,15 @@ void ReinitialiseCar(tCar_spec* pCar) {
     LoseAllLocalPowerups(pCar);
     InitialiseCar(pCar);
     TotallyRepairACar(pCar);
+#ifdef DETHRACE_FIX_BUGS
+    if (Seat_OfCar(pCar) >= 0) {
+        SEAT_VALUE(tU32, Seat_OfCar(pCar), gTime_for_punishment) = PDGetTotalTime() + 2000;
+    }
+#else
     if (pCar->driver == eDriver_local_human) {
         gTime_for_punishment = PDGetTotalTime() + 2000;
     }
+#endif
 }
 
 // IDA: void __usercall RepositionPlayer(int pIndex@<EAX>)
@@ -620,11 +628,23 @@ void RepositionPlayer(int pIndex) {
     SetFlipUpCar(car);
     car->last_car_car_collision = GetRaceTime() + 100;
     SignalToStartRace2(pIndex);
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: for the player whose car it is, there can be several here
+    if (Seat_OfCar(car) >= 0) {
+        int from = Seat_Switch(Seat_OfCar(car));
+
+        CancelPendingCunningStunt();
+        gProgram_state.credits_earned = gInitial_net_credits[gCurrent_net_game->options.starting_money_index];
+        gProgram_state.credits_lost = 0;
+        Seat_Switch(from);
+    }
+#else
     if (car->driver == eDriver_local_human) {
         CancelPendingCunningStunt();
         gProgram_state.credits_earned = gInitial_net_credits[gCurrent_net_game->options.starting_money_index];
         gProgram_state.credits_lost = 0;
     }
+#endif
 }
 
 // IDA: void __usercall DisableCar(tCar_spec *pCar@<EAX>)

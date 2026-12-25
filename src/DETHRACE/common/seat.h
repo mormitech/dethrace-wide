@@ -17,6 +17,8 @@ int Seat_SetCount(int pCount);
 // Everything until Seat_Leave is done for this player. Not one inside the other: that is refused, and logged.
 int Seat_Enter(int pSeat);
 void Seat_Leave(void);
+// For a moment to another player from anywhere, also inside Seat_Enter. Returns who was active: go back with it.
+int Seat_Switch(int pSeat);
 // Where a SEAT_VAR of this seat is now, without entering it: *(int*)Seat_Var(1, &gLap). For gProgram_state only the fields of a seat are right.
 void* Seat_Var(int pSeat, void* pVariable);
 // The same as a variable: SEAT_VALUE(int, 1, gLap) = 3;

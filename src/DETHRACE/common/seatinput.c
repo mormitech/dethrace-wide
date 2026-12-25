@@ -116,6 +116,21 @@ static int Separate(void) {
     return gSeat_count > 1 && gProgram_state.racing && !gInterface_within_race_mode && !gAction_replay_mode;
 }
 
+// Alone, or with others who have no device yet (nobody was asked, see --local-players): seat 0 has all keyboards and the first controller
+static int LikeOnePlayer(void) {
+    int i;
+
+    if (gSeat_count == 1) {
+        return 1;
+    }
+    for (i = 0; i < gSeat_count; i++) {
+        if (gSeat_input[i].device != 0) {
+            return 0;
+        }
+    }
+    return Separate() && gSeat_active == 0;
+}
+
 int SeatInput_Owner(int pDevice, int pKeys) {
     int i;
 
@@ -267,7 +282,7 @@ int SeatInput_ReadPad(tHarness_gamepad* pPad) {
     tHarness_gamepad pad;
     int i, found = 0;
 
-    if (gSeat_count == 1) {
+    if (LikeOnePlayer()) {
         return Devices_ReadGamepad(Devices_FirstGamepad(), pPad);
     }
     if (Separate()) {
@@ -296,7 +311,7 @@ void SeatInput_BeginKeys(const tU32* pOne_player) {
     int i, k;
 
     gKeys_one_player = pOne_player;
-    if (gSeat_count == 1) {
+    if (LikeOnePlayer()) {
         return;
     }
     memset(gKeys_any, 0, sizeof(gKeys_any));
@@ -318,7 +333,7 @@ void SeatInput_BeginKeys(const tU32* pOne_player) {
 int SeatInput_KeyDown(int pKey, const tU8* pScan_codes) {
     int keys;
 
-    if (gSeat_count == 1) {
+    if (LikeOnePlayer()) {
         return BitsDown(gKeys_one_player, pScan_codes);
     }
     if (!Separate()) {
@@ -335,7 +350,7 @@ int SeatInput_KeyFor(int pAction) {
     const tHalf_key* half;
     int i, n;
 
-    if (gSeat_count == 1 || gSeat_input[gSeat_active].keys == eKeys_all || !Separate() || SystemKey(gKey_mapping[pAction])) {
+    if (LikeOnePlayer() || gSeat_input[gSeat_active].keys == eKeys_all || !Separate() || SystemKey(gKey_mapping[pAction])) {
         return gKey_mapping[pAction];
     }
     half = Half(gSeat_input[gSeat_active].keys, &n);
@@ -354,7 +369,7 @@ static int PadOfCar(const void* pCar, int* pSeat) {
     if (*pSeat < 0 || !SEAT_VALUE(int, *pSeat, gGamepad_connected)) {
         return 0;
     }
-    return gSeat_count == 1 ? Devices_FirstGamepad() : gSeat_input[*pSeat].device;
+    return LikeOnePlayer() && *pSeat == 0 ? Devices_FirstGamepad() : gSeat_input[*pSeat].device;
 }
 
 void SeatInput_VibrateCrash(const void* pCar, double pMph) {

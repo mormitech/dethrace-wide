@@ -1,6 +1,7 @@
 #include "racestrt.h"
 #include "brender.h"
 #include "cutscene.h"
+#include "devroster.h"
 #include "displays.h"
 #include "drmem.h"
 #include "errors.h"
@@ -20,6 +21,8 @@
 #include "opponent.h"
 #include "pd/sys.h"
 #include "racestrt.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "structur.h"
 #include "utility.h"
@@ -2653,7 +2656,7 @@ void CheckPlayersAreResponding(void) {
 
     time = PDGetTotalTime();
     for (i = 0; i < gNumber_of_net_players; i++) {
-        if (i != gThis_net_player_index && time - gNet_players[i].last_heard_from_him > 20000) {
+        if (Session_SeatOfPlayer(i) < 0 && time - gNet_players[i].last_heard_from_him > 20000) {
             gNet_players[i].player_status = ePlayer_status_not_responding;
         }
     }
@@ -2740,9 +2743,10 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             number_ready++;
         }
     }
-    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6)) {
+    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || gQuickstart_instant)) {
         SignalToStartRace();
         gSynch_race_start = 1;
+        gNo_races_yet = 0;
     }
 }
 

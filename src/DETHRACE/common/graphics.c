@@ -1996,6 +1996,7 @@ static void UpdateForDrawing(tU32 the_time) {
     UpdateSmoke(gFrame_period);
     UpdateSparks(gFrame_period);
     UpdateProximityRays();
+    MungeItCars();
     if (!gMap_mode && (!gAction_replay_mode || gAR_fudge_headups)) {
         UpdatePratcam(the_time);
         UpdateHeadups(the_time);

@@ -29,6 +29,8 @@
 #include "pratcam.h"
 #include "racestrt.h"
 #include "racesumm.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "utility.h"
 #include "world.h"
@@ -64,7 +66,7 @@ int gOpponent_mix[10][5] = {
 SEAT_VAR tU32 gLast_checkpoint_time;
 
 // GLOBAL: CARM95 0x00551dbc
-tRace_over_reason gRace_over_reason;
+SEAT_VAR tRace_over_reason gRace_over_reason; // dethrace-wide: one player wins, another at the same computer loses
 
 #ifdef DETHRACE_FIX_BUGS
 // This avoids the main menu fading out and reappearing when starting the game with -nocutscenes
@@ -97,7 +99,7 @@ int NumberOfOpponentsLeft(void) {
 void RaceCompleted(tRace_over_reason pReason) {
 
     if (!gRace_finished) {
-        if (gNet_mode == eNet_mode_host && pReason < eRace_over_network_victory) {
+        if (gNet_mode == eNet_mode_host && !Session_Delivering() && pReason < eRace_over_network_victory) {
             NetFinishRace(gCurrent_net_game, pReason);
         }
         if (pReason == eRace_over_out_of_time || pReason == eRace_over_demo) {
@@ -493,6 +495,7 @@ void SwapNetCarsLoad(void) {
             (gThis_net_player_index - i == 0) ? eDriver_local_human : eDriver_net_human,
             gNet_players[i].car, gNet_players[i].car_index, gNet_players[i].player_name,
             &gNet_cars_storage_space);
+        Session_CarLoaded(i);
     }
     if (switched_res) {
         SwitchToLoresMode();

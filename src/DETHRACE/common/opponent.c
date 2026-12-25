@@ -3890,7 +3890,8 @@ int ConsistencyCheck(void) {
     sections_referenced_by_nodes_array = NULL;
     if (gProgram_state.AI_vehicles.number_of_path_nodes == 0 || gProgram_state.AI_vehicles.number_of_path_sections == 0) {
         // Fix -Wmaybe-uninitialized warning (nodes_referenced_by_sections_array and sections_referenced_by_nodes_array might be reference uninitialized)
-        failed = 1;
+        // dethrace-wide: the arenas of the network game have no opponents, so no paths either. That is not a failure (the game stopped here)
+        failed = gProgram_state.AI_vehicles.number_of_path_nodes != gProgram_state.AI_vehicles.number_of_path_sections;
         goto cleanup;
     }
 #endif

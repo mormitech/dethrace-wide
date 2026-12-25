@@ -1,6 +1,7 @@
 // dethrace-wide: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
 // CSV file, so that movement can be measured and compared at any frame rate. For development only: cmake -DDETHRACE_PLATFORM_LAB=ON, see docs/LAB.md.
 #include "brender.h"
+#include "crush.h"
 #include "common/drivelog.h"
 #include "globvars.h"
 #include "globvrkm.h"
@@ -17,11 +18,15 @@
 #include "harness/lab.h"
 #include "harness/wide_tuning.h"
 #include "mainloop.h"
+#include "netgame.h"
+#include "network.h"
 #include "controls.h"
 #include "powerup.h"
 #include "seat.h"
 #include "seatinput.h"
+#include "session.h"
 #include "spark.h"
+#include "structur.h"
 #include "weather.h"
 #include <math.h>
 #include <stdio.h>
@@ -91,7 +96,7 @@ static void VisitSeats(void) {
     int seats = (int)Setting("LAB_SEATS", 1.0);
     int i;
 
-    if (seats < 2 || !gProgram_state.racing) {
+    if (seats < 2 || !gProgram_state.racing || Session_IsMultiplayer()) {
         return;
     }
     if (gSeat_count != seats && !Seat_SetCount(seats)) {
@@ -147,6 +152,14 @@ static void DoThings(void) {
                 GotPowerup(&gProgram_state.current_car, number);
             } else if (strcmp(what, "smoke") == 0) {
                 CreateSmokeColumn(&gProgram_state.current_car, number, 0, 10000);
+            } else if (strcmp(what, "wreck") == 0 && number < gNumber_of_net_players) {
+                KnackerThisCar(gNet_players[number].car);
+            } else if (strcmp(what, "win") == 0 && number < gNumber_of_net_players) {
+                DeclareWinner(number);
+            } else if (strcmp(what, "abandon") == 0) {
+                gAbandon_game = 1;
+            } else if (strcmp(what, "leave") == 0) {
+                gProgram_state.prog_status = eProg_idling;
             } else {
                 fprintf(stderr, "LAB_DO: what is \"%s\"?\n", what);
                 exit(4);
@@ -160,6 +173,30 @@ static void DoThings(void) {
     done = seconds;
 }
 
+// With several players (--local-players): a line whenever the state of one of them changes
+static void ShowPlayers(void) {
+    static char shown[6][200];
+    char line[200];
+    int seat;
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        tNet_game_player_info* p = &gNet_players[i];
+
+        seat = Session_SeatOfPlayer(i);
+        snprintf(line, sizeof(line), "%d %s: seat %d, car %d, status %d, %s%sgames %d, won %d, points %d%s", i, p->player_name, seat, p->car_index, p->player_status,
+            p->car->knackered ? "wrecked, " : "", p->car->disabled ? "not in the race, " : "", p->played, p->won, p->games_score,
+            seat >= 0 && SEAT_VALUE(tU32, seat, gRace_finished) ? ", finished" : "");
+        if (strcmp(line, shown[i]) != 0) {
+            strcpy(shown[i], line);
+            setvbuf(stdout, NULL, _IOLBF, 0);
+            printf("%8.3f  %s  (score %d, at %.2f %.2f %.2f, credits %d, reason %d)\n", gLab_race_start < 0.0 ? 0.0 : (gLab_time - gLab_race_start) / 1000.0, line, p->score,
+                p->car->car_master_actor->t.t.mat.m[3][0], p->car->car_master_actor->t.t.mat.m[3][1], p->car->car_master_actor->t.t.mat.m[3][2],
+                seat >= 0 ? SEAT_VALUE(int, seat, gProgram_state.credits_earned) : 0, seat >= 0 ? (int)SEAT_VALUE(tRace_over_reason, seat, gRace_over_reason) : 0);
+        }
+    }
+}
+
 void Lab_BeforeFrame(void) {
     const tDrive_row* now;
     const tDrive_row* before;
@@ -169,6 +206,7 @@ void Lab_BeforeFrame(void) {
 
     VisitSeats();
     DoThings();
+    ShowPlayers();
     if (gRow < 1) {
         return;
     }

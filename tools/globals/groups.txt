@@ -42,7 +42,8 @@ machine devices
 machine seatinput
 seat weather gCover* gSnow_camera_speed gSnow_have_camera gSnow_last_camera gWeather_count_seen WeatherUpdate.last_columns
 seat network ReceivedWasted.*
-seat netgame DoNetworkHeadups.*
+seat netgame DoNetworkHeadups.* gTime_for_punishment
+seat structur gRace_over_reason
 
 seat displays gCar_kill_count_headup gPed_kill_count_headup
 seat depth gLast_camera_special_volume
@@ -64,6 +65,9 @@ session mainloop UpdateFramePeriod.* UpdateTick.* CalculateFrameRate.* gAverage_
 session mcpgame gMcp_in_race gOriginals
 session netgame
 session network
+session netlink
+session session
+machine sessiontest
 session allnet
 session newgame gCurrent_* gGames_to_join gLast_game_type gLast_net_choose_box gNet_* gOptions gRace_index gShifted_default_yet
 session oil
@@ -75,7 +79,7 @@ session racestrt gCurrent_race_index gChallenger_* gChange_race_net_mode gChoose
 session replay
 session skidmark
 session spark gSparks gShrapnel gSmoke gSplash gSplash_* gNext_* gSmoke_flags gSmoke_num gSmoke_on gSpark_flags gColumn_flags gSmoke_column gBR_smoke_* gN_BR_smoke_structs gIt_type MungeSplash.* gFlame_map gDust_rotate gOffset gSmoke_shape
-session structur gOpponent_mix gRace_over_reason
+session structur gOpponent_mix
 session weather gWeather gWeather_count gWeather_falling gWeather_dt gSnow_wind gSnow_last_time gSnow_drift
 machine weather gFlakes gFlakes_ready
 temp view
