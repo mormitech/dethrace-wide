@@ -132,6 +132,9 @@ target_sources(dethrace PRIVATE
     common/mcpgame.c
     common/view.c
     common/weather.c
+    common/netcodec.c
+    common/netcodec.h
+    common/netcodectest.c
     common/netlink.c
     common/netlink.h
     common/seat.c

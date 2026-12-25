@@ -1,5 +1,6 @@
 
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef _WIN32
 #include <io.h>
@@ -14,6 +15,7 @@ extern int Harness_Init(int* argc, char* argv[]);
 extern int Harness_Quit(void);
 extern int original_main(int pArgc, char* pArgv[]);
 extern int Seat_Test(void);
+extern int NetCodec_Test(void);
 
 void BR_CALLBACK _BrBeginHook(void) {
     struct br_device* BR_EXPORT BrDrv1SoftPrimBegin(char* arguments);
@@ -57,7 +59,10 @@ int main(int argc, char* argv[]) {
 
 #if defined(DETHRACE_FIX_BUGS) && defined(DETHRACE_NET)
     if (getenv("DETHRACE_NET_TEST") != NULL) {
-        return Udp_Test() ? 0 : 1; // the same for the network
+        if (strcmp(getenv("DETHRACE_NET_TEST"), "codec") == 0) {
+            return NetCodec_Test() ? 0 : 1;
+        }
+        return NetCodec_Test() & Udp_Test() ? 0 : 1; // the same for the network
     }
 #endif
 #ifdef DETHRACE_FIX_BUGS
