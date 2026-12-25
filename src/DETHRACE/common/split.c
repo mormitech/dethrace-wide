@@ -104,11 +104,16 @@ br_matrix34* Split_NearestCamera(const br_vector3* pPlace) {
     br_matrix34* nearest = &gCamera_to_world;
     br_scalar distance;
     br_scalar smallest = 0.0f;
+    int found = 0;
     int i;
 
     for (i = 0; Split_On() && i < gSeat_count; i++) {
+        if (Seat_IsGone(i)) {
+            continue;
+        }
         distance = Vector3DistanceSquared((br_vector3*)pPlace, (br_vector3*)SEAT_VALUE(br_matrix34, i, gCamera_to_world).m[3]);
-        if (i == 0 || distance < smallest) {
+        if (!found || distance < smallest) {
+            found = 1;
             smallest = distance;
             nearest = &SEAT_VALUE(br_matrix34, i, gCamera_to_world);
         }
@@ -122,7 +127,7 @@ br_scalar Split_NearestCarSquared(const br_vector3* pPlace) {
     int i;
 
     for (i = 0; Split_On() && i < gSeat_count; i++) {
-        distance = Vector3DistanceSquared((br_vector3*)pPlace, &gSeat_cars[i].pos);
+        distance = Vector3DistanceSquared((br_vector3*)pPlace, &gSeat_cars[i].pos); // of somebody who has left: far away
         if (distance < smallest) {
             smallest = distance;
         }
@@ -130,10 +135,22 @@ br_scalar Split_NearestCarSquared(const br_vector3* pPlace) {
     return smallest;
 }
 
+// The views of the seats, in their order; whoever has left has none
 static int Layout(tSplit_view* pViews) {
     const br_pixelmap* whole = gSplit_whole != NULL ? gSplit_whole : gBack_screen;
 
-    return Split_Layout(gSeat_count, whole->width, whole->height, harness_game_config.split_direction, pViews);
+    return Split_Layout(Seat_CountHere(), whole->width, whole->height, harness_game_config.split_direction, pViews);
+}
+
+// Which of them is this seat's
+static int ViewOf(int pSeat) {
+    int view = 0;
+    int i;
+
+    for (i = 0; i < pSeat; i++) {
+        view += !Seat_IsGone(i);
+    }
+    return Seat_IsGone(pSeat) ? 0 : view;
 }
 
 float Split_Side(int pSeat) {
@@ -145,6 +162,7 @@ float Split_Side(int pSeat) {
     }
     Layout(views);
     // a view of half the width has its middle at a quarter
+    pSeat = ViewOf(pSeat);
     return (4.0f * views[pSeat].x + 2.0f * views[pSeat].width) / whole->width - 2.0f;
 }
 
@@ -152,8 +170,8 @@ void Split_Size(int* pWidth, int* pHeight) {
     tSplit_view views[SPLIT_VIEWS];
 
     Layout(views);
-    *pWidth = views[gSeat_active].width;
-    *pHeight = views[gSeat_active].height;
+    *pWidth = views[ViewOf(gSeat_active)].width;
+    *pHeight = views[ViewOf(gSeat_active)].height;
 }
 
 // The original does not let the fox look at the map, nor those who run away from "it"
@@ -224,9 +242,9 @@ void Split_RenderSize(int* pWidth, int* pHeight) {
     tSplit_view window;
 
     Layout(views);
-    window = views[gSeat_active];
+    window = views[ViewOf(gSeat_active)];
     if (MapOpen()) {
-        Window(&views[gSeat_active], &window);
+        Window(&views[ViewOf(gSeat_active)], &window);
     }
     *pWidth = window.width;
     *pHeight = window.height;
@@ -444,7 +462,7 @@ static void DrawIn(const tSplit_view* pPlace) {
 
 static void Enter(int pSeat) {
     tSplit_view views[SPLIT_VIEWS];
-    const tSplit_view* v = &views[pSeat];
+    const tSplit_view* v = &views[ViewOf(pSeat)];
 
     Layout(views);
     Seat_Enter(pSeat);
@@ -464,7 +482,7 @@ void Split_Begin(int pSeat) {
     tSplit_view views[SPLIT_VIEWS];
     tSplit_view window;
     tSplit_view map;
-    const tSplit_view* v = &views[pSeat];
+    const tSplit_view* v = &views[ViewOf(pSeat)];
     br_camera first = *(br_camera*)gCamera_list[1]->type_data; // the settings and the track change the first seat's
     br_pixelmap* screen;
 
@@ -550,7 +568,7 @@ void Split_DrawRest(tU32 pTime) {
     if (last->y > 0) {
         BrPixelmapRectangleFill(gBack_screen, 0, views[0].height, width, last->y - views[0].height, 0);
     }
-    if (count > gSeat_count) {
+    if (count > Seat_CountHere()) {
         BrPixelmapRectangleFill(gBack_screen, last->x, last->y, last->width, last->height, 0);
         if (MapPlace(last, &map)) {
             DrawMap(&map);
@@ -702,7 +720,7 @@ void Split_DrawHud(tU32 pTime) {
 
     if (map_open) {
         Layout(views);
-        DrawIn(&views[gSeat_active]);
+        DrawIn(&views[ViewOf(gSeat_active)]);
         view.x = view.y = 0;
         view.width = gBack_screen->width;
         view.height = gBack_screen->height;
@@ -802,7 +820,11 @@ void Split_DrawScores(void) {
             continue;
         }
         place = gNet_players[i].last_score_index;
-        NetScoreText(i, flash, text);
+        if (Seat_IsGone(Session_SeatOfPlayer(i))) {
+            strcpy(text, "LEFT");
+        } else {
+            NetScoreText(i, flash, text);
+        }
         snprintf(name, sizeof(name), "%s", gNet_players[i].player_name);
         ClipName(name, font, width - margin - DRTextWidth(font, text));
         DimRectangle(gBack_screen, 0, margin + place * line - 1, margin + width + margin, margin + place * line + line - 1, 0);

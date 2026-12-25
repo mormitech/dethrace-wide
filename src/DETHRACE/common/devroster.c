@@ -133,7 +133,7 @@ void DevRosterClose(void) {
 
     // Called at the top of every pad poll; the wheel is opened again by DevRosterInput while LB is held, so the
     // session (and with it the opening animation) must survive this call.
-    if (gDev_roster_seat >= gSeat_count) { // the last game had more players
+    if (gDev_roster_seat >= gSeat_count || Seat_IsGone(gDev_roster_seat)) { // the last game had more players, or this one has left
         gDev_roster_seat = 0;
         gRoster_session = 0;
         gRoster_lb_down = 0;
@@ -1017,6 +1017,9 @@ void DevRosterDraw(void) {
         }
     }
     if (gRoster_alpha <= 0.0f && gRoster_pending < 0) {
+        return;
+    }
+    if (Split_On() && Seat_IsGone(gDev_roster_seat)) {
         return;
     }
     if (Split_On() && gDev_roster_seat < gSeat_count) {

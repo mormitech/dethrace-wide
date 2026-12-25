@@ -23,6 +23,7 @@
 #include "harness/config.h"
 #include "harness/os.h"
 #include "harness/trace.h"
+#include "split.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -350,6 +351,14 @@ void MoveToStartOfReplay(void) {
 // FUNCTION: CARM95 0x0041b661
 void ToggleReplay(void) {
 
+#ifdef DETHRACE_FIX_BUGS
+    // It is made for one camera, one car and one player at the buttons
+    if (Split_On() && !gAction_replay_mode) {
+        gKey_down = KEY_KP_ENTER; // once for each press
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 1500, -kFont_MEDIUMHD, "NO REPLAY WITH A SPLIT SCREEN");
+        return;
+    }
+#endif
     if (IsActionReplayAvailable()) {
         if (!gAction_replay_mode) {
             if (gMap_mode) {

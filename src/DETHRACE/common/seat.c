@@ -37,6 +37,7 @@ extern char __stop_seat_vars[];
 
 static char* gStored[MAX_SEATS]; // the blocks of the seats that are not active
 static int gInside;
+static int gGone[MAX_SEATS]; // left during the race
 
 static size_t BlockSize(void) {
     return (size_t)((uintptr_t)BLOCK_END - (uintptr_t)BLOCK);
@@ -157,6 +158,7 @@ int Seat_SetCount(int pCount) {
     for (i = pCount; i < MAX_SEATS; i++) {
         SeatInput_Release(i);
     }
+    memset(gGone, 0, sizeof(gGone));
     gSeat_count = pCount;
     return 1;
 }
@@ -212,6 +214,29 @@ int Seat_OfCar(const void* pCar) {
     return gSeat_count == 1 && pCar == &gProgram_state.current_car ? 0 : -1;
 }
 
+void Seat_SetGone(int pSeat) {
+
+    if (pSeat >= 0 && pSeat < gSeat_count) {
+        gGone[pSeat] = 1;
+        SeatInput_Release(pSeat);
+    }
+}
+
+int Seat_IsGone(int pSeat) {
+
+    return pSeat >= 0 && pSeat < MAX_SEATS && gGone[pSeat];
+}
+
+int Seat_CountHere(void) {
+    int count = 0;
+    int i;
+
+    for (i = 0; i < gSeat_count; i++) {
+        count += !gGone[i];
+    }
+    return count;
+}
+
 int RaceIsOver(void) {
     int i;
 
@@ -219,7 +244,7 @@ int RaceIsOver(void) {
         return gRace_finished != 0;
     }
     for (i = 0; i < gSeat_count; i++) {
-        if (SEAT_VALUE(tU32, i, gRace_finished) == 0) {
+        if (!gGone[i] && SEAT_VALUE(tU32, i, gRace_finished) == 0) {
             return 0;
         }
     }

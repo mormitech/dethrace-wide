@@ -69,7 +69,7 @@ and out. A number is never used again: a controller that comes back is a new dev
 - With several, each player has only their own device while driving. In menus and in the action replay every device works. Esc and F1 to F12 belong
   to the game: they work on every keyboard, for seat 0.
 - `SeatInput_Pressed` says which device (and which half) was just used, for the join screen.
-- `SeatInput_Lost` says whose device was pulled out: that car rolls on without input. Shared screen pauses there and calls `SeatInput_Rejoin` every
+- `SeatInput_Lost` says whose device was pulled out: that car rolls on without input. The game calls `SeatInput_Rejoin` every
   frame, until a button on a free device brings the player back. Online there is no pause.
 - The game polls the devices once per seat: `PollKeys` between `Seat_Enter` and `Seat_Leave`. The dead zones and the other settings are the same for all.
 - The gas pedal in the physics and the vibration look up the seat of the car. The `drive` tool of the MCP server takes a `seat`, 0 is the first.
@@ -116,7 +116,7 @@ no connection: rules, scores, respawning and the waiting room before a race are 
   Messages for other players at this computer do not travel: `Session_Deliver` hands them over at once, as the player they are for.
 - **Cars.** The car of seat 1 to 3 is loaded like the car of a player elsewhere, without cockpit pictures, and becomes `eDriver_local_human` in
   `Session_CarLoaded` (`DisposeCar` turns it back). `Split_IsPlayersCar(car)` tells the cars of this computer from the others.
-- **Pause.** Without a connection the race stops while the menu is open.
+- **Pause.** Without a connection the race stops while the menu is open, see "Pause and leaving".
 
 To try it: `--local-players=2` (1 to 4) starts such a game at once, `--game-type=0` to `6` chooses the rules (fight to the death, car crusher, carnage,
 checkpoint, sudden death, tag, fox). It is for development. The lab program knows both options too, see LAB.md.
@@ -197,6 +197,22 @@ whoever has been "it" for the time limit. Changed, for network games too:
 After a race any player goes on with A after two seconds, else it takes eight. Then comes `JoinScreen_EndOfRace`, also when the race was abandoned: the
 winner, the points of this race and in all, and what is next. Everybody can choose: the next track (left and right change it), the same one again, another
 game or other cars with the same players (`gJoin_again`: the game ends, and the choice of the game type opens without "Who plays?"), or the main menu.
+
+## Pause and leaving
+
+With a split screen Start or Esc opens a menu of its own (`JoinScreen_Pause`); alone it is the original main menu. Everything stops for all.
+
+- **Whose menu.** The title and the frame say who paused, and only their device moves it, or a keyboard nobody plays with. If their controller is lost,
+  any device does. Esc belongs to the player at that keyboard. `JoinScreen_WhoPaused` has to look before the screen fades: a short press is over by then.
+- **Choices.** Go on, options (the original's), this player leaves, end the race (the table comes), main menu, quit. The ones that cannot be undone ask
+  once more.
+- **Leaving** (`Net_PlayerLeaves` in `netgame.c`). The seat stays until the game ends, but is empty (`Seat_IsGone`): no view, no device, the car out of
+  the world. The others' views are laid out again (`ViewOf` in `split.c`). By the rules this player is out and gets no points; if only one is left, they
+  have won. If "it" or the fox leaves, somebody else becomes it. Code that goes through all seats has to skip empty ones, and that can be seat 0.
+- **The next race** without those who left is a new game with the same rules, in which the others keep their points (`GoOnWithoutGone`). Alone there is
+  no next race, only another game or the main menu.
+- **Action replay** is off with a split screen and says so (`ToggleReplay`): it is made for one camera and one player. Cheats and flying are as in the
+  original network game.
 
 ## Which variables belong to whom
 
@@ -319,7 +335,7 @@ original network game work as they are. Only these ask for a real connection, wi
 | `powerup.c` | `gNumber_of_powerups` |
 | `racestrt.c` | `gBest_pos_available` `gChallenger_index__racestrt` `gChallenger_position` `gChange_race_net_mode` `gChoose_car_net_game` `gCurrent_race_index` `gGrid_number_colour` `gGrid_number_x_coords` `gLast_host_query` `gNet_race_sequence__racestrt` `gNet_synch_start` `gOpponent_index` |
 | `replay.c` | `DoActionReplay.behind` `DoActionReplay.last_real_time` `PollActionReplayControls.last_real_time` `PollActionReplayControls.mouse_areas` `PollActionReplayControls.psuedo_mouse_keys` `ReverseSound.stub_printed` `SynchronizeActionReplay.gLast_synch_time` `gAction_replay_camera_mode` `gAction_replay_end_time` `gAction_replay_start_time` `gCam_change_button_down` `gCam_change_time` `gKey_down` `gLast_replay_zappy_screen` `gNo_cursor` `gPaused` `gPending_replay_rate` `gPlay_direction` `gProgress_line_left` `gProgress_line_right` `gProgress_line_top` `gReplay_rate` `gSave_bunch_ID` `gSave_file` `gSave_frame_number` `gSingle_frame_mode` `gStopped_time` |
-| `seat.c` | `Activate.state` `gInside` `gSeat_active` `gSeat_count` `gStored` |
+| `seat.c` | `Activate.state` `gGone` `gInside` `gSeat_active` `gSeat_count` `gStored` |
 | `session.c` | `gDelivering` `gID_base` `gSession_cars` `gSession_own_name` |
 | `skidmark.c` | `SkidSection.skid` `gSkids` |
 | `spark.c` | `MungeSplash.splash_ms` `MungeSplash.splash_time` `gBR_smoke_pointers` `gBR_smoke_structs` `gColumn_flags` `gDust_rotate` `gFlame_map` `gIt_type` `gN_BR_smoke_structs` `gNext_column` `gNext_shrapnel` `gNext_spark` `gNext_splash` `gOffset` `gShrapnel` `gShrapnel_flags` `gSmoke` `gSmoke_column` `gSmoke_flags` `gSmoke_num` `gSmoke_on` `gSmoke_shape` `gSpark_flags` `gSparks` `gSplash` `gSplash_car` `gSplash_flags` `gSplash_material` `gSplash_model` `gSplash_point` |

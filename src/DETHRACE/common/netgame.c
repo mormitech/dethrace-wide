@@ -44,7 +44,10 @@ int gPed_target;
 // dethrace-wide: a race is decided once. In the original the winner could still wreck their car in the seconds after it: then they lost, and all
 // points were given a second time
 static int gRace_winner = eRace_undecided;
+static int PlayerGone(int pIndex);
 static int gScores_before[6]; // the points everybody had when the race began
+#else
+#define PlayerGone(INDEX) 0
 #endif
 
 // GLOBAL: CARM95 0x00532210
@@ -676,6 +679,11 @@ void DisableCar(tCar_spec* pCar) {
 // FUNCTION: CARM95 0x00431165
 void EnableCar(tCar_spec* pCar) {
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Seat_IsGone(Seat_OfCar(pCar))) {
+        return;
+    }
+#endif
     if (pCar->driver_name[0] != '\0') {
         if (pCar->disabled) {
             pCar->disabled = 0;
@@ -1029,6 +1037,55 @@ int Net_RacePoints(int pIndex) {
     return gNet_players[pIndex].games_score - gScores_before[pIndex];
 }
 
+static int PlayerGone(int pIndex) {
+
+    return Seat_IsGone(Session_SeatOfPlayer(pIndex));
+}
+
+void Net_PlayerLeaves(int pIndex) {
+    tNet_game_player_info* p = &gNet_players[pIndex];
+    tNet_game_type type = gCurrent_net_game->type;
+    char s[256];
+    int left = 0;
+    int last = -1;
+    int i;
+
+    if (pIndex < 0 || pIndex >= gNumber_of_net_players || Session_SeatOfPlayer(pIndex) < 0 || PlayerGone(pIndex)) {
+        return;
+    }
+    LOG_INFO("%s leaves the race", p->player_name);
+    Seat_SetGone(Session_SeatOfPlayer(pIndex));
+    p->car->knackered = 1;
+    p->car->time_to_recover = 0;
+    p->wasted = 1;
+    p->reposition_time = 0;
+    p->last_waste_message = 0;
+    DisableCar(p->car);
+    sprintf(s, "%s %s", p->player_name, GetMiscString(kMiscString_HasLeftTheGame));
+    NetSendHeadupToEverybody(s);
+    if (gRace_winner != eRace_undecided) {
+        return;
+    }
+    // behind all others in the table, the way each game type counts
+    p->score = type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death ? -1 : -1000000;
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (PlayerGone(i)
+            || (type == eNet_game_type_fight_to_death && gNet_players[i].wasted)
+            || ((type == eNet_game_type_tag || type == eNet_game_type_sudden_death) && gNet_players[i].score < 0)) {
+            continue; // gone, or out already
+        }
+        left++;
+        last = i;
+    }
+    if (left == 1) {
+        DeclareWinner(last);
+    } else if (left == 0) {
+        EverybodysLost();
+    } else if ((type == eNet_game_type_tag || type == eNet_game_type_foxy) && gIt_or_fox == pIndex) {
+        SelectRandomItOrFox(pIndex);
+    }
+}
+
 // Of everybody at this computer. The original counts the pedestrians of all players in one number; here each player has their own
 static int PedestriansKilled(void) {
     int killed = 0;
@@ -1091,7 +1148,11 @@ void DeclareWinner(int pWinner_index) {
     }
     sprintf(s, "%s %s", gNet_players[pWinner_index].player_name, GetMiscString(kMiscString_IS_THE_WINNER));
     for (i = 0; i < DR_FF(gNumber_of_net_players); i++) {
+#ifdef DETHRACE_FIX_BUGS
+        if (!PlayerGone(i) && gCurrent_net_game->type != eNet_game_type_sudden_death && gCurrent_net_game->type != eNet_game_type_tag && gCurrent_net_game->type != eNet_game_type_fight_to_death) {
+#else
         if (gCurrent_net_game->type != eNet_game_type_sudden_death && gCurrent_net_game->type != eNet_game_type_tag && gCurrent_net_game->type != eNet_game_type_fight_to_death) {
+#endif
             best_score_index = gNet_players[i].last_score_index;
             for (j = 0; j < DR_FF(gNumber_of_net_players); j++) {
                 if (gNet_players[i].score == gNet_players[j].score && gNet_players[j].last_score_index < best_score_index) {
@@ -1207,7 +1268,7 @@ void SelectRandomItOrFox(int pNot_this_one) {
         }
     } else {
         for (i = 0; DR_FF(i) < gNumber_of_net_players; i++) {
-            if (DR_FF(i) != pNot_this_one && gNet_players[i].last_score_index == gNumber_of_net_players - 1) {
+            if (DR_FF(i) != pNot_this_one && gNet_players[i].last_score_index == gNumber_of_net_players - 1 && !PlayerGone(i)) {
                 PlayerIsIt(&gNet_players[i]);
                 return;
             }
@@ -1220,7 +1281,7 @@ void SelectRandomItOrFox(int pNot_this_one) {
                 break;
             }
         }
-        if (new_choice == pNot_this_one) {
+        for (i = 0; i < gNumber_of_net_players && (new_choice == pNot_this_one || PlayerGone(new_choice)); i++) {
             new_choice = (new_choice + 1) % gNumber_of_net_players;
         }
 #else
@@ -1316,6 +1377,9 @@ void CalcPlayerScores(void) {
 #ifdef DETHRACE_FIX_BUGS
         if (gRace_winner != eRace_undecided) {
             break;
+        }
+        if (PlayerGone(i)) {
+            continue;
         }
 #endif
         car = gNet_players[i].car;

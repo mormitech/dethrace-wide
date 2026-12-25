@@ -41,6 +41,7 @@
 #include "view.h"
 #include "weather.h"
 #include "world.h"
+#include "seat.h"
 #include <limits.h>
 #include <stdlib.h>
 
@@ -2564,6 +2565,9 @@ static void DrawViews(tU32 the_time) {
 
     if (Split_On()) {
         for (i = 0; i < gSeat_count; i++) {
+            if (Seat_IsGone(i)) {
+                continue;
+            }
             Split_Begin(i);
             View_Begin();
             DrawView(the_time);

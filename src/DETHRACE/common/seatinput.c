@@ -327,6 +327,7 @@ unsigned SeatInput_MenuButtons(int pDevice, int pKeys) {
         down |= pad.buttons & (eGamepad_a | eGamepad_start) ? eMenu_ok : 0;
         down |= pad.buttons & eGamepad_b ? eMenu_back : 0;
         down |= pad.buttons & eGamepad_x ? eMenu_other : 0;
+        down |= pad.buttons & eGamepad_start ? eMenu_start : 0;
         return down;
     }
     Devices_ReadKeyboard(pDevice, bits);

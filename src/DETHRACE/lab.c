@@ -37,6 +37,7 @@
 static double gLab_time = 1000.0; // ms, the moment the picture is shown
 static double gLab_late;          // ms, by how much the game starts its frame later than that (LAB_JITTER)
 static int gLab_reads;            // of the clock since the last picture
+static int gLab_waits;            // the game waits for the clock, as when it fades the screen
 static double gLab_race_start = -1.0;
 static double gLab_steer, gLab_gas;
 static struct {
@@ -141,7 +142,7 @@ static void GiveControllers(void) {
     int i;
 
     for (i = 0; i < gSeat_count && Session_IsMultiplayer(); i++) {
-        if (SeatInput_Device(i, NULL) == 0 && Devices_At(i) != NULL) {
+        if (SeatInput_Device(i, NULL) == 0 && Devices_At(i) != NULL && !Seat_IsGone(i)) {
             SeatInput_Give(i, Devices_At(i)->id, eKeys_all);
         }
     }
@@ -315,8 +316,9 @@ int Lab_Pick(const char* pName, int pCount) {
 static br_uint_32 Lab_GetTicks(void) {
     // Code that waits for the time to pass without drawing would wait for ever
     // (the fades before the race do little else, so they need not take long)
-    if (++gLab_reads > (gLab_race_start < 0.0 || !gProgram_state.racing ? 20 : 20000)) {
+    if (++gLab_reads > (gLab_waits || gLab_race_start < 0.0 || !gProgram_state.racing ? 20 : 20000)) {
         gLab_reads = 0;
+        gLab_waits = 1;
         gLab_time += 1.0;
     }
     return (br_uint_32)(gLab_time + gLab_late);
@@ -608,6 +610,7 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
     double seconds;
     static unsigned noise = 1;
 
+    gLab_waits = 0;
     if (gProgram_state.racing && gProgram_state.current_car.car_master_actor != NULL) {
         if (gLab_race_start < 0.0) {
             const char* name = getenv("LAB_OUT");

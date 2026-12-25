@@ -37,7 +37,8 @@ enum {
     eMenu_ok = 16,     // A, Start; space for the left half of a keyboard, Enter for the right one
     eMenu_back = 32,   // B, Q, Backspace
     eMenu_other = 64,  // X, Tab
-    eMenu_escape = 128 // on any keyboard
+    eMenu_escape = 128, // on any keyboard
+    eMenu_start = 256   // on a controller; it is eMenu_ok too
 };
 unsigned SeatInput_MenuButtons(int pDevice, int pKeys);
 // The original's menus follow this controller, and all keyboards. 0 = the first one, as usual

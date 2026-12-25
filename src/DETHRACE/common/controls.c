@@ -1441,6 +1441,12 @@ void SetRecovery(void) {
 // FUNCTION: CARM95 0x004a20b0
 void RecoverCar(void) {
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Seat_IsGone(gSeat_active)) {
+        return;
+    }
+#endif
+
     if (gNet_mode == eNet_mode_none || !gPalette_fade_time) {
         gRecover_car = 1;
     }
@@ -1961,7 +1967,7 @@ void GetPowerup(int pNum) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
 void CheckPlayersKeys(void) {
-    SEAT_VAR static int down[5];
+    SEAT_VAR static int down[6];
     static const struct {
         int key;
         void (*action)(void);
@@ -1971,6 +1977,7 @@ void CheckPlayersKeys(void) {
         { KEYMAP_BUY_POWER, BuyPower },
         { KEYMAP_BUY_OFFENSE, BuyOffense },
         { KEYMAP_MAP, ToggleMap },
+        { KEYMAP_REPLAYMODE, ToggleReplay }, // which says that there is none
     };
     int now;
     int i;

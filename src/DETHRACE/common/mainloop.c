@@ -46,6 +46,8 @@
 #include "seatinput.h"
 #include "utility.h"
 #include "world.h"
+#include "joinscreen.h"
+#include "session.h"
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00514afc
@@ -684,7 +686,7 @@ int MungeRaceFinished(void) {
             return 0;
         }
         for (i = 0; i < gSeat_count; i++) {
-            if (SEAT_VALUE(int, i, gGamepad_go_ahead)) {
+            if (!Seat_IsGone(i) && SEAT_VALUE(int, i, gGamepad_go_ahead)) {
                 return 1;
             }
         }
@@ -727,7 +729,7 @@ static void PlayerStarts(tU32 pUnused) {
     ResetPollKeys();
 }
 
-static int gMenu_wanted; // Start on the controller of any player
+static int gMenu_wanted; // Start on the controller of another player than the first: their seat
 
 static void PlayerKeys(tU32 pUnused) {
 
@@ -743,17 +745,24 @@ static void PlayerControls(tU32 pCamera_period) {
     PollCameraControls(pCamera_period);
     ControlOurCar(gFrame_period);
     if (KeyIsDown(KEYMAP_ESCAPE)) {
-        gMenu_wanted = 1;
+        gMenu_wanted = gSeat_active;
     }
 }
 
-// Whoever pressed Start for the menu: the same press must not close it again
-static void PlayerLetsGo(tU32 pUnused) {
+// Anybody can stop the game for all. The menu is theirs, and says so
+static void PlayersPause(void) {
+    tU32 start = PDGetTotalTime();
+    int seat = JoinScreen_WhoPaused(gMenu_wanted);
+    int leaver;
 
-    while (KeyIsDown(KEYMAP_ESCAPE)) {
-        CheckQuit();
-        CyclePollKeys();
-        PollKeys();
+    FadePaletteDown();
+    ClearEntireScreen();
+    GoingToInterfaceFromRace();
+    leaver = JoinScreen_Pause(seat);
+    GoingBackToRaceFromInterface();
+    AddLostTime(PDGetTotalTime() - start);
+    if (leaver >= 0) {
+        Net_PlayerLeaves(Session_PlayerOfSeat(leaver));
     }
 }
 
@@ -798,6 +807,9 @@ static void OtherPlayers(void (*pDo)(tU32), tU32 pPeriod) {
     int i;
 
     for (i = 1; Split_On() && i < gSeat_count; i++) {
+        if (Seat_IsGone(i)) {
+            continue;
+        }
         Seat_Enter(i);
         pDo(pPeriod);
         Seat_Leave();
@@ -964,11 +976,13 @@ tRace_result MainGameLoop(void) {
         }
         DoNetGameManagement();
 #ifdef DETHRACE_FIX_BUGS
-        if ((KeyIsDown(KEYMAP_ESCAPE) || gMenu_wanted) && !gEntering_message) {
-#else
-        if (KeyIsDown(KEYMAP_ESCAPE) && !gEntering_message) {
+        if (Split_On()) {
+            if (KeyIsDown(KEYMAP_ESCAPE) || gMenu_wanted) {
+                PlayersPause();
+            }
+        } else
 #endif
-            OtherPlayers(PlayerLetsGo, 0);
+        if (KeyIsDown(KEYMAP_ESCAPE) && !gEntering_message) {
             WaitForNoKeys();
             if (gAction_replay_mode) {
                 ToggleReplay();

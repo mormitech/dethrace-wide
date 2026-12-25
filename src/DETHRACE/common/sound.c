@@ -671,6 +671,7 @@ tS3_sound_tag DRS3StartSoundFromSource(tS3_sound_source_ptr pSource, tS3_sound_i
 static void SetListeners(tU32 pPeriod) {
     tS3_listener listeners[S3_LISTENERS];
     int from = gSeat_active;
+    int count = 0;
     int i;
 
     if (!Split_On()) {
@@ -678,6 +679,9 @@ static void SetListeners(tU32 pPeriod) {
         return;
     }
     for (i = 0; i < gSeat_count; i++) {
+        if (Seat_IsGone(i)) {
+            continue;
+        }
         Seat_Switch(i);
         BrVector3Copy(&gCamera_position, (br_vector3*)&gCamera_to_world.m[3][0]);
         BrVector3Scale(&gCamera_left, (br_vector3*)&gCamera_to_world.m[0], -1.0f);
@@ -688,20 +692,21 @@ static void SetListeners(tU32 pPeriod) {
             BrVector3Set(&gCamera_velocity, 0.0f, 0.0f, 0.0f);
         }
         BrVector3Copy(&gOld_camera_position, &gCamera_position);
-        listeners[i].position = gCamera_position;
-        listeners[i].velocity = gCamera_velocity;
-        listeners[i].left = gCamera_left;
-        listeners[i].side = Split_Side(i);
+        listeners[count].position = gCamera_position;
+        listeners[count].velocity = gCamera_velocity;
+        listeners[count].left = gCamera_left;
+        listeners[count].side = Split_Side(i);
+        count++;
     }
     Seat_Switch(from);
-    S3SetListeners(gSeat_count, listeners);
+    S3SetListeners(count, listeners);
 }
 
 // Several engines at once from one pair of speakers: each is a little quieter
 static int EngineVolume(int pVolume) {
     static const int percent[MAX_SEATS + 1] = { 100, 100, 80, 70, 60 };
 
-    return Split_On() ? pVolume * percent[gSeat_count] / 100 : pVolume;
+    return Split_On() ? pVolume * percent[Seat_CountHere()] / 100 : pVolume;
 }
 #endif
 

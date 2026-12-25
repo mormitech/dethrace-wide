@@ -60,6 +60,8 @@ enum {
     eRace_undecided = -2,
     eRace_nobody_won = -1
 };
+// dethrace-wide: a player at this computer gives up and the others go on, by the rules of the game; the last one who is left has won
+void Net_PlayerLeaves(int pIndex);
 int Net_RaceWinner(void);
 int Net_RacePoints(int pIndex);
 

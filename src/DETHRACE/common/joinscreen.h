@@ -21,6 +21,11 @@ int JoinScreen_StartPending(void);
 // After a race with several players at this computer: the table, and what comes next. It sets the race (gProgram_state.current_race_index) or ends the
 // game. 0 = this is another kind of game, nothing was shown
 int JoinScreen_EndOfRace(void);
+// In a race with several players at this computer: the menu of the one who paused.
+// It sets gAbandon_game or gProgram_state.prog_status. Returns the seat of the player who leaves the race, -1 = nobody
+int JoinScreen_Pause(int pSeat);
+// The seat that holds Start or Escape now, pSeat if nobody does. Ask before the screen fades: the button is let go by then
+int JoinScreen_WhoPaused(int pSeat);
 // Which race that was; the game has chosen the next one by then
 void JoinScreen_RacePlayed(int pRace);
 

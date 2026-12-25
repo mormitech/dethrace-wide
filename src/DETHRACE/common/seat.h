@@ -28,6 +28,11 @@ int Seat_OfCar(const void* pCar);
 // gRace_finished says "this player is done"; the race is over when all players at this computer are
 int RaceIsOver(void);
 
+// Who leaves during a race (Net_PlayerLeaves) keeps the seat until the game ends, but it is empty: no view, no car, no device, nothing to wait for
+void Seat_SetGone(int pSeat);
+int Seat_IsGone(int pSeat);
+int Seat_CountHere(void); // gSeat_count without them
+
 // 1 if the exchange works in this build (also run by the automatic checks: DETHRACE_SEAT_TEST=1)
 int Seat_Test(void);
 

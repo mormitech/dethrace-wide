@@ -3661,6 +3661,9 @@ int PointOutOfSight(br_vector3* pPoint, br_scalar pMax_distance) {
     if (Split_On()) {
         // what any player at this computer sees
         for (i = 0; i < gSeat_count; i++) {
+            if (Seat_IsGone(i)) {
+                continue;
+            }
             seat = Seat_Switch(i);
             if (!PointOutOfThisSight(pPoint, pMax_distance)) {
                 Seat_Switch(seat);

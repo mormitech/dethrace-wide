@@ -21,7 +21,9 @@
 #include "netgame.h"
 #include "netlink.h"
 #include "network.h"
+#include "mainmenu.h"
 #include "newgame.h"
+#include "options.h"
 #include "pd/sys.h"
 #include "seat.h"
 #include "seatinput.h"
@@ -72,6 +74,10 @@ static int gJoin_frame; // of this screen: in the first one everything that is d
 // What is chosen, until the game starts
 static struct {
     int pending;
+    int carry; // the same game goes on without those who have left: the points stay
+    int points[MAX_SEATS];
+    int won[MAX_SEATS];
+    int played[MAX_SEATS];
     tNet_game_type type;
     tNet_game_options options;
     int race;
@@ -448,6 +454,19 @@ static void SwapPlaces(int pIndex, int pStep) {
     gJoin[other] = p;
 }
 
+// The boxes are the places in the race from here on
+static void CloseGaps(void) {
+    int i, n;
+
+    for (n = 0; n < MAX_SEATS - 1; n++) {
+        for (i = MAX_SEATS - 2; i >= n; i--) {
+            if (gJoin[i].device == 0 && gJoin[i + 1].device != 0) {
+                SwapPlaces(i, 1);
+            }
+        }
+    }
+}
+
 static void BoxPlace(int pIndex, int* pX, int* pY) {
 
     *pX = INSIDE_LEFT + (pIndex & 1) * (BOX_WIDTH + 2);
@@ -570,14 +589,7 @@ static int PlayersScreen(void) {
         }
         return 0;
     }
-    // no gaps: the boxes are the places in the race from here on
-    for (n = 0; n < MAX_SEATS - 1; n++) {
-        for (i = MAX_SEATS - 2; i >= n; i--) {
-            if (gJoin[i].device == 0 && gJoin[i + 1].device != 0) {
-                SwapPlaces(i, 1);
-            }
-        }
-    }
+    CloseGaps();
     return result;
 }
 
@@ -932,6 +944,7 @@ static int StartChosen(void) {
 static int SetUpGame(int pSame_players);
 
 int JoinScreen_StartPending(void) {
+    int i;
 
     if (gJoin_again) {
         gJoin_again = 0;
@@ -941,7 +954,16 @@ int JoinScreen_StartPending(void) {
         return 0;
     }
     gJoin_game.pending = 0;
-    return StartChosen();
+    if (!StartChosen()) {
+        return 0;
+    }
+    for (i = 0; gJoin_game.carry && i < gJoin_game.count; i++) {
+        gNet_players[i].games_score = gJoin_game.points[i];
+        gNet_players[i].won = gJoin_game.won[i];
+        gNet_players[i].played = gJoin_game.played[i];
+    }
+    gJoin_game.carry = 0;
+    return 1;
 }
 
 static int SetUpGame(int pSame_players) {
@@ -1049,8 +1071,12 @@ static void DrawTable(const int* pOrder) {
         TransBrPixelmapText(gBack_screen, INSIDE_LEFT + 7 + (11 - TextWidth(s)) / 2, y, 0, gFont_7, s);
         snprintf(s, sizeof(s), "%.12s", p->player_name);
         Text(INSIDE_LEFT + 22, y, pOrder[i] == Net_RaceWinner() ? GREEN : WHITE, s);
-        sprintf(s, "+%d", Net_RacePoints(pOrder[i]));
-        RightText(INSIDE_LEFT + 152, y, WHITE, s);
+        if (Seat_IsGone(seat)) {
+            RightText(INSIDE_LEFT + 152, y, GREY, "LEFT");
+        } else {
+            sprintf(s, "+%d", Net_RacePoints(pOrder[i]));
+            RightText(INSIDE_LEFT + 152, y, WHITE, s);
+        }
         sprintf(s, "%d", p->games_score);
         RightText(INSIDE_LEFT + 196, y, WHITE, s);
         sprintf(s, "%d OF %d", p->won, p->played);
@@ -1058,7 +1084,7 @@ static void DrawTable(const int* pOrder) {
     }
 }
 
-static void DrawEndChoices(int pChoice, int pNext) {
+static void DrawEndChoices(int pFirst, int pChoice, int pNext) {
     char s[eEnd_count][64];
     int i, y;
 
@@ -1066,7 +1092,7 @@ static void DrawEndChoices(int pChoice, int pNext) {
     snprintf(s[eEnd_same], sizeof(s[0]), "AGAIN: %s", gRace_list[gJoin_played].name);
     strcpy(s[eEnd_other_game], "OTHER GAME OR CARS");
     strcpy(s[eEnd_leave], "MAIN MENU");
-    for (i = 0; i < eEnd_count; i++) {
+    for (i = pFirst; i < eEnd_count; i++) {
         y = INSIDE_TOP + 80 + i * 13;
         while (TextWidth(s[i]) > INSIDE_RIGHT - INSIDE_LEFT - 34) {
             s[i][strlen(s[i]) - 1] = '\0';
@@ -1078,10 +1104,51 @@ static void DrawEndChoices(int pChoice, int pNext) {
     }
 }
 
+// Those who have left are no longer among the players
+static void ForgetGone(void) {
+    int i;
+
+    for (i = 0; i < gSeat_count; i++) {
+        if (Seat_IsGone(i) && gJoin[i].device != 0) {
+            Leave(i);
+        }
+    }
+    CloseGaps();
+}
+
+// The next race without them is a new game of the same kind
+static void GoOnWithoutGone(void) {
+    const tNet_game_player_info* p;
+    int i, n = 0;
+
+    gJoin_game.type = gCurrent_net_game->type;
+    gJoin_game.options = gCurrent_net_game->options;
+    gJoin_game.race = gProgram_state.current_race_index;
+    for (i = 0; i < gSeat_count; i++) {
+        if (Seat_IsGone(i)) {
+            continue;
+        }
+        p = &gNet_players[Session_PlayerOfSeat(i)];
+        snprintf(gJoin_game.names[n], sizeof(gJoin_game.names[n]), "%s", p->player_name);
+        gJoin_game.keys[n] = eKeys_all;
+        gJoin_game.device[n] = SeatInput_Device(i, &gJoin_game.keys[n]);
+        gJoin_game.cars[n] = Session_CarOfSeat(i);
+        gJoin_game.points[n] = p->games_score;
+        gJoin_game.won[n] = p->won;
+        gJoin_game.played[n] = p->played;
+        n++;
+    }
+    gJoin_game.count = n;
+    gJoin_game.carry = 1;
+    gJoin_game.pending = 1;
+    gProgram_state.prog_status = eProg_idling;
+}
+
 int JoinScreen_EndOfRace(void) {
     int order[COUNT_OF(gNet_players)];
     int winner = Net_RaceWinner();
-    int choice = eEnd_next;
+    int first = Seat_CountHere() < 2 ? eEnd_other_game : eEnd_next; // alone there is no next race
+    int choice = first;
     int next = gProgram_state.current_race_index;
     int done = 0;
     unsigned pressed;
@@ -1110,8 +1177,9 @@ int JoinScreen_EndOfRace(void) {
                 done = 1;
             } else if (pressed & (eMenu_up | eMenu_down)) {
                 DRS3StartSound(gEffects_outlet, 3000);
-                choice = (choice + (pressed & eMenu_down ? 1 : eEnd_count - 1)) % eEnd_count;
-            } else if (pressed & (eMenu_left | eMenu_right)) {
+                choice += pressed & eMenu_down ? 1 : -1;
+                choice = choice < first ? eEnd_count - 1 : choice >= eEnd_count ? first : choice;
+            } else if ((pressed & (eMenu_left | eMenu_right)) && first == eEnd_next) {
                 DRS3StartSound(gEffects_outlet, 3000);
                 choice = eEnd_next;
                 next = (next + (pressed & eMenu_right ? 1 : gNumber_of_races - 1)) % gNumber_of_races;
@@ -1122,8 +1190,8 @@ int JoinScreen_EndOfRace(void) {
         }
         DrawBackground(title);
         DrawTable(order);
-        DrawEndChoices(choice, next);
-        DrawHelp("UP, DOWN: CHOOSE   LEFT, RIGHT: OTHER TRACK", "A, SPACE OR ENTER: GO ON");
+        DrawEndChoices(first, choice, next);
+        DrawHelp(first == eEnd_next ? "UP, DOWN: CHOOSE   LEFT, RIGHT: OTHER TRACK" : "UP, DOWN: CHOOSE", "A, SPACE OR ENTER: GO ON");
         ShowFrame();
         if (gProgram_state.prog_status == eProg_quit) {
             done = 1;
@@ -1139,8 +1207,13 @@ int JoinScreen_EndOfRace(void) {
     case eEnd_same:
         gProgram_state.current_race_index = choice == eEnd_next ? next : gJoin_played;
         gCurrent_net_game->start_race = gProgram_state.current_race_index;
+        if (Seat_CountHere() < gSeat_count) {
+            GoOnWithoutGone();
+            ForgetGone();
+        }
         break;
     case eEnd_other_game:
+        ForgetGone();
         gJoin_again = 1;
         // fallthrough
     default:
@@ -1148,6 +1221,181 @@ int JoinScreen_EndOfRace(void) {
         break;
     }
     return 1;
+}
+
+// The menu in a race
+
+enum { ePause_go_on, ePause_options, ePause_leave, ePause_end_race, ePause_main_menu, ePause_quit, ePause_count };
+
+// Who holds Start or Escape. Escape is a key of the whole keyboard, whichever half the player has
+int JoinScreen_WhoPaused(int pSeat) {
+    int i, seat;
+
+    memset(gSources, 0, sizeof(gSources));
+    ReadSources();
+    for (i = 0; i < COUNT_OF(gSources); i++) {
+        if (gSources[i].device == 0 || !(gSources[i].down & (eMenu_start | eMenu_escape))) {
+            continue;
+        }
+        seat = SeatInput_Owner(gSources[i].device, gSources[i].half);
+        if (seat < 0 && gSources[i].half != eKeys_all) {
+            seat = SeatInput_Owner(gSources[i].device, gSources[i].half == eKeys_left ? eKeys_right : eKeys_left);
+        }
+        if (seat >= 0) {
+            return seat;
+        }
+    }
+    while (Seat_IsGone(pSeat)) {
+        pSeat = (pSeat + 1) % gSeat_count;
+    }
+    return pSeat;
+}
+
+// Only who paused has the menu, and a keyboard nobody plays with. If their controller is lost, everybody
+static int MayChoose(int pSource, int pSeat) {
+    int owner = SeatInput_Owner(gSources[pSource].device, gSources[pSource].half);
+    const tDevice* own = Devices_Get(SeatInput_Device(pSeat, NULL));
+
+    return owner == pSeat || own == NULL || !own->connected
+        || (owner < 0 && gSources[pSource].half != eKeys_all);
+}
+
+static void DrawPause(int pSeat, int pChoice, int pSure) {
+    const char* name = gNet_players[Session_PlayerOfSeat(pSeat)].player_name;
+    int colour = Split_PlayersColour(pSeat, gCurrent_palette);
+    char s[ePause_count][48];
+    char title[48];
+    int i, y;
+
+    snprintf(title, sizeof(title), "PAUSED BY %.12s", name);
+    strcpy(s[ePause_go_on], "GO ON");
+    strcpy(s[ePause_options], "OPTIONS");
+    snprintf(s[ePause_leave], sizeof(s[0]), Seat_CountHere() > 2 ? "%.12s LEAVES, THE OTHERS GO ON" : "%.12s GIVES UP", name);
+    strcpy(s[ePause_end_race], "END THE RACE");
+    strcpy(s[ePause_main_menu], "MAIN MENU");
+    strcpy(s[ePause_quit], "QUIT");
+    if (pSure) {
+        strcat(s[pChoice], ": SURE?");
+    }
+    DrawBackground(title);
+    Frame(INSIDE_LEFT + 2, INSIDE_TOP + 5, INSIDE_RIGHT - 2, INSIDE_BOTTOM - 5, colour);
+    Frame(INSIDE_LEFT + 3, INSIDE_TOP + 6, INSIDE_RIGHT - 3, INSIDE_BOTTOM - 6, colour);
+    for (i = 0; i < ePause_count; i++) {
+        y = INSIDE_TOP + 19 + i * 18;
+        if (i == pChoice) {
+            Frame(INSIDE_LEFT + 8, y - 5, INSIDE_RIGHT - 8, y + 12, GREEN);
+        }
+        Text(INSIDE_LEFT + 22, y, i == pChoice ? WHITE : GREY, s[i]);
+    }
+    DrawHelp(pSure ? "A, SPACE OR ENTER: YES" : "UP, DOWN: CHOOSE   A, SPACE OR ENTER: OK", pSure ? "B: NO" : "B OR START: GO ON");
+}
+
+int JoinScreen_Pause(int pSeat) {
+    int choice = ePause_go_on;
+    int sure = 0;
+    int done = 0;
+    int result = -1;
+    unsigned pressed;
+    unsigned held;
+    tU32 closed;
+    int n;
+
+    PlayFlicsFromDisk();
+    OpenScreen();
+    LOG_INFO("player %d pauses the race", pSeat + 1);
+    while (!done) {
+        ReadSources();
+        pressed = 0;
+        for (n = 0; n < COUNT_OF(gSources); n++) {
+            if (gSources[n].device != 0 && MayChoose(n, pSeat)) {
+                pressed |= Pressed(n);
+            }
+        }
+        if (pressed & eMenu_start) {
+            choice = ePause_go_on;
+            done = 1;
+        } else if ((pressed & (eMenu_back | eMenu_escape)) && sure) {
+            DRS3StartSound(gEffects_outlet, 3005);
+            sure = 0;
+        } else if (pressed & (eMenu_back | eMenu_escape)) {
+            DRS3StartSound(gEffects_outlet, 3005);
+            choice = ePause_go_on;
+            done = 1;
+        } else if (pressed & eMenu_ok) {
+            DRS3StartSound(gEffects_outlet, 3004);
+            switch (choice) {
+            case ePause_options:
+                CloseScreen();
+                FadePaletteDown();
+                SeatInput_MenuDevice(SeatInput_Device(pSeat, NULL));
+                LoadSoundOptionsData();
+                DoOptions();
+                FreeSoundOptionsData();
+                SeatInput_MenuDevice(0);
+                FadePaletteDown();
+                SuspendPendingFlic(); // the film with which the options leave: it would bring its colours
+                OpenScreen();
+                break;
+            case ePause_quit:
+                CloseScreen();
+                FadePaletteDown();
+                SeatInput_MenuDevice(SeatInput_Device(pSeat, NULL));
+                if (DoVerifyQuit(0)) {
+                    gProgram_state.prog_status = eProg_quit;
+                }
+                SeatInput_MenuDevice(0);
+                FadePaletteDown();
+                GoingToInterfaceFromRace(); // the question went back to the race
+                OpenScreen();
+                break;
+            case ePause_go_on:
+                done = 1;
+                break;
+            default:
+                done = sure;
+                sure = 1;
+                break;
+            }
+        } else if (pressed & (eMenu_up | eMenu_down)) {
+            DRS3StartSound(gEffects_outlet, 3000);
+            choice = (choice + (pressed & eMenu_down ? 1 : ePause_count - 1)) % ePause_count;
+            sure = 0;
+        }
+        if (gProgram_state.prog_status == eProg_quit) {
+            break;
+        }
+        DrawPause(pSeat, choice, sure && !done);
+        ShowFrame();
+    }
+    // the button that closed the menu must not open it again, nor do something in the race
+    closed = PDGetTotalTime();
+    do {
+        held = 0;
+        ServiceGame();
+        ReadSources();
+        for (n = 0; n < COUNT_OF(gSources); n++) {
+            held |= gSources[n].device != 0 && MayChoose(n, pSeat) ? gSources[n].down & (eMenu_ok | eMenu_back | eMenu_escape) : 0;
+        }
+    } while (held && PDGetTotalTime() - closed < 1500);
+    CloseScreen();
+    FadePaletteDown();
+    if (gProgram_state.prog_status == eProg_quit) {
+        return -1;
+    }
+    switch (choice) {
+    case ePause_leave:
+        result = pSeat;
+        break;
+    case ePause_end_race:
+        gAbandon_game = 1;
+        break;
+    case ePause_main_menu:
+        gProgram_state.prog_status = eProg_idling;
+        break;
+    default:
+        break;
+    }
+    return result;
 }
 
 int JoinScreen_Do(void) {
@@ -1171,6 +1419,7 @@ int JoinScreen_Do(void) {
     }
     if (gProgram_state.racing || gNet_mode != eNet_mode_none) {
         gJoin_game.pending = 1;
+        gJoin_game.carry = 0;
         return eJoin_later;
     }
     return StartChosen() ? eJoin_started : eJoin_cancelled;
@@ -1183,6 +1432,14 @@ int JoinScreen_EndOfRace(void) {
 }
 
 void JoinScreen_RacePlayed(int pRace) {
+}
+
+int JoinScreen_Pause(int pSeat) {
+    return -1;
+}
+
+int JoinScreen_WhoPaused(int pSeat) {
+    return 0;
 }
 
 int JoinScreen_Do(void) {
