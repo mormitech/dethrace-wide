@@ -363,6 +363,10 @@ static void RepeatSooner(tUdp* pUdp) {
         if (p->state == ENET_PEER_STATE_DISCONNECTED || p->state == ENET_PEER_STATE_ZOMBIE) {
             continue; // all others, also while they connect: ENet would wait twice as long after every lost request
         }
+        if (p->state == ENET_PEER_STATE_ACKNOWLEDGING_CONNECT) {
+            // The client may be connected already and only its answer got lost. ENet would drop it after five seconds, and it would never hear why.
+            enet_peer_timeout(p, 1u << 30, TIMEOUT, TIMEOUT);
+        }
         for (c = enet_list_begin(&p->sentReliableCommands); c != enet_list_end(&p->sentReliableCommands); c = enet_list_next(c)) {
             ENetOutgoingCommand* o = (ENetOutgoingCommand*)c;
 

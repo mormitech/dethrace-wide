@@ -242,6 +242,17 @@ Options: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-f
 `--local-players=<1 to 4>`, and for testing `--net-lag=` and `--net-jitter=` in ms, `--net-loss=` in percent. The menus have the original's list of games
 and its waiting room, for one player per computer; several players at a computer need `--local-players` until the new lobby is there.
 
+### The messages
+
+All of the original's are kept. A client may send only what is listed for it (`Codec_ClientMaySay`), and about a car only if its player sits there. Everything is guaranteed (sent again until it arrives) except mechanics, non-car info, cop info, time sync, recover, scores and pedestrian: there the next message is
+newer. Pedestrians that count for the score are guaranteed.
+
+| Who | Messages |
+|---|---|
+| Client to host | send me details, car details request, join (one per player, with their number in the group), leave, host query, status report, headup, confirm, suicide (gameplay) |
+| Client to everybody, through the host | mechanics (own cars), recover, power-up, oil spill, wasted, pedestrian, crush point |
+| Host only | details, new player list (also the answer "no": full, car taken, only n places), car details, start race, host reply, race over, hosticide, time sync, scores, game scores, gameplay, non-car info and position, cop info, disable car (new use: that player was thrown out), enable car (not used) |
+
 ### Late news
 
 What arrives about a car is old by the time the way takes. `netcars.c` remembers where each car was in the last 32 physics steps of 40 ms. A message for time T is
