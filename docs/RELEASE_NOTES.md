@@ -1,17 +1,45 @@
 ## Dethrace Wide
 
-### New in 1.2.0: split screen for 2 to 4 players
-The original's multiplayer games on one screen, without a network. Single player drives exactly as in 1.1.0.
+### Beta: split screen for 2 to 4 players
+**This is a test version.** Single player drives exactly as in 1.1.0. Split screen is new and was tested in a simulator only, so expect rough edges and please report them.
+
+**New in beta 6**
+- The picture is drawn a little faster, with one player and with several. It looks exactly the same.
+- The README explains split screen.
+
+**New in beta 5**
+- Every player can pause, with Start or Esc. The menu shows who paused, and only that player moves it: go on, options, leave, end the race, main menu, quit.
+- One player can leave while the others go on. The screen is divided again among those who stay, and the next race goes on without the one who left; the points stay. The last one left wins.
+- There is no action replay with a split screen; the game says so.
+
+**New in beta 4**
+- Sound for every player: you hear what is near any player's car, not only player 1's. Each sound plays once, as the nearest player hears it.
+- Every player's engine can be heard, a little quieter with more players. Side by side, a player's sounds come a little more from their side.
+- Every player's horn has its own pitch, and letting go no longer silences the others.
+- The volumes were not judged by ear yet. Please tell us what is too loud or too quiet.
+
+**New in beta 3**
+- After every race a table: who won, the points, and what comes next. Any player can choose the next track, the same one again, another game or other cars with the same players, or the main menu.
+- A race is decided once. Wrecking your car after you had won made you lose, and gave all points twice.
+- When the last two wreck each other in the same moment, nobody wins; before, a wreck did.
+- Carnage counts the pedestrians of all players for its target, and ends when the best two are level and nobody is left to run over.
+- A wrecked fox is not chosen as the next fox, and who is out in tag or sudden death stays out.
+- Every player can skip the wait after a race with A.
+
+**New in beta 2**
+- B goes back from "Who plays?".
+- Every player has their own map: Back on the controller, Tab on the keyboard (P for the player on the right half). The fox has none, and in tag only the one who is "it".
+- The other players' names are over their cars. In fox and tag games an arrow points to the car to catch.
+- The score list shows whole names. Side by side, everybody sees the damage of their car.
+- The developer wheel opens on the screen of the player who holds LB.
+
+**How it works**
 - **Start it** with New network game, then Split screen.
 - **Who plays?** Press A on a controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. Up and down choose the name, left and right the place on the screen. With two players, X or Tab switches between side by side and stacked.
-- **Player 1 chooses** the game, the options and the track. Then everybody chooses a car at the same time.
-- **All seven games**: fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox. After every race a table shows the points and what comes next.
-- **Everyone for themselves**: own car, damage, credits, repairs, power-ups, map, horn and vibration. The others' names are over their cars, and in fox and tag games an arrow points to the car to catch.
-- **Sound for every player**: you hear what is near any player's car.
-- **Pause** with Start or Esc: whoever paused has the menu. One player can leave while the others go on.
+- **Player 1 chooses** the game type, the options and the track. Then everybody chooses a car at the same time.
+- **Everyone for themselves**: each player drives, crashes, earns, repairs, recovers and collects power-ups on their own. All seven game types of the original are there. Three players get the map in the fourth part of the screen.
 - **Controller gone?** Press a button on another one and drive on.
-- **Not there**: only the outside view, no computer opponents, police or action replay, and no play with other computers yet.
-- Fixed in the original's rules: the winner of a multiplayer race can no longer lose by wrecking their car afterwards, and when the last two wreck each other, nobody wins.
+- **Not finished yet**: only the outside view, no computer opponents or police.
 
 Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **game controller support**, in the original software renderer. Get it the easy way with [DOSlib](https://github.com/mormitech/dos-library), or put the program in your Carmageddon folder.
 
