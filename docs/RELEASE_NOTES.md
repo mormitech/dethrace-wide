@@ -1,5 +1,15 @@
 ## Dethrace Wide
 
+### Beta: split screen for 2 to 4 players
+**This is a test version.** Single player drives exactly as in 1.1.0. Split screen is new and was tested in a simulator only, so expect rough edges and please report them.
+
+- **Start it** with New network game, then Split screen.
+- **Who plays?** Press A on a controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. Up and down choose the name, left and right the place on the screen. With two players, X or Tab switches between side by side and stacked.
+- **Player 1 chooses** the game type, the options and the track. Then everybody chooses a car at the same time.
+- **Everyone for themselves**: each player drives, crashes, earns, repairs, recovers and collects power-ups on their own. All seven game types of the original are there. Three players get the map in the fourth part of the screen.
+- **Controller gone?** Press a button on another one and drive on.
+- **Not finished yet**: long names are cut in the score list with 4 players, sound is not separate for each player, only the outside view, no computer opponents or police.
+
 Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **game controller support**, in the original software renderer. Get it the easy way with [DOSlib](https://github.com/mormitech/dos-library), or put the program in your Carmageddon folder.
 
 ### What you get
