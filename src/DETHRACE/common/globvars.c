@@ -160,7 +160,7 @@ float gCop_speed_factor;
 float gDefault_gravity;
 
 // GLOBAL: CARM95 0x00545334
-tU32 gKeys_pressed;
+SEAT_VAR tU32 gKeys_pressed;
 
 // GLOBAL: CARM95 0x0054a054
 tSpecial_volume* gDefault_water_spec_vol;

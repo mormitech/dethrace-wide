@@ -22,7 +22,7 @@
 #include "harness/camflip.h"
 #include "harness/camstick.h"
 #include "harness/camtune.h"
-#include "harness/vibrate.h"
+#include "seatinput.h"
 #include "harness/wide_tuning.h"
 #include "netgame.h"
 #include "network.h"
@@ -1004,20 +1004,22 @@ SEAT_VAR static int gGas_gentle; // the last physics step was a GentleGas one
 // The original way is through the flywheel: it revs up in neutral, then lets go of all of it at once and spins the wheels, however small the
 // pull, and holding a speed with it was full power and nothing in turns, several times a second.
 static int GentleGas(tCar_spec* c) {
+    int seat = Seat_OfCar(c); // the physics goes through all cars, whoever is up
 
-    if (c != &gProgram_state.current_car) {
+    if (seat < 0) {
         return 0;
     }
     if (c->joystick.acc <= 0 || c->joystick.dec > 0 || c->keys.acc || c->keys.dec || c->keys.brake || gCountdown) {
         return 0;
     }
     // in reverse the game has already swapped the two triggers
-    return c->keys.backwards ? gReverse_pull > 0.0f && c->gear <= 0 : gGas_pull > 0.0f && !c->keys.change_down && c->gear >= 0;
+    return c->keys.backwards ? SEAT_VALUE(float, seat, gReverse_pull) > 0.0f && c->gear <= 0 : SEAT_VALUE(float, seat, gGas_pull) > 0.0f && !c->keys.change_down && c->gear >= 0;
 }
 
 static void GentleGasForce(tCar_spec* c) {
     float way = c->gear < 0 ? -1.0f : 1.0f;
-    float pull = c->gear < 0 ? gReverse_pull : gGas_pull;
+    int seat = Seat_OfCar(c);
+    float pull = c->gear < 0 ? SEAT_VALUE(float, seat, gReverse_pull) : SEAT_VALUE(float, seat, gGas_pull);
     float speed = -c->velocity_car_space.v[2] * (float)WIDE_MPH_PER_MS * way;
     float target = pull * (c->max_speed > 0 ? (float)c->max_speed : (float)WIDE_GAS_TOP_DEFAULT);
     float ease = MIN(target, MAX(WIDE_GAS_EASE_MPH, WIDE_GAS_EASE * target));
@@ -1045,6 +1047,7 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     tS32 temp_for_swap;
 #ifdef DETHRACE_FIX_BUGS
     int gentle;
+    int seat;
 #endif
 
     c->acc_force = 0.0f;
@@ -1077,11 +1080,12 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     if (gentle && c->gear == 0) {
         c->gear = c->keys.backwards ? -1 : 1;
     }
-    if (c == &gProgram_state.current_car) {
-        if (gGas_gentle && !gentle && c->gear != 0) {
+    seat = Seat_OfCar(c);
+    if (seat >= 0) {
+        if (SEAT_VALUE(int, seat, gGas_gentle) && !gentle && c->gear != 0) {
             c->revs = MAX(c->target_revs, 1.0f); // nothing stored up to let go of
         }
-        gGas_gentle = gentle;
+        SEAT_VALUE(int, seat, gGas_gentle) = gentle;
     }
 #endif
     c->torque = -(c->revs * c->revs / 100000000.0f) - 0.2;
@@ -1090,7 +1094,7 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
             ts = 0.7f;
 #ifdef DETHRACE_FIX_BUGS
             // dethrace-wide: a small pull stays small in a tight turn too
-            if (c == &gProgram_state.current_car && !gentle && c->joystick.acc >= 0 && c->joystick.acc / 54613.0 < ts) {
+            if (seat >= 0 && !gentle && c->joystick.acc >= 0 && c->joystick.acc / 54613.0 < ts) {
                 ts = c->joystick.acc / 54613.0;
             }
         } else if (gentle) {
@@ -2921,7 +2925,9 @@ void DoRevs(tCar_spec* c, br_scalar dt) {
             c->revs = 0.0f;
         }
 #ifdef DETHRACE_FIX_BUGS
-        if (c == &gProgram_state.current_car && gGas_gentle && c->gear != 0) {
+        int seat = Seat_OfCar(c);
+
+        if (seat >= 0 && SEAT_VALUE(int, seat, gGas_gentle) && c->gear != 0) {
             c->revs = MAX(c->target_revs, WIDE_GAS_IDLE_REVS);
         }
 #endif
@@ -3282,8 +3288,8 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             BrVector3Add(&a, &friction_force, &normal_force);
             BrMatrix34ApplyV(&norm, &a, mat);
 #ifdef DETHRACE_FIX_BUGS
-            if (c->driver == eDriver_local_human && gGamepad_connected) {
-                Vibrate_Crash(BrVector3Length(&a) * WIDE_MPH_PER_MS); // the change of speed the wall gave the player's car
+            if (c->driver == eDriver_local_human) {
+                SeatInput_VibrateCrash(c, BrVector3Length(&a) * WIDE_MPH_PER_MS); // the change of speed the wall gave the player's car
             }
 #endif
             min_acc = dt * 90.0f / 10.0f;
@@ -8209,8 +8215,11 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
     BrMatrix34ApplyP(&tv, &pos1, mat1);
     BrVector3InvScale(&tv, &tv, WORLD_SCALE);
 #ifdef DETHRACE_FIX_BUGS
-    if (gGamepad_connected && (car1->driver == eDriver_local_human || car2->driver == eDriver_local_human)) {
-        Vibrate_Crash(BrVector3Length(car1->driver == eDriver_local_human ? &f1 : &f2) * WIDE_MPH_PER_MS);
+    if (car1->driver == eDriver_local_human) {
+        SeatInput_VibrateCrash(car1, BrVector3Length(&f1) * WIDE_MPH_PER_MS);
+    }
+    if (car2->driver == eDriver_local_human) {
+        SeatInput_VibrateCrash(car2, BrVector3Length(&f2) * WIDE_MPH_PER_MS);
     }
 #endif
     BrVector3Scale(&f1, &f1, 5.0f);

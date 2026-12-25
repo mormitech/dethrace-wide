@@ -11,7 +11,7 @@
 #include "graphics.h"
 #include "harness/wide_tuning.h"
 #include "harness/trace.h"
-#include "harness/vibrate.h"
+#include "seatinput.h"
 #include "input.h"
 #include "loading.h"
 #include "network.h"
@@ -2199,9 +2199,8 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
 #ifdef DETHRACE_FIX_BUGS
                         // dethrace-wide: a light tap in the controller when the player's own car hits a pedestrian (not for power-ups, the
                         // electric ray, or a pedestrian hit by something the player pushed)
-                        if (the_car->driver == eDriver_local_human && !proximity_rayed && !billiards_shot && pPedestrian->ref_number < 100
-                            && gGamepad_connected) {
-                            Vibrate_Pedestrian();
+                        if (the_car->driver == eDriver_local_human && !proximity_rayed && !billiards_shot && pPedestrian->ref_number < 100) {
+                            SeatInput_VibratePedestrian(the_car);
                         }
 #endif
                         if (the_car->driver == eDriver_local_human && gProgram_state.cockpit_on) {

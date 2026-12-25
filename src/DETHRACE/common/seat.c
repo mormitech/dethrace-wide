@@ -2,6 +2,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/trace.h"
+#include "seatinput.h"
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -153,6 +154,9 @@ int Seat_SetCount(int pCount) {
         ((tProgram_state*)(gStored[i] + ((char*)&gProgram_state - BLOCK)))->own_car = &gSeat_cars[i];
         *(tCar_spec**)(gStored[i] + ((char*)&gCar_to_view - BLOCK)) = &gSeat_cars[i];
     }
+    for (i = pCount; i < MAX_SEATS; i++) {
+        SeatInput_Release(i);
+    }
     gSeat_count = pCount;
     return 1;
 }
@@ -188,7 +192,7 @@ void* Seat_Var(int pSeat, void* pVariable) {
     return gStored[pSeat] + (at - (uintptr_t)BLOCK);
 }
 
-int Seat_OfCar(const tCar_spec* pCar) {
+int Seat_OfCar(const void* pCar) {
     int i;
 
     for (i = 0; i < gSeat_count; i++) {
@@ -206,7 +210,7 @@ int RaceIsOver(void) {
         return gRace_finished != 0;
     }
     for (i = 0; i < gSeat_count; i++) {
-        if (*(tU32*)Seat_Var(i, &gRace_finished) == 0) {
+        if (SEAT_VALUE(tU32, i, gRace_finished) == 0) {
             return 0;
         }
     }

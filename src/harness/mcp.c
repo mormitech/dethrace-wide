@@ -379,7 +379,7 @@ static const char* kToolsJson =
     "seconds = how long the command lasts (default 1, at most 10; each call replaces the previous one, and it lapses by itself). With no arguments it only reports. "
     "The player's own input always wins over the command. Works only while a race runs and the car can be driven.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
-    "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
+    "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"},\"seat\":{\"type\":\"number\",\"description\":\"which player at this computer, default 0 = the first\"}}}},"
     "{\"name\":\"camera_stick\",\"description\":\"Holds the right stick for a moment, to try the manual camera settings with exactly the same push every time. x -1..1 (sideways, + = right), y -1..1 (+ = down, as the "
     "controller reports it, so up is negative), seconds = how long (default 1, at most 10; each call replaces the previous one). Goes through the dead zones, curve and easing like a real push. The player's own stick "
     "always wins. Works only in the outside view with the controller as the active device. With no arguments it only reports the stick at every stage.\","
@@ -1075,15 +1075,20 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         int rc = JGet(j, args, "recover");
         int se = JGet(j, args, "seconds");
         int any = th >= 0 || br >= 0 || st >= 0 || rc >= 0;
-        const tDrive_telemetry* t = &gDrive_telemetry;
+        int seat = (int)ArgOr(j, args, "seat", 0.0);
+        int no_seat = seat < 0 || seat >= Drive_Players();
+        const tDrive_telemetry* t = Drive_Telemetry(no_seat ? 0 : seat);
         int fresh = t->valid && (int)(CamTune_Now() - t->updated_ms) < 500;
 
-        if (any) {
+        if (no_seat) {
+            SbPrintf(&text, "There is no player %d: %d sit at this computer, the first one is 0. This is player 0.\n", seat, Drive_Players());
+            is_error = 1;
+        } else if (any) {
             if (!fresh || !t->racing) {
                 SbAppend(&text, "No command was set: the car cannot be driven now (no race running, the race is over, the car is wrecked or the start is still counting down).\n");
                 is_error = 1;
             } else {
-                Drive_Set((th >= 0 && j->nodes[th].type == J_NUM) ? j->nodes[th].num : 0.0, (br >= 0 && j->nodes[br].type == J_NUM) ? j->nodes[br].num : 0.0,
+                Drive_Set(seat, (th >= 0 && j->nodes[th].type == J_NUM) ? j->nodes[th].num : 0.0, (br >= 0 && j->nodes[br].type == J_NUM) ? j->nodes[br].num : 0.0,
                     (st >= 0 && j->nodes[st].type == J_NUM) ? j->nodes[st].num : 0.0, rc >= 0 && j->nodes[rc].type == J_BOOL && j->nodes[rc].num != 0.0,
                     (se >= 0 && j->nodes[se].type == J_NUM) ? j->nodes[se].num : 1.0);
                 SbAppend(&text, "Command set.\n");
@@ -1091,7 +1096,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         }
         SbPrintf(&text, "{\"race_running\":%s,\"can_drive\":%s,\"race_finished\":%s,\"wrecked\":%s,\"waiting_for_start\":%s,\"command_in_force\":%s,\"player_input_overrides\":%s,",
             fresh ? "true" : "false", fresh && t->racing ? "true" : "false", t->race_finished ? "true" : "false", t->wrecked ? "true" : "false",
-            t->waiting_for_start ? "true" : "false", Drive_Active() ? "true" : "false", t->player_override ? "true" : "false");
+            t->waiting_for_start ? "true" : "false", Drive_ActiveFor(no_seat ? 0 : seat) ? "true" : "false", t->player_override ? "true" : "false");
         SbAppend(&text, "\"speed_mph\":");
         SbNumber(&text, t->speed_mph);
         SbPrintf(&text, ",\"gear\":%d,\"position\":[", t->gear);

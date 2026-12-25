@@ -1,0 +1,303 @@
+#include "controls.h"
+#include "globvars.h"
+#include "globvrkm.h"
+#include "harness/devices.h"
+#include "harness/hooks.h"
+#include "input.h"
+#include "pd/sys.h"
+#include "seat.h"
+#include "seatinput.h"
+#include <stdio.h>
+#include <string.h>
+
+// dethrace-wide: does every player get their own device, and only that? With made-up keyboards and controllers, so every system can check it
+// (part of DETHRACE_SEAT_TEST=1).
+
+#ifdef DETHRACE_FIX_BUGS
+
+extern tU8 gScan_code[123][2];
+extern void KeyboardHandler(void);
+extern void KeyBegin(void);
+
+typedef struct {
+    tHarness_gamepad pad;
+    tU32 keys[8];
+    int there;
+    float shaken;
+} tMade_up;
+
+static tMade_up gMade_up[8];
+static tU32 gTicks;
+static int gInput_failed;
+
+static void Expect(int pOk, const char* pWhat) {
+    if (!pOk) {
+        gInput_failed = 1;
+        printf("seat test: FAIL: input: %s\n", pWhat);
+    }
+}
+
+static void NoMessages(void) {
+}
+
+static void NoHandler(void (*pHandler)(void)) {
+}
+
+static tU32 Ticks(void) {
+    return gTicks;
+}
+
+static int ReadPad(void* pHandle, tHarness_gamepad* pState) {
+    tMade_up* m = pHandle;
+
+    *pState = m->pad;
+    return m->there;
+}
+
+static void Shake(void* pHandle, float pLow, float pHigh, unsigned int pMs) {
+    ((tMade_up*)pHandle)->shaken += pLow + pHigh;
+}
+
+static void ReadKeys(void* pHandle, br_uint_32* pBuffer) {
+    memcpy(pBuffer, ((tMade_up*)pHandle)->keys, 32);
+}
+
+static void ReadAllKeys(br_uint_32* pBuffer) {
+    int i, k;
+
+    memset(pBuffer, 0, 32);
+    for (i = 0; i < COUNT_OF(gMade_up); i++) {
+        for (k = 0; k < 8; k++) {
+            pBuffer[k] |= gMade_up[i].keys[k];
+        }
+    }
+}
+
+static int Plug(int pWhich, int pKind) {
+
+    memset(&gMade_up[pWhich], 0, sizeof(tMade_up));
+    gMade_up[pWhich].there = 1;
+    return Devices_Plugged(pKind, &gMade_up[pWhich], "Made up");
+}
+
+static void Unplug(int pWhich, int pKind) {
+
+    gMade_up[pWhich].there = 0;
+    Devices_Unplugged(pKind, &gMade_up[pWhich]);
+}
+
+static void Key(int pWhich, int pKey, int pDown) {
+    int code = gScan_code[pKey][0];
+
+    if (pDown) {
+        gMade_up[pWhich].keys[code >> 5] |= 1u << (code & 31);
+    } else {
+        gMade_up[pWhich].keys[code >> 5] &= ~(1u << (code & 31));
+    }
+}
+
+static void PollAll(void) {
+    int i;
+
+    gTicks += 20;
+    KeyboardHandler();
+    for (i = 0; i < gSeat_count; i++) {
+        Seat_Enter(i);
+        CyclePollKeys();
+        PollKeys();
+        Seat_Leave();
+    }
+}
+
+static int Down(int pSeat, int pAction) {
+    int down;
+
+    Seat_Enter(pSeat);
+    down = KeyIsDown(pAction);
+    Seat_Leave();
+    return down;
+}
+
+static float Gas(int pSeat) {
+    return SEAT_VALUE(float, pSeat, gGamepad_acc);
+}
+
+static void Start(int pSeats) {
+    int i;
+
+    Devices_Clear();
+    memset(gMade_up, 0, sizeof(gMade_up));
+    for (i = 0; i < MAX_SEATS; i++) {
+        SeatInput_Release(i);
+    }
+    Expect(Seat_SetCount(1) && Seat_SetCount(pSeats), "seats");
+}
+
+static void FourControllers(void) {
+    int i, id[4];
+
+    Start(4);
+    for (i = 0; i < 4; i++) {
+        id[i] = Plug(i, eDevice_gamepad);
+        Expect(SeatInput_Give(i, id[i], eKeys_all), "give a controller");
+    }
+    Expect(!SeatInput_Give(1, id[0], eKeys_all) && SeatInput_Device(1, NULL) == id[1], "a controller belongs to one player");
+    Expect(!SeatInput_Give(0, id[0], eKeys_left), "a controller has no halves");
+    PollAll();
+    for (i = 0; i < 4; i++) {
+        gMade_up[i].pad.right_trigger = 0.4f + 0.2f * i;
+        gMade_up[i].pad.left_x = i & 1 ? 0.9f : -0.9f;
+    }
+    gMade_up[2].pad.buttons = eGamepad_a;
+    PollAll();
+    for (i = 0; i < 4; i++) {
+        Expect(i == 0 || Gas(i) > Gas(i - 1) + 0.05f, "own trigger");
+        Expect((SEAT_VALUE(float, i, gGamepad_steer) > 0.0f) == (i & 1), "own stick");
+        Expect(Down(i, 53) == (i == 2), "own buttons");
+    }
+    SeatInput_VibrateCrash(&gSeat_cars[3], 60.0);
+    Expect(gMade_up[3].shaken > 0.0f && gMade_up[0].shaken == 0.0f && gMade_up[1].shaken == 0.0f && gMade_up[2].shaken == 0.0f,
+        "only the player who crashed feels it");
+}
+
+static void KeyboardAndThree(void) {
+    int i, id[4];
+
+    Start(4);
+    id[0] = Plug(0, eDevice_keyboard);
+    for (i = 1; i < 4; i++) {
+        id[i] = Plug(i, eDevice_gamepad);
+    }
+    // the keyboard to the last player
+    for (i = 0; i < 4; i++) {
+        Expect(SeatInput_Give(3 - i, id[i], eKeys_all), "give");
+    }
+    PollAll();
+    Key(0, gKey_mapping[48], 1);
+    gMade_up[2].pad.right_trigger = 1.0f;
+    PollAll();
+    for (i = 0; i < 4; i++) {
+        Expect(Down(i, 48) == (i == 3), "keyboard of one player");
+        Expect((Gas(i) > 0.5f) == (i == 1), "controller of another");
+    }
+    gProgram_state.racing = 0;
+    PollAll();
+    Expect(Down(0, 48), "in the menus every keyboard works");
+    gProgram_state.racing = 1;
+}
+
+static void TwoKeyboardsAndController(void) {
+    int a, b, c;
+
+    Start(3);
+    a = Plug(0, eDevice_keyboard);
+    b = Plug(1, eDevice_keyboard);
+    c = Plug(2, eDevice_gamepad);
+    Expect(SeatInput_Give(0, a, eKeys_all) && SeatInput_Give(1, b, eKeys_all) && SeatInput_Give(2, c, eKeys_all), "give");
+    Key(1, gKey_mapping[46], 1);
+    Key(0, gKey_mapping[47], 1);
+    PollAll();
+    Expect(Down(0, 47) && !Down(0, 46) && Down(1, 46) && !Down(1, 47) && !Down(2, 46) && !Down(2, 47), "two keyboards");
+}
+
+static void SharedKeyboard(void) {
+    int id, device, keys;
+
+    Start(2);
+    id = Plug(0, eDevice_keyboard);
+    Expect(SeatInput_Give(0, id, eKeys_right) && !SeatInput_Give(1, id, eKeys_right) && !SeatInput_Give(1, id, eKeys_all) && SeatInput_Give(1, id, eKeys_left),
+        "one half each");
+    SeatInput_Pressed(&device, &keys);
+    Key(0, KEY_W, 1);
+    Expect(SeatInput_Pressed(&device, &keys) && device == id && keys == eKeys_left, "left half was used");
+    Expect(!SeatInput_Pressed(&device, &keys), "a held key counts once");
+    Key(0, KEY_LEFT, 1);
+    Expect(SeatInput_Pressed(&device, &keys) && keys == eKeys_right, "right half was used");
+    PollAll();
+    Expect(!Down(0, 48) && Down(1, 48) && Down(0, 46) && !Down(1, 46), "halves of a keyboard");
+    Key(0, KEY_ESCAPE, 1);
+    PollAll();
+    Expect(Down(0, KEYMAP_ESCAPE) && !Down(1, KEYMAP_ESCAPE), "the menu key belongs to the game");
+}
+
+static void PulledOut(void) {
+    int a, b, c;
+
+    Start(2);
+    a = Plug(0, eDevice_gamepad);
+    b = Plug(1, eDevice_gamepad);
+    SeatInput_Give(0, a, eKeys_all);
+    SeatInput_Give(1, b, eKeys_all);
+    PollAll();
+    gMade_up[1].pad.right_trigger = 1.0f;
+    PollAll();
+    Expect(SeatInput_Lost() == -1 && Gas(1) > 0.5f, "both there");
+    Unplug(1, eDevice_gamepad);
+    PollAll();
+    Expect(SeatInput_Lost() == 1 && Gas(1) == 0.0f, "pulled out: the car rolls on without input");
+    Expect(SeatInput_Rejoin() == -1, "nobody pressed anything");
+    gMade_up[0].pad.buttons = eGamepad_a;
+    Expect(SeatInput_Rejoin() == -1 && SeatInput_Lost() == 1, "the other player's controller is not free");
+    c = Plug(2, eDevice_gamepad);
+    Expect(c != b && SeatInput_Rejoin() == -1, "a new controller waits for a button");
+    gMade_up[2].pad.buttons = eGamepad_a;
+    Expect(SeatInput_Rejoin() == 1 && SeatInput_Lost() == -1 && SeatInput_Device(1, NULL) == c, "a button brings the player back");
+}
+
+static void OnePlayer(void) {
+
+    Start(1);
+    Plug(0, eDevice_keyboard);
+    Plug(1, eDevice_keyboard);
+    Plug(2, eDevice_gamepad);
+    Plug(3, eDevice_gamepad);
+    PollAll();
+    Key(1, gKey_mapping[48], 1);
+    PollAll();
+    Expect(Down(0, 48), "one player: any keyboard");
+    gMade_up[2].pad.right_trigger = 1.0f;
+    PollAll();
+    Expect(Gas(0) > 0.5f, "one player: the first controller, without giving it");
+    gMade_up[3].pad.left_x = 1.0f;
+    PollAll();
+    Expect(gGamepad_steer == 0.0f, "one player: not the second controller");
+    Unplug(2, eDevice_gamepad);
+    PollAll();
+    gMade_up[3].pad.left_x = -1.0f;
+    PollAll();
+    Expect(gGamepad_steer < 0.0f, "one player: the next controller takes over");
+    Expect(SeatInput_Lost() == -1, "one player: nothing to pause for");
+}
+
+int SeatInput_Test(void) {
+    static const int actions[] = { 0, 46, 47, 48, 49, 53 };
+    static const int keys[] = { KEY_ESCAPE, KEY_KP_4, KEY_KP_6, KEY_KP_8, KEY_KP_2, KEY_SPACE };
+    tHarness_platform before = gHarness_platform;
+    int i;
+
+    gInput_failed = 0;
+    gHarness_platform.ProcessWindowMessages = NoMessages;
+    gHarness_platform.SetKeyHandler = NoHandler;
+    gHarness_platform.GetTicks = Ticks;
+    gHarness_platform.GetKeyboardState = ReadAllKeys;
+    gHarness_platform.ReadKeyboard = ReadKeys;
+    gHarness_platform.ReadGamepad = ReadPad;
+    gHarness_platform.VibrateGamepad = Shake;
+    KeyBegin();
+    for (i = 0; i < COUNT_OF(actions); i++) {
+        gKey_mapping[actions[i]] = keys[i];
+    }
+    gProgram_state.racing = 1;
+    FourControllers();
+    KeyboardAndThree();
+    TwoKeyboardsAndController();
+    SharedKeyboard();
+    PulledOut();
+    OnePlayer();
+    Start(1);
+    gProgram_state.racing = 0;
+    gHarness_platform = before;
+    return !gInput_failed;
+}
+
+#endif

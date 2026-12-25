@@ -5,6 +5,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/perf.h"
 #include "car.h"
 #include "input.h"
@@ -14,6 +15,8 @@
 #include "harness/lab.h"
 #include "harness/wide_tuning.h"
 #include "mainloop.h"
+#include "seat.h"
+#include "seatinput.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,6 +90,9 @@ static void VisitSeats(void) {
     }
     if (gSeat_count != seats && !Seat_SetCount(seats)) {
         exit(2);
+    }
+    if (seats > 1 && SeatInput_Device(0, NULL) == 0) {
+        SeatInput_Give(0, Devices_FirstGamepad(), eKeys_all);
     }
     for (i = 1; i < seats; i++) {
         if (!Seat_Enter(i)) {
@@ -183,7 +189,7 @@ static void Script(double pSeconds) {
     }
 }
 
-static int Lab_GetGamepadState(tHarness_gamepad* pState) {
+static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
     static int wiggle;
 
     memset(pState, 0, sizeof(*pState));
@@ -356,7 +362,8 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     pPlatform->GetKeyboardState = Lab_GetKeyboardState;
     pPlatform->GetMousePosition = Lab_GetMouse;
     pPlatform->GetMouseButtons = Lab_GetMouse;
-    pPlatform->GetGamepadState = Lab_GetGamepadState;
+    pPlatform->ReadGamepad = Lab_ReadGamepad;
+    Devices_Plugged(eDevice_gamepad, &gLab_steer, "Lab");
     pPlatform->ShowErrorMessage = Lab_ShowErrorMessage;
     pPlatform->CreateWindow_ = Lab_CreateWindow;
     pPlatform->Swap = Lab_Swap;

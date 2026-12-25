@@ -14,6 +14,7 @@
 #include "harness/camtune.h"
 #include "harness/capture.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/hooks.h"
 #include "harness/mcp.h"
 #include "harness/os.h"
@@ -26,6 +27,7 @@
 #include "main.h"
 #include "pc-dos/scancodes.h"
 #include "pd/sys.h"
+#include "seatinput.h"
 #include "sound.h"
 #include "utility.h"
 #include <errno.h>
@@ -240,6 +242,11 @@ void KeyBegin(void) {
     // gPrev_keyboard_handler = dos_getvect(9);
     // dos_setvect(9, KeyboardHandler);
     gHarness_platform.SetKeyHandler(KeyboardHandler);
+#ifdef DETHRACE_FIX_BUGS
+    if (gHarness_platform.ReadKeyboard == NULL) {
+        Devices_Plugged(eDevice_keyboard, NULL, "Keyboard"); // all keyboards as one
+    }
+#endif
 }
 
 // IDA: void __cdecl KeyEnd()
@@ -298,7 +305,11 @@ static void PollGamepad(int* pKeys, int pMark) {
     int pad_moved = 0;
     int key_pressed;
 
-    DevRosterClose();
+    int wheel; // the developer wheel is for the first player
+
+    if (gSeat_active == 0) {
+        DevRosterClose();
+    }
     gGamepad_connected = 0;
     gGamepad_camera_tilt = 0.0f;
     gGamepad_steer = 0.0f;
@@ -311,12 +322,16 @@ static void PollGamepad(int* pKeys, int pMark) {
     gGamepad_go_ahead = 0;
     key_pressed = gKeys_pressed != 0 && (tU32)gKeys_pressed != prev_keys;
     prev_keys = (tU32)gKeys_pressed;
-    if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
+    if (!SeatInput_ReadPad(&pad)) {
         pad_active = 0;
-        DriveLog_Pad(NULL);
+        if (gSeat_active == 0) {
+            DriveLog_Pad(NULL);
+        }
         return;
     }
-    DriveLog_Pad(&pad);
+    if (gSeat_active == 0) {
+        DriveLog_Pad(&pad);
+    }
     gGamepad_raw_rt = pad.right_trigger;
     gGamepad_raw_lt = pad.left_trigger;
     axis[0] = pad.left_x;
@@ -362,22 +377,25 @@ static void PollGamepad(int* pKeys, int pMark) {
     b = pad.buttons;
     if (gProgram_state.racing && !gInterface_within_race_mode) {
         // Holding LB opens the developer roster (devroster.c). While it is open, LB, A and the right stick belong to it.
-        DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_right_shoulder) != 0, pad.right_x, pad.right_y);
+        if (gSeat_active == 0) {
+            DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_right_shoulder) != 0, pad.right_x, pad.right_y);
+        }
+        wheel = gSeat_active == 0 && gDev_roster_open;
         // The left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
         gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
         gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);
         gGamepad_dec = PadDeadZone(pad.left_trigger, WIDE_PAD_DEADZONE_TRIGGER);
-        if (gDev_roster_open) {
+        if (wheel) {
             go_ahead_ready = 0;
         }
         gGamepad_go_ahead = (b & eGamepad_a) && go_ahead_ready;
-        if ((b & eGamepad_a) && !gDev_roster_open) {
+        if ((b & eGamepad_a) && !wheel) {
             PressAction(pKeys, pMark, 53); // handbrake
         }
         if (b & eGamepad_left_stick) {
             PressAction(pKeys, pMark, 58); // horn
         }
-        gGamepad_look_back = (b & eGamepad_right_stick) && !gDev_roster_open && !gAction_replay_mode && !gMap_mode;
+        gGamepad_look_back = (b & eGamepad_right_stick) && !wheel && !gAction_replay_mode && !gMap_mode;
         if ((b & eGamepad_x) && !gGamepad_look_back) {
             PressAction(pKeys, pMark, KEYMAP_COCKPIT); // outside / cockpit view
         }
@@ -393,7 +411,7 @@ static void PollGamepad(int* pKeys, int pMark) {
         if (b & eGamepad_start) {
             PressAction(pKeys, pMark, KEYMAP_ESCAPE); // menu, like Esc
         }
-        if (!gProgram_state.cockpit_on && !gDev_roster_open) {
+        if (!gProgram_state.cockpit_on && !wheel) {
             // outside view: the right stick swings the camera around the car (it eases back behind the car by itself)
             // D-pad up/down: camera closer to / further from the car
             if (b & eGamepad_dpad_up) {
@@ -409,10 +427,10 @@ static void PollGamepad(int* pKeys, int pMark) {
             CamStick_Filter(pad.right_x, pad.right_y, &gGamepad_camera_yaw, &gGamepad_camera_tilt);
         }
         // LB opens the developer roster now, so only the right stick looks left
-        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x < -gCamTune.stick_cockpit_look_at) {
+        if (gProgram_state.cockpit_on && !wheel && pad.right_x < -gCamTune.stick_cockpit_look_at) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_LEFT);
         }
-        if (gProgram_state.cockpit_on && !gDev_roster_open && pad.right_x > gCamTune.stick_cockpit_look_at) {
+        if (gProgram_state.cockpit_on && !wheel && pad.right_x > gCamTune.stick_cockpit_look_at) {
             PressAction(pKeys, pMark, KEYMAP_LOOK_RIGHT);
         }
     } else {
@@ -463,8 +481,15 @@ void PDSetKeyArray(int* pKeys, int pMark) {
     gHarness_platform.ProcessWindowMessages();
 
     gKeys_pressed = 0;
+#ifdef DETHRACE_FIX_BUGS
+    SeatInput_BeginKeys(gKeyboard_bits);
+#endif
     for (i = 0; i < COUNT_OF(gScan_code); i++) {
+#ifdef DETHRACE_FIX_BUGS
+        if (SeatInput_KeyDown(i, gScan_code[i])) {
+#else
         if (KeyDown(gScan_code[i][0]) || KeyDown(gScan_code[i][1])) {
+#endif
             gKeys_pressed = i + (gKeys_pressed << 8) + 1;
             pKeys[i] = pMark;
         } else if (pMark == pKeys[i]) {

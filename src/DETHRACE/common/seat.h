@@ -19,8 +19,10 @@ int Seat_Enter(int pSeat);
 void Seat_Leave(void);
 // Where a SEAT_VAR of this seat is now, without entering it: *(int*)Seat_Var(1, &gLap). For gProgram_state only the fields of a seat are right.
 void* Seat_Var(int pSeat, void* pVariable);
+// The same as a variable: SEAT_VALUE(int, 1, gLap) = 3;
+#define SEAT_VALUE(pType, pSeat, pName) (*(pType*)Seat_Var(pSeat, &(pName)))
 // The seat that drives this car, -1 if it is nobody's at this computer
-int Seat_OfCar(const tCar_spec* pCar);
+int Seat_OfCar(const void* pCar);
 // gRace_finished says "this player is done"; the race is over when all players at this computer are
 int RaceIsOver(void);
 

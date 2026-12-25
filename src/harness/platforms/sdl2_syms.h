@@ -48,6 +48,10 @@
     X(IsGameController, SDL_bool, (int))                                                \
     X(GameControllerOpen, SDL_GameController*, (int))                                   \
     X(GameControllerClose, void, (SDL_GameController*))                                 \
+    X(GameControllerName, const char*, (SDL_GameController*))                           \
+    X(GameControllerGetJoystick, SDL_Joystick*, (SDL_GameController*))                  \
+    X(JoystickInstanceID, SDL_JoystickID, (SDL_Joystick*))                              \
+    X(JoystickGetDeviceInstanceID, SDL_JoystickID, (int))                               \
     X(GameControllerGetAttached, SDL_bool, (SDL_GameController*))                       \
     X(GameControllerGetButton, Uint8, (SDL_GameController*, SDL_GameControllerButton))  \
     X(GameControllerGetAxis, Sint16, (SDL_GameController*, SDL_GameControllerAxis))     \

@@ -35,7 +35,11 @@ seat racestrt gChallenge_time gCurrent_car_index gDead_car gJust_bought_part gOu
 seat sound gCamera_left gCamera_position gCamera_velocity gOld_camera_position MungeEngineNoise.* gDriver_outlet
 seat spark gSpark_cam gCameraToScreen gSmoke_camera_to_world gSplash_rounds
 seat structur gCockpit_on gLast_checkpoint_time gLast_wrong_checkpoint gMirror_on__structur gPratcam_on
-seat vibrate
+seat input gLast_poll_keys gKey_poll_counter gLast_key_down_time gLast_key_down
+seat globvars gKeys_pressed
+machine vibrate
+machine devices
+machine seatinput
 seat weather gCover* gSnow_camera_speed gSnow_drift gSnow_have_camera gSnow_last_camera gFlakes
 seat network ReceivedWasted.*
 seat netgame DoNetworkHeadups.*
@@ -186,3 +190,4 @@ machine sound
 machine spark
 machine utility
 machine world
+machine seatinputtest

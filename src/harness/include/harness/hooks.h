@@ -70,10 +70,13 @@ typedef struct tHarness_platform {
     // If this platform supports OpenGL
     void* (*GL_GetProcAddress)(const char* name);
     void (*GetViewport)(int* x, int* y, float* width_multiplier, float* height_multiplier);
-    // Fills in the state of the first connected controller and returns 1, or returns 0 when there is none. May be NULL.
-    int (*GetGamepadState)(tHarness_gamepad* state);
-    // Vibrates the controller: heavy (low) and light (high) motor, 0..1, for some milliseconds. Does nothing without a controller that can. May be NULL.
-    void (*VibrateGamepad)(float low, float high, unsigned int ms);
+    // The next three are for harness/devices.h; handle is what the platform gave to Devices_Plugged
+    // Fills in the state of a controller and returns 1, or returns 0 when it is gone. May be NULL.
+    int (*ReadGamepad)(void* handle, tHarness_gamepad* state);
+    // Vibrates a controller: heavy (low) and light (high) motor, 0..1, for some milliseconds. Does nothing if it cannot. May be NULL.
+    void (*VibrateGamepad)(void* handle, float low, float high, unsigned int ms);
+    // The keys of one keyboard. NULL if the platform cannot tell keyboards apart: then it has one keyboard device, and GetKeyboardState is used.
+    void (*ReadKeyboard)(void* handle, br_uint_32* buffer);
 
 } tHarness_platform;
 

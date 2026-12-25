@@ -1,6 +1,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
 #include "seat.h"
+#include "seatinput.h"
 #include <stdio.h>
 
 // dethrace-wide: does the exchange of the seats work in this build? It hangs on the compiler and the linker, so every system has to prove it.
@@ -69,6 +70,7 @@ int Seat_Test(void) {
     Expect(RaceIsOver(), "over when all are done");
     gRace_finished = 0;
     Expect(Seat_SetCount(1) && gLap == 20 && !RaceIsOver() && !Seat_Enter(1), "one seat again");
+    Expect(SeatInput_Test(), "each player has their own device");
     printf("seat test: %s\n", gFailed ? "FAILED" : "ok");
     return !gFailed;
 }

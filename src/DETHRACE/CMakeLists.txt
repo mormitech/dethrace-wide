@@ -133,6 +133,9 @@ target_sources(dethrace PRIVATE
     common/weather.c
     common/seat.c
     common/seat.h
+    common/seatinput.c
+    common/seatinput.h
+    common/seatinputtest.c
     common/seattest.c
     common/skidmark.c
     common/opponent.c
