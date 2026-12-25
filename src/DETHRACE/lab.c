@@ -8,6 +8,7 @@
 #include "globvrkm.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/capture.h"
 #include "harness/config.h"
 #include "harness/devices.h"
 #include "harness/perf.h"
@@ -195,6 +196,11 @@ static void DoThings(void) {
                 WeatherSet(eWeather_snow);
             } else if (strcmp(what, "rain") == 0) {
                 WeatherSet(eWeather_rain);
+            } else if (strcmp(what, "record") == 0) { // for so many seconds
+                char message[200];
+
+                Capture_Start("gif", number > 0 ? number : 2.0, 2, message, sizeof(message));
+                printf("recording: %s\n", message);
             } else if (strcmp(what, "cockpit") == 0) {
                 ToggleCockpit();
             } else if (strcmp(what, "mirror") == 0) {
