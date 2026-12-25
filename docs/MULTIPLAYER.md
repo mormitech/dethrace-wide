@@ -159,6 +159,10 @@ Two to four players see the race in one window. `Split_On()` says so: several se
 - **The developer wheel** belongs to whoever holds LB first (`gDev_roster_seat`) and is drawn in that player's view (`Split_BeginOver`).
 - **Checked** by the lab: it reports every byte that is drawn outside the view of the player whose turn it is.
 
+**Speed.** Measured with `LAB_SPEED=1` on an Apple M4 at 1920x1080 (hi-res, the picture has 480 lines): 1 player 2.0 ms a frame, 2 players 1.8, 3 players
+1.9, 4 players 2.4; with rain or snow 4 players 3.4. The pixels stay the same, only the geometry is worked out for each view, and that is cheap. So there is no
+shorter view distance, no simpler cars and no drawing on several cores. Weather costs the most per view (0.2 ms): start there if an old PC is too slow.
+
 ## Join screen (`common/joinscreen.c`)
 
 `JoinScreen_Do` comes with "New network game" in the main menu and asks first: split screen or network. A network game goes on with the original's screens.

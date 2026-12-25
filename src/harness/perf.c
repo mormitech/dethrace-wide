@@ -398,7 +398,7 @@ static const char* cause_text(const tHitch* h, char* buf, size_t size) {
 }
 
 // Where the time of an average frame goes
-static void write_parts(FILE* f) {
+void Perf_WriteParts(FILE* f) {
     double work = 0;
     int i;
     if (frames_parts == 0 || sum_parts_dt <= 0) {
@@ -436,7 +436,7 @@ void Perf_WriteReport(void) {
     fprintf(f, "Average frame %.2f ms (%.1f fps), typical %.2f ms (%.1f fps), longest %.1f ms\n", avg, 1000.0 / avg, typical_ms, typical_ms > 0 ? 1000.0 / typical_ms : 0.0, max_dt);
     fprintf(f, "Hitches (frame more than 10%% longer than typical): %d%s\n", hitch_count, hitches_lost ? " (more were not kept)" : "");
     fprintf(f, "  by size over typical: up to 25%%: %lu, up to 50%%: %lu, up to 100%%: %lu, up to 300%%: %lu, more: %lu\n", buckets[0], buckets[1], buckets[2], buckets[3], buckets[4]);
-    write_parts(f);
+    Perf_WriteParts(f);
     for (i = 0; i < hitch_count; i++) {
         const tHitch* h = &hitches[i];
         if (h->event_count > 0) with_file++;

@@ -514,6 +514,9 @@ void Lab_View(br_pixelmap* pWhole, int pX, int pY, int pWidth, int pHeight, int 
     int x;
     int y;
 
+    if (Setting("LAB_SPEED", 0.0) != 0.0) {
+        return; // the check takes longer than drawing a small view
+    }
     if (copy == NULL && (copy = malloc(size)) == NULL) {
         return;
     }
@@ -604,7 +607,7 @@ static void Menus(const br_pixelmap* pPicture) {
     }
 }
 
-static void Lab_Swap(br_pixelmap* pBack_buffer) {
+static void Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
     double seconds;
@@ -698,6 +701,9 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             if (gLab_views > 0) {
                 printf("%d views drawn, %d with something outside\n", gLab_views, gLab_views_wrong);
             }
+            if (Setting("LAB_SPEED", 0.0) != 0.0) {
+                Perf_WriteParts(stdout);
+            }
             fclose(gLab_out);
             exit(0);
         }
@@ -714,6 +720,18 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
     noise = noise * 1664525u + 1013904223u;
     gLab_late = jitter * ((noise >> 8) % 1000) / 1000.0;
     gLab_reads = 0;
+}
+
+// With LAB_SPEED the real time is measured: what an average frame costs this computer, by parts
+static void Lab_Swap(br_pixelmap* pBack_buffer) {
+    int on = Setting("LAB_SPEED", 0.0) != 0.0;
+
+    if (on) {
+        Perf_SetEnabled(1);
+    }
+    Perf_SwapBegin();
+    Swap(pBack_buffer);
+    Perf_SwapEnd();
 }
 
 static void Nothing(void) {

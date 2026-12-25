@@ -23,6 +23,7 @@ tools/lab/measure.py turn.csv
 | `LAB_DRAWS` | 1 to 4: draws every frame that often and tells at the end how many of the pictures differed from the real one; it must be none | 1 |
 | `LAB_SHOW` | 1: prints the pixels that differed | |
 | `LAB_PICTURE` | adds a checksum of every picture to the file; with `LAB_PICTURE_EVERY=<seconds>` also saves pictures, with names that start with this | |
+| `LAB_SPEED` | 1: tells at the end what an average frame cost this computer, by parts (game, world, weather, instruments). Run one at a time. The colours for the window and the display itself are not in it | |
 | `LAB_BIN` | another build to run (for `run.sh`) | `build-lab/dethrace` |
 
 ## Several players
