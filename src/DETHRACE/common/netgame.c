@@ -669,9 +669,9 @@ void DoNetworkHeadups(int pCredits) {
     char s[256];
     char s2[256];
     // GLOBAL: CARM95 0x50c60c
-    static tU32 last_flash;
+    SEAT_VAR static tU32 last_flash;
     // GLOBAL: CARM95 0x50c610
-    static int flash_state;
+    SEAT_VAR static int flash_state;
 
     if (gNot_shown_race_type_headup) {
         gNot_shown_race_type_headup = 0;
@@ -1183,7 +1183,7 @@ void CalcPlayerScores(void) {
     cars_left = 0;
     for (i = 0; DR_FF(i) < gNumber_of_net_players; i++) {
         car = gNet_players[i].car;
-        if (gNet_players[i].reposition_time != 0 && gNet_players[i].reposition_time <= time && (!gRace_finished || gRace_over_reason == -1)) {
+        if (gNet_players[i].reposition_time != 0 && gNet_players[i].reposition_time <= time && (!RaceIsOver() || gRace_over_reason == -1)) {
             RepositionPlayer(i);
         }
         if (gNet_players[i].last_waste_message != 0
@@ -1288,7 +1288,7 @@ void CalcPlayerScores(void) {
             }
             break;
         case eNet_game_type_carnage:
-            if (gNet_players[i].score >= gPed_target && !gRace_finished) {
+            if (gNet_players[i].score >= gPed_target && !RaceIsOver()) {
                 DeclareWinner(i);
             }
             break;
@@ -1303,7 +1303,7 @@ void CalcPlayerScores(void) {
                 flags >>= 1;
             }
             gNet_players[i].score |= score << 16;
-            if (!score && !gRace_finished) {
+            if (!score && !RaceIsOver()) {
                 DeclareWinner(i);
             }
             break;
@@ -1328,7 +1328,7 @@ void CalcPlayerScores(void) {
             }
             break;
         case eNet_game_type_foxy:
-            if (DR_FF(i) == gIt_or_fox && !gCountdown && !gRace_finished) {
+            if (DR_FF(i) == gIt_or_fox && !gCountdown && !RaceIsOver()) {
                 gNet_players[i].score += gFrame_period;
                 if (gNet_players[i].score >= gCurrent_net_game->options.race_end_target) {
                     DeclareWinner(i);
@@ -1588,7 +1588,7 @@ void ReceivedGameplay(tNet_contents* pContents, tNet_message* pMessage, tU32 pRe
                 }
             } while (gWaiting_for_unpause
                 && gProgram_state.prog_status != eProg_idling
-                && (!gRace_finished || gRace_over_reason != eRace_over_abandoned));
+                && (!RaceIsOver() || gRace_over_reason != eRace_over_abandoned));
             if (must_revert_reentrancy) {
                 HaltNetServiceReentrancy();
             }

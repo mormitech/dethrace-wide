@@ -69,7 +69,7 @@ tS3_outlet_ptr gCar_outlet;
 tS3_outlet_ptr gEngine_outlet;
 
 // GLOBAL: CARM95 0x005149a0
-tS3_outlet_ptr gDriver_outlet;
+SEAT_VAR tS3_outlet_ptr gDriver_outlet;
 
 // GLOBAL: CARM95 0x005149a4
 tS3_outlet_ptr gPedestrians_outlet;
@@ -88,16 +88,16 @@ tU32 gLast_sound_service;
 int gCD_is_disabled;
 
 // GLOBAL: CARM95 0x00550a00
-br_vector3 gCamera_left;
+SEAT_VAR br_vector3 gCamera_left;
 
 // GLOBAL: CARM95 0x00550a10
-br_vector3 gCamera_position;
+SEAT_VAR br_vector3 gCamera_position;
 
 // GLOBAL: CARM95 0x00550a40
-br_vector3 gOld_camera_position;
+SEAT_VAR br_vector3 gOld_camera_position;
 
 // GLOBAL: CARM95 0x00550a50
-br_vector3 gCamera_velocity;
+SEAT_VAR br_vector3 gCamera_velocity;
 
 #if defined(DETHRACE_FIX_BUGS)
 extern int gS3_last_error;
@@ -630,7 +630,7 @@ void MungeEngineNoise(void) {
     // At framerates higher than 30, `gCamera_velocity` is not stable enough and causes the player car audio to stumble
     // as the pitch shifts up and down while applying doppler effect in `S3Calculate3D`.
     // We avoid the issue by only updating the engine sounds every MUNGE_ENGINE_INTERVAL ms
-    static tU32 dethrace_last_executed = 0;
+    SEAT_VAR static tU32 dethrace_last_executed = 0;
     tU32 old_frame_period;
 
     tU32 now = GetTotalTime();

@@ -49,6 +49,7 @@ tools/lab/run.sh <game folder> play.csv LAB_REPLAY=drive.csv    # drives it agai
 | `LAB_FROM` | start this many seconds into it | 0 |
 | `LAB_RESYNC` | put the car back on the recorded path every so many ms; 0 = never, to try a change of the physics | 40 |
 | `LAB_SAVE` | write the lab's own drive to this file; `telemetry` = where Save telemetry puts it | |
+| `LAB_SEATS` | 2 to 4: visits that many seats before every frame and changes things in the others; the drive must stay the same | 1 |
 
 The physics makes random choices when tyres slip, so without `LAB_RESYNC` a slide does not go the same way twice. Pedestrians, knocked over
 objects and the start countdown are not part of the scene. A drive from another version may lack columns; they count as 0.

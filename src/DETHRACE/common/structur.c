@@ -35,16 +35,16 @@
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00509a60
-int gLast_wrong_checkpoint = -1;
+SEAT_VAR int gLast_wrong_checkpoint = -1;
 
 // GLOBAL: CARM95 0x00509a64
-int gMirror_on__structur = 1; // suffix added to avoid duplicate symbol
+SEAT_VAR int gMirror_on__structur = 1; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00509a68
-int gPratcam_on = 1;
+SEAT_VAR int gPratcam_on = 1;
 
 // GLOBAL: CARM95 0x00509a6c
-int gCockpit_on = 1;
+SEAT_VAR int gCockpit_on = 1;
 
 // GLOBAL: CARM95 0x00509a70
 int gOpponent_mix[10][5] = {
@@ -61,7 +61,7 @@ int gOpponent_mix[10][5] = {
 };
 
 // GLOBAL: CARM95 0x00509b38
-tU32 gLast_checkpoint_time;
+SEAT_VAR tU32 gLast_checkpoint_time;
 
 // GLOBAL: CARM95 0x00551dbc
 tRace_over_reason gRace_over_reason;

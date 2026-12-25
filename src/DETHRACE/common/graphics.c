@@ -183,7 +183,7 @@ br_colour gRGB_colours[9] = {
 };
 
 // GLOBAL: CARM95 0x005201c8
-br_matrix34 gSheer_mat = {
+SEAT_VAR br_matrix34 gSheer_mat = {
     { { 1.0, 0.0, 0.0 },
         { 0.0, 1.0, 0.0 },
         { 0.0, 0.0, 1.0 },
@@ -232,16 +232,16 @@ int gArrows[2][4][60] = {
 /* clang-format on */
 
 // GLOBAL: CARM95 0x005209b8
-float gMap_render_x = 80.f;
+SEAT_VAR float gMap_render_x = 80.f;
 
 // GLOBAL: CARM95 0x005209bc
-float gMap_render_y = 6.f;
+SEAT_VAR float gMap_render_y = 6.f;
 
 // GLOBAL: CARM95 0x005209c0
-float gMap_render_width = 64.f;
+SEAT_VAR float gMap_render_width = 64.f;
 
 // GLOBAL: CARM95 0x005209c4
-float gMap_render_height = 40.f;
+SEAT_VAR float gMap_render_height = 40.f;
 
 // GLOBAL: CARM95 0x005209c8
 int gMouse_started;
@@ -250,7 +250,7 @@ int gMouse_started;
 int gFaded_palette;
 
 // GLOBAL: CARM95 0x005209d0
-int gAR_fudge_headups;
+SEAT_VAR int gAR_fudge_headups;
 
 // GLOBAL: CARM95 0x005209d4
 br_pixelmap* gCurrent_splash;
@@ -265,7 +265,7 @@ int gMap_colours[4] = { 4, 0, 52, 132 };
 br_vector3 gShadow_points[8];
 
 // GLOBAL: CARM95 0x0053f940
-tConcussion gConcussion;
+SEAT_VAR tConcussion gConcussion;
 
 // GLOBAL: CARM95 0x0053f080
 tClip_details gShadow_clip_planes[8];
@@ -274,7 +274,7 @@ tClip_details gShadow_clip_planes[8];
 br_actor* gLollipops[100];
 
 // GLOBAL: CARM95 0x0053f8d8
-tWobble_spec gWobble_array[5];
+SEAT_VAR tWobble_spec gWobble_array[5];
 
 // GLOBAL: CARM95 0x0053f0c0
 tSaved_table gSaved_shade_tables[100];
@@ -286,7 +286,7 @@ tCursor_giblet gCursor_giblets[45];
 tTransient_bm gTransient_bitmaps[50];
 
 // GLOBAL: CARM95 0x0054ff30
-float gCosine_array[65]; // the original has 64, but an angle of exactly 90 degrees reads entry 64
+SEAT_VAR float gCosine_array[65]; // the original has 64, but an angle of exactly 90 degrees reads entry 64
 
 // GLOBAL: CARM95 0x0054b300
 br_pixelmap* gCursors[8];
@@ -363,7 +363,7 @@ br_pixelmap* gCurrent_palette;
 br_pixelmap* gRender_palette;
 
 // GLOBAL: CARM95 0x0054ff08
-float gCamera_to_horiz_angle;
+SEAT_VAR float gCamera_to_horiz_angle;
 
 // GLOBAL: CARM95 0x0054b2d0
 int gColours[9];
@@ -378,31 +378,31 @@ tDR_font gFonts[21];
 char* gCurrent_palette_pixels;
 
 // GLOBAL: CARM95 0x0054b320
-int gWidth;
+SEAT_VAR int gWidth;
 
 // GLOBAL: CARM95 0x0054ff18
-int gMap_render_height_i;
+SEAT_VAR int gMap_render_height_i;
 
 // GLOBAL: CARM95 0x00550038
-int gScreen_wobble_x;
+SEAT_VAR int gScreen_wobble_x;
 
 // GLOBAL: CARM95 0x00550034
-int gScreen_wobble_y;
+SEAT_VAR int gScreen_wobble_y;
 
 // GLOBAL: CARM95 0x0054ff0c
-br_scalar gCurrent_ambience;
+SEAT_VAR br_scalar gCurrent_ambience;
 
 // GLOBAL: CARM95 0x0054b2cc
-int gY_offset;
+SEAT_VAR int gY_offset;
 
 // GLOBAL: CARM95 0x0055008c
-int gMap_render_width_i;
+SEAT_VAR int gMap_render_width_i;
 
 // GLOBAL: CARM95 0x00550090
 int gMouse_in_use;
 
 // GLOBAL: CARM95 0x0054b2f8
-int gHeight;
+SEAT_VAR int gHeight;
 
 // GLOBAL: CARM95 0x0054ff00
 int gMouse_last_y_coord;
@@ -414,10 +414,10 @@ int gMouse_last_x_coord;
 br_scalar gAmbient_adjustment;
 
 // GLOBAL: CARM95 0x0054ff14
-int gMap_render_x_i;
+SEAT_VAR int gMap_render_x_i;
 
 // GLOBAL: CARM95 0x0054ff24
-int gX_offset;
+SEAT_VAR int gX_offset;
 
 // Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
 // Set while an interface (menu) screen is up: its flics and panels, authored
@@ -425,13 +425,13 @@ int gX_offset;
 int gWs_menu_mode;
 
 // GLOBAL: CARM95 0x0054ff10
-int gMap_render_y_i;
+SEAT_VAR int gMap_render_y_i;
 
 // GLOBAL: CARM95 0x0054ff04
-int gMirror_on__graphics; // suffix added to avoid duplicate symbol
+SEAT_VAR int gMirror_on__graphics; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x0054ff1c
-br_scalar gYon_squared;
+SEAT_VAR br_scalar gYon_squared;
 
 #define SHADOW_D_IGNORE_FLAG 10000.0
 
@@ -2529,10 +2529,10 @@ void MungePalette(void) {
     float omega;
     tU32 period;
     tU32 the_time;
-    static int palette_spammed;
-    static float last_omega;
-    static tU32 next_repair_time;
-    static tU32 last_sound;
+    SEAT_VAR static int palette_spammed;
+    SEAT_VAR static float last_omega;
+    SEAT_VAR static tU32 next_repair_time;
+    SEAT_VAR static tU32 last_sound;
 
     if (1) {
         return;

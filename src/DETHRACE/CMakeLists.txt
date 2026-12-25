@@ -131,6 +131,9 @@ target_sources(dethrace PRIVATE
     common/drivelog.h
     common/mcpgame.c
     common/weather.c
+    common/seat.c
+    common/seat.h
+    common/seattest.c
     common/skidmark.c
     common/opponent.c
     common/oil.c

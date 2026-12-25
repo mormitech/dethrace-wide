@@ -18,13 +18,13 @@
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00521678
-int gLast_fancy_index = -1;
+SEAT_VAR int gLast_fancy_index = -1;
 
 // GLOBAL: CARM95 0x0052167c
-int gLast_credit_headup__displays = -1; // suffix added to avoid duplicate symbol
+SEAT_VAR int gLast_credit_headup__displays = -1; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00521680
-int gLast_time_credit_headup = -1;
+SEAT_VAR int gLast_time_credit_headup = -1;
 
 // GLOBAL: CARM95 0x00521684
 tDR_font* gCached_font;
@@ -33,52 +33,52 @@ tDR_font* gCached_font;
 br_font* gBR_fonts[4];
 
 // GLOBAL: CARM95 0x00541160
-tQueued_headup gQueued_headups[4];
+SEAT_VAR tQueued_headup gQueued_headups[4];
 
 // GLOBAL: CARM95 0x00544e30
-int gOld_times[10];
+SEAT_VAR int gOld_times[10];
 
 // GLOBAL: CARM95 0x00541590
-int gLast_fancy_headup;
+SEAT_VAR int gLast_fancy_headup;
 
 // GLOBAL: CARM95 0x00541594
-tU32 gLast_time_earn_time;
+SEAT_VAR tU32 gLast_time_earn_time;
 
 // GLOBAL: CARM95 0x005415a8
-tU32 gLast_centre_headup;
+SEAT_VAR tU32 gLast_centre_headup;
 
 // GLOBAL: CARM95 0x005415ac
-tU32 gLast_fancy_time;
+SEAT_VAR tU32 gLast_fancy_time;
 
 // GLOBAL: CARM95 0x00541158
-int gQueued_headup_count;
+SEAT_VAR int gQueued_headup_count;
 
 // GLOBAL: CARM95 0x0054114c
-tU32 gLast_earn_time;
+SEAT_VAR tU32 gLast_earn_time;
 
 // GLOBAL: CARM95 0x00541154
-tU32 gLast_time_credit_amount;
+SEAT_VAR tU32 gLast_time_credit_amount;
 
 // GLOBAL: CARM95 0x00541150
-int gLast_credit_amount;
+SEAT_VAR int gLast_credit_amount;
 
 // GLOBAL: CARM95 0x0053fdd8
-tHeadup gHeadups[15];
+SEAT_VAR tHeadup gHeadups[15];
 
 // GLOBAL: CARM95 0x00544e60
-int gLaps_headup;
+SEAT_VAR int gLaps_headup;
 
 // GLOBAL: CARM95 0x00544e68
-int gCar_kill_count_headup;
+SEAT_VAR int gCar_kill_count_headup;
 
 // GLOBAL: CARM95 0x00544e5c
-int gTimer_headup;
+SEAT_VAR int gTimer_headup;
 
 // GLOBAL: CARM95 0x00544e6c
-int gTime_awarded_headup;
+SEAT_VAR int gTime_awarded_headup;
 
 // GLOBAL: CARM95 0x00544e64
-int gPed_kill_count_headup;
+SEAT_VAR int gPed_kill_count_headup;
 
 // GLOBAL: CARM95 0x00544eec
 int gDim_amount;
@@ -93,15 +93,15 @@ br_pixelmap* gHeadup_images[31];
 #endif
 
 // GLOBAL: CARM95 0x00544e58
-int gNet_cash_headup;
+SEAT_VAR int gNet_cash_headup;
 
 // GLOBAL: CARM95 0x00544e1c
-int gNet_ped_headup;
+SEAT_VAR int gNet_ped_headup;
 
-int gCredits_lost_headup;
+SEAT_VAR int gCredits_lost_headup;
 
 // GLOBAL: CARM95 0x00544e20
-int gCredits_won_headup;
+SEAT_VAR int gCredits_won_headup;
 
 // IDA: void __usercall GetTimerString(char *pStr@<EAX>, int pFudge_colon@<EDX>)
 // FUNCTION: CARM95 0x004c4030
@@ -477,7 +477,7 @@ void DoHeadups(tU32 pThe_time) {
     int fancy_step;
 #ifdef DETHRACE_FIX_BUGS
     // half a pixel per ms: keep the half that is left, or the big messages come in slower the shorter the frames are
-    static tU32 fancy_rest;
+    SEAT_VAR static tU32 fancy_rest;
 
     fancy_rest += 500 * gFrame_period;
     fancy_step = fancy_rest / 1000;

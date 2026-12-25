@@ -1,11 +1,12 @@
 #include "harness/drive.h"
 
 #include "harness/camtune.h"
+#include "harness/seat_var.h"
 
-tDrive_command gDrive_command;
-tDrive_telemetry gDrive_telemetry;
+SEAT_VAR tDrive_command gDrive_command;
+SEAT_VAR tDrive_telemetry gDrive_telemetry;
 
-static int gRecover_pending;
+SEAT_VAR static int gRecover_pending;
 
 static double Clamp(double v, double lo, double hi) {
 

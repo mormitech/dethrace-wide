@@ -10,6 +10,7 @@ import collections, fnmatch, os, re, subprocess, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
 OUTSIDE = {"miniaudio", "sdl1", "sdl2", "sdl3", "macos", "linux", "null", "lab", "main"}  # libraries and the layer below the game
+IN_BLOCK = set()  # what is marked with SEAT_VAR (macOS only: elsewhere nm does not tell)
 GROUPS = ["seat", "session", "machine", "temp", "fixed"]
 
 
@@ -26,7 +27,7 @@ def variables(build):
                 out = subprocess.run(["nm", "-m" if mac else "-P", os.path.join(folder, name)], capture_output=True, text=True).stdout
                 for line in out.splitlines():
                     if mac:
-                        if not re.search(r"\(__DATA,__(data|bss|common)\)", line):
+                        if not re.search(r"\(__DATA,__(data|bss|common|seat)\)", line):
                             continue
                         symbol = line.split()[-1]
                         if not symbol.startswith("_"):
@@ -37,7 +38,10 @@ def variables(build):
                         if len(parts) < 2 or parts[1] not in "bBdDC":
                             continue
                         symbol = parts[0]
-                    yield unit, re.sub(r"\.\d+$", "", symbol)
+                    symbol = re.sub(r"\.\d+$", "", symbol)
+                    if mac and "(__DATA,__seat)" in line:
+                        IN_BLOCK.add((unit, symbol))
+                    yield unit, symbol
 
 
 def main():
@@ -68,6 +72,14 @@ def main():
         if k not in used and name:
             print("fits nothing:", group, file, name)
     print("\n".join("not sorted: " + u for u in unsorted))
+    if sys.platform == "darwin":
+        seat = {(u, s) for u in table["seat"] for s in table["seat"][u]}
+        for u, s in sorted(seat - IN_BLOCK):
+            unsorted.append(u)
+            print("belongs to a seat, but has no SEAT_VAR:", u, s)
+        for u, s in sorted(IN_BLOCK - seat):
+            unsorted.append(u)
+            print("has SEAT_VAR, but is not in the group seat:", u, s)
     if "--write" in sys.argv:
         path = os.path.join(here, "../../docs/MULTIPLAYER.md")
         text = open(path).read()

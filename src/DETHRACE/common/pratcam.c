@@ -18,10 +18,10 @@
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x0050f064
-tS3_sound_tag gWhirr_noise = 0;
+SEAT_VAR tS3_sound_tag gWhirr_noise = 0;
 
 // GLOBAL: CARM95 0x005362b0
-tFlic_descriptor gPrat_flic;
+SEAT_VAR tFlic_descriptor gPrat_flic;
 
 // GLOBAL: CARM95 0x00536334
 tPrat_sequence* gPratcam_sequences;
@@ -30,16 +30,16 @@ tPrat_sequence* gPratcam_sequences;
 tPrat_flic_spec* gPratcam_flics;
 
 // GLOBAL: CARM95 0x00536320
-int gCurrent_pratcam_chunk;
+SEAT_VAR int gCurrent_pratcam_chunk;
 
 // GLOBAL: CARM95 0x0053632c
-int gPending_ambient_prat;
+SEAT_VAR int gPending_ambient_prat;
 
 // GLOBAL: CARM95 0x005362a0
-int gCurrent_pratcam_index;
+SEAT_VAR int gCurrent_pratcam_index;
 
 // GLOBAL: CARM95 0x00536340
-br_pixelmap* gPrat_buffer;
+SEAT_VAR br_pixelmap* gPrat_buffer;
 
 // GLOBAL: CARM95 0x00536330
 int gNumber_of_prat_sequences;
@@ -48,16 +48,16 @@ int gNumber_of_prat_sequences;
 int gNumber_of_prat_flics;
 
 // GLOBAL: CARM95 0x0053633c
-tU32 gLast_pratcam_frame_time;
+SEAT_VAR tU32 gLast_pratcam_frame_time;
 
 // GLOBAL: CARM95 0x00536328
-int gCurrent_pratcam_precedence;
+SEAT_VAR int gCurrent_pratcam_precedence;
 
 // GLOBAL: CARM95 0x00536338
-int gCurrent_ambient_prat_sequence;
+SEAT_VAR int gCurrent_ambient_prat_sequence;
 
 // GLOBAL: CARM95 0x005362a8
-int gCurrent_pratcam_alternative;
+SEAT_VAR int gCurrent_pratcam_alternative;
 
 // IDA: int __cdecl PratcamGetCurrent()
 // FUNCTION: CARM95 0x0044d0b0

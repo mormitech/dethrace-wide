@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "harness/seat_var.h"
 
 tCam_tune gCamTune = {
     WIDE_CAM_FLIP_DELAY_REVERSE_MS,
@@ -109,7 +110,7 @@ tCam_tune gCamTune = {
     WIDE_VSYNC,
 };
 
-tCam_telemetry gCamTelemetry;
+SEAT_VAR tCam_telemetry gCamTelemetry;
 
 static int gChange_notice;
 
@@ -495,13 +496,13 @@ static int gSample_head;
 static int gSample_count;
 static unsigned gLast_sample_time;
 
-tCam_frame gCamFrame;
-const char* gCamTune_why;
-const char* gCamTune_idle_why;
+SEAT_VAR tCam_frame gCamFrame;
+SEAT_VAR const char* gCamTune_why;
+SEAT_VAR const char* gCamTune_idle_why;
 
-static double gSh_yaw;
-static int gSh_sign = -1;
-static double gUnattr_pending;
+SEAT_VAR static double gSh_yaw;
+SEAT_VAR static int gSh_sign = -1;
+SEAT_VAR static double gUnattr_pending;
 
 static double OffsetDeg(int pYaw) {
 
@@ -556,9 +557,9 @@ double CamTune_TakeUnattributed(void) {
     gUnattr_pending = 0.0;
     return d;
 }
-float gCamPending_stick;
-float gCamPending_correction;
-static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
+SEAT_VAR float gCamPending_stick;
+SEAT_VAR float gCamPending_correction;
+SEAT_VAR static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
 
 #define RECORD_MAX 8192
 static tCam_frame* gRecord;

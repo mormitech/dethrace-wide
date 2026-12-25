@@ -53,17 +53,17 @@ int gASCII_table[128];
 tU32 gKeyboard_bits[8];
 int gASCII_shift_table[128];
 char gNetwork_profile_fname[256];
-tS32 gJoystick_min1y;
-tS32 gJoystick_min2y;
-tS32 gJoystick_min2x;
-tS32 gRaw_joystick2y;
-tS32 gRaw_joystick2x;
-tS32 gRaw_joystick1y;
-tS32 gRaw_joystick1x;
-tS32 gJoystick_range2y;
-tS32 gJoystick_range2x;
-tS32 gJoystick_range1y;
-tS32 gJoystick_range1x;
+SEAT_VAR tS32 gJoystick_min1y;
+SEAT_VAR tS32 gJoystick_min2y;
+SEAT_VAR tS32 gJoystick_min2x;
+SEAT_VAR tS32 gRaw_joystick2y;
+SEAT_VAR tS32 gRaw_joystick2x;
+SEAT_VAR tS32 gRaw_joystick1y;
+SEAT_VAR tS32 gRaw_joystick1x;
+SEAT_VAR tS32 gJoystick_range2y;
+SEAT_VAR tS32 gJoystick_range2x;
+SEAT_VAR tS32 gJoystick_range1y;
+SEAT_VAR tS32 gJoystick_range1x;
 int gNo_voodoo;
 
 // GLOBAL: CARM95 0x0051d5d0
@@ -71,7 +71,7 @@ int gSwitched_resolution;
 
 br_pixelmap* gReal_back_screen;
 
-tS32 gJoystick_min1x;
+SEAT_VAR tS32 gJoystick_min1x;
 
 // GLOBAL: CARM95 0x0051d59c
 br_pixelmap* gTemp_screen;
@@ -288,12 +288,12 @@ static void PollGamepad(int* pKeys, int pMark) {
     // The controller only acts while it is the device the player last used. Touching a stick, trigger or button
     // makes it the active device; pressing a key hands control back to the keyboard, with all the original
     // keyboard rules, even if the controller stays connected. gGamepad_connected means "the controller is active".
-    static unsigned int prev_buttons;
-    static float prev_axis[6];
-    static tU32 prev_keys;
-    static int pad_active;
-    static int go_ahead_ready;
-    static int repair_ready;
+    SEAT_VAR static unsigned int prev_buttons;
+    SEAT_VAR static float prev_axis[6];
+    SEAT_VAR static tU32 prev_keys;
+    SEAT_VAR static int pad_active;
+    SEAT_VAR static int go_ahead_ready;
+    SEAT_VAR static int repair_ready;
     float axis[6];
     int pad_moved = 0;
     int key_pressed;

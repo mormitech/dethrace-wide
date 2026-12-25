@@ -176,9 +176,9 @@ br_scalar gPed_scale_factor;
 int gTotal_peds;
 
 // GLOBAL: CARM95 0x00550aa0
-int gPedestrian_harvest;
+SEAT_VAR int gPedestrian_harvest;
 
-br_vector3 gPed_pos_camera;
+SEAT_VAR br_vector3 gPed_pos_camera;
 
 // GLOBAL: CARM95 0x00550aa4
 int gMin_respawn_time;
@@ -246,10 +246,10 @@ br_pixelmap* gProx_ray_shade_table;
 tPedestrian_data* gPedestrian_array;
 
 // GLOBAL: CARM95 0x00536b34
-tU32 gLast_ped_splat_time;
+SEAT_VAR tU32 gLast_ped_splat_time;
 
 // GLOBAL: CARM95 0x00537918
-int gCurrent_ped_multiplier;
+SEAT_VAR int gCurrent_ped_multiplier;
 
 // IDA: void __usercall PedModelUpdate(br_model *pModel@<EAX>, br_scalar x0, br_scalar y0, br_scalar x1, br_scalar y1, br_scalar x2, br_scalar y2, br_scalar x3, br_scalar y3)
 // FUNCTION: CARM95 0x00455fcd

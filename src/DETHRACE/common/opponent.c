@@ -1817,10 +1817,10 @@ void ProcessThisOpponent(tOpponent_spec* pOpponent_spec) {
 
     ChooseNewObjective(pOpponent_spec, pOpponent_spec->new_objective_required);
     pOpponent_spec->new_objective_required = 0;
-    if (gCountdown || gRace_finished) {
+    if (gCountdown || RaceIsOver()) {
         pOpponent_spec->car_spec->brake_force = pOpponent_spec->car_spec->M * 10.f;
     }
-    if (!pOpponent_spec->finished_for_this_race && !gStop_opponents_moving && !gRace_finished && pOpponent_spec->stun_time_ends < gTime_stamp_for_this_munging) {
+    if (!pOpponent_spec->finished_for_this_race && !gStop_opponents_moving && !RaceIsOver() && pOpponent_spec->stun_time_ends < gTime_stamp_for_this_munging) {
         ProcessCurrentObjective(pOpponent_spec, ePOC_run);
     }
     if (pOpponent_spec->cheating) {

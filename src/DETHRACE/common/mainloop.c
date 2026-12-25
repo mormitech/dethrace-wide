@@ -46,7 +46,7 @@
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00514afc
-int gNasty_kludgey_cockpit_variable;
+SEAT_VAR int gNasty_kludgey_cockpit_variable;
 
 // GLOBAL: CARM95 0x00514b00
 tInfo_mode gInfo_mode;
@@ -61,46 +61,46 @@ tU32 gActual_last_tick_count;
 tU32 gAverage_frame_period;
 
 // GLOBAL: CARM95 0x0053a1a8
-tU32 gOld_camera_time;
+SEAT_VAR tU32 gOld_camera_time;
 
 // GLOBAL: CARM95 0x0053a118
-tU32 gLast_wasted_massage_start;
+SEAT_VAR tU32 gLast_wasted_massage_start;
 
 // GLOBAL: CARM95 0x0053a114
-float gMr_odo;
+SEAT_VAR float gMr_odo;
 
 // GLOBAL: CARM95 0x0053a0e8
-tU32 gWasted_last_flash;
+SEAT_VAR tU32 gWasted_last_flash;
 
 // GLOBAL: CARM95 0x0053a120
-tTime_bonus_state gTime_bonus_state;
+SEAT_VAR tTime_bonus_state gTime_bonus_state;
 
 // GLOBAL: CARM95 0x0053a104
-int gQueued_wasted_massages_count;
+SEAT_VAR int gQueued_wasted_massages_count;
 
 // GLOBAL: CARM95 0x0053a11c
-int gTime_bonus;
+SEAT_VAR int gTime_bonus;
 
 // GLOBAL: CARM95 0x0053a1a4
-int gRace_bonus_headup;
+SEAT_VAR int gRace_bonus_headup;
 
 // GLOBAL: CARM95 0x0053a10c
-int gWasted_flash_state;
+SEAT_VAR int gWasted_flash_state;
 
 // GLOBAL: CARM95 0x0053a110
-int gLast_time_headup;
+SEAT_VAR int gLast_time_headup;
 
 // GLOBAL: CARM95 0x0053a1a0
-int gTime_bonus_headup;
+SEAT_VAR int gTime_bonus_headup;
 
 // GLOBAL: CARM95 0x0053a0f0
-int gQueued_wasted_massages[5];
+SEAT_VAR int gQueued_wasted_massages[5];
 
 // GLOBAL: CARM95 0x0053a124
-tU32 gTime_bonus_start;
+SEAT_VAR tU32 gTime_bonus_start;
 
 // GLOBAL: CARM95 0x0053a108
-int gLast_credit_headup__mainloop; // suffix added to avoid duplicate symbol
+SEAT_VAR int gLast_credit_headup__mainloop; // suffix added to avoid duplicate symbol
 
 // IDA: void __cdecl ToggleInfo()
 // FUNCTION: CARM95 0x0046fd00
@@ -218,7 +218,7 @@ void MungeHeadups(void) {
     tPixelmap_user_data* user;
 #endif
     // GLOBAL: CARM95 0x53a1ac
-    static tU32 last_rattle_time;
+    SEAT_VAR static tU32 last_rattle_time;
 
     ClearHeadupSlot(3);
     gMr_odo += gFrame_period * gProgram_state.current_car.speedo_speed * WORLD_SCALE / 1600.0;
@@ -283,7 +283,7 @@ void MungeHeadups(void) {
 #ifdef DETHRACE_FIX_BUGS
     {
         // whole numbers per frame: what is left is kept, so it counts as fast at every frame rate
-        static double rest;
+        SEAT_VAR static double rest;
         double missing = net_credits - gLast_credit_headup__mainloop;
         double step = (fabs(missing) + 1000.0) * gFrame_period * 1.2 / 1000.0 + rest;
 
@@ -478,7 +478,7 @@ static void UpdateTick(void) {
 // dethrace-wide: the original counts at least 10 ms per frame for the camera, so its speed depended on the frame rate. Its settings were
 // tuned like that at 120 frames per second. Now it runs at that speed at every frame rate; what is left of a millisecond is kept.
 static tU32 CameraPeriod(tU32 pPeriod) {
-    static double rest;
+    SEAT_VAR static double rest;
     double ms = pPeriod * (WIDE_CAM_FRAME_MS / WIDE_TUNED_FRAME_MS) + rest;
     tU32 whole = (tU32)(ms + 1e-6);
 
@@ -599,8 +599,8 @@ void CheckTimer(void) {
     tS32 time_in_seconds;
     tS32 time_left;
     // GLOBAL: CARM95 0x514b14
-    static tU32 last_time_in_seconds = 0;
-    static tU32 last_demo_time_in_seconds = 0;
+    SEAT_VAR static tU32 last_time_in_seconds = 0;
+    SEAT_VAR static tU32 last_demo_time_in_seconds = 0;
 
 #ifdef DETHRACE_FIX_BUGS
     // developer mode: the race clock stands still, so a test drive never runs out of time

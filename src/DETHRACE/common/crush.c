@@ -26,10 +26,10 @@
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00521370
-float gWobble_spam_y[8] = { 0.0f, -0.15f, 0.4f, 0.15f, -0.4f, 0.25f, 0.0f, -0.25f };
+SEAT_VAR float gWobble_spam_y[8] = { 0.0f, -0.15f, 0.4f, 0.15f, -0.4f, 0.25f, 0.0f, -0.25f };
 
 // GLOBAL: CARM95 0x00521390
-float gWobble_spam_z[8] = { 0.4f, -0.25f, 0.0f, 0.25f, 0.0f, 0.15f, -0.4f, -0.15f };
+SEAT_VAR float gWobble_spam_z[8] = { 0.4f, -0.25f, 0.0f, 0.25f, 0.0f, 0.15f, -0.4f, -0.15f };
 
 // GLOBAL: CARM95 0x005213b0
 br_scalar gWheel_circ_to_width = 0.16f;
@@ -1012,7 +1012,7 @@ int DoCrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
     tU32 time;
     float credits_squared;
     // GLOBAL: CARM95 0x5213dc
-    static tU32 last_earn_time;
+    SEAT_VAR static tU32 last_earn_time;
     char s[256];
     tImpact_location modified_location_1;
     tImpact_location modified_location_2;
@@ -1317,7 +1317,7 @@ void DoWheelDamage(tU32 pFrame_period) {
     br_scalar old_offset;
     br_vector3 temp_vector;
     br_vector3 wonky_vector;
-    static int kev_index[4];
+    SEAT_VAR static int kev_index[4];
 
     if (!gAction_replay_mode || !ReplayIsPaused()) {
         for (i = 0; i < gNum_active_cars + 0; i++) {
@@ -1326,7 +1326,7 @@ void DoWheelDamage(tU32 pFrame_period) {
                 if (car->wheel_actors[j] != NULL) {
                     old_offset = car->wheel_dam_offset[j];
                     damage = car->damage_units[j + 8].damage_level;
-                    if (damage > 30 && !gRace_finished) {
+                    if (damage > 30 && !RaceIsOver()) {
                         if (PointOutOfSight(&car->pos, 32.0f)) {
                             break;
                         }

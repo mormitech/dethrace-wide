@@ -4,8 +4,9 @@
 
 #include <math.h>
 #include <string.h>
+#include "harness/seat_var.h"
 
-tCamStick_state gCamStick;
+SEAT_VAR tCamStick_state gCamStick;
 
 /* The movement goes from the speed it had (from) to the wanted speed along the chosen easing; t_ms counts since that began */
 typedef struct {
@@ -15,7 +16,7 @@ typedef struct {
     int moving; /* the stick is held, or an ease-out is still running */
 } tAxis;
 
-static tAxis gAxis[eCamStick_count];
+SEAT_VAR static tAxis gAxis[eCamStick_count];
 
 static struct {
     int active;

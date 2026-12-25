@@ -12,6 +12,7 @@
 extern int Harness_Init(int* argc, char* argv[]);
 extern int Harness_Quit(void);
 extern int original_main(int pArgc, char* pArgv[]);
+extern int Seat_Test(void);
 
 void BR_CALLBACK _BrBeginHook(void) {
     struct br_device* BR_EXPORT BrDrv1SoftPrimBegin(char* arguments);
@@ -51,6 +52,12 @@ int main(int argc, char* argv[]) {
         }
     }
 #endif
+#endif
+
+#ifdef DETHRACE_FIX_BUGS
+    if (getenv("DETHRACE_SEAT_TEST") != NULL) {
+        return Seat_Test() ? 0 : 1; // for the automatic checks
+    }
 #endif
 
     result = Harness_Init(&argc, argv);

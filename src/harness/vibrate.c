@@ -2,9 +2,10 @@
 
 #include "harness/camtune.h"
 #include "harness/hooks.h"
+#include "harness/seat_var.h"
 
-static double gStrength; /* of the vibration that runs now */
-static unsigned gUntil_ms;
+SEAT_VAR static double gStrength; /* of the vibration that runs now */
+SEAT_VAR static unsigned gUntil_ms;
 
 static void Vibrate(double pLow, double pHigh, double pMs) {
     double strength = pLow > pHigh ? pLow : pHigh;

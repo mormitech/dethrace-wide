@@ -1750,15 +1750,15 @@ void ReceivedWasted(tNet_contents* pContents) {
     char s[256];
     tCar_spec* car;
     // GLOBAL: CARM95 0x50d2dc
-    static tS32 last_got_wasted_time;
+    SEAT_VAR static tS32 last_got_wasted_time;
     // GLOBAL: CARM95 0x50d2e0
-    static tS32 last_wasted_em_time;
+    SEAT_VAR static tS32 last_wasted_em_time;
     // GLOBAL: CARM95 0x50d2e4
-    static tS32 last_wasty_message_time;
+    SEAT_VAR static tS32 last_wasty_message_time;
     // GLOBAL: CARM95 0x50d2e8
-    static tNet_game_player_info* last_culprit;
+    SEAT_VAR static tNet_game_player_info* last_culprit;
     // GLOBAL: CARM95 0x50d2ec
-    static tNet_game_player_info* last_victim;
+    SEAT_VAR static tNet_game_player_info* last_victim;
 
     victim = NetPlayerFromID(pContents->data.wasted.victim);
     if (victim == NULL) {

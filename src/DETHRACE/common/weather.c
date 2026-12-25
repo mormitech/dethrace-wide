@@ -65,14 +65,14 @@ static const tSnow_box gRain_boxes[SNOW_BOXES] = {
 
 int gWeather = eWeather_none;
 
-static tFlake gFlakes[SNOW_FLAKES];
+SEAT_VAR static tFlake gFlakes[SNOW_FLAKES];
 static int gFlakes_ready = 0;
-static float gSnow_drift[SNOW_BOXES][SNOW_FALL_CLASSES][3]; // how far the snow has fallen and blown, within the box size
+SEAT_VAR static float gSnow_drift[SNOW_BOXES][SNOW_FALL_CLASSES][3]; // how far the snow has fallen and blown, within the box size
 static float gSnow_wind[2];
 static tU32 gSnow_last_time;
-static br_vector3 gSnow_last_camera;
-static float gSnow_camera_speed[3];
-static int gSnow_have_camera = 0;
+SEAT_VAR static br_vector3 gSnow_last_camera;
+SEAT_VAR static float gSnow_camera_speed[3];
+SEAT_VAR static int gSnow_have_camera = 0;
 
 // The highest surface of the track in the cells around the camera: snow does not fall below it, so it stays out of tunnels and does
 // not fall through bridges. A cell belongs to a fixed place in the world and is looked at once, when it comes near.
@@ -89,8 +89,8 @@ typedef struct {
     float top;
 } tCover;
 
-static tCover gCover[COVER_CELLS][COVER_CELLS];
-static int gCover_next = 0;
+SEAT_VAR static tCover gCover[COVER_CELLS][COVER_CELLS];
+SEAT_VAR static int gCover_next = 0;
 
 static int WrapIndex(int pI) {
     int r = pI % COVER_CELLS;

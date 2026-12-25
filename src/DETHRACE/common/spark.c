@@ -93,7 +93,7 @@ tBRender_smoke gBR_smoke_structs[30];
 tSmoke_column gSmoke_column[25];
 
 // GLOBAL: CARM95 0x00538668
-br_matrix4 gCameraToScreen;
+SEAT_VAR br_matrix4 gCameraToScreen;
 
 // GLOBAL: CARM95 0x005398d8
 tSpark gSparks[32];
@@ -124,7 +124,7 @@ br_model* gSplash_model;
 int gDust_rotate;
 
 // GLOBAL: CARM95 0x00538290
-br_camera* gSpark_cam;
+SEAT_VAR br_camera* gSpark_cam;
 
 // GLOBAL: CARM95 0x00538288
 br_material* gBlack_material;
@@ -134,7 +134,7 @@ tShrapnel gShrapnel[15];
 
 #ifdef DETHRACE_FIX_BUGS
 // Smoke in mirror should use correct transform matrix
-br_matrix34 gSmoke_camera_to_world;
+SEAT_VAR br_matrix34 gSmoke_camera_to_world;
 #else
 #define gSmoke_camera_to_world gCamera_to_world
 #endif
@@ -2783,7 +2783,7 @@ void ConditionalSmokeColumn(tCar_spec* pCar, int pDamage_index, int pColour) {
 // dethrace-wide: splashes are made in rounds, 120 a second (WIDE_TUNED_FRAME_MS), at every frame rate. The original made one per frame, with a
 // fixed chance of a drop for the player's car, so the amount of water depended on the frame rate.
 #define SPLASH_PERIOD splash_ms
-static int gSplash_rounds; // rounds that this frame stands for
+SEAT_VAR static int gSplash_rounds; // rounds that this frame stands for
 static tCar_spec* gSplash_car[COUNT_OF(gSplash)]; // the car that made it, and where on the car
 static br_vector3 gSplash_point[COUNT_OF(gSplash)];
 #else

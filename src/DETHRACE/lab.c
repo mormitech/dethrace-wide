@@ -6,6 +6,8 @@
 #include "globvrkm.h"
 #include "harness/config.h"
 #include "harness/perf.h"
+#include "car.h"
+#include "input.h"
 #include "pd/sys.h"
 #include "harness/camtune.h"
 #include "harness/hooks.h"
@@ -75,6 +77,34 @@ static int FirstRow(void) {
     return i + 1; // the one before gives the state
 }
 
+// LAB_SEATS=2..4: goes through the other seats before every frame and changes things there. Seat 0 has to drive as if it were alone.
+static void VisitSeats(void) {
+    int seats = (int)Setting("LAB_SEATS", 1.0);
+    int i;
+
+    if (seats < 2 || !gProgram_state.racing) {
+        return;
+    }
+    if (gSeat_count != seats && !Seat_SetCount(seats)) {
+        exit(2);
+    }
+    for (i = 1; i < seats; i++) {
+        if (!Seat_Enter(i)) {
+            exit(2);
+        }
+        gCamera_yaw += 91 * i;
+        gCamera_zoom = 0.3f * i;
+        gLap = 100 + i;
+        gRace_finished = 5000;
+        gMap_mode = !gMap_mode;
+        gGas_pull = 0.5f;
+        gProgram_state.credits -= 1000;
+        gProgram_state.which_view = eView_left;
+        memset(gKey_array, 1, sizeof(gKey_array));
+        Seat_Leave();
+    }
+}
+
 void Lab_BeforeFrame(void) {
     const tDrive_row* now;
     const tDrive_row* before;
@@ -82,6 +112,7 @@ void Lab_BeforeFrame(void) {
     int start;
     int gap;
 
+    VisitSeats();
     if (gRow < 1) {
         return;
     }

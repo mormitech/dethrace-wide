@@ -101,6 +101,12 @@ jobs:
       - name: "Build (CMake)"
         run: |
           cmake --build build
+      # Several players: the exchange of their variables hangs on the compiler and the linker (src/DETHRACE/common/seattest.c)
+      - name: "Seat test"
+        run: |
+          exe=$(find build \( -name dethrace -o -name dethrace.exe \) -type f | head -1)
+          echo "program: $exe"
+          DETHRACE_SEAT_TEST=1 "$exe"
       # The same code once more with AddressSanitizer; it goes into the same zip as dethrace-asan.exe
       - name: "Build with AddressSanitizer"
         if: ${{ matrix.platform.asan }}
@@ -121,6 +127,9 @@ jobs:
         if: ${{ matrix.platform.asan }}
         run: |
           fail=0
+          DETHRACE_SEAT_TEST=1 timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/seat.txt" 2>&1 || { echo "FAIL: seat test"; fail=1; }
+          cat "$RUNNER_TEMP/seat.txt"
+          grep -q "AddressSanitizer" "$RUNNER_TEMP/seat.txt" && { echo "FAIL: a bad access in the seat test"; fail=1; }
           for kind in asan asan asan asan asan asan asan asan newmemory newmemory exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
             ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/out-asan-$kind.txt" 2>&1 && code=0 || code=$?

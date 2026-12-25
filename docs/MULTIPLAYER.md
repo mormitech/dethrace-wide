@@ -36,13 +36,32 @@ holds what is decided and what the code looks like; it grows with every stage.
 `gProgram_state.current_car` is the car of the active seat. Behind the name is a pointer, `gProgram_state.own_car`, into `gSeat_cars[MAX_SEATS]`; the
 cars themselves never move, because car lists, network players and `gCar_to_view` keep their addresses.
 
+## The seat (`common/seat.c`, `harness/seat_var.h`)
+
+`SEAT_VAR` in front of a variable says that every player at this computer has their own. The linker puts all of them, also static ones inside functions,
+into one block of memory (about 180 KB). The code uses them as before: they hold the values of the active seat. `Seat_Enter(n)` exchanges the block for
+that of player n, `Seat_Leave()` goes back to seat 0. With one player nothing is copied and nothing changes.
+
+- `Seat_SetCount(n)`: the new seats begin as a copy of seat 0, each with its own car. That includes pointers: an own camera, screen or sound has to be
+  made for each of them afterwards.
+- One `Seat_Enter` inside another is refused and logged.
+- `Seat_Var(n, &variable)` reads or writes a variable of a seat that is not active, `Seat_OfCar(car)` finds the seat of a car. Code that goes through
+  all cars uses these.
+- The address of a `SEAT_VAR` always means the active seat. Do not keep it for one player.
+- No other thread may use a `SEAT_VAR`.
+- `gProgram_state` is mixed: `TakeSeatFields` in `seat.c` lists the fields of a player.
+- `gRace_finished` says "this player is done"; `RaceIsOver()` says that all players here are. Opponents and the rules of a network game ask the latter.
+
+A new variable for a player needs `SEAT_VAR` and a line in `groups.txt`; `check.py` reports a missing one (on macOS). Tests: `DETHRACE_SEAT_TEST=1` runs
+`common/seattest.c`, also in CI; `LAB_SEATS=4` in the lab changes the other seats before every frame, and the drive must stay the same.
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.
 `tools/globals/check.py <debug build>` compares it with the compiled program: a new variable that nobody sorted is reported. The tables at the end of
 this file are written by it.
 
-- **seat**: one per local player. Moves into the seat (or is swapped with it).
+- **seat**: one per local player. Marked with `SEAT_VAR`.
 - **session**: one per game or race: the world, its rules, all cars, pedestrians, effects in the world.
 - **machine**: one per running program: window, settings, menus, files, tools.
 - **temp**: worked out anew in every call; needs no change.
@@ -50,14 +69,14 @@ this file are written by it.
 
 `gProgram_state` is mixed. Per seat: `credits*`, `view_change_start`, `pratcam_move_start`, `peds_killed`, `rank`, `mirror_on`, `prat_cam_on`,
 `cockpit_on`, `cockpit_image_index`, `current_render_*`, `revs`, `current_car_index`, `which_view`, `new_view`, `pending_view`, `old_view`,
-`frank_or_anniness`, `current_car`, `car_name`, `cars_available`, `initial_position`, `initial_yaw`, `current_depth_effect`. The rest is per session.
+`frank_or_anniness`, `current_car`, `player_name`, `car_name`, `number_of_cars`, `cars_available`, `initial_position`, `initial_yaw`, `current_depth_effect`. The rest is per session.
 
 ## What to look out for
 
 - **One palette for the whole window.** The picture has 256 colours from one palette. The fade when a car is recovered (`gPalette_fade_time`), the
   colours of the drugs powerup (`MungePalette`, `gOn_drugs`) and every other palette effect change all views at once. In shared screen they have to be
   done in the pixels of one view, with a shade table.
-- **`gRace_finished` means two things**: "our player is done" (camera, HUD, controls: per seat) and "the race is over" (opponents, pedestrians: per session).
+- **The end of a race**: `MungeRaceFinished` still ends it for the active seat. With several players it has to wait for `RaceIsOver`, or end it for all.
 - **`gMap_mode`, `gCamera_mode` and the view settings** are asked in code that also moves the world.
 - **The gas pedal** (`gGas_pull`, `gReverse_pull`) and the triggers are read inside the physics, which goes through all cars after the controls were
   read: the physics has to look up the seat of the car, not use the active one.
@@ -107,7 +126,7 @@ original network game work as they are. Only these ask for a real connection:
 | `depth.c` | `DoDrugWobbleCamera.mag00` `DoDrugWobbleCamera.mag01` `DoDrugWobbleCamera.mag02` `DoDrugWobbleCamera.mag10` `DoDrugWobbleCamera.mag11` `DoDrugWobbleCamera.mag12` `DoDrugWobbleCamera.mag20` `DoDrugWobbleCamera.mag21` `DoDrugWobbleCamera.mag22` `DoDrugWobbleCamera.period00` `DoDrugWobbleCamera.period01` `DoDrugWobbleCamera.period02` `DoDrugWobbleCamera.period10` `DoDrugWobbleCamera.period11` `DoDrugWobbleCamera.period12` `DoDrugWobbleCamera.period20` `DoDrugWobbleCamera.period21` `DoDrugWobbleCamera.period22` `DoWobbleCamera.mag00` `DoWobbleCamera.mag01` `DoWobbleCamera.mag02` `DoWobbleCamera.mag10` `DoWobbleCamera.mag11` `DoWobbleCamera.mag12` `DoWobbleCamera.mag20` `DoWobbleCamera.mag21` `DoWobbleCamera.mag22` `DoWobbleCamera.period00` `DoWobbleCamera.period01` `DoWobbleCamera.period02` `DoWobbleCamera.period10` `DoWobbleCamera.period11` `DoWobbleCamera.period12` `DoWobbleCamera.period20` `DoWobbleCamera.period21` `DoWobbleCamera.period22` `gLast_camera_special_volume` `gLast_depth_change` `gOld_fov` `gOld_yon` `gSwap_depth_effect_end` `gSwap_depth_effect_start` `gSwap_depth_effect_type` `gSwap_sky_texture` |
 | `displays.c` | `DoHeadups.fancy_rest` `gCar_kill_count_headup` `gCredits_lost_headup` `gCredits_won_headup` `gHeadups` `gLaps_headup` `gLast_centre_headup` `gLast_credit_amount` `gLast_credit_headup__displays` `gLast_earn_time` `gLast_fancy_headup` `gLast_fancy_index` `gLast_fancy_time` `gLast_time_credit_amount` `gLast_time_credit_headup` `gLast_time_earn_time` `gNet_cash_headup` `gNet_ped_headup` `gOld_times` `gPed_kill_count_headup` `gQueued_headup_count` `gQueued_headups` `gTime_awarded_headup` `gTimer_headup` |
 | `drive.c` | `gDrive_command` `gDrive_telemetry` `gRecover_pending` |
-| `globvars.c` | `gArrow_mode` `gCamera` `gCamera_to_world` `gCheckpoint` `gDont_render_actor` `gFree_repairs` `gKey_map_index` `gLap` `gLast_credit_tick` `gMap_mode` `gNet_player_name` `gOn_drugs` `gOur_car_storage_space` `gOur_pos` `gProgram_state` `gRace_finished` `gRearview_camera` `gRearview_camera_to_world` `gRearview_depth_buffer` `gRearview_screen` `gRecover_car` `gRender_screen` `gSeat_cars` `gSelf` `gShow_opponents` `gShow_peds_on_map` `gWasted_creds` `gWasted_time` |
+| `globvars.c` | `gArrow_mode` `gCamera` `gCamera_to_world` `gCheckpoint` `gDont_render_actor` `gFree_repairs` `gKey_map_index` `gLap` `gLast_credit_tick` `gMap_mode` `gNet_player_name` `gOn_drugs` `gOur_car_storage_space` `gOur_pos` `gProgram_state` `gRace_finished` `gRearview_camera` `gRearview_camera_to_world` `gRearview_depth_buffer` `gRearview_screen` `gRecover_car` `gRender_screen` `gSelf` `gShow_opponents` `gShow_peds_on_map` `gWasted_creds` `gWasted_time` |
 | `globvrkm.c` | `gCamera_height` `gCamera_pitch` `gCamera_reset` `gCamera_sign` `gCamera_yaw` `gCamera_zoom` `gCar_flying` `gCar_to_view` `gGamepad_camera_tilt` `gView_direction` |
 | `globvrpb.c` | `gCamera_direction` `gLocal_net_ID` `gRoot_to_camera` `gThis_net_player_index` |
 | `graphics.c` | `MungePalette.last_omega` `MungePalette.last_sound` `MungePalette.next_repair_time` `MungePalette.palette_spammed` `gAR_fudge_headups` `gCamera_to_horiz_angle` `gConcussion` `gCosine_array` `gCurrent_ambience` `gHeight` `gMap_render_height` `gMap_render_height_i` `gMap_render_width` `gMap_render_width_i` `gMap_render_x` `gMap_render_x_i` `gMap_render_y` `gMap_render_y_i` `gMirror_on__graphics` `gScreen_wobble_x` `gScreen_wobble_y` `gSheer_mat` `gWidth` `gWobble_array` `gX_offset` `gY_offset` `gYon_squared` |
@@ -118,6 +137,7 @@ original network game work as they are. Only these ask for a real connection:
 | `pedestrn.c` | `gCurrent_ped_multiplier` `gLast_ped_splat_time` `gPed_pos_camera` `gPedestrian_harvest` |
 | `pratcam.c` | `gCurrent_ambient_prat_sequence` `gCurrent_pratcam_alternative` `gCurrent_pratcam_chunk` `gCurrent_pratcam_index` `gCurrent_pratcam_precedence` `gLast_pratcam_frame_time` `gPending_ambient_prat` `gPrat_buffer` `gPrat_flic` `gWhirr_noise` |
 | `racestrt.c` | `gChallenge_time` `gCurrent_car_index` `gDead_car` `gJust_bought_part` `gOriginal_position` `gOur_starting_position` `gPart_category` `gPart_index` |
+| `seattest.c` | `Count.calls` `gHidden` `gHidden_zero` |
 | `sound.c` | `MungeEngineNoise.dethrace_last_executed` `gCamera_left` `gCamera_position` `gCamera_velocity` `gDriver_outlet` `gOld_camera_position` |
 | `spark.c` | `gCameraToScreen` `gSmoke_camera_to_world` `gSpark_cam` `gSplash_rounds` |
 | `structur.c` | `gCockpit_on` `gLast_checkpoint_time` `gLast_wrong_checkpoint` `gMirror_on__structur` `gPratcam_on` |
@@ -135,7 +155,7 @@ original network game work as they are. Only these ask for a real connection:
 | `controls.c` | `GameStateUpdate.frame` `GameStateUpdate.prev_coll` `GameStateUpdate.prev_race` `GameStateUpdate.race_id` `GameStateUpdate.was_racing` `gAllow_car_flying` |
 | `depth.c` | `gAcid_shade_table` `gAcid_shade_table_power` `gDepth_cueing_on` `gDepth_shade_table` `gDepth_shade_table_power` `gDistance_depth_effects` `gFog_shade_table` `gFog_shade_table_power` `gForward_sky_actor` `gForward_sky_model` `gHorizon_material` `gRearview_sky_actor` `gRearview_sky_model` `gSky_height` `gSky_image_height` `gSky_image_underground` `gSky_image_width` `gSky_on` `gSky_width` `gSky_x_multiplier` `gSky_y_multiplier` `gWater_shade_table` `gWater_shade_table_power` |
 | `gamestate.c` | `GameState_Brief.names` `gGame_map` `gGame_state` `gGame_tool` |
-| `globvars.c` | `gAbandon_game` `gAction_replay_mode` `gArrow_actor` `gAustere_override` `gAusterity_mode` `gCheck_point_cash` `gCheckpoint_count` `gCountdown` `gCredit_period` `gCurrent_race` `gDisallow_abandon_race` `gFrame_period` `gFrame_rate` `gFrame_start_time` `gFreeze_timer` `gGravity_multiplier` `gHost_abandon_game` `gKnobbled_frame_period` `gLast_replay_frame_time` `gNet_cars_storage_space` `gNo_races_yet` `gNon_track_actor` `gNumber_of_racers` `gPedestrians_storage_space` `gPinball_factor` `gPipe_reg_snap_after_our_car` `gPipe_reg_snap_before_new_game` `gPipe_reg_snap_before_our_car` `gPre_race_saved_game` `gRace_start` `gTag_start_time` `gTheir_cars_storage_space` `gTimer` `gTotal_laps` `gTrack_actor` `gTrack_storage_space` `gUniverse_actor` `gWait_for_it` |
+| `globvars.c` | `gAbandon_game` `gAction_replay_mode` `gArrow_actor` `gAustere_override` `gAusterity_mode` `gCheck_point_cash` `gCheckpoint_count` `gCountdown` `gCredit_period` `gCurrent_race` `gDisallow_abandon_race` `gFrame_period` `gFrame_rate` `gFrame_start_time` `gFreeze_timer` `gGravity_multiplier` `gHost_abandon_game` `gKnobbled_frame_period` `gLast_replay_frame_time` `gNet_cars_storage_space` `gNo_races_yet` `gNon_track_actor` `gNumber_of_racers` `gPedestrians_storage_space` `gPinball_factor` `gPipe_reg_snap_after_our_car` `gPipe_reg_snap_before_new_game` `gPipe_reg_snap_before_our_car` `gPre_race_saved_game` `gRace_start` `gSeat_cars` `gTag_start_time` `gTheir_cars_storage_space` `gTimer` `gTotal_laps` `gTrack_actor` `gTrack_storage_space` `gUniverse_actor` `gWait_for_it` |
 | `globvrkm.c` | `gActive_car_list` `gNum_active_cars` |
 | `globvrme.c` | `gNum_viewable_cars` `gViewable_car_list` |
 | `globvrpb.c` | `gCar_details` `gCurrent_net_game` `gNeed_to_send_start_race` `gNet_mode` `gNet_options` `gNet_players` `gNetwork_available` `gNumber_of_net_players` `gPending_race` `gReceived_car_details` `gStart_race_sent` `gSynch_race_start` `gWaiting_for_unpause` |
@@ -152,6 +172,7 @@ original network game work as they are. Only these ask for a real connection:
 | `powerup.c` | `gIcon_list` `gNumber_of_icons` `gNumber_of_powerups` `gPowerup_array` |
 | `racestrt.c` | `gBest_pos_available` `gChallenger_index__racestrt` `gChallenger_position` `gChange_race_net_mode` `gChoose_car_net_game` `gCurrent_race_index` `gGrid_number_colour` `gGrid_number_x_coords` `gLast_host_query` `gNet_race_sequence__racestrt` `gNet_synch_start` `gOpponent_index` |
 | `replay.c` | `DoActionReplay.behind` `DoActionReplay.last_real_time` `PollActionReplayControls.last_real_time` `PollActionReplayControls.mouse_areas` `PollActionReplayControls.psuedo_mouse_keys` `ReverseSound.stub_printed` `SynchronizeActionReplay.gLast_synch_time` `gAction_replay_camera_mode` `gAction_replay_end_time` `gAction_replay_start_time` `gCam_change_button_down` `gCam_change_time` `gKey_down` `gLast_replay_zappy_screen` `gNo_cursor` `gPaused` `gPending_replay_rate` `gPlay_direction` `gProgress_line_left` `gProgress_line_right` `gProgress_line_top` `gReplay_rate` `gSave_bunch_ID` `gSave_file` `gSave_frame_number` `gSingle_frame_mode` `gStopped_time` |
+| `seat.c` | `Activate.state` `gInside` `gSeat_active` `gSeat_count` `gStored` |
 | `skidmark.c` | `SkidSection.skid` `gSkids` |
 | `spark.c` | `MungeSplash.splash_ms` `MungeSplash.splash_time` `gBR_smoke_pointers` `gBR_smoke_structs` `gColumn_flags` `gDust_rotate` `gFlame_map` `gIt_type` `gN_BR_smoke_structs` `gNext_column` `gNext_shrapnel` `gNext_spark` `gNext_splash` `gOffset` `gShrapnel` `gShrapnel_flags` `gSmoke` `gSmoke_column` `gSmoke_flags` `gSmoke_num` `gSmoke_on` `gSmoke_shape` `gSpark_flags` `gSparks` `gSplash` `gSplash_car` `gSplash_flags` `gSplash_material` `gSplash_model` `gSplash_point` |
 | `structur.c` | `gOpponent_mix` `gRace_over_reason` |
@@ -197,6 +218,7 @@ original network game work as they are. Only these ask for a real connection:
 | `perf.c` | `Perf_context_hook` `buckets` `current_part` `enabled` `event_count` `events` `frame_count` `frame_parts` `frames` `frames_load` `frames_parts` `frames_total` `hitch_count` `hitches` `hitches_lost` `last_counters` `last_end_ms` `max_dt` `max_parts` `part_start_ms` `recent_dts` `start_ms` `sum_dt` `sum_parts` `sum_parts_dt` `swap_start_ms` `typical_ms` |
 | `racestrt.c` | `ChangeCar.flicker_off` `ChangeCar.flicker_on` `ChangeCar.interface_spec` `ChangeCar.mouse_areas` `ChangeCar.push` `ChangeRace.flicker_off` `ChangeRace.flicker_on` `ChangeRace.interface_spec` `ChangeRace.mouse_areas` `ChangeRace.push` `DoAutoPartsShop.flicker_off` `DoAutoPartsShop.flicker_on` `DoAutoPartsShop.interface_spec` `DoAutoPartsShop.mouse_areas` `DoAutoPartsShop.push` `DoChallengeScreen.flicker_off` `DoChallengeScreen.flicker_on` `DoChallengeScreen.interface_spec` `DoChallengeScreen.mouse_areas` `DoChallengeScreen.push` `DoGridPosition.flicker_off` `DoGridPosition.flicker_on` `DoGridPosition.interface_spec` `DoGridPosition.mouse_areas` `DoGridPosition.push` `DoPartsShop.flicker_off` `DoPartsShop.flicker_on` `DoPartsShop.interface_spec` `DoPartsShop.mouse_areas` `DoPartsShop.push` `DoSelectRace.flicker_off` `DoSelectRace.flicker_on` `DoSelectRace.interface_spec` `DoSelectRace.mouse_areas` `DoSelectRace.push` `NetSynchRaceStart2.flicker_off_c` `NetSynchRaceStart2.flicker_off_hf` `NetSynchRaceStart2.flicker_off_hs` `NetSynchRaceStart2.flicker_on_c` `NetSynchRaceStart2.flicker_on_hf` `NetSynchRaceStart2.flicker_on_hs` `NetSynchRaceStart2.interface_spec_c` `NetSynchRaceStart2.interface_spec_hf` `NetSynchRaceStart2.interface_spec_hs` `NetSynchRaceStart2.mouse_areas_c` `NetSynchRaceStart2.mouse_areas_hf` `NetSynchRaceStart2.mouse_areas_hs` `NetSynchRaceStart2.push_c` `NetSynchRaceStart2.push_hf` `NetSynchRaceStart2.push_hs` `SelectRaceDraw.test2` `gDare_start_time` `gDraw_grid_status` `gFade_away_parts_shop` `gGrid_transition_stage` `gStart_interface_spec` `gSwap_grid_1` `gSwap_grid_2` |
 | `racesumm.c` | `DoEndRaceSummary1.flicker_off` `DoEndRaceSummary1.flicker_on` `DoEndRaceSummary1.interface_spec` `DoEndRaceSummary1.mouse_areas` `DoEndRaceSummary1.push` `DoEndRaceSummary2.flicker_off` `DoEndRaceSummary2.flicker_on` `DoEndRaceSummary2.interface_spec` `DoEndRaceSummary2.mouse_areas` `DoEndRaceSummary2.push` `DoNetRaceSummary.flicker_off` `DoNetRaceSummary.flicker_on` `DoNetRaceSummary.interface_spec` `DoNetRaceSummary.mouse_areas` `DoNetRaceSummary.push` `DrawSummary.last_change_time` `DrawSummary.last_time` `gBack_button_ptr` `gCredits_per_ms` `gDone_initial` `gLast_wreck_draw` `gOld_back_button` `gPlayer_lookup` `gRank_etc_munged` `gRank_increase` `gRank_per_ms` `gSumm_sound` `gSummary_start` `gTemp_credits` `gTemp_earned` `gTemp_lost` `gTemp_rank` `gTemp_rank_increase` `gUser_interacted` `gWreck_array` `gWreck_camera` `gWreck_count` `gWreck_gallery_start` `gWreck_render_area` `gWreck_root` `gWreck_selected` `gWreck_start_zoom` `gWreck_z_buffer` `gWreck_zoom_in` `gWreck_zoom_out` `gWreck_zoomed_in` |
+| `seattest.c` | `gFailed` `gShared` |
 | `sound.c` | `gCDA_is_playing` `gCDA_tag` `gCD_fully_installed` `gCD_is_disabled` `gCar_outlet` `gEffects_outlet` `gEngine_outlet` `gIndexed_outlets` `gLast_sound_service` `gLast_tune` `gMIDI_id` `gMusic_available` `gMusic_outlet` `gOld_sound_detail_level` `gPedestrians_outlet` `gRandom_CDA_tunes` `gRandom_MIDI_tunes` `gRandom_Rockin_MIDI_tunes` `gServicing_sound` `gSong_repeat_count` `gSound_detail_level` `gSound_sources_inited` `gVirgin_pass` |
 | `spark.c` | `gShrapnel_model` |
 | `utility.c` | `BlendifyMaterialPrimitively.alpha25` `BlendifyMaterialPrimitively.alpha50` `BlendifyMaterialPrimitively.alpha75` `DRMaterialClone.name_suffix` `PossibleService.last_service` `g16bit_palette` `gEncryption_method` `gIn_check_quit` `gLost_time` `gSource_for_16bit_palette` |

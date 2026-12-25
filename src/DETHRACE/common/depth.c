@@ -29,7 +29,7 @@ int gSky_on = 1;
 int gDepth_cueing_on = 1;
 
 // GLOBAL: CARM95 0x00513438
-tDepth_effect_type gSwap_depth_effect_type = eDepth_effect_none;
+SEAT_VAR tDepth_effect_type gSwap_depth_effect_type = eDepth_effect_none;
 
 // GLOBAL: CARM95 0x00537944
 br_scalar gSky_height;
@@ -43,10 +43,10 @@ br_scalar gSky_width;
 // GLOBAL: CARM95 0x0053794c
 br_scalar gSky_y_multiplier;
 
-tU32 gLast_depth_change;
+SEAT_VAR tU32 gLast_depth_change;
 
 // GLOBAL: CARM95 0x00537934
-br_scalar gOld_yon;
+SEAT_VAR br_scalar gOld_yon;
 
 // GLOBAL: CARM95 0x00550a68
 br_pixelmap* gWater_shade_table;
@@ -82,25 +82,25 @@ int gDepth_shade_table_power;
 br_pixelmap* gFog_shade_table;
 
 // GLOBAL: CARM95 0x00550a80
-int gSwap_depth_effect_start;
+SEAT_VAR int gSwap_depth_effect_start;
 
 // GLOBAL: CARM95 0x00550a60
 br_pixelmap* gDepth_shade_table;
 
 // GLOBAL: CARM95 0x00550a78
-tSpecial_volume* gLast_camera_special_volume;
+SEAT_VAR tSpecial_volume* gLast_camera_special_volume;
 
 // GLOBAL: CARM95 0x00550a64
 br_pixelmap* gAcid_shade_table;
 
 // GLOBAL: CARM95 0x00550a7c
-int gSwap_depth_effect_end;
+SEAT_VAR int gSwap_depth_effect_end;
 
 // GLOBAL: CARM95 0x00550a5c
-br_pixelmap* gSwap_sky_texture;
+SEAT_VAR br_pixelmap* gSwap_sky_texture;
 
 // GLOBAL: CARM95 0x00537928
-br_angle gOld_fov;
+SEAT_VAR br_angle gOld_fov;
 
 // GLOBAL: CARM95 0x00550a6e
 br_angle gSky_image_width;
@@ -724,41 +724,41 @@ void DepthEffectSky(br_pixelmap* pRender_buffer, br_pixelmap* pDepth_buffer, br_
 void DoWobbleCamera(br_actor* pCamera) {
     float f_time;
     // GLOBAL: CARM95 0x51343c
-    static br_scalar mag00 = 0.02f;
+    SEAT_VAR static br_scalar mag00 = 0.02f;
     // GLOBAL: CARM95 0x513440
-    static br_scalar mag01 = 0.02f;
+    SEAT_VAR static br_scalar mag01 = 0.02f;
     // GLOBAL: CARM95 0x513444
-    static br_scalar mag02 = 0.02f;
+    SEAT_VAR static br_scalar mag02 = 0.02f;
     // GLOBAL: CARM95 0x513448
-    static br_scalar mag10 = 0.15f;
+    SEAT_VAR static br_scalar mag10 = 0.15f;
     // GLOBAL: CARM95 0x51344c
-    static br_scalar mag11 = 0.05f;
+    SEAT_VAR static br_scalar mag11 = 0.05f;
     // GLOBAL: CARM95 0x513450
-    static br_scalar mag12 = 0.02f;
+    SEAT_VAR static br_scalar mag12 = 0.02f;
     // GLOBAL: CARM95 0x513454
-    static br_scalar mag20 = 0.f;
+    SEAT_VAR static br_scalar mag20 = 0.f;
     // GLOBAL: CARM95 0x513458
-    static br_scalar mag21 = 0.f;
+    SEAT_VAR static br_scalar mag21 = 0.f;
     // GLOBAL: CARM95 0x51345c
-    static br_scalar mag22 = 0.f;
+    SEAT_VAR static br_scalar mag22 = 0.f;
     // GLOBAL: CARM95 0x513460
-    static float period00 = 3000.f;
+    SEAT_VAR static float period00 = 3000.f;
     // GLOBAL: CARM95 0x513464
-    static float period01 = 3000.f;
+    SEAT_VAR static float period01 = 3000.f;
     // GLOBAL: CARM95 0x513468
-    static float period02 = 4000.f;
+    SEAT_VAR static float period02 = 4000.f;
     // GLOBAL: CARM95 0x51346c
-    static float period10 = 2200.f;
+    SEAT_VAR static float period10 = 2200.f;
     // GLOBAL: CARM95 0x513470
-    static float period11 = 3300.f;
+    SEAT_VAR static float period11 = 3300.f;
     // GLOBAL: CARM95 0x513474
-    static float period12 = 3100.f;
+    SEAT_VAR static float period12 = 3100.f;
     // GLOBAL: CARM95 0x513478
-    static float period20 = 2800.f;
+    SEAT_VAR static float period20 = 2800.f;
     // GLOBAL: CARM95 0x51347c
-    static float period21 = 2500.f;
+    SEAT_VAR static float period21 = 2500.f;
     // GLOBAL: CARM95 0x513480
-    static float period22 = 3900.f;
+    SEAT_VAR static float period22 = 3900.f;
 
     f_time = (float)PDGetTotalTime();
     pCamera->t.t.mat.m[0][0] += FastScalarSin(fmod(f_time / period00 * 360.f, 360.f)) * mag00;
@@ -777,41 +777,41 @@ void DoWobbleCamera(br_actor* pCamera) {
 void DoDrugWobbleCamera(br_actor* pCamera) {
     float f_time;
     // GLOBAL: CARM95 0x513484
-    static br_scalar mag00 = 0.03f;
+    SEAT_VAR static br_scalar mag00 = 0.03f;
     // GLOBAL: CARM95 0x513488
-    static br_scalar mag01 = 0.03f;
+    SEAT_VAR static br_scalar mag01 = 0.03f;
     // GLOBAL: CARM95 0x51348c
-    static br_scalar mag02 = 0.03f;
+    SEAT_VAR static br_scalar mag02 = 0.03f;
     // GLOBAL: CARM95 0x513490
-    static br_scalar mag10 = 0.2f;
+    SEAT_VAR static br_scalar mag10 = 0.2f;
     // GLOBAL: CARM95 0x513494
-    static br_scalar mag11 = 0.07;
+    SEAT_VAR static br_scalar mag11 = 0.07;
     // GLOBAL: CARM95 0x513498
-    static br_scalar mag12 = 0.03f;
+    SEAT_VAR static br_scalar mag12 = 0.03f;
     // GLOBAL: CARM95 0x51349c
-    static br_scalar mag20 = 0.02f;
+    SEAT_VAR static br_scalar mag20 = 0.02f;
     // GLOBAL: CARM95 0x5134a0
-    static br_scalar mag21 = 0.03f;
+    SEAT_VAR static br_scalar mag21 = 0.03f;
     // GLOBAL: CARM95 0x5134a4
-    static br_scalar mag22 = 0.01f;
+    SEAT_VAR static br_scalar mag22 = 0.01f;
     // GLOBAL: CARM95 0x5134a8
-    static float period00 = 550.f;
+    SEAT_VAR static float period00 = 550.f;
     // GLOBAL: CARM95 0x5134ac
-    static float period01 = 700.f;
+    SEAT_VAR static float period01 = 700.f;
     // GLOBAL: CARM95 0x5134b0
-    static float period02 = 200.f;
+    SEAT_VAR static float period02 = 200.f;
     // GLOBAL: CARM95 0x5134b4
-    static float period10 = 100.f;
+    SEAT_VAR static float period10 = 100.f;
     // GLOBAL: CARM95 0x5134b8
-    static float period11 = 1300.f;
+    SEAT_VAR static float period11 = 1300.f;
     // GLOBAL: CARM95 0x5134bc
-    static float period12 = 500.f;
+    SEAT_VAR static float period12 = 500.f;
     // GLOBAL: CARM95 0x5134c0
-    static float period20 = 800.f;
+    SEAT_VAR static float period20 = 800.f;
     // GLOBAL: CARM95 0x5134c4
-    static float period21 = 1500.f;
+    SEAT_VAR static float period21 = 1500.f;
     // GLOBAL: CARM95 0x5134c8
-    static float period22 = 300.f;
+    SEAT_VAR static float period22 = 300.f;
 
     f_time = (float)PDGetTotalTime();
     pCamera->t.t.mat.m[0][0] += FastScalarSin(fmod(f_time / period00 * 360.f, 360.f)) * mag00;
