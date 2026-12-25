@@ -45,11 +45,14 @@ void NetOnline_AlsoSearch(const char* pAddress);
 void NetOnline_SearchOnly(const char* pAddress);
 
 void NetOnline_State(tNet_online_state* pState);
+const char* NetOnline_Note(int pIndex, int* pSeconds_ago); // what happened, oldest first; NULL after the last one. No addresses, no names
+void NetOnline_CrashContext(void (*print)(const char* fmt, ...));
 int NetOnline_IsConnected(int pComputer);
 int NetOnline_Failed(void); // the host refused us or cannot be reached
 int NetOnline_StatsOf(int pComputer, tUdp_stats* pStats);
 int NetOnline_ComputerOf(int pPlayer_index); // -1: this one
 void NetOnline_Kick(int pComputer); // and nobody from that address comes back into this game
+const char* NetOnline_WhyNot(void); // the reason why there is no game, for the player
 const char* NetOnline_HostGoneText(void); // in place of the usual message, or NULL
 void NetOnline_Service(void);       // looks after silent connections; NetService calls it
 void NetOnline_ChangeAddress(void); // for testing

@@ -1376,7 +1376,7 @@ void SendOutPlayerList(void) {
 static void DenyJoin(int pNumber, void* pSender_address) {
     tNet_message* message = NetBuildMessage(NETMSGID_NEWPLAYERLIST, 0);
 
-    message->contents.data.player_list.number_of_players = pNumber; // 0: full or begun, -1: the car is taken
+    message->contents.data.player_list.number_of_players = pNumber; // 0: full or begun, -1: the car is taken, -1 - n: only n places are left
     NetGuaranteedSendMessageToAddress(gCurrent_net_game, message, pSender_address, NULL);
 }
 
@@ -1406,7 +1406,8 @@ void ReceivedJoin(tNet_contents* pContents, void* pSender_address) {
         return;
     }
     if ((!gCurrent_net_game->options.open_game && gProgram_state.racing) || gNumber_of_net_players + count > COUNT_OF(gNet_players) || gDont_allow_joiners) {
-        DenyJoin(0, pSender_address);
+        i = COUNT_OF(gNet_players) - gNumber_of_net_players;
+        DenyJoin(i > 0 && count > i ? -1 - i : 0, pSender_address);
         return;
     }
     for (i = 0; i < count; i++) {
@@ -1589,6 +1590,24 @@ void ReceivedLeave(tNet_contents* pContents, tNet_message* pMessage) {
 
 #ifdef DETHRACE_FIX_BUGS
 static const char* gFull_screen_text; // instead of one of the original texts
+static int gPlaces_left; // at the host that did not let us in
+
+// Tells the player why there is no game with others. Call it before the connection is closed
+void Net_SayWhyNot(void) {
+    char text[80];
+    const char* s = NetOnline_WhyNot();
+
+    if (gJoin_request_denied && gPlaces_left > 0) {
+        snprintf(text, sizeof(text), "ONLY %d PLACE%s LEFT IN THAT GAME", gPlaces_left, gPlaces_left == 1 ? "" : "S");
+        s = text;
+    } else if (gJoin_request_denied) {
+        s = "THAT GAME IS FULL OR HAS BEGUN";
+    }
+    LOG_INFO2("no network game: %s", s);
+    gFull_screen_text = s;
+    NetFullScreenMessage(kMiscString_PANIC_HOST_HAS_DISAPPEARED, 0);
+    gFull_screen_text = NULL;
+}
 #endif
 
 // IDA: void __usercall NetFullScreenMessage(int pStr_index@<EAX>, int pLeave_it_up_there@<EDX>)
@@ -1699,7 +1718,12 @@ void ReceivedNewPlayerList(tNet_contents* pContents, tNet_message* pM) {
 
     if (pContents->data.player_list.number_of_players <= 0) {
         gJoin_request_denied = 1;
+#ifdef DETHRACE_FIX_BUGS
+        gPlaces_left = pContents->data.player_list.number_of_players < -1 ? -1 - pContents->data.player_list.number_of_players : 0;
+        if (pContents->data.player_list.number_of_players == -1) {
+#else
         if (pContents->data.player_list.number_of_players < 0) {
+#endif
             gCar_was_taken = 1;
         }
         return;

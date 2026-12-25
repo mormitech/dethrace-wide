@@ -15,6 +15,7 @@
 #include "session.h"
 #include "structur.h"
 #include "utility.h"
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,12 +65,32 @@ static int gMe = -1;
 static tComputer gComputers[NET_COMPUTERS]; // [0] is the host
 static int gAgain = -1;       // client: a second connection to the host, because the first one has gone silent
 static const char* gHost_gone_text;
+static int gNo_port; // the wanted one is used by another program
 static int gAgain_ready;      // and it stands
 static double gAgain_since;
 static char gHost_address[UDP_ADDRESS_TEXT];
 static char gKicked[16][UDP_ADDRESS_TEXT]; // addresses without port
 static int gKicked_count;
 static double gWaited_for[NET_COMPUTERS]; // everybody was told that this one is silent
+
+// What happened, for the crash report and network_info: only numbers of computers, never an address or a name
+#define NOTES 32
+static struct {
+    unsigned at; // ms
+    char text[56];
+} gNotes[NOTES];
+static unsigned gNote_count;
+
+static void Note(const char* pFormat, ...) {
+    va_list args;
+
+    gNotes[gNote_count % NOTES].at = (unsigned)Perf_NowMs();
+    va_start(args, pFormat);
+    vsnprintf(gNotes[gNote_count % NOTES].text, sizeof(gNotes[0].text), pFormat, args);
+    va_end(args);
+    LOG_INFO2("%s", gNotes[gNote_count % NOTES].text);
+    gNote_count++;
+}
 static tNet_reason gReason = eNet_reason_none;
 static char gOther_version[32];
 static int gRefused;
@@ -183,9 +204,10 @@ static int Host(tNet_game_details* pGame, char* pHost_name, void** pHost_address
     }
     if (gEnd == NULL) {
         LOG_WARN2("no port for the game (error %d)", error);
+        gNo_port = error == eUdp_error_port_taken;
         return 0;
     }
-    LOG_INFO2("network game on port %d", Udp_Port(gEnd));
+    Note("game opened");
     gHosting = 1;
     gMe = 0;
     memset(&mine, 0, sizeof(mine));
@@ -740,7 +762,7 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
         pComputer = number;
         p = &gComputers[number];
         again = 1;
-        LOG_INFO2("computer %d is back with another connection", pComputer);
+        Note("computer %d is back with another connection", pComputer);
     }
     p->known = 1;
     // Only to tell computers apart that come back, not a protection against somebody who reads the packets
@@ -756,7 +778,7 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
     Codec_Text(&c, version, sizeof(version));
     Udp_Send(gEnd, p->peer, packet, c.at, 1);
     Udp_Flush(gEnd);
-    LOG_INFO2("computer %d is connected", pComputer);
+    Note("computer %d is connected", pComputer);
     if (again) {
         BringUpToDate(pComputer);
     }
@@ -780,9 +802,10 @@ static void ReadWelcome(const tUdp_event* e) {
         gComputers[0].peer = gAgain;
         gComputers[0].connected = 1;
         gAgain = -1;
-        LOG_INFO("connected again");
+        Note("connected again");
     }
     gMe = number;
+    Note("in the game as computer %d", gMe);
     gComputers[0].known = 1;
     for (i = 0; i < gWaiting_count; i++) {
         Udp_Send(gEnd, gComputers[0].peer, gWaiting[i].data, gWaiting[i].size, gWaiting[i].guaranteed);
@@ -824,6 +847,7 @@ static void HostGone(tNet_reason pReason) {
     if (gReason == eNet_reason_none) {
         gReason = pReason >= eNet_reason_none ? eNet_reason_nonsense : pReason;
     }
+    Note("the host is gone (reason %d)", (int)gReason);
     memset(&gComputers[0], 0, sizeof(gComputers[0]));
     gComputers[0].since = -1.0; // not again by itself
     if (gNet_mode == eNet_mode_client && gNumber_of_net_players != 0 && !gHost_died) {
@@ -898,7 +922,7 @@ static void Handle(const tUdp_event* e) {
             }
             HostGone(e->reason);
         } else if (computer > 0 && gComputers[computer].connected) {
-            LOG_INFO3("computer %d is gone (reason %d)", computer, e->reason);
+            Note("computer %d is gone (reason %d)", computer, (int)e->reason);
             gComputers[computer].connected = 0;
             gComputers[computer].known = 0;
             ComputerGone(computer, e->reason);
@@ -1025,12 +1049,16 @@ void NetOnline_Service(void) {
         }
         Udp_Stats(gEnd, gComputers[i].peer, &stats);
         if (stats.silence > SILENT && gProgram_state.racing) {
+            if (gWaited_for[i] == 0.0) {
+                Note("computer %d is silent", i);
+            }
             if (now - gWaited_for[i] > 1200.0 || gWaited_for[i] == 0.0) {
                 gWaited_for[i] = now;
                 SayAbout(i, "WAITING FOR ", "");
             }
         } else if (stats.silence < 1000 && gWaited_for[i] != 0) {
             gWaited_for[i] = 0;
+            Note("computer %d is heard again", i);
             SayAbout(i, "", " IS BACK");
         }
     }
@@ -1067,6 +1095,34 @@ int NetOnline_ComputerOf(int pPlayer_index) {
     return computer >= 0 && computer < NET_COMPUTERS ? computer : -1;
 }
 
+const char* NetOnline_Note(int pIndex, int* pSeconds_ago) {
+    unsigned first = gNote_count > NOTES ? gNote_count - NOTES : 0;
+
+    if (first + pIndex >= gNote_count) {
+        return NULL;
+    }
+    *pSeconds_ago = (int)(((unsigned)Perf_NowMs() - gNotes[(first + pIndex) % NOTES].at) / 1000);
+    return gNotes[(first + pIndex) % NOTES].text;
+}
+
+void NetOnline_CrashContext(void (*print)(const char* fmt, ...)) {
+    tUdp_stats stats;
+    const char* note;
+    int ago;
+    int i;
+
+    print("Network: mode %d, players %d (%d here), computer %d, open %d, messages refused %d, reason %d\n", (int)gNet_mode, gNumber_of_net_players, gSeat_count, gMe, gEnd != NULL, gRefused, (int)gReason);
+    for (i = 0; gEnd != NULL && i < NET_COMPUTERS; i++) {
+        if (gComputers[i].connected) {
+            Udp_Stats(gEnd, gComputers[i].peer, &stats);
+            print("Network computer %d: ping %d ms, jitter %d ms, loss %d%%, silent for %d ms\n", i, stats.ping, stats.jitter, stats.loss, stats.silence);
+        }
+    }
+    for (i = 0; (note = NetOnline_Note(i, &ago)) != NULL; i++) {
+        print("Network, %d s ago: %s\n", ago, note);
+    }
+}
+
 int NetOnline_IsConnected(int pComputer) {
     return pComputer >= 0 && pComputer < NET_COMPUTERS && gComputers[pComputer].connected;
 }
@@ -1094,11 +1150,39 @@ void NetOnline_Kick(int pComputer) {
         if (gKicked_count < COUNT_OF(gKicked)) {
             AddressOnly(gComputers[pComputer].peer, gKicked[gKicked_count++]);
         }
-        LOG_INFO2("computer %d is thrown out", pComputer);
+        Note("computer %d is thrown out", pComputer);
         Udp_Disconnect(gEnd, gComputers[pComputer].peer, eNet_reason_kicked);
         gComputers[pComputer].connected = 0; // for the others at once, not when that computer has confirmed it
         gComputers[pComputer].known = 0;
         ComputerGone(pComputer, eNet_reason_kicked);
+    }
+}
+
+const char* NetOnline_WhyNot(void) {
+    static char text[96];
+
+    if (gNo_port) {
+        gNo_port = 0;
+        if (harness_game_config.net_port != 0) {
+            snprintf(text, sizeof(text), "PORT %d IS USED BY ANOTHER PROGRAM", harness_game_config.net_port);
+            return text;
+        }
+        return "NO FREE PORT FOR THE GAME";
+    }
+    switch (gReason) {
+    case eNet_reason_version:
+        snprintf(text, sizeof(text), "THE HOST HAS ANOTHER VERSION: %s", gOther_version);
+        return text;
+    case eNet_reason_data:
+        return "THE HOST HAS OTHER CARS OR TRACKS";
+    case eNet_reason_kicked:
+        return "THE HOST DOES NOT LET YOU IN AGAIN";
+    case eNet_reason_host_ended:
+        return "THE HOST HAS ENDED THE GAME";
+    case eNet_reason_nonsense:
+        return "THE HOST DID NOT UNDERSTAND THIS COMPUTER";
+    default:
+        return "NO ANSWER FROM THE HOST";
     }
 }
 
@@ -1148,6 +1232,13 @@ void NetOnline_State(tNet_online_state* pState) {
     pState->reason = eNet_reason_none;
 }
 
+const char* NetOnline_Note(int pIndex, int* pSeconds_ago) {
+    return NULL;
+}
+
+void NetOnline_CrashContext(void (*print)(const char* fmt, ...)) {
+}
+
 int NetOnline_IsConnected(int pComputer) {
     return 0;
 }
@@ -1170,6 +1261,10 @@ void NetOnline_Kick(int pComputer) {
 }
 
 void NetOnline_Service(void) {
+}
+
+const char* NetOnline_WhyNot(void) {
+    return "NO NETWORK IN THIS VERSION";
 }
 
 const char* NetOnline_HostGoneText(void) {

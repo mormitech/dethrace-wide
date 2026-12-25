@@ -917,6 +917,9 @@ int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int 
         Session_NamePlayers(pNames);
     }
     if (NetHostGame(pType, pOptions, pRace, gProgram_state.player_name[0], pCars[0]) == NULL) {
+        if (pOnline) {
+            Net_SayWhyNot();
+        }
         Session_Ended();
         DisposeNetStorageSpace();
         ReenableNetService();
@@ -956,6 +959,7 @@ int JoinScreen_JoinGame(const char* pAddress, int pCount, char (*pNames)[32]) {
     gNet_link->search(0);
     NetOnline_SearchOnly("");
     if (!here) {
+        Net_SayWhyNot();
         gNet_link->close();
         return 0;
     }
@@ -971,6 +975,7 @@ int JoinScreen_JoinGame(const char* pAddress, int pCount, char (*pNames)[32]) {
         Session_NamePlayers(pNames);
     }
     if (NetJoinGame(game, gProgram_state.player_name[0], -1) != 0) {
+        Net_SayWhyNot();
         gNet_mode = eNet_mode_none;
         Session_Ended();
         DisposeNetStorageSpace();

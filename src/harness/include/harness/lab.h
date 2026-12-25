@@ -13,6 +13,7 @@ void Lab_Drawn(struct br_pixelmap* pPicture, int pReal);
 // A player's view (split screen) is going to be drawn (pBegin 1), or was: nothing outside it may have changed
 void Lab_View(struct br_pixelmap* pWhole, int pX, int pY, int pWidth, int pHeight, int pBegin);
 
+void Lab_ShowFps(void); // as the wheel does
 void Lab_Text(const char* pText);
 
 #endif

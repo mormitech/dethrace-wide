@@ -11,6 +11,9 @@
 #include "harness/gamestate.h"
 #include "harness/perf.h"
 #include "harness/wide_tuning.h"
+#include "netcars.h"
+#include "netonline.h"
+#include "session.h"
 #include "weather.h"
 #include "racestrt.h"
 #include <math.h>
@@ -64,6 +67,11 @@ static const tField kFields[] = {
     R(cam_heading, 1), R(cam_target, 1), R(cam_travel, 1), R(cam_offset, 1),
     R(cam_d_follow, 1), R(cam_d_swing, 1), R(cam_d_flip, 1), R(cam_d_crash, 1), R(cam_d_collision, 1), R(cam_d_external, 1), R(cam_d_stick, 1),
     R(cam_d_correction, 1), R(cam_d_unattributed, 1),
+    I(net, 1), I(net_me, 1), I(net_sent, 1), I(net_received, 1), I(net_computer, DRIVELOG_PLAYERS),
+    I(net_ping, DRIVELOG_PLAYERS), I(net_jitter, DRIVELOG_PLAYERS), I(net_loss, DRIVELOG_PLAYERS), I(net_silence, DRIVELOG_PLAYERS),
+    R(net_x, DRIVELOG_PLAYERS), R(net_y, DRIVELOG_PLAYERS), R(net_z, DRIVELOG_PLAYERS), R(net_heading, DRIVELOG_PLAYERS), R(net_mph, DRIVELOG_PLAYERS),
+    I(net_score, DRIVELOG_PLAYERS), I(net_wasted, DRIVELOG_PLAYERS), I(net_news, DRIVELOG_PLAYERS), I(net_age, DRIVELOG_PLAYERS), I(net_jumps, DRIVELOG_PLAYERS),
+    R(net_corrected, DRIVELOG_PLAYERS), R(net_offset, DRIVELOG_PLAYERS),
 };
 
 static tDrive_row* gRows;
@@ -115,6 +123,11 @@ static int OtherId(const tCar_spec* pCar) {
     for (i = 0; i < gNumber_of_cops_before_faffage; i++) {
         if (gProgram_state.AI_vehicles.cops[i].car_spec == pCar) {
             return 101 + i;
+        }
+    }
+    for (i = 0; gNet_mode != eNet_mode_none && i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].car == pCar) {
+            return 201 + i;
         }
     }
     return 0;
@@ -314,6 +327,57 @@ void DriveLog_ApplyOthers(const tDrive_row* pRow) {
     ForceRebuildActiveCarList();
 }
 
+static void LogNetwork(tDrive_row* r) {
+    tNet_online_state here;
+    int i;
+
+    for (i = 0; i < DRIVELOG_PLAYERS; i++) {
+        r->net_computer[i] = -1;
+    }
+    if (!Session_IsMultiplayer()) {
+        return;
+    }
+    r->net = !Session_IsOnline() ? 0 : gNet_mode == eNet_mode_host ? 1 : 2;
+    r->net_me = gThis_net_player_index;
+    NetOnline_State(&here);
+    for (i = 0; i < gNumber_of_net_players && i < DRIVELOG_PLAYERS; i++) {
+        const tNet_game_player_info* p = &gNet_players[i];
+        tNet_car_stats car;
+        tUdp_stats way;
+        br_vector3 pos;
+
+        r->net_computer[i] = Session_SeatOfPlayer(i) < 0 ? NetOnline_ComputerOf(i) : gNet_mode == eNet_mode_host ? 0 : here.me;
+        r->net_score[i] = p->score;
+        if (p->car == NULL || p->car->car_master_actor == NULL) {
+            continue;
+        }
+        pos = p->car->car_master_actor->t.t.translate.t;
+        if (pos.v[0] > 500.0f) {
+            BrVector3Sub(&pos, &pos, &gDisabled_vector);
+        }
+        r->net_x[i] = pos.v[0];
+        r->net_y[i] = pos.v[1];
+        r->net_z[i] = pos.v[2];
+        r->net_heading[i] = HeadingOf(&p->car->car_master_actor->t.t.mat);
+        r->net_mph[i] = p->car->speedo_speed * WIDE_MPH_PER_SPEEDO;
+        r->net_wasted[i] = p->car->knackered;
+        NetCars_Stats((const tCollision_info*)p->car, &car);
+        r->net_news[i] = car.news;
+        r->net_age[i] = car.age;
+        r->net_jumps[i] = car.jumps;
+        r->net_corrected[i] = car.corrected;
+        r->net_offset[i] = car.offset;
+        if (Session_SeatOfPlayer(i) < 0 && NetOnline_StatsOf(NetOnline_ComputerOf(i), &way)) {
+            r->net_ping[i] = way.ping;
+            r->net_jitter[i] = way.jitter;
+            r->net_loss[i] = way.loss;
+            r->net_silence[i] = way.silence;
+            r->net_sent = (int)way.sent;
+            r->net_received = (int)way.received;
+        }
+    }
+}
+
 static void LogFrame(tU32 pCamera_period) {
     tCar_spec* c = &gProgram_state.current_car;
     br_matrix34* drawn = &c->car_master_actor->t.t.mat;
@@ -326,7 +390,7 @@ static void LogFrame(tU32 pCamera_period) {
         return;
     }
 #endif
-    if (gAction_replay_mode || gNet_mode != eNet_mode_none) {
+    if (gAction_replay_mode) {
         return;
     }
     if (gRows == NULL) {
@@ -411,6 +475,7 @@ static void LogFrame(tU32 pCamera_period) {
     r->cam_slip = (float)gCamera_slip;
     r->view = gView_direction;
     LogSurroundings(r);
+    LogNetwork(r);
 }
 
 void DriveLog_Frame(tU32 pCamera_period) {
@@ -557,6 +622,20 @@ static tDrive_save* BeginSave(const char* pPath) {
     HeadAdd(s, "# about car_: every opponent (0-4) and cop (5-14). car_id: 1 + number of the opponent, 101 + number of the cop, 0 = no such car. car_does: 1 races, 2 hunts the player, "
                "3 runs away, 4 comes to the player, 5 flies away, 6 wrecked, 7 frozen, 8 waits, 9 comes back, 10 returns to its start\n");
     HeadAdd(s, "# about positions: pos_ and car_x, y, z in game units, map_x and map_y on the map picture (320 x 200). mat, v and other_ are the physics' own, 6.9 times as large\n");
+    if (Session_IsMultiplayer()) {
+        HeadAdd(s, "# game_type %d\n# players %d\n", (int)gCurrent_net_game->type, gNumber_of_net_players);
+        for (k = 0; k < gNumber_of_net_players; k++) {
+            HeadAdd(s, "# player_%d %s, %s, %s\n", k, gNet_players[k].player_name, gNet_players[k].car != NULL ? gNet_players[k].car->name : "?",
+                Session_SeatOfPlayer(k) >= 0 ? "here" : "at another computer");
+        }
+        HeadAdd(s, "# about net: 0 everybody at this computer, 1 this computer is the host, 2 it is connected to one. The columns net_name.0 to .5 are about player 0 to 5; net_me is the "
+                   "player whose car mat, v, pos_ and so on are about, other_id 201 + number is a player\n");
+        HeadAdd(s, "# about net_ping: ms there and back to the computer of that player (everything goes through the host, so at a client all have the way to the host), net_jitter ms, "
+                   "net_loss percent, net_silence ms since anything came from there, net_sent and net_received bytes since the game was opened\n");
+        HeadAdd(s, "# about net_news: messages about that car worked in so far, net_age how old the last one was in ms, net_corrected how far it moved the car in metres, net_offset how far the "
+                   "picture still is from the car in metres (it glides), net_jumps how often the difference was too big to hide\n");
+        HeadAdd(s, "# about net_x: net_x, net_y, net_z, net_heading, net_mph where the car of that player is drawn here\n");
+    }
     // what the camera and the wheel reported, with the race time
     for (k = CamTune_EventCount() - 1; k >= 0; k--) {
         const char* text;

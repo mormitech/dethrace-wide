@@ -300,6 +300,12 @@ void ReceivedMechanics(tNet_contents* pContents) {
             if (DR_FF(car->last_car_car_collision) <= pContents->data.mech.cc_coll_time) {
                 CopyMechanics(car, pContents);
             }
+#ifdef DETHRACE_FIX_BUGS
+            else { // dethrace-wide: the place is from before a crash, but what the player does now counts
+                car->message.keys = pContents->data.mech.keys;
+                car->curvature = pContents->data.mech.curvature * car->maxcurve / 32767.0f;
+            }
+#endif
             car->power_up_levels[0] = pContents->data.mech.powerups & 7;
             car->power_up_levels[1] = (pContents->data.mech.powerups >> 3) & 7;
             car->power_up_levels[2] = (pContents->data.mech.powerups >> 6) & 7;

@@ -13,8 +13,8 @@ for ((i = 0; i < N; i++)); do
     done
     if [ $i = 0 ]; then A=(--host "--port=$PORT" "--wait-for=${WAIT:-$W}" "--game-type=${TYPE:-0}"); W3=(--net-lag=0)
     else A=("--connect=127.0.0.1:$PORT"); W3=("--net-lag=${LAG:-0}" "--net-jitter=${JITTER:-0}" "--net-loss=${LOSS:-0}"); fi
-    D=LAB_DRIVE_OF_$i; DO=LAB_DO_OF_$i; S=SECONDS_OF_$i
-    env HOME="$T/$i" LAB_OUT="$O/$i.csv" LAB_REALTIME=1 LAB_FPS="${LAB_FPS:-60}" LAB_SECONDS="${!S:-${SECONDS_OF_RACE:-20}}" LAB_DRIVE="${!D:-${LAB_DRIVE:-0:0:0.4}}" LAB_DO="${!DO:-$LAB_DO}" \
+    D=LAB_DRIVE_OF_$i; DO=LAB_DO_OF_$i; S=SECONDS_OF_$i; CH=LAB_CHASE_OF_$i
+    env HOME="$T/$i" LAB_OUT="$O/$i.csv" LAB_REALTIME=1 LAB_FPS="${LAB_FPS:-60}" LAB_SECONDS="${!S:-${SECONDS_OF_RACE:-20}}" LAB_DRIVE="${!D:-${LAB_DRIVE:-0:0:0.4}}" LAB_DO="${!DO:-$LAB_DO}" LAB_CHASE="${!CH:--1}" ${LAB_SAVE:+"LAB_SAVE=$O/$i.drive.csv"} \
         "$B" --platform lab --dir "$G" -hires --width=640 --height=480 "${A[@]}" "--name=COPY$i" "--local-players=${P[i]:-1}" \
         "${W3[@]}" "$@" > "$O/$i.log" 2>&1 &
     K+=($!)

@@ -240,6 +240,8 @@ static void DoThings(void) {
                 harness_game_config.developer |= what[5] == 'l';
             } else if (strcmp(what, "pull") == 0 && number >= 0 && number < MAX_SEATS) {
                 Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
+            } else if (strcmp(what, "fps") == 0) {
+                Lab_ShowFps();
             } else if (strcmp(what, "cut") == 0) { // for so many seconds
                 Udp_Cut(number * 1000);
             } else if (strcmp(what, "address") == 0) {
@@ -401,6 +403,27 @@ static void ScriptOf(const char* s, double pSeconds, double* pSteer, double* pGa
     }
 }
 
+// LAB_CHASE=<player>: the first player here steers at that car; the gas is still what LAB_DRIVE says
+static void Chase(void) {
+    const char* s = getenv("LAB_CHASE");
+    br_matrix34* me;
+    br_matrix34* them;
+    double x, z, ahead, side;
+    int i = s != NULL ? atoi(s) : -1;
+
+    if (i < 0 || i >= gNumber_of_net_players || gNet_players[i].car == NULL || gNet_players[i].car == &gProgram_state.current_car || gProgram_state.current_car.car_master_actor == NULL) {
+        return;
+    }
+    me = &gProgram_state.current_car.car_master_actor->t.t.mat;
+    them = &gNet_players[i].car->car_master_actor->t.t.mat;
+    x = them->m[3][0] - me->m[3][0];
+    z = them->m[3][2] - me->m[3][2];
+    ahead = -(x * me->m[2][0] + z * me->m[2][2]); // a car looks along its -z
+    side = x * me->m[0][0] + z * me->m[0][2];
+    gLab_steer = atan2(side, ahead) * 1.5;
+    gLab_steer = gLab_steer > 1.0 ? 1.0 : gLab_steer < -1.0 ? -1.0 : gLab_steer;
+}
+
 static void Script(double pSeconds) {
     const char* s = getenv("LAB_DRIVE");
     char name[20];
@@ -411,6 +434,7 @@ static void Script(double pSeconds) {
         snprintf(name, sizeof(name), "LAB_DRIVE_%d", i + 1);
         ScriptOf(getenv(name), pSeconds, &gLab_pads[i].steer, &gLab_pads[i].gas);
     }
+    Chase();
 }
 
 static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {

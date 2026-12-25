@@ -466,7 +466,7 @@ void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
         Player(c, &pContents->data.join.player_info);
         break;
     case NETMSGID_NEWPLAYERLIST:
-        Codec_Int(c, &pContents->data.player_list.number_of_players, -1, COUNT_OF(gNet_players));
+        Codec_Int(c, &pContents->data.player_list.number_of_players, -1 - COUNT_OF(gNet_players), COUNT_OF(gNet_players));
         if (pContents->data.player_list.number_of_players > 0) { // else it means: you cannot join
             Codec_Int(c, &pContents->data.player_list.this_index, 0, pContents->data.player_list.number_of_players - 1);
             Any(c, &pContents->data.player_list.batch_number);

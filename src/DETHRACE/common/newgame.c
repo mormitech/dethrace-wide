@@ -1890,6 +1890,11 @@ int DoMultiPlayerStart(void) {
                 NetSendHeadupToAllPlayers(s);
                 start_rank = 1;
             } else {
+#ifdef DETHRACE_FIX_BUGS
+                if (start_rank != -4) { // the car is taken: choose another one
+                    Net_SayWhyNot();
+                }
+#endif
                 DisposeNetStorageSpace();
             }
         }

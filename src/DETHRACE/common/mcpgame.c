@@ -11,6 +11,10 @@
 #include "harness/gamestate.h"
 #include "harness/gametools.h"
 #include "loading.h"
+#include "netcars.h"
+#include "netgame.h"
+#include "netonline.h"
+#include "session.h"
 #include "opponent.h"
 #include "pedestrn.h"
 #include "powerup.h"
@@ -1527,6 +1531,48 @@ static int ToolOpponents(tText* t, const tGame_tool_args* a) {
     return 0;
 }
 
+static int ToolNetwork(tText* t, const tGame_tool_args* a) {
+    static const char* kinds[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy" };
+    tNet_online_state s;
+    tUdp_stats way;
+    tNet_car_stats car;
+    const char* note;
+    int ago;
+    int i;
+
+    (void)a;
+    if (!Session_IsMultiplayer()) {
+        Put(t, "{\"game\":\"one player\"}");
+        return 0;
+    }
+    NetOnline_State(&s);
+    i = (int)gCurrent_net_game->type;
+    Put(t, "{\"game\":\"%s\",\"type\":\"%s\",\"players_here\":%d,\"computers_connected\":%d,\"port\":%d,\"messages_refused\":%d,\n\"players\":[",
+        !Session_IsOnline() ? "everybody at this computer" : gNet_mode == eNet_mode_host ? "host" : "connected to a host", i >= 0 && i < COUNT_OF(kinds) ? kinds[i] : "?", gSeat_count,
+        s.computers, s.hosting ? s.port : 0, s.refused);
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        const tNet_game_player_info* p = &gNet_players[i];
+        int here = Session_SeatOfPlayer(i) >= 0;
+
+        Put(t, "%s\n{\"number\":%d,\"name\":", i ? "," : "", i);
+        PutString(t, p->player_name);
+        Put(t, ",\"here\":%s,\"score\":%d,\"left\":%s", Bool(here), p->score, Bool(Net_IsGone(i)));
+        if (!here && NetOnline_StatsOf(NetOnline_ComputerOf(i), &way)) {
+            NetCars_Stats((const tCollision_info*)p->car, &car);
+            Put(t, ",\"computer\":%d,\"ping_ms\":%d,\"jitter_ms\":%d,\"loss_percent\":%d,\"silent_ms\":%d,\"messages\":%d,\"last_message_age_ms\":%d,\"correction_m\":%.2f,\"average_correction_m\":%.2f,\"jumps\":%d",
+                NetOnline_ComputerOf(i), way.ping, way.jitter, way.loss, way.silence, car.news, car.age, car.corrected, car.average, car.jumps);
+            Put(t, ",\"bytes_sent\":%llu,\"bytes_received\":%llu", way.sent, way.received);
+        }
+        Put(t, "}");
+    }
+    Put(t, "],\n\"events\":[");
+    for (i = 0; (note = NetOnline_Note(i, &ago)) != NULL; i++) {
+        Put(t, "%s{\"seconds_ago\":%d,\"what\":\"%s\"}", i ? "," : "", ago, note);
+    }
+    Put(t, "],\"about\":\"everything goes through the host (computer 0); at a client ping and loss are those of the way to the host; bytes are of all connections together\"}");
+    return 0;
+}
+
 static int ToolMapInfo(tText* t, const tGame_tool_args* a) {
     const tIntelligent_vehicles* ai = &gProgram_state.AI_vehicles;
     const tTrack_spec* track = &gProgram_state.track_spec;
@@ -1626,6 +1672,7 @@ static const struct {
     { "race_info", ToolRaceInfo, 0 },
     { "opponents_info", ToolOpponents, 0 },
     { "map_info", ToolMapInfo, 0 },
+    { "network_info", ToolNetwork, 0 },
 };
 
 static char* RunTool(const char* pTool, const tGame_tool_args* pArgs, int* pError) {
