@@ -213,10 +213,10 @@ static void DoThings(void) {
             } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
                 PassCheckpoint(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
-                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), and s = Start
+                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), h (horn), and s = Start
                 // (once more after a second, which closes the menu)
-                static const char letters[] = "abxysml";
-                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder };
+                static const char letters[] = "abxysmlh";
+                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder, eGamepad_left_stick };
                 const char* letter = strchr(letters, what[5]);
 
                 gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;

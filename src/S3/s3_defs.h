@@ -151,6 +151,7 @@ typedef struct tS3_sound_source {
     tS3_pitch pitch;
     tS3_speed speed;
     tS3_sound_tag tag;
+    int listener; // dethrace-wide: 1 to 4 is heard by that one only (S3SetListeners), 0 by the nearest
 } tS3_sound_source;
 
 typedef struct tS3_sample {

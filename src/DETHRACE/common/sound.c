@@ -15,6 +15,7 @@
 #include "replay.h"
 #include "s3/s3.h"
 #include "s3/s3_brender.h"
+#include "seat.h"
 #include "split.h"
 #include "utility.h"
 
@@ -142,6 +143,20 @@ void UsePathFileToDetermineIfFullInstallation(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// How many players the channels were made for. Several players need more of them: with the original's two engines the third player would hear none.
+static int gChannel_seats = 1;
+
+static void ReleaseOutlet(tS3_outlet_ptr* pOutlet) {
+
+    if (*pOutlet != NULL) {
+        S3StopOutletSound(*pOutlet);
+        S3ReleaseOutlet(*pOutlet);
+        *pOutlet = NULL;
+    }
+}
+#endif
+
 // IDA: void __cdecl InitSound()
 // FUNCTION: CARM95 0x00464117
 void InitSound(void) {
@@ -190,6 +205,21 @@ void InitSound(void) {
             car_channel_count = 4;
             ped_channel_count = 5;
         }
+#ifdef DETHRACE_FIX_BUGS
+        if (gChannel_seats != gSeat_count) {
+            gChannel_seats = gSeat_count;
+            ReleaseOutlet(&gCar_outlet);
+            ReleaseOutlet(&gPedestrians_outlet);
+            ReleaseOutlet(&gEngine_outlet);
+            ReleaseOutlet(&gEffects_outlet);
+            gOld_sound_detail_level = -1; // makes them again
+        }
+        if (gSeat_count > 1) {
+            engine_channel_count = MAX(engine_channel_count, gSeat_count);
+            car_channel_count += 2 * (gSeat_count - 1);
+            ped_channel_count += gSeat_count - 1;
+        }
+#endif
         if (gDriver_outlet == NULL) {
             gDriver_outlet = S3CreateOutlet(1, 1);
             gIndexed_outlets[0] = gDriver_outlet;
@@ -246,7 +276,7 @@ void InitSound(void) {
             }
         }
         if (gEffects_outlet == NULL) {
-            gEffects_outlet = S3CreateOutlet(2, 2);
+            gEffects_outlet = S3CreateOutlet(2 + gSeat_count - 1, 2 + gSeat_count - 1);
             gIndexed_outlets[5] = gEffects_outlet;
             if (!gEffects_outlet) {
                 gSound_available = 0;
@@ -266,6 +296,22 @@ tS3_sound_tag DRS3StartSound(tS3_outlet_ptr pOutlet, tS3_sound_id pSound) {
         if (pSound != 1000 && (pSound < 3000 || pSound > 3007) && (pSound < 5300 || pSound > 5320)) {
             PipeSingleSound(pOutlet, pSound, 0, 0, -1, 0);
         }
+#ifdef DETHRACE_FIX_BUGS
+        // The announcer says the same to several players only once
+        if (gSeat_count > 1 && pOutlet == gPedestrians_outlet) {
+            static tS3_sound_id last_sound;
+            static int last_seat;
+            static tU32 last_time;
+            tU32 now = PDGetTotalTime();
+
+            if (pSound == last_sound && gSeat_active != last_seat && now - last_time < 200) {
+                return 0;
+            }
+            last_sound = pSound;
+            last_seat = gSeat_active;
+            last_time = now;
+        }
+#endif
         return S3StartSound(pOutlet, pSound);
     } else {
         return 0;
@@ -509,6 +555,12 @@ void InitSoundSources(void) {
     S3BindListenerPositionBRender(&gCamera_position);
     S3BindListenerVelocityBRender(&gCamera_velocity);
     S3BindListenerLeftBRender(&gCamera_left);
+#ifdef DETHRACE_FIX_BUGS
+    S3SetListeners(0, NULL);
+    if (!gSound_sources_inited && gChannel_seats != gSeat_count) {
+        InitSound();
+    }
+#endif
     if (!gSound_sources_inited) {
         for (cat = eVehicle_self; cat <= eVehicle_rozzer; ++cat) {
             if (!cat) {
@@ -614,6 +666,45 @@ tS3_sound_tag DRS3StartSoundFromSource(tS3_sound_source_ptr pSource, tS3_sound_i
     NOT_IMPLEMENTED();
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// Split screen: every player listens at their own camera. pPeriod is in ms.
+static void SetListeners(tU32 pPeriod) {
+    tS3_listener listeners[S3_LISTENERS];
+    int from = gSeat_active;
+    int i;
+
+    if (!Split_On()) {
+        S3SetListeners(0, NULL);
+        return;
+    }
+    for (i = 0; i < gSeat_count; i++) {
+        Seat_Switch(i);
+        BrVector3Copy(&gCamera_position, (br_vector3*)&gCamera_to_world.m[3][0]);
+        BrVector3Scale(&gCamera_left, (br_vector3*)&gCamera_to_world.m[0], -1.0f);
+        BrVector3Sub(&gCamera_velocity, &gCamera_position, &gOld_camera_position);
+        if (pPeriod != 0) {
+            BrVector3InvScale(&gCamera_velocity, &gCamera_velocity, pPeriod / 1000.0f);
+        } else {
+            BrVector3Set(&gCamera_velocity, 0.0f, 0.0f, 0.0f);
+        }
+        BrVector3Copy(&gOld_camera_position, &gCamera_position);
+        listeners[i].position = gCamera_position;
+        listeners[i].velocity = gCamera_velocity;
+        listeners[i].left = gCamera_left;
+        listeners[i].side = Split_Side(i);
+    }
+    Seat_Switch(from);
+    S3SetListeners(gSeat_count, listeners);
+}
+
+// Several engines at once from one pair of speakers: each is a little quieter
+static int EngineVolume(int pVolume) {
+    static const int percent[MAX_SEATS + 1] = { 100, 100, 80, 70, 60 };
+
+    return Split_On() ? pVolume * percent[gSeat_count] / 100 : pVolume;
+}
+#endif
+
 // IDA: void __cdecl MungeEngineNoise()
 // FUNCTION: CARM95 0x00465090
 void MungeEngineNoise(void) {
@@ -648,6 +739,9 @@ void MungeEngineNoise(void) {
         return;
     }
 
+#ifdef DETHRACE_FIX_BUGS
+    SetListeners(gFrame_period);
+#endif
     BrVector3Copy(&gCamera_position, (br_vector3*)&gCamera_to_world.m[3][0]);
     BrVector3Scale(&gCamera_left, (br_vector3*)&gCamera_to_world.m[0], -1.0f);
     BrVector3Sub(&gCamera_velocity, &gCamera_position, &gOld_camera_position);
@@ -680,6 +774,12 @@ void MungeEngineNoise(void) {
                         vol = 255;
                         pitch = 0x10000;
                     } else {
+#ifdef DETHRACE_FIX_BUGS
+                        // else the next car sounds as if it was in the same water or tunnel
+                        if (Split_On()) {
+                            type_of_engine_noise = 0;
+                        }
+#endif
                         if (the_car->last_special_volume) {
                             type_of_engine_noise = the_car->last_special_volume->engine_noise_index;
                         }
@@ -708,6 +808,10 @@ void MungeEngineNoise(void) {
                         vol = MIN(vol, 255);
                     }
                 }
+#ifdef DETHRACE_FIX_BUGS
+                vol = EngineVolume(vol);
+                S3SetSourceListener(the_car->sound_source, Split_On() ? Seat_OfCar(the_car) : -1);
+#endif
                 S3UpdateSoundSource(
                     gEngine_outlet,
                     -1,

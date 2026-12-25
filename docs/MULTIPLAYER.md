@@ -226,6 +226,12 @@ this file are written by it.
 - **The action replay, the telemetry (`drivelog.c`), the developer wheel and the camera tools** follow seat 0.
 - **`newgame.c` copies and clears `gProgram_state` as a whole** (`DoOnePlayerStart`). Saved games do not: they have a format of their own.
 
+### Sound in split screen
+
+Every sound is played once, as the nearest player's camera hears it (`S3SetListeners`); a player's engine is always heard from their own camera. Left and
+right count half, and views side by side sound a little from their side. Engines are quieter with more players, horns have a pitch per player, and the
+announcer says the same thing only once.
+
 ### `eDriver_local_human` (90 places)
 
 In nearly all places it means "a person at this computer", and works for every seat once the code runs for the right one: sounds, vibration, damage and

@@ -136,6 +136,18 @@ static int Layout(tSplit_view* pViews) {
     return Split_Layout(gSeat_count, whole->width, whole->height, harness_game_config.split_direction, pViews);
 }
 
+float Split_Side(int pSeat) {
+    const br_pixelmap* whole = gSplit_whole != NULL ? gSplit_whole : gBack_screen;
+    tSplit_view views[SPLIT_VIEWS];
+
+    if (!Split_On()) {
+        return 0.0f;
+    }
+    Layout(views);
+    // a view of half the width has its middle at a quarter
+    return (4.0f * views[pSeat].x + 2.0f * views[pSeat].width) / whole->width - 2.0f;
+}
+
 void Split_Size(int* pWidth, int* pHeight) {
     tSplit_view views[SPLIT_VIEWS];
 
@@ -810,6 +822,10 @@ int Split_On(void) {
 
 int Split_IsPlayersCar(const tCar_spec* pCar) {
     return 0;
+}
+
+float Split_Side(int pSeat) {
+    return 0.0f;
 }
 
 int Split_SwitchToCar(const void* pCar) {

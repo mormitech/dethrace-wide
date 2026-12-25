@@ -2,6 +2,7 @@
 #include "harness/trace.h"
 #include "resource.h"
 #include "s3.h"
+#include "s3/s3_brender.h"
 #include "s3sound.h"
 #include <math.h>
 #include <stdio.h>
@@ -90,6 +91,56 @@ void S3BindListenerVelocityBRender(br_vector3* vel) {
 void S3BindListenerLeftBRender(br_vector3* left) {
     gS3_listener_left_ptr = left;
     gS3_listener_left_is_brender = 1;
+}
+
+static tS3_listener gS3_listeners[S3_LISTENERS];
+static int gS3_listener_count;
+static float gS3_listener_side;
+
+void S3SetListeners(int pCount, const tS3_listener* pListeners) {
+    int i;
+
+    gS3_listener_count = pCount < S3_LISTENERS ? pCount : S3_LISTENERS;
+    for (i = 0; i < gS3_listener_count; i++) {
+        gS3_listeners[i] = pListeners[i];
+    }
+}
+
+void S3SetSourceListener(tS3_sound_source* pSource, int pListener) {
+
+    if (pSource != NULL) {
+        pSource->listener = pListener + 1;
+    }
+}
+
+// The one who hears what is on this channel becomes the listener for S3Calculate3D
+static void S3ChooseListener(const tS3_channel* pChannel) {
+    const tS3_listener* l;
+    float d[3];
+    float distance;
+    float least = 0.0f;
+    int best = 0;
+    int i;
+
+    if (pChannel->sound_source_ptr != NULL && pChannel->sound_source_ptr->listener > 0 && pChannel->sound_source_ptr->listener <= gS3_listener_count) {
+        best = pChannel->sound_source_ptr->listener - 1;
+    } else {
+        for (i = 0; i < gS3_listener_count; i++) {
+            d[0] = pChannel->position.x - gS3_listeners[i].position.v[0];
+            d[1] = pChannel->position.y - gS3_listeners[i].position.v[1];
+            d[2] = pChannel->position.z - gS3_listeners[i].position.v[2];
+            distance = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+            if (i == 0 || distance < least) {
+                least = distance;
+                best = i;
+            }
+        }
+    }
+    l = &gS3_listeners[best];
+    S3CopyBrVector3(&gS3_listener_position_now, (br_vector3*)&l->position);
+    S3CopyBrVector3(&gS3_listener_vel_now, (br_vector3*)&l->velocity);
+    S3CopyBrVector3(&gS3_listener_left_now, (br_vector3*)&l->left);
+    gS3_listener_side = l->side;
 }
 
 // FUNCTION: CARM95 0x0041A1A6
@@ -520,6 +571,9 @@ int S3Calculate3D(tS3_channel* chan, int pIs_ambient) {
             chan->lastpos = chan->position;
         }
     }
+    if (gS3_listener_count > 0) {
+        S3ChooseListener(chan);
+    }
     dist_squared = (chan->position.z - gS3_listener_position_now.z) * (chan->position.z - gS3_listener_position_now.z)
         + (chan->position.x - gS3_listener_position_now.x) * (chan->position.x - gS3_listener_position_now.x)
         + (chan->position.y - gS3_listener_position_now.y) * (chan->position.y - gS3_listener_position_now.y);
@@ -559,6 +613,9 @@ int S3Calculate3D(tS3_channel* chan, int pIs_ambient) {
     }
     if (attenuation > 1.0f) {
         attenuation -= floor(attenuation);
+    }
+    if (gS3_listener_count > 0) {
+        attenuation = attenuation * 0.5f - gS3_listener_side * 0.3f; // 1 is left
     }
     chan->left_volume = (attenuation + 1.0f) / 2.0f * ((double)chan->initial_volume * vol_multiplier) * chan->volume_multiplier;
     if (chan->left_volume < 0) {

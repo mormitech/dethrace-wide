@@ -1357,6 +1357,23 @@ void CheckHorn3D(tCar_spec* pCar) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// A player at this computer in split screen: as loud as in single player for as long as it is held, every car at its own pitch,
+// and letting go stops only this one, not the horns of the others
+static void CheckHornSplit(tCar_spec* pCar) {
+    static const tS3_pitch pitch[MAX_SEATS] = { 0x10000, 0xd000, 0x13000, 0xb000 };
+
+    if (pCar->keys.horn && pCar->horn_sound_tag == 0) {
+        pCar->horn_sound_tag = DRS3StartSound2(gEffects_outlet, 5209, 0, 255, 255, pitch[Seat_OfCar(pCar)], 0x10000);
+    } else if (!pCar->keys.horn && pCar->horn_sound_tag != 0) {
+        if (DRS3SoundStillPlaying(pCar->horn_sound_tag)) {
+            DRS3StopSound(pCar->horn_sound_tag);
+        }
+        pCar->horn_sound_tag = 0;
+    }
+}
+#endif
+
 // IDA: void __cdecl CheckHorns()
 // FUNCTION: CARM95 0x004a343d
 void CheckHorns(void) {
@@ -1366,6 +1383,12 @@ void CheckHorns(void) {
         CheckHornLocal(&gProgram_state.current_car);
     } else {
         for (i = 0; i < gNumber_of_net_players; i++) {
+#ifdef DETHRACE_FIX_BUGS
+            if (Split_On() && Seat_OfCar(gNet_players[i].car) >= 0) {
+                CheckHornSplit(gNet_players[i].car);
+                continue;
+            }
+#endif
             CheckHorn3D(gNet_players[i].car);
         }
     }

@@ -26,6 +26,8 @@ int Split_Layout(int pPlayers, int pWidth, int pHeight, int pDirection, tSplit_v
 
 // 1 in a game with several players at this computer
 int Split_On(void);
+// Where this seat's view is, for the sound: -1 the left half of the screen, 1 the right half, 0 the whole width
+float Split_Side(int pSeat);
 // The size of the active seat's view
 void Split_Size(int* pWidth, int* pHeight);
 

@@ -8,6 +8,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef DETHRACE_PLATFORM_LAB
+extern int gLab_sound_id; // for the log of harness/audio/lab.c
+#endif
+
 #define MAX_PATH_LENGTH 1024
 extern void dr_dprintf(char* fmt_string, ...);
 
@@ -323,6 +327,9 @@ int S3PlaySample(tS3_channel* chan) {
     S3SyncSampleRate(chan);
 
     sound_data = (tS3_sample*)chan->descriptor->sound_data;
+#ifdef DETHRACE_PLATFORM_LAB
+    gLab_sound_id = chan->descriptor->id;
+#endif
     if (AudioBackend_PlaySample(chan->type_struct_sample,
             sound_data->channels,
             sound_data->dataptr,
@@ -368,6 +375,8 @@ int S3CreateTypeStructs(tS3_channel* chan) {
 
 int S3ReleaseTypeStructs(tS3_channel* chan) {
     if (chan->type_struct_sample) {
+        // dethrace-wide: a sound that is still loaded must not be played from freed memory
+        AudioBackend_StopSample(chan->type_struct_sample);
         S3MemFree(chan->type_struct_sample);
         chan->type_struct_sample = NULL;
     }
