@@ -478,7 +478,7 @@ const char* CamTune_Algorithm(void) {
 
 /* ---- events and trace ---- */
 
-#define EVENT_RING 64
+#define EVENT_RING 256
 #define SAMPLE_RING 600
 #define SAMPLE_PERIOD_MS 33
 

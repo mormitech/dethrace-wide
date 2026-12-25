@@ -1,3 +1,6 @@
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
 #include "structur.h"
 #include "car.h"
 #include "controls.h"
@@ -416,6 +419,9 @@ void SelectOpponents(tRace_info* pRace_info) {
         for (i = 0; i < OPPONENT_COUNT; i++) {
             nastiness = gOpponent_mix[rank_band][DR_FF(i)];
             pRace_info->opponent_list[i].index = ChooseOpponent(nastiness, &had_scum);
+#ifdef DETHRACE_PLATFORM_LAB
+            pRace_info->opponent_list[i].index = Lab_Opponent(i, pRace_info->opponent_list[i].index);
+#endif
             pRace_info->opponent_list[i].ranking = IRandomBetween(gProgram_state.rank - 10, gProgram_state.rank + 10);
         }
     }

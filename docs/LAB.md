@@ -19,5 +19,36 @@ tools/lab/measure.py turn.csv
 | `LAB_RACE`, `LAB_CAR` | numbers of the race and the car | 0, 0 |
 | `LAB_BIN` | another build to run (for `run.sh`) | `build-lab/dethrace` |
 
+## Replaying a player's drive
+
+In developer mode the game always remembers the last 60 seconds of the race. **Save drive** on the developer wheel (hold LB) writes them to
+`carma-<time>.csv` in `dethrace-captures` in the temporary folder, next to the screenshots and videos (`%TEMP%\dethrace-captures` on Windows).
+The file starts with the race, map and car names, the opponents with their cars, the checkpoints, the settings that differ from the default, an
+explanation of the columns, and the last events (crash camera, camera changes, ...) with their race time. Then one line per drawn frame:
+
+- **times**: race time, frame time and the computer's precise clock
+- **input**: both sticks, both triggers, every button and key, and what the game made of it (steering, gas, brake, handbrake, gear, horn)
+- **the car**: the whole state of the physics, engine, wheels, damage and power-ups
+- **the place**: position, heading, speed, position on the map picture, road, lap, next checkpoint, time left, credits, pedestrians near and killed, weather
+- **every opponent and cop**: position, place on the map, heading, speed, what it is doing, wrecked or not; and the full physics of the four nearest
+- **the camera**: its matrix and opening angle, inside or outside view, map open or not, its state, and how far each cause turned it in this frame
+
+A minute at 120 fps is about 20 MB.
+
+```sh
+tools/lab/stutter.py drive.csv                                  # where it stuttered, and whether it was a late frame, the camera or the car
+tools/lab/run.sh <game folder> play.csv LAB_REPLAY=drive.csv    # drives it again with this build; the rec_ columns are the recording
+```
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `LAB_REPLAY` | the saved drive; it chooses the race, the car, the opponents and the settings | |
+| `LAB_FROM` | start this many seconds into it | 0 |
+| `LAB_RESYNC` | put the car back on the recorded path every so many ms; 0 = never, to try a change of the physics | 40 |
+| `LAB_SAVE` | write the lab's own drive to this file | |
+
+The physics makes random choices when tyres slip, so without `LAB_RESYNC` a slide does not go the same way twice. Pedestrians, knocked over
+objects and the start countdown are not part of the scene. A drive from another version may lack columns; they count as 0.
+
 `measure.py` compares the turning speed of every frame with that of its neighbours, for the car, the camera and the car as seen on the screen.
 Several drives can run at the same time. Everything but the picture on a screen, the sound and a real controller is the game's own code.

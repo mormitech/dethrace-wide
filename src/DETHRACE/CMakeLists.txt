@@ -127,6 +127,8 @@ endif()
 
 target_sources(dethrace PRIVATE
     common/devroster.c
+    common/drivelog.c
+    common/drivelog.h
     common/mcpgame.c
     common/weather.c
     common/skidmark.c

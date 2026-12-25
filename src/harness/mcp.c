@@ -388,7 +388,7 @@ static const char* kToolsJson =
     "(follow, swing, flip swing, crash camera, wall/car push, external jumps) and the player's OFFSET changes (d_stick, d_correction: offset degrees, sign reversed when the camera is in front of the car). d_follow is the view turn while the view follows the target directly; d_follow_auto, d_follow_stick and d_follow_corr split it in VIEW degrees (same sign as the view, they add up to d_follow). d_follow_jump is the part of the offset change that was neither stick nor correction (a flip, view kept, ...). d_unattributed is the sum of offset and base changes that no code branch named (a shadow check of the offset, the side and the base at fixed points; events named UNATTRIBUTED offset, side or base, with the place where it was found); it should stay 0. d_follow, d_swing, d_flip_swing, d_crash, d_collision and d_external add up to the change in the final view heading. Also the camera state. action=start with seconds (1 to 60), "
     "stop, or status. Fetch the rows with camera_get_recording afterwards.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"action\":{\"type\":\"string\",\"enum\":[\"start\",\"stop\",\"status\"]},\"seconds\":{\"type\":\"number\"}}}},"
     "{\"name\":\"camera_get_recording\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The rows of the last camera_record as CSV (column names once; seq and t_ms in every row, so a missing frame shows as a gap in seq). "
-    "Headings are world degrees, forward = (-sin h, -cos h). offset and first row with limit (default 500, at most 2000).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"offset\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"}}}},"
+    "Headings are world degrees, forward = (-sin h, -cos h). rt and lt are the raw triggers, gas the pull the engine works with (1 = full power), push_ms2 what the driven wheels push the car with. offset and first row with limit (default 500, at most 2000).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"offset\":{\"type\":\"integer\"},\"limit\":{\"type\":\"integer\"}}}},"
     "{\"name\":\"game_get_state\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
     "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
     "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). "
@@ -400,7 +400,7 @@ static const char* kToolsJson =
     "{\"name\":\"game_get_map\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The road network and checkpoints of the current race (fetch once per race; race_id changes with each race): path nodes "
     "(x, y, z), path sections (node a, node b, width, length, one_way, type) and the checkpoints in order (centre and size), as compact JSON with header rows. Large maps come in pages: "
     "first_node and max_nodes (default 400); sections and checkpoints are in the first page.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"first_node\":{\"type\":\"integer\"},\"max_nodes\":{\"type\":\"integer\"}}}},"
-    "{\"name\":\"game_files\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Hands out the screenshots, gifs and videos that the game saved (the game may run as another user, so the client cannot read the folder). "
+    "{\"name\":\"game_files\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Hands out the screenshots, gifs, videos and drives (csv, from Save drive on the developer wheel) that the game saved (the game may run as another user, so the client cannot read the folder). "
     "list=true: the recent files, newest first (name, size, age). name=<file> (default: the newest): one chunk of that file as base64 in a text answer, with offset (default 0) and length "
     "(default 262144, at most 393216); call again with next_offset until eof is true. A file that is still being written is refused. Only files the game saved itself are served.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"list\":{\"type\":\"boolean\"},\"name\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
@@ -937,15 +937,15 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         if (lim < 1 || lim > 2000) {
             lim = lim < 1 ? 1 : 2000;
         }
-        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed,d_follow_jump,pitch,stick_yaw_deg_s,stick_pitch_deg_s,flip_stage\n",
+        SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed,d_follow_jump,pitch,stick_yaw_deg_s,stick_pitch_deg_s,flip_stage,rt,lt,gas,push_ms2,speed_mph,revs,gear\n",
             total, off, CamTune_RecordActive() ? "ACTIVE" : "stopped");
         for (k = off; k < total && k < off + lim; k++) {
             const tCam_frame* f = CamTune_RecordAt(k);
 
-            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.1f,%.1f\n", f->seq, f->time_ms, f->view, f->target, f->base,
+            SbPrintf(&text, "%u,%u,%.2f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.3f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.2f,%.1f,%.1f,%d,%.3f,%.3f,%.3f,%.3f,%.3f,%.0f,%d\n", f->seq, f->time_ms, f->view, f->target, f->base,
                 f->travel, f->view_to_travel, f->d_follow, f->d_swing, f->d_flip_swing, f->d_crash, f->d_collision, f->d_external, f->d_stick, f->d_correction, f->offset, f->swing_dpf,
                 f->stick_x, f->stick_y, f->mode, f->flags & 1, (f->flags >> 1) & 1, (f->flags >> 2) & 1, (f->flags >> 3) & 1, (f->flags >> 4) & 1, (f->flags >> 5) & 1, (f->flags >> 6) & 1,
-                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed, f->d_follow_jump, f->pitch, f->stick_yaw_v, f->stick_pitch_v, f->flip_stage);
+                (f->flags >> 7) & 1, f->spin_reason, f->d_follow_auto, f->d_follow_stick, f->d_follow_corr, f->d_unattributed, f->d_follow_jump, f->pitch, f->stick_yaw_v, f->stick_pitch_v, f->flip_stage, f->rt, f->lt, f->gas, f->push, f->speed_mph, f->revs, f->gear);
         }
         if (off + lim < total) {
             SbPrintf(&text, "(more: next offset %d)\n", off + lim);
@@ -1268,7 +1268,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
                 SbAppend(&text, "{\"name\":");
                 SbJsonString(&text, fname);
                 SbPrintf(&text, ",\"mime\":\"%s\",\"size\":%ld,\"offset\":%ld,\"length\":%ld,\"eof\":%s,\"next_offset\":%ld,\"data_base64\":\"",
-                    strcmp(ext, "png") == 0 ? "image/png" : strcmp(ext, "gif") == 0 ? "image/gif" : "video/mp4", total, offset, got, offset + got >= total ? "true" : "false", offset + got);
+                    strcmp(ext, "png") == 0 ? "image/png" : strcmp(ext, "gif") == 0 ? "image/gif" : strcmp(ext, "csv") == 0 ? "text/csv" : "video/mp4", total, offset, got, offset + got >= total ? "true" : "false", offset + got);
                 SbBase64(&text, chunk, (size_t)got);
                 SbAppend(&text, "\"}");
             }

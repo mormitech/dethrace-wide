@@ -994,6 +994,40 @@ void ControlOurCar(tU32 pTime_difference) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide, gas pedal: how far the controller's trigger is pulled (0..1), 0 = not at all, or fully, which is the original full power
+float gGas_pull;
+static int gGas_gentle; // the last physics step was a GentleGas one
+
+// A partly pulled trigger pushes the car directly, a part of what engine and tyres can do, and less and less close to the speed it asks for.
+// The original way is through the flywheel: it revs up in neutral, then lets go of all of it at once and spins the wheels, however small the
+// pull, and holding a speed with it was full power and nothing in turns, several times a second.
+static int GentleGas(tCar_spec* c) {
+
+    if (c != &gProgram_state.current_car) {
+        return 0;
+    }
+    return gGas_pull > 0.0f && c->joystick.acc > 0 && c->joystick.dec <= 0 && !c->keys.acc && !c->keys.dec && !c->keys.brake && !c->keys.change_down
+        && !c->keys.backwards && c->gear >= 0 && !gCountdown;
+}
+
+static void GentleGasForce(tCar_spec* c) {
+    float speed = -c->velocity_car_space.v[2] * (float)WIDE_MPH_PER_MS;
+    float target = gGas_pull * (c->max_speed > 0 ? (float)c->max_speed : (float)WIDE_GAS_TOP_DEFAULT);
+    float ease = MIN(target, MAX(WIDE_GAS_EASE_MPH, WIDE_GAS_EASE * target));
+    float most = c->force_torque_ratio * c->torque / (float)c->gear;
+    float grip = c->max_force_rear * c->friction_elipticity * c->freduction * WIDE_GAS_GRIP;
+    float left = (target - speed) / ease;
+
+    if (most > grip) {
+        most = grip;
+    }
+    left = left < 0.0f ? 0.0f : left > 1.0f ? 1.0f : left;
+    c->acc_force = most * powf(gGas_pull, WIDE_GAS_CURVE) * left;
+    c->torque = c->acc_force * (float)c->gear / c->force_torque_ratio;
+}
+#endif
+
 // IDA: void __usercall CalcEngineForce(tCar_spec *c@<EAX>, br_scalar dt)
 // FUNCTION: CARM95 0x00477433
 void CalcEngineForce(tCar_spec* c, br_scalar dt) {
@@ -1003,6 +1037,9 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     br_scalar brake_temp;
     int sign;
     tS32 temp_for_swap;
+#ifdef DETHRACE_FIX_BUGS
+    int gentle;
+#endif
 
     c->acc_force = 0.0f;
     if (c->revs == 0.0f) {
@@ -1029,10 +1066,30 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
         c->joystick.acc = c->joystick.dec;
         c->joystick.dec = temp_for_swap;
     }
+#ifdef DETHRACE_FIX_BUGS
+    gentle = GentleGas(c);
+    if (gentle && c->gear == 0) {
+        c->gear = 1;
+    }
+    if (c == &gProgram_state.current_car) {
+        if (gGas_gentle && !gentle && c->gear > 0) {
+            c->revs = MAX(c->target_revs, 1.0f); // nothing stored up to let go of
+        }
+        gGas_gentle = gentle;
+    }
+#endif
     c->torque = -(c->revs * c->revs / 100000000.0f) - 0.2;
     if (c->keys.acc || c->joystick.acc >= 0) {
         if (fabs(c->curvature) > c->maxcurve / 2.0f && c->gear < 2 && c->gear && c->traction_control) {
             ts = 0.7f;
+#ifdef DETHRACE_FIX_BUGS
+            // dethrace-wide: a small pull stays small in a tight turn too
+            if (c == &gProgram_state.current_car && !gentle && c->joystick.acc >= 0 && c->joystick.acc / 54613.0 < ts) {
+                ts = c->joystick.acc / 54613.0;
+            }
+        } else if (gentle) {
+            ts = 65535.0 / 54613.0;
+#endif
         } else if (c->joystick.acc >= 0) {
             ts = c->joystick.acc / 54613.0;
         } else {
@@ -1074,6 +1131,12 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     if (c->gear == 0) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (gentle) {
+        GentleGasForce(c);
+        return;
+    }
+#endif
     c->acc_force = c->force_torque_ratio * c->torque / (float)c->gear;
     if (c->gear >= 0) {
         sign = 1;
@@ -2851,6 +2914,11 @@ void DoRevs(tCar_spec* c, br_scalar dt) {
         if (c->revs <= 0.0f) {
             c->revs = 0.0f;
         }
+#ifdef DETHRACE_FIX_BUGS
+        if (c == &gProgram_state.current_car && gGas_gentle && c->gear > 0) {
+            c->revs = MAX(c->target_revs, WIDE_GAS_IDLE_REVS);
+        }
+#endif
     }
     if ((c->wheel_slip & 2) == 0 && c->target_revs > 6000.0f && c->revs > 6000.0f && c->gear < c->max_gear && c->gear > 0 && !c->just_changed_gear) {
         c->gear++;
@@ -5583,34 +5651,35 @@ static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double 
 #endif
 
 #ifdef DETHRACE_FIX_BUGS
+double gCamera_slip; // the evened out angle, degrees
+static tCar_spec* gCamera_slip_car;
+
 // dethrace-wide: the camera follows the way the car goes. When a wheel hits a kerb that direction flickers by a degree or two from one step of
 // the physics to the next, and the whole picture shook with it. So the camera turns with the car itself, without any delay, and only the
 // angle between the car and the way it goes is evened out, by WIDE_CAM_SLIP_MAX_DEG at most: in slides and spins it follows as before.
 static void SteadyTravelDirection(tCar_spec* c, br_matrix34* pCar_mat, br_vector3* pDirection, tU32 pTime) {
-    static tCar_spec* last_car;
-    static double slip;
     double car_h;
     double now;
     double off;
 
     if (BR_LENGTH2(pCar_mat->m[2][0], pCar_mat->m[2][2]) < 0.3f || BR_LENGTH2(pDirection->v[0], pDirection->v[2]) < 0.3f) {
-        last_car = NULL; // on its nose or tail, or falling: there is no heading
+        gCamera_slip_car = NULL; // on its nose or tail, or falling: there is no heading
         return;
     }
     car_h = CamHeading(-pCar_mat->m[2][0], -pCar_mat->m[2][2]);
     now = CamAngDiff(car_h, CamHeading(pDirection->v[0], pDirection->v[2]));
-    if (last_car != c || gCamera_reset || gCar_flying || pTime >= 1000) {
-        slip = now;
-        last_car = c;
+    if (gCamera_slip_car != c || gCamera_reset || gCar_flying || pTime >= 1000) {
+        gCamera_slip = now;
+        gCamera_slip_car = c;
     }
-    off = CamAngDiff(now, slip) * exp(-(double)pTime / WIDE_CAM_SLIP_MS);
+    off = CamAngDiff(now, gCamera_slip) * exp(-(double)pTime / WIDE_CAM_SLIP_MS);
     if (off > WIDE_CAM_SLIP_MAX_DEG) {
         off = WIDE_CAM_SLIP_MAX_DEG;
     } else if (off < -WIDE_CAM_SLIP_MAX_DEG) {
         off = -WIDE_CAM_SLIP_MAX_DEG;
     }
-    slip = now + off;
-    car_h = (car_h + slip) * 3.14159265358979 / 180.0;
+    gCamera_slip = now + off;
+    car_h = (car_h + gCamera_slip) * 3.14159265358979 / 180.0;
     pDirection->v[0] = (br_scalar)-sin(car_h);
     pDirection->v[1] = 0.0f;
     pDirection->v[2] = (br_scalar)-cos(car_h);
@@ -5922,6 +5991,13 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
         double travel_h = CamHeading(c->direction.v[0], c->direction.v[2]);
         tCam_frame* f = &gCamFrame;
 
+        f->rt = gGamepad_raw_rt;
+        f->lt = gGamepad_raw_lt;
+        f->gas = c->keys.acc ? 1.0f : gGas_pull > 0.0f ? gGas_pull : c->joystick.acc > 0 ? c->joystick.acc / 65535.0f : 0.0f;
+        f->push = c->M > 0.0f ? c->acc_force / c->M : 0.0f;
+        f->speed_mph = c->speedo_speed * WIDE_MPH_PER_SPEEDO;
+        f->revs = c->revs;
+        f->gear = (signed char)c->gear;
         if (!gProgram_state.cockpit_on) {
             f->d_collision = prev_valid ? (float)CamAngDiff(prev_push, push) : 0.0f;
             prev_push = push;

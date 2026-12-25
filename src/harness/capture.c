@@ -590,7 +590,7 @@ static const char* CaptureDir(void) {
     return dir;
 }
 
-static void NewPath(char* out, size_t size, const char* ext) {
+void Capture_NewPath(char* out, size_t size, const char* ext) {
     time_t t = time(NULL);
     struct tm* tm = localtime(&t);
     char stamp[32] = "00000000-000000";
@@ -1247,7 +1247,7 @@ static void WorkShot(tJob* job) {
     PngEncode(&job->img, &png);
     path[0] = 0;
     if (job->save) {
-        NewPath(path, sizeof(path), "png");
+        Capture_NewPath(path, sizeof(path), "png");
         f = fopen(path, "wb");
         if (f != NULL) {
             fwrite(png.d, 1, png.n, f);
@@ -1562,7 +1562,7 @@ int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessag
     gRec.fps = video ? VIDEO_FPS : GIF_FPS;
     gRec.scale = pScale < 1 ? (video ? 1 : 2) : pScale > 4 ? 4 : pScale;
     gRec.limit_ms = pSeconds > 0 ? (unsigned)(pSeconds * 1000) : 0;
-    NewPath(gRec.path, sizeof(gRec.path), video ? "mp4" : "gif");
+    Capture_NewPath(gRec.path, sizeof(gRec.path), video ? "mp4" : "gif");
     job->fps = gRec.fps;
     snprintf(job->path, sizeof(job->path), "%s", gRec.path);
     StartWorker();
@@ -1658,7 +1658,7 @@ static int ValidCaptureName(const char* n) {
     if (strstr(n, "..") != NULL) {
         return 0;
     }
-    return strcmp(n + len - 4, ".png") == 0 || strcmp(n + len - 4, ".gif") == 0 || strcmp(n + len - 4, ".mp4") == 0;
+    return strcmp(n + len - 4, ".png") == 0 || strcmp(n + len - 4, ".gif") == 0 || strcmp(n + len - 4, ".mp4") == 0 || strcmp(n + len - 4, ".csv") == 0;
 }
 
 /* Size and age of a regular file that is not a link; 0 if it is anything else */

@@ -34,6 +34,8 @@ extern int gGamepad_connected;
 // dethrace-wide: analog controller values for driving, after dead zones. steer -1 (left)..1 (right), the rest 0..1
 extern float gGamepad_steer;
 extern float gGamepad_acc;
+extern float gGamepad_raw_rt, gGamepad_raw_lt; // the triggers as the controller gives them
+extern float gGas_pull; // the same, but 0 when the engine gets full power
 extern float gGamepad_dec;
 extern float gGamepad_camera_yaw;
 extern int gGamepad_go_ahead; // A was pressed after the race ended: go on to the race summary

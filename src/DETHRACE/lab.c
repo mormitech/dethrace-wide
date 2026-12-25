@@ -1,10 +1,15 @@
 // dethrace-wide: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
 // CSV file, so that movement can be measured and compared at any frame rate. For development only: cmake -DDETHRACE_PLATFORM_LAB=ON, see docs/LAB.md.
 #include "brender.h"
+#include "common/drivelog.h"
 #include "globvars.h"
+#include "globvrkm.h"
+#include "harness/config.h"
+#include "pd/sys.h"
 #include "harness/camtune.h"
 #include "harness/hooks.h"
 #include "harness/lab.h"
+#include "harness/wide_tuning.h"
 #include "mainloop.h"
 #include <math.h>
 #include <stdio.h>
@@ -24,8 +29,90 @@ static double Setting(const char* pName, double pDefault) {
     return s != NULL && *s != '\0' ? atof(s) : pDefault;
 }
 
+// LAB_REPLAY: a drive saved in the game, see drivelog.h. gRow is the frame that is calculated now.
+static tDrive_row* gRows;
+static int gRow_count;
+static int gRow = -1;
+static int gWarm_up;
+static double gLast_sync;
+static int gDrive_race, gDrive_car;
+static int gDrive_opponents[32], gDrive_opponent_count;
+
+extern tU32 gLast_mechanics_time;
+
+static void DriveSetting(const char* pName, const char* pValue) {
+
+    if (strcmp(pName, "race") == 0) {
+        gDrive_race = atoi(pValue);
+    } else if (strcmp(pName, "car") == 0) {
+        gDrive_car = atoi(pValue);
+    } else if (strcmp(pName, "physics_per_frame") == 0) {
+        harness_game_config.physics_per_frame = atoi(pValue);
+    } else if (strcmp(pName, "opponent") == 0 && gDrive_opponent_count < 32) {
+        gDrive_opponents[gDrive_opponent_count++] = atoi(pValue);
+    } else if (strncmp(pName, "set:", 4) == 0) {
+        CamTune_Set(pName + 4, atof(pValue), NULL);
+    }
+}
+
+int Lab_Opponent(int pIndex, int pChosen) {
+    return pIndex < gDrive_opponent_count ? gDrive_opponents[pIndex] : pChosen;
+}
+
+static int Replaying(void) {
+    return gRow_count > 0;
+}
+
+// Frames of the start countdown are left out: the lab starts a race without it
+static int FirstRow(void) {
+    int i = 0;
+    double from = gRows[0].game_ms + Setting("LAB_FROM", 0.0) * 1000.0;
+
+    while (i < gRow_count - 2 && (gRows[i].game_ms < 8000 || gRows[i].game_ms < from)) {
+        i++;
+    }
+    return i + 1; // the one before gives the state
+}
+
+void Lab_BeforeFrame(void) {
+    const tDrive_row* now;
+    const tDrive_row* before;
+    double every = Setting("LAB_RESYNC", WIDE_TICK_MS);
+    int start;
+    int gap;
+
+    if (gRow < 1) {
+        return;
+    }
+    now = &gRows[gRow];
+    before = &gRows[gRow - 1];
+    start = gLast_sync < 0.0;
+    gap = before->game_ms + before->frame_ms != now->game_ms; // a menu, or a long stop
+    if (start || gap) {
+        gRace_start = gLast_tick_count - now->game_ms;
+        gLast_mechanics_time = now->game_ms + (gap ? 0 : before->ahead_ms);
+    }
+    if (start || gap || (every > 0.0 && gLab_time - gLast_sync >= every)) {
+        DriveLog_Apply(before, start);
+        gLast_sync = gLab_time;
+    }
+    DriveLog_ApplyOthers(before);
+}
+
 int Lab_Pick(const char* pName, int pCount) {
     int n = (int)Setting(pName, 0);
+    const char* replay = getenv("LAB_REPLAY");
+
+    if (replay != NULL && !Replaying()) {
+        gRow_count = DriveLog_Load(replay, &gRows, DriveSetting);
+        if (gRow_count < 3) {
+            fprintf(stderr, "%s is not a drive\n", replay);
+            exit(4);
+        }
+    }
+    if (Replaying()) {
+        n = strcmp(pName, "LAB_RACE") == 0 ? gDrive_race : gDrive_car;
+    }
 
     return n >= 0 && n < pCount ? n : 0;
 }
@@ -67,6 +154,24 @@ static int Lab_GetGamepadState(tHarness_gamepad* pState) {
     static int wiggle;
 
     memset(pState, 0, sizeof(*pState));
+    if (Replaying()) {
+        const tDrive_row* r = gRow >= 1 ? &gRows[gRow] : &gRows[FirstRow()];
+
+        if (gRow < 1) {
+            if (r->pad_active) {
+                pState->right_trigger = wiggle++ & 1 ? 1.0f : 0.0f;
+            }
+            return r->pad;
+        }
+        pState->left_x = r->pad_axis[0];
+        pState->left_y = r->pad_axis[1];
+        pState->right_x = r->pad_axis[2];
+        pState->right_y = r->pad_axis[3];
+        pState->left_trigger = r->pad_axis[4];
+        pState->right_trigger = r->pad_axis[5];
+        pState->buttons = (unsigned)r->pad_buttons & ~(unsigned)eGamepad_start;
+        return r->pad;
+    }
     if (gLab_race_start >= 0.0) {
         pState->left_x = (float)gLab_steer;
         pState->right_trigger = gLab_gas > 0.0 ? (float)gLab_gas : 0.0f;
@@ -97,7 +202,7 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             if (gLab_out == NULL) {
                 exit(2);
             }
-            fprintf(gLab_out, "t,frame_ms,tick_ms,car_yaw,car_x,car_y,car_z,cm_x,cm_z,cam_yaw,cam_x,cam_y,cam_z,dir_yaw,omega,wheel,speed,phys_yaw,follow,swing,pitch,roll\n");
+            fprintf(gLab_out, "t,frame_ms,tick_ms,car_yaw,car_x,car_y,car_z,cm_x,cm_z,cam_yaw,cam_x,cam_y,cam_z,dir_yaw,omega,wheel,speed,phys_yaw,follow,swing,pitch,roll,rec_t,rec_car_yaw,rec_cam_yaw,rec_x,rec_z\n");
         }
         seconds = (gLab_time - gLab_race_start) / 1000.0;
         {
@@ -105,17 +210,44 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             br_matrix34* m = &c->car_master_actor->t.t.mat;
             br_matrix34* k = &gCamera->t.t.mat;
 
-            fprintf(gLab_out, "%.4f,%u,%u,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.5f,%.5f,%.6f,%.6f\n", gLab_time - gLab_race_start, gFrame_period, gTick_period,
+            fprintf(gLab_out, "%.4f,%u,%u,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.6f,%.5f,%.5f,%.6f,%.6f", gLab_time - gLab_race_start, gFrame_period, gTick_period,
                 Degrees(m->m[2][0], m->m[2][2]), m->m[3][0], m->m[3][1], m->m[3][2], c->pos.v[0], c->pos.v[2],
                 Degrees(k->m[2][0], k->m[2][2]), k->m[3][0], k->m[3][1], k->m[3][2],
                 Degrees(-c->direction.v[0], -c->direction.v[2]), c->omega.v[1], c->curvature, c->speedo_speed * 2236.94, // about mph
                 Degrees(c->oldmat.m[2][0], c->oldmat.m[2][2]), gCamFrame.d_follow, gCamFrame.d_swing, asin(m->m[2][1]) * 57.29578, asin(m->m[0][1]) * 57.29578);
+            if (gRow >= 1) {
+                const tDrive_row* r = &gRows[gRow];
+
+                fprintf(gLab_out, ",%.3f,%.6f,%.6f,%.6f,%.6f\n", (double)(r->game_ms - gRows[0].game_ms), Degrees(r->drawn_axis.v[0], r->drawn_axis.v[2]),
+                    Degrees(r->cam_axis.v[0], r->cam_axis.v[2]), r->drawn_pos.v[0], r->drawn_pos.v[2]);
+            } else {
+                fprintf(gLab_out, ",,,,,\n");
+            }
         }
         Script(seconds);
-        if (seconds > Setting("LAB_SECONDS", 10.0)) {
+        if (Replaying()) {
+            if (gRow < 1) {
+                gLab_time = floor(gLab_time);
+                if (++gWarm_up > 6) {
+                    gRow = FirstRow();
+                    gLast_sync = -1.0;
+                }
+            } else {
+                gRow++;
+            }
+        }
+        if (Replaying() ? gRow >= gRow_count || seconds > Setting("LAB_SECONDS", 1000.0) : seconds > Setting("LAB_SECONDS", 10.0)) {
+            if (getenv("LAB_SAVE") != NULL) {
+                printf("saved %d frames\n", DriveLog_SaveTo(getenv("LAB_SAVE")));
+            }
             fclose(gLab_out);
             exit(0);
         }
+    }
+    if (gRow >= 1) {
+        gLab_time += gRows[gRow].frame_ms;
+        gLab_reads = 0;
+        return;
     }
     gLab_time += 1000.0 / fps;
     noise = noise * 1664525u + 1013904223u;
@@ -139,6 +271,10 @@ static void Lab_SetKeyHandler(void (*pHandler)(void)) {
 
 static void Lab_GetKeyboardState(br_uint_32* pBuffer) {
     memset(pBuffer, 0, 32);
+    if (Replaying() && gRow >= 1) {
+        memcpy(pBuffer, gRows[gRow].keys, 32);
+        pBuffer[0] &= ~(1u << 1); // not Escape
+    }
 }
 
 static int Lab_GetMouse(int* pA, int* pB) {

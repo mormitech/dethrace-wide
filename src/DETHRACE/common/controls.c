@@ -2376,32 +2376,24 @@ void PollCarControls(tU32 pTime_difference) {
         }
 #ifdef DETHRACE_FIX_BUGS
         // dethrace-wide, game controller: the left stick and triggers are analog, using the game's joystick inputs (0..65535)
+        gGas_pull = 0.0f;
         if (gGamepad_connected) {
             if (gGamepad_acc > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
                 {
                     // dethrace-wide, gas pedal: the trigger asks for a speed (its pull times the car's top speed); the engine pushes toward it and no
-                    // further, instead of adding speed for as long as the trigger is held. A (nearly) full pull is full power. In reverse it stays direct.
-                    float speed = c->speedo_speed * WIDE_MPH_PER_SPEEDO;
-                    float top = c->max_speed > 0 ? (float)c->max_speed : (float)WIDE_GAS_TOP_DEFAULT;
-                    float power = 1.0f;
-
-                    if (gGamepad_acc < WIDE_GAS_FULL && speed > -1.0f) {
-                        power = WIDE_GAS_GAIN * (gGamepad_acc * top - speed) / top;
-                        if (power < 0.0f) {
-                            power = 0.0f;
-                        } else if (power > 1.0f) {
-                            power = 1.0f;
-                        }
-                    } else if (gGamepad_acc < WIDE_GAS_FULL) {
-                        power = gGamepad_acc;
-                    }
-                    if (power > 0.0f) {
-                        joystick.acc = (tS32)(power * 65535.0f); /* at or above the target speed: nothing, like a released pedal */
+                    // further, instead of adding speed for as long as the trigger is held. The push itself is worked out in every physics step, see
+                    // GentleGas in car.c. A (nearly) full pull is full power. In reverse the trigger is the brake.
+                    if (gGamepad_acc < WIDE_GAS_FULL) {
+                        gGas_pull = gGamepad_acc;
+                        joystick.acc = (tS32)(gGamepad_acc * 65535.0f);
+                    } else {
+                        joystick.acc = 65535;
                     }
                 }
                 if (keys.brake && gGamepad_acc >= WIDE_DRIFT_GAS_MIN) {
                     // handbrake and gas together is a drift, like the handbrake key and the accelerate key: full power
                     joystick.acc = 65535;
+                    gGas_pull = 0.0f;
                 }
             }
             if (gGamepad_dec > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {

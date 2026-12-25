@@ -23,6 +23,8 @@ typedef struct {
     long size;
     long age_s; /* seconds since it was last written */
 } tCapture_file;
+/* A new file name with the time in it, in the folder of the captures */
+void Capture_NewPath(char* pOut, size_t pSize, const char* pExt);
 int Capture_ListFiles(tCapture_file* pOut, int pMax); /* newest first; returns the count */
 /* Reads up to pLength bytes at pOffset of the named file. Returns 1 and fills pGot / pTotal, or 0 and a message. */
 int Capture_ReadFile(const char* pName, long pOffset, long pLength, unsigned char* pBuf, long* pGot, long* pTotal, char* pError, size_t pError_size);

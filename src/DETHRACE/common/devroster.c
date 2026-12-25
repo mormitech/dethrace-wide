@@ -8,6 +8,7 @@
 #include "cutscene.h"
 #include "depth.h"
 #include "displays.h"
+#include "drivelog.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
@@ -41,10 +42,12 @@ int gQuickstart_instant = 0;
 // ---------------------------------------------------------------------------------------------------------------------
 
 #define ROSTER_SLOTS 8
-#define ROSTER_ITEM_COUNT 3
+#define ROSTER_ITEM_COUNT 5
 #define ROSTER_ITEM_WEATHER 0
 #define ROSTER_ITEM_RECORD 1
 #define ROSTER_ITEM_FPS 2
+#define ROSTER_ITEM_VSYNC 3
+#define ROSTER_ITEM_DRIVE 4
 
 #define ROSTER_PI 3.14159265358979f
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
@@ -71,8 +74,8 @@ static int gFps_shown = 0; // the frames per second in the top right corner
 static const char* gRoster_weather_names[2] = { "SNOW", "RAIN" };
 static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS" };
-static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS" };
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE DRIVE" };
+static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S" };
 
 static void RosterRunItem(int pIndex) {
     char msg[300];
@@ -103,6 +106,14 @@ static void RosterRunItem(int pIndex) {
         break;
     case ROSTER_ITEM_FPS:
         gFps_shown = !gFps_shown;
+        break;
+    case ROSTER_ITEM_VSYNC:
+        // the drawing code sees the new value with the next frame
+        gCamTune.vsync = gCamTune.vsync >= 0.5 ? 0.0 : 1.0;
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gCamTune.vsync >= 0.5 ? "Vsync on" : "Vsync off");
+        break;
+    case ROSTER_ITEM_DRIVE:
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_ORANGHED, DriveLog_Save(msg, sizeof(msg)) ? "Drive saved" : msg);
         break;
     }
 }
@@ -374,6 +385,77 @@ static void DrawFpsIcon(int pCx, int pCy, int pSize, int pOn) {
             }
         }
     }
+}
+
+static void DrawRows(const char* const* pRows, int pWidth, int pHeight, int pCx, int pCy, int pSize, int pMain, int pOther) {
+    int cell = pSize / 17 > 0 ? pSize / 17 : 1;
+    int x;
+    int y;
+
+    for (y = 0; y < pHeight; y++) {
+        for (x = 0; x < pWidth; x++) {
+            if (pRows[y][x] != '.') {
+                FillBox(pCx - pWidth * cell / 2 + x * cell, pCy - pHeight * cell / 2 + y * cell, cell, cell, pRows[y][x] == '#' ? pMain : pOther);
+            }
+        }
+    }
+}
+
+// A screen, whole while vsync is on, torn in the middle while it is off
+static void DrawVsyncIcon(int pCx, int pCy, int pSize, int pOn) {
+    static const char* const whole[13] = {
+        "#################",
+        "#...............#",
+        "#......oo.......#",
+        "#......oo.......#",
+        "#......oo.......#",
+        "#......oo.......#",
+        "#......oo.......#",
+        "#......oo.......#",
+        "#......oo.......#",
+        "#...............#",
+        "#################",
+        ".......###.......",
+        ".....#######.....",
+    };
+    static const char* const torn[13] = {
+        "#################",
+        "#...............#",
+        "#...oo..........#",
+        "#...oo..........#",
+        "#...oo..........#",
+        "#...oo..........#",
+        "#.........oo....#",
+        "#.........oo....#",
+        "#.........oo....#",
+        "#...............#",
+        "#################",
+        ".......###.......",
+        ".....#######.....",
+    };
+
+    DrawRows(pOn ? whole : torn, 17, 13, pCx, pCy, pSize, pOn ? NearestColour(255, 255, 255) : NearestColour(130, 130, 130), pOn ? NearestColour(60, 200, 60) : NearestColour(235, 30, 30));
+}
+
+// A steering wheel
+static void DrawDriveIcon(int pCx, int pCy, int pSize) {
+    static const char* const wheel[13] = {
+        "....#####....",
+        "..##.....##..",
+        ".#.........#.",
+        ".#.........#.",
+        "#...........#",
+        "#....ooo....#",
+        "#oooooooooooo",
+        "#....ooo....#",
+        "#.....o.....#",
+        ".#....o....#.",
+        ".#....o....#.",
+        "..##..o..##..",
+        "....#####....",
+    };
+
+    DrawRows(wheel, 13, 13, pCx, pCy, pSize, NearestColour(255, 255, 255), NearestColour(255, 170, 40));
 }
 
 static void DrawBadge(int pCx, int pCy, int pRadius, int pThickness, int pFill, int pBorder) {
@@ -739,6 +821,8 @@ static void DrawRoster(void) {
             }
         } else if (gRoster_selected == ROSTER_ITEM_FPS) {
             group = gFps_shown ? "NOW ON" : "NOW OFF";
+        } else if (gRoster_selected == ROSTER_ITEM_VSYNC) {
+            group = gCamTune.vsync >= 0.5 ? "NOW ON" : "NOW OFF";
         }
         nw = TextWidth(kFont_ORANGHED, name);
         gw = TextWidth(kFont_BLUEHEAD, group);
@@ -775,6 +859,10 @@ static void DrawRoster(void) {
             }
         } else if (i == ROSTER_ITEM_FPS) {
             DrawFpsIcon(bx, by, br * 134 / 100, gFps_shown);
+        } else if (i == ROSTER_ITEM_VSYNC) {
+            DrawVsyncIcon(bx, by, br * 134 / 100, gCamTune.vsync >= 0.5);
+        } else if (i == ROSTER_ITEM_DRIVE) {
+            DrawDriveIcon(bx, by, br * 134 / 100);
         } else if (i == ROSTER_ITEM_RECORD) {
             // a red dot while idle, a red square (stop) while recording
             int red = NearestColour(235, 30, 30);

@@ -22,7 +22,11 @@
 
 /* ---- Gas pedal: the right trigger asks for a speed, not for engine power that keeps adding speed ---- */
 #define WIDE_GAS_FULL 0.95f      /* trigger pull (0..1) from which it is full power, no target speed (overtaking, top speed) */
-#define WIDE_GAS_GAIN 5.0f       /* how hard the engine pushes toward the target speed: power = gain * (target - speed) / top speed, 0..1 */
+#define WIDE_GAS_EASE_MPH 4.0f     /* the push fades out over this many mph below the target speed, */
+#define WIDE_GAS_EASE 0.25f        /* or over this part of the target speed if that is more */
+#define WIDE_GAS_CURVE 0.7f        /* push = pull to this power: below 1 makes a slight pull stronger, so that it overcomes the rolling resistance */
+#define WIDE_GAS_GRIP 0.88f        /* part of the tyres' grip a nearly full pull uses: about what the spinning wheels of a full one leave */
+#define WIDE_GAS_IDLE_REVS 1000.0f /* the engine does not sound slower than this while the trigger is pulled */
 #define WIDE_GAS_TOP_DEFAULT 150 /* mph, when the car file gives no top speed */
 #define WIDE_MPH_PER_SPEEDO 15525.0f /* speedo_speed to mph */
 #define WIDE_CAM_SLIP_MS 150.0 /* how slowly the camera takes over small changes of the angle between the car and the way it goes */

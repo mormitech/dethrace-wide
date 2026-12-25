@@ -69,6 +69,7 @@ int gKey_mapping[67];
 int gGamepad_connected;
 float gGamepad_steer;
 float gGamepad_acc;
+float gGamepad_raw_rt, gGamepad_raw_lt;
 float gGamepad_dec;
 float gGamepad_camera_yaw;
 int gGamepad_look_back;

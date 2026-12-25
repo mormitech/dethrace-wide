@@ -1,3 +1,7 @@
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
+#include "drivelog.h"
 #include "mainloop.h"
 #include "brender.h"
 #include "car.h"
@@ -701,6 +705,7 @@ tRace_result MainGameLoop(void) {
     gReceived_game_scores = 0;
     ShowSpecialVolumesIfRequ();
     gProgram_state.racing = 1;
+    DriveLog_Clear();
     if (gNet_mode == eNet_mode_host) {
         gCurrent_net_game->status.stage = eNet_game_playing;
     }
@@ -730,6 +735,9 @@ tRace_result MainGameLoop(void) {
         ServiceGameInRace();
         EnterUserMessage();
         UpdateFramePeriod(&camera_period);
+#ifdef DETHRACE_PLATFORM_LAB
+        Lab_BeforeFrame();
+#endif
 #ifdef DETHRACE_FIX_BUGS
         UpdateTick();
 #endif
@@ -781,6 +789,7 @@ tRace_result MainGameLoop(void) {
         CalculateFrameRate();
         MungePedestrians(gFrame_period);
         CameraBugFix(&gProgram_state.current_car, camera_period);
+        DriveLog_Frame(camera_period);
         if (!gAction_replay_mode) {
             MungeHeadups();
             ProcessOilSpills(gFrame_period);

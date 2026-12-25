@@ -1,3 +1,4 @@
+#include "drivelog.h"
 #include "brender.h"
 #include "car.h"
 #include "devroster.h"
@@ -106,6 +107,7 @@ void KeyboardHandler(void) {
     static tU8 extended;
 
     gHarness_platform.GetKeyboardState(gKeyboard_bits);
+    DriveLog_Keys(gKeyboard_bits);
 }
 
 // IDA: int __usercall KeyDown@<EAX>(tU8 pScan_code@<EAX>)
@@ -302,6 +304,8 @@ static void PollGamepad(int* pKeys, int pMark) {
     gGamepad_steer = 0.0f;
     gGamepad_acc = 0.0f;
     gGamepad_dec = 0.0f;
+    gGamepad_raw_rt = 0.0f;
+    gGamepad_raw_lt = 0.0f;
     gGamepad_camera_yaw = 0.0f;
     gGamepad_look_back = 0;
     gGamepad_go_ahead = 0;
@@ -309,8 +313,12 @@ static void PollGamepad(int* pKeys, int pMark) {
     prev_keys = (tU32)gKeys_pressed;
     if (gHarness_platform.GetGamepadState == NULL || !gHarness_platform.GetGamepadState(&pad)) {
         pad_active = 0;
+        DriveLog_Pad(NULL);
         return;
     }
+    DriveLog_Pad(&pad);
+    gGamepad_raw_rt = pad.right_trigger;
+    gGamepad_raw_lt = pad.left_trigger;
     axis[0] = pad.left_x;
     axis[1] = pad.left_y;
     axis[2] = pad.right_x;

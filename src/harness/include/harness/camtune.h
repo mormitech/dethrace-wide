@@ -238,6 +238,12 @@ typedef struct tCam_frame {
     float stick_yaw_v, stick_pitch_v; /* how fast the stick turns the camera now, degrees a second */
     unsigned char flip_stage;    /* as in tCam_telemetry */
     float d_unattributed; /* offset, side and base changes that no code branch named (shadow check, see CAM_CHECK); should be 0 */
+    float rt, lt;      /* the triggers as the controller gives them, 0..1 */
+    float gas;         /* the pull the engine works with: 0..1, 1 = full power */
+    float push;        /* what the driven wheels push the car with in the last physics step, m/s^2, negative = they brake it */
+    float speed_mph;   /* forwards, as in the last physics step */
+    float revs;
+    signed char gear;
 } tCam_frame;
 
 /* "camera live": the outside camera runs when this is NULL, otherwise the reason it does not (set by the game every frame) */
