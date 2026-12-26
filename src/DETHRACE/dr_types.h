@@ -1368,6 +1368,14 @@ typedef struct tNet_message_crush_point {
     br_vector3 energy_vector;
 } tNet_message_crush_point;
 
+// dethrace-wide
+typedef struct tNet_message_chat {
+    tU8 contents_size;
+    tNet_message_type type;
+    tPlayer_ID player;
+    char text[64];
+} tNet_message_chat;
+
 typedef union tNet_contents {                           // size: 0x160
     struct {                                            // size: 0x2
         tU8 contents_size;                              // @0x0
@@ -1385,6 +1393,7 @@ typedef union tNet_contents {                           // size: 0x160
         tNet_message_start_race start_race;             // @0x0
         tNet_message_guarantee_reply reply;             // @0x0
         tNet_message_headup headup;                     // @0x0
+        tNet_message_chat chat;
         tNet_message_host_query where_we_at;            // @0x0
         tNet_message_host_reply heres_where_we_at;      // @0x0
         tNet_message_mechanics_info mech;               // @0x0
@@ -1415,7 +1424,7 @@ typedef struct tNet_message {    // size: 0x17c
     tU32 magic_number;           // @0x4
     tU32 guarantee_number;       // @0x8
     tPlayer_ID sender;           // @0xc
-    int version;                 // @0x10
+    int version;                 // @0x10  dethrace-wide: the original never reads it. The ID of the player whom it is for, or NET_FOR_ALL
     tU32 senders_time_stamp;     // @0x14
     tU16 num_contents;           // @0x18
     tU16 overall_size;           // @0x1a

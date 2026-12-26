@@ -34,7 +34,8 @@ of a race the lab presses A in the table, and the next one starts; with `LAB_MEN
 screen: it must be none. `--split=side` and `--split=stacked` place two players side by side or one above the other.
 
 `LAB_DO` can do things, `second:what_number`: `check_0` (player 0 passes the next checkpoint), `wreck_1` (player 1), `smash_2` (the third of the computer's cars,
-opponents first, then cops), `peds_3` (only 3 pedestrians are left).
+opponents first, then cops), `peds_3` (only 3 pedestrians are left), `replay_1` (player 1 asks for the replay, or it ends), `key_35` (a key, by its number in
+`dethrace_scancodes.h`), `pressr_0` (player 0 holds RB, goes down the list of messages and lets go).
 
 In every game with several players there is `<LAB_OUT>.cars`: the computer's cars, where they are, what they do (`does`) and after which player (`after`), every
 `LAB_CARS_EVERY` ms (500).

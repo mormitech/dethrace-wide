@@ -1870,6 +1870,11 @@ void BuyPSPowerup(int pIndex) {
     char s[256];
     char s2[256];
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gAction_replay_mode) {
+        return; // its keys wind the replay
+    }
+#endif
     if (gNet_mode != eNet_mode_none) {
         if (gProgram_state.current_car.power_up_levels[pIndex] < 4) {
             if (gNet_mode != eNet_mode_none && gPowerup_cost[gProgram_state.current_car.power_up_levels[pIndex]] > (gProgram_state.credits_earned - gProgram_state.credits_lost)) {

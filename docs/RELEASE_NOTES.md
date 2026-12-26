@@ -12,6 +12,9 @@
   - *The police king*: all together against one big police truck that takes a lot, and gives a lot.
 - **Opponents and cops in games with several players**, for the first time. They choose whom they are after, and are on the map.
 - **Split screen: the cockpit view**, with mirror and instruments, for every player: X on the controller, C or L on the keyboard.
+- **Action replay in games with several players**, on the whole screen, with the car of any player: from the pause menu, or in a network game when the race is over (Y).
+- **Chat** in network games, in the race and in the waiting room: hold RB for a list of messages, or type with a keyboard. The host can silence somebody.
+- With several players at a joined computer, the second one did not learn that they had won or lost.
 - When you play together, you hurt each other only a little. The team has three spare cars for each player.
 - All computers in a network game need this version.
 

@@ -27,7 +27,9 @@
 #include "loadsave.h"
 #include "mainloop.h"
 #include "netgame.h"
+#include "netchat.h"
 #include "network.h"
+#include "seatinput.h"
 #include "opponent.h"
 #include "pd/sys.h"
 #include "pedestrn.h"
@@ -1398,6 +1400,9 @@ void CheckHorns(void) {
 // FUNCTION: CARM95 0x004a1d13
 void SetRecovery(void) {
     if (!gRace_finished
+#ifdef DETHRACE_FIX_BUGS
+        && !gAction_replay_mode
+#endif
         && !gProgram_state.current_car.knackered
         && !gWait_for_it
         && !gHad_auto_recover
@@ -1967,7 +1972,7 @@ void GetPowerup(int pNum) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
 void CheckPlayersKeys(void) {
-    SEAT_VAR static int down[9];
+    SEAT_VAR static int down[10];
     static const struct {
         int key;
         void (*action)(void);
@@ -1979,13 +1984,15 @@ void CheckPlayersKeys(void) {
         { KEYMAP_MAP, ToggleMap },
         { KEYMAP_COCKPIT, ToggleCockpit },
         { KEYMAP_MIRROR, ToggleMirror },
-        { KEYMAP_REPLAYMODE, ToggleReplay }, // which says that there is none
+        { KEYMAP_REPLAYMODE, ToggleReplay },
+        { KEYMAP_SEND_MESSAGE, UserSendMessage },
     };
     int now;
     int i;
 
+    EnterUserMessage();
     for (i = 0; i < COUNT_OF(keys); i++) {
-        now = KeyIsDown(keys[i].key) != 0;
+        now = !gEntering_message && KeyIsDown(keys[i].key) != 0;
         if (now && !down[i]) {
             keys[i].action();
         }
@@ -3350,6 +3357,14 @@ void SaySorryYouLittleBastard(void) {
 // FUNCTION: CARM95 0x004a509e
 void UserSendMessage(void) {
 
+#ifdef DETHRACE_FIX_BUGS
+    int keys;
+
+    if (gSeat_count > 1 && SeatInput_Device(gSeat_active, &keys) != 0 && keys != eKeys_all) {
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_MEDIUMHD, "TYPING NEEDS A KEYBOARD OF YOUR OWN"); // the letters drive the other player's car
+        return;
+    }
+#endif
     if (gNet_mode != eNet_mode_none && gCurrent_net_game->options.enable_text_messages) {
         gEntering_message = 1;
     }
@@ -3405,6 +3420,10 @@ void EnterUserMessage(void) {
         break;
     case KEY_RETURN:
     case KEY_KP_ENTER:
+#ifdef DETHRACE_FIX_BUGS
+        Chat_Say(the_message); // everybody sees it, the sender too
+        the_message[0] = '\0';
+#else
         len = strlen(gNet_players[gThis_net_player_index].player_name);
         if (len > 18) {
             break;
@@ -3417,6 +3436,7 @@ void EnterUserMessage(void) {
         NetSendHeadupToAllPlayers(p);
         the_message[0] = '\0';
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -kFont_MEDIUMHD, GetMiscString(kMiscString_MESSAGE_SENT));
+#endif
         about_to_die = 1;
         break;
     case KEY_CTRL_ANY:

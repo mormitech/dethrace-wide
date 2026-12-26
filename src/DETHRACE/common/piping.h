@@ -149,6 +149,8 @@ void ResetPiping(void);
 
 void InitialisePiping(void);
 
+void Piping_CarsChanged(void); // dethrace-wide
+
 void DisposePiping(void);
 
 void InitLastDamageArrayEtc(void);

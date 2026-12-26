@@ -824,6 +824,9 @@ static void OtherPlayers(void (*pDo)(tU32), tU32 pPeriod) {
 // IDA: tRace_result __cdecl MainGameLoop()
 // FUNCTION: CARM95 0x0046fe77
 tRace_result MainGameLoop(void) {
+#ifdef DETHRACE_FIX_BUGS
+    int left_replay = 0; // with Escape, which is still down
+#endif
     tU32 camera_period;
     tU32 start_menu_time;
     tU32 frame_start_time;
@@ -940,7 +943,11 @@ tRace_result MainGameLoop(void) {
         DoWheelDamage(gFrame_period);
         CalculateFrameRate();
         MungePedestrians(gFrame_period);
+#ifdef DETHRACE_FIX_BUGS
+        CameraBugFix(gAction_replay_mode ? gCar_to_view : &gProgram_state.current_car, camera_period);
+#else
         CameraBugFix(&gProgram_state.current_car, camera_period);
+#endif
         DriveLog_Frame(camera_period);
         if (!gAction_replay_mode) {
             MungeHeadups();
@@ -976,9 +983,19 @@ tRace_result MainGameLoop(void) {
             EnsureRenderPalette();
             EnsurePaletteUp();
         }
+#ifdef DETHRACE_FIX_BUGS
+        if (!gAction_replay_mode) // the cars are where they were
+#endif
         DoNetGameManagement();
 #ifdef DETHRACE_FIX_BUGS
-        if (Split_On()) {
+        if (left_replay) { // the race goes on at once: a wait for the key to come up would stop the picture
+            left_replay = KeyIsDown(KEYMAP_ESCAPE);
+        } else if (gAction_replay_mode && gNet_mode != eNet_mode_none) {
+            if (KeyIsDown(KEYMAP_ESCAPE)) {
+                left_replay = 1;
+                ToggleReplay();
+            }
+        } else if (Split_On()) {
             if (KeyIsDown(KEYMAP_ESCAPE) || gMenu_wanted) {
                 PlayersPause();
             }

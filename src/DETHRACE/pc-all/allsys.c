@@ -2,6 +2,9 @@
 #include "brender.h"
 #include "car.h"
 #include "devroster.h"
+#include "netchat.h"
+#include "replay.h"
+#include "netchat.h"
 #include "drmem.h"
 #include "errors.h"
 #include "displays.h"
@@ -321,6 +324,9 @@ static void PollGamepad(int* pKeys, int pMark) {
     key_pressed = gKeys_pressed != 0 && (tU32)gKeys_pressed != prev_keys;
     prev_keys = (tU32)gKeys_pressed;
     if (!SeatInput_ReadPad(&pad)) {
+        if (gProgram_state.racing) {
+            Chat_Close();
+        }
         pad_active = 0;
         if (gSeat_active == 0) {
             DriveLog_Pad(NULL);
@@ -369,14 +375,40 @@ static void PollGamepad(int* pKeys, int pMark) {
         repair_ready = 1;
     }
     if (!pad_active) {
+        if (gProgram_state.racing) {
+            Chat_Close();
+        }
         return;
     }
     gGamepad_connected = 1;
     b = pad.buttons;
     if (gProgram_state.racing && !gInterface_within_race_mode) {
+        if (gAction_replay_mode) {
+            if (b & eGamepad_a) {
+                PressKey(pKeys, pMark, KEY_SPACE); // stop, go on
+            } else if (b & eGamepad_x) {
+                PressKey(pKeys, pMark, KEY_KP_MULTIPLY); // the next kind of camera
+            } else if (b & eGamepad_y) {
+                PressKey(pKeys, pMark, KEY_RETURN); // the next player
+            } else if (b & (eGamepad_b | eGamepad_start)) {
+                PressAction(pKeys, pMark, KEYMAP_ESCAPE);
+            } else if (b & eGamepad_left_shoulder) {
+                PressKey(pKeys, pMark, KEY_HOME);
+            } else if (b & eGamepad_right_shoulder) {
+                PressKey(pKeys, pMark, KEY_END);
+            } else if (pad.left_trigger > 0.3f) {
+                PressKey(pKeys, pMark, KEY_PAGEUP); // back, forward
+            } else if (pad.right_trigger > 0.3f) {
+                PressKey(pKeys, pMark, KEY_PAGEDOWN);
+            }
+            CamStick_Filter(pad.right_x, pad.right_y, &gGamepad_camera_yaw, &gGamepad_camera_tilt);
+            return;
+        }
         // Holding LB opens the developer roster (devroster.c). While it is open, LB, A and the right stick belong to it.
         DevRosterInput((b & eGamepad_left_shoulder) != 0, (b & eGamepad_right_shoulder) != 0, pad.right_x, pad.right_y);
         wheel = gDev_roster_seat == gSeat_active && gDev_roster_open;
+        // Holding RB opens the list of messages (netchat.c)
+        wheel |= Chat_Input((b & eGamepad_right_shoulder) && !(b & eGamepad_left_shoulder), pad.right_y, (b & eGamepad_dpad_up) != 0, (b & eGamepad_dpad_down) != 0);
         // The left stick, triggers and right stick are analog (see PollCarControls and PollCameraControls)
         gGamepad_steer = PadDeadZone(pad.left_x, WIDE_PAD_DEADZONE_STEER);
         gGamepad_acc = PadDeadZone(pad.right_trigger, WIDE_PAD_DEADZONE_TRIGGER);
@@ -399,7 +431,7 @@ static void PollGamepad(int* pKeys, int pMark) {
             PressAction(pKeys, pMark, KEYMAP_REPAIR); // held = repairs while held, two quick presses = repairs everything
         }
         if (b & eGamepad_y) {
-            PressAction(pKeys, pMark, KEYMAP_RECOVERY);
+            PressAction(pKeys, pMark, Replay_AfterRace() ? KEYMAP_REPLAYMODE : KEYMAP_RECOVERY);
         }
         if (b & eGamepad_back) {
             PressAction(pKeys, pMark, KEYMAP_MAP);

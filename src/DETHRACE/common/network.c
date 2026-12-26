@@ -19,6 +19,7 @@
 #include "netlink.h"
 #include "netonline.h"
 #include "netgame.h"
+#include "netchat.h"
 #include "newgame.h"
 #include "oil.h"
 #include "opponent.h"
@@ -568,6 +569,12 @@ void DisposeCarN(int pIndex) {
     int i;
     int j;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gAction_replay_mode) {
+        ToggleReplay();
+    }
+    ResetPiping();
+#endif
     for (i = 0; i < gCurrent_race.number_of_racers; i++) {
         if (gCurrent_race.opponent_list[i].car_spec == gNet_players[pIndex].car) {
             gCurrent_race.number_of_racers--;
@@ -587,10 +594,12 @@ void DisposeCarN(int pIndex) {
 #endif
         BrMemFree(gNet_players[pIndex].car);
     }
+#ifndef DETHRACE_FIX_BUGS // else before the car goes, above
     if (gAction_replay_mode) {
         ToggleReplay();
     }
     ResetPiping();
+#endif
 }
 
 // IDA: void __usercall PlayerHasLeft(int pIndex@<EAX>)
@@ -1086,6 +1095,9 @@ tU32 NetGetContentsSize(tNet_message_type pType, tS32 pSize_decider) {
         break;
     case NETMSGID_CRUSHPOINT:
         the_size = sizeof(tNet_message_crush_point);
+        break;
+    case NETMSGID_CHAT:
+        the_size = sizeof(tNet_message_chat);
         break;
     default:
         the_size = 4;
@@ -2308,6 +2320,9 @@ void ReceivedMessage(tNet_message* pMessage, void* pSender_address, tU32 pReceiv
             case NETMSGID_CRUSHPOINT: // 0x1f,
                 RecievedCrushPoint(contents);
                 break;
+            case NETMSGID_CHAT:
+                Chat_Received(&contents->data.chat);
+                break;
             }
         }
         contents = (tNet_contents*)((tU8*)contents + contents->header.contents_size);
@@ -2331,7 +2346,11 @@ void NetReceiveAndProcessMessages(void) {
                 receive_time = GetRaceTime();
                 if (message->magic_number == 0x763a5058) {
                     CheckCheckSum(message);
+#ifdef DETHRACE_FIX_BUGS
+                    Session_Arrived(message, sender_address, receive_time);
+#else
                     ReceivedMessage(message, sender_address, receive_time);
+#endif
                 } else {
                     message->guarantee_number = 0;
                 }
@@ -2586,6 +2605,9 @@ int NetGuaranteedSendMessageToPlayer(tNet_game_details* pDetails, tNet_message* 
                 return 0;
 #endif
             } else {
+#ifdef DETHRACE_FIX_BUGS
+                pMessage->version = (int)pPlayer; // there may be several at that computer
+#endif
                 return NetGuaranteedSendMessageToAddress(pDetails, pMessage, &gNet_players[i].pd_net_info, pNotifyFail);
             }
         }

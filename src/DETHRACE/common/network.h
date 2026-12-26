@@ -2,6 +2,8 @@
 #define _NETWORK_H_
 
 #include "dr_types.h"
+
+#define NET_FOR_ALL 1 // tNet_message.version
 extern tU32 gMess_max_flags;
 extern tU32 gMess_mid_flags;
 extern tU32 gMess_min_flags;

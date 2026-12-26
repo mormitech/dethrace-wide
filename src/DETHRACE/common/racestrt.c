@@ -16,6 +16,8 @@
 #include "intrface.h"
 #include "loading.h"
 #include "netgame.h"
+#include "controls.h"
+#include "netchat.h"
 #include "network.h"
 #include "harness/devices.h"
 #include "seatinput.h"
@@ -2714,7 +2716,7 @@ static void PollReady(int pCurrent_choice) {
     int i;
 
     for (i = 0; gSeat_count > 1 && i < gSeat_count; i++) {
-        down = ReadyButtons(i);
+        down = i == 0 && gEntering_message ? ~0u : ReadyButtons(i); // Space and Enter belong to what is typed
         pressed = down & ~gReady_down[i];
         gReady_down[i] = down;
         if ((pressed & eMenu_ok) && (i > 0 || pCurrent_choice < 0)) {
@@ -2877,6 +2879,9 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             number_ready++;
         }
     }
+#ifdef DETHRACE_FIX_BUGS
+    Chat_DrawLobby();
+#endif
     if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1
 #ifdef DETHRACE_FIX_BUGS
         && (!PlayersSayReady() || Session_HasRemotePlayers()) // the players here don't start without the others, except with "Start now"

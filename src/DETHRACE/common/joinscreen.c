@@ -28,6 +28,7 @@
 #include "newgame.h"
 #include "options.h"
 #include "pd/sys.h"
+#include "replay.h"
 #include "seat.h"
 #include "seatinput.h"
 #include "session.h"
@@ -1388,7 +1389,7 @@ int JoinScreen_EndOfRace(void) {
 
 // The menu in a race
 
-enum { ePause_go_on, ePause_options, ePause_leave, ePause_end_race, ePause_main_menu, ePause_quit, ePause_count };
+enum { ePause_go_on, ePause_replay, ePause_options, ePause_leave, ePause_end_race, ePause_main_menu, ePause_quit, ePause_count };
 
 // Who holds Start or Escape. Escape is a key of the whole keyboard, whichever half the player has
 int JoinScreen_WhoPaused(int pSeat) {
@@ -1432,6 +1433,7 @@ static void DrawPause(int pSeat, int pChoice, int pSure) {
 
     snprintf(title, sizeof(title), "PAUSED BY %.12s", name);
     strcpy(s[ePause_go_on], "GO ON");
+    strcpy(s[ePause_replay], "ACTION REPLAY");
     strcpy(s[ePause_options], "OPTIONS");
     snprintf(s[ePause_leave], sizeof(s[0]), Seat_CountHere() > 2 ? "%.12s LEAVES, THE OTHERS GO ON" : "%.12s GIVES UP", name);
     strcpy(s[ePause_end_race], "END THE RACE");
@@ -1444,7 +1446,7 @@ static void DrawPause(int pSeat, int pChoice, int pSure) {
     Frame(INSIDE_LEFT + 2, INSIDE_TOP + 5, INSIDE_RIGHT - 2, INSIDE_BOTTOM - 5, colour);
     Frame(INSIDE_LEFT + 3, INSIDE_TOP + 6, INSIDE_RIGHT - 3, INSIDE_BOTTOM - 6, colour);
     for (i = 0; i < ePause_count; i++) {
-        y = INSIDE_TOP + 19 + i * 18;
+        y = INSIDE_TOP + 15 + i * 16;
         if (i == pChoice) {
             Frame(INSIDE_LEFT + 8, y - 5, INSIDE_RIGHT - 8, y + 12, GREEN);
         }
@@ -1513,6 +1515,12 @@ int JoinScreen_Pause(int pSeat) {
                 break;
             case ePause_go_on:
                 done = 1;
+                break;
+            case ePause_replay:
+                done = 1;
+                n = Seat_Switch(pSeat);
+                ToggleReplay(); // or says why not
+                Seat_Switch(n);
                 break;
             default:
                 done = sure;

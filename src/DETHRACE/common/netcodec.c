@@ -586,6 +586,10 @@ void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
         Codec_U16(c, &pContents->data.crush.vertex);
         Vector(c, &pContents->data.crush.energy_vector, Codec_Float);
         break;
+    case NETMSGID_CHAT:
+        ID(c, &pContents->data.chat.player);
+        Text(c, pContents->data.chat.text, sizeof(pContents->data.chat.text), 0);
+        break;
     default: // NETMSGID_GUARANTEEREPLY too: the connection takes care of that
         c->bad = 1;
         break;
@@ -608,6 +612,9 @@ int Codec_ClientMaySay(const tNet_contents* pContents, tPlayer_ID* pWho) {
         return 1;
     case NETMSGID_CRUSHPOINT:
         *pWho = pContents->data.crush.id;
+        return 1;
+    case NETMSGID_CHAT:
+        *pWho = pContents->data.chat.player;
         return 1;
     case NETMSGID_MECHANICS:
         *pWho = pContents->data.mech.ID;

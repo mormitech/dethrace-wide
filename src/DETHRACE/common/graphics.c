@@ -26,6 +26,7 @@
 #include "loading.h"
 #include "netgame.h"
 #include "network.h"
+#include "netchat.h"
 #include "oil.h"
 #include "opponent.h"
 #include "pd/sys.h"
@@ -2660,9 +2661,13 @@ void RenderAFrame(int pDepth_mask_on) {
     Lab_Drawn(gBack_screen, 1);
 #endif
     DevRosterDraw();
+#ifdef DETHRACE_FIX_BUGS
+    Chat_Draw();
+#else
     if (gNet_mode != eNet_mode_none) {
         DisplayUserMessage();
     }
+#endif
     if (gAction_replay_mode && !gAR_fudge_headups) {
         DoActionReplayHeadups();
     }

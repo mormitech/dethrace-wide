@@ -1,4 +1,19 @@
 #include "replay.h"
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
+#include "netgame.h"
+#include "session.h"
+#include "split.h"
+#include "seat.h"
+#include "car.h"
+#include "controls.h"
+#include "globvrpb.h"
+#include "globvrkm.h"
+#include "harness/camtune.h"
+#include "structur.h"
+#include "mainloop.h"
+#include "racestrt.h"
 #include "brender.h"
 #include "brhton.h"
 #include "car.h"
@@ -102,6 +117,14 @@ int gPaused;
 
 // GLOBAL: CARM95 0x00551db4
 tAction_replay_camera_type gAction_replay_camera_mode;
+
+#ifdef DETHRACE_FIX_BUGS
+static int gWatched = -1; // whose car, index in gNet_players; -1 = not in a game with several players
+static int gLeaving;      // Escape is still down, but everything has to get to where it was
+#define LEAVING gLeaving
+#else
+#define LEAVING 0
+#endif
 
 // IDA: int __cdecl ReplayIsPaused()
 // FUNCTION: CARM95 0x0041adc0
@@ -240,6 +263,14 @@ void ActualActionReplayHeadups(int pSpecial_zappy_bastard) {
                 GetMiscString(kMiscString_StandardCamera + gAction_replay_camera_mode),
                 2 * gCurrent_graf_data->action_replay_cam_text_x);
         }
+#ifdef DETHRACE_FIX_BUGS
+        if (gWatched >= 0) {
+            char name[40];
+
+            snprintf(name, sizeof(name), "%.20s", gNet_players[gWatched].player_name);
+            TransDRPixelmapText(gBack_screen, gCurrent_graf_data->action_replay_R_x, gCurrent_graf_data->action_replay_R_y + 2 * gFonts[kFont_ORANGHED].height, &gFonts[kFont_ORANGHED], name, gBack_screen->width);
+        }
+#endif
         TurnOnPaletteConversion();
         DoMouseCursor();
         TurnOffPaletteConversion();
@@ -290,7 +321,7 @@ void MoveReplayBuffer(tS32 pMove_amount) {
     play_ptr = GetPipePlayPtr();
     old_play_ptr2 = play_ptr;
     old_time = GetTotalTime();
-    for (i = 0; i < abs(pMove_amount) && play_ptr != old_play_ptr && !KeyIsDown(KEYMAP_ESCAPE); i++) {
+    for (i = 0; i < abs(pMove_amount) && play_ptr != old_play_ptr && (LEAVING || !KeyIsDown(KEYMAP_ESCAPE)); i++) {
         if (SomeReplayLeft()) {
             PipingFrameReset();
         }
@@ -316,7 +347,7 @@ void MoveReplayBuffer(tS32 pMove_amount) {
         gPaused = 1;
         StopSaving();
     }
-    if (KeyIsDown(KEYMAP_ESCAPE)) {
+    if (!LEAVING && KeyIsDown(KEYMAP_ESCAPE)) {
         WaitForNoKeys();
     }
 }
@@ -347,16 +378,108 @@ void MoveToStartOfReplay(void) {
     EnablePipedSounds();
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the original has no replay in a game with several players. Here it has the whole screen, and shows the car of one player after the
+// other. With everybody at this computer the race waits meanwhile. If others play too, it cannot wait: then there is a replay when the race is over.
+
+#define HERE_ONLY 1 // nobody else has to wait
+
+static int gWanted = -1; // by which seat
+static int gStarting;
+static int gWas_inside;
+
+int Replay_AfterRace(void) {
+
+    return gNet_mode != eNet_mode_none && gProgram_state.racing && gRace_finished && gRace_over_reason != eRace_not_over_yet && IsActionReplayAvailable();
+}
+
+void Replay_Want(int pSeat) {
+
+    gWanted = pSeat;
+}
+
+static void Watch(int pPlayer) {
+
+    gWatched = pPlayer;
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_Text(gNet_players[pPlayer].player_name);
+#endif
+    gCar_to_view = gNet_players[pPlayer].car;
+    gCam_change_time = PDGetTotalTime();
+    gCamera_yaw = 0;
+    CAM_WHY("replay: the car of another player");
+    InitialiseExternalCamera();
+    PositionExternalCamera(gCar_to_view, 200);
+}
+
+static int CanBeWatched(int pPlayer) {
+    const tCar_spec* car = gNet_players[pPlayer].car;
+
+    return car != NULL && car->car_master_actor != NULL && !Net_IsGone(pPlayer);
+}
+
+static void WatchNext(void) {
+    int i, player;
+
+    for (i = 1; gWatched >= 0 && i <= gNumber_of_net_players; i++) {
+        player = (gWatched + i) % gNumber_of_net_players;
+        if (CanBeWatched(player)) {
+            Watch(player);
+            return;
+        }
+    }
+}
+
+static void WatchBegins(void) {
+    int player;
+
+    gWatched = -1;
+    if (gNet_mode == eNet_mode_none) {
+        return;
+    }
+    gWas_inside = gProgram_state.cockpit_on;
+    if (gWas_inside) {
+        ToggleCockpit();
+    }
+    gOpponent_viewing_mode = 0;
+    player = Session_PlayerOfSeat(gWanted >= 0 ? gWanted : 0);
+    Watch(player >= 0 && CanBeWatched(player) ? player : gThis_net_player_index);
+}
+
+static void WatchEnds(void) {
+
+    if (gWatched < 0) {
+        return;
+    }
+    gWatched = -1;
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_Text("THE REPLAY ENDS");
+#endif
+    gCar_to_view = &gProgram_state.current_car;
+    InitialiseExternalCamera();
+    if (gWas_inside) {
+        ToggleCockpit();
+    }
+}
+#else
+#define HERE_ONLY 0
+#endif
+
 // IDA: void __cdecl ToggleReplay()
 // FUNCTION: CARM95 0x0041b661
 void ToggleReplay(void) {
 
 #ifdef DETHRACE_FIX_BUGS
-    // It is made for one camera, one car and one player at the buttons
-    if (Split_On() && !gAction_replay_mode) {
-        gKey_down = KEY_KP_ENTER; // once for each press
-        NewTextHeadupSlot(eHeadupSlot_misc, 0, 1500, -kFont_MEDIUMHD, "NO REPLAY WITH A SPLIT SCREEN");
-        return;
+    if (gNet_mode != eNet_mode_none && !gAction_replay_mode) {
+        if (Session_IsOnline() && !Replay_AfterRace()) {
+            gKey_down = KEY_KP_ENTER; // once for each press
+            NewTextHeadupSlot(eHeadupSlot_misc, 0, 1500, -kFont_MEDIUMHD, "REPLAY: WHEN THE RACE IS OVER");
+            return; // the others drive on
+        }
+        if (!gStarting) {
+            Replay_Want(gSeat_active); // in the middle of a frame, perhaps of another player than the first
+            return;
+        }
     }
 #endif
     if (IsActionReplayAvailable()) {
@@ -364,7 +487,7 @@ void ToggleReplay(void) {
             if (gMap_mode) {
                 ToggleMap();
             }
-            if (gNet_mode == eNet_mode_host) {
+            if (gNet_mode == eNet_mode_host && !HERE_ONLY) {
                 SendGameplayToAllPlayers(eNet_gameplay_host_paused, 0, 0, 0, 0);
             }
             gReplay_rate = 1.f;
@@ -383,21 +506,40 @@ void ToggleReplay(void) {
             if (!gRace_finished) {
                 SaveCameraPosition(0);
             }
+#ifdef DETHRACE_FIX_BUGS
+            WatchBegins();
+#endif
         } else {
+#ifdef DETHRACE_FIX_BUGS
+            gLeaving = gNet_mode != eNet_mode_none;
             MoveToEndOfReplay();
+            gLeaving = 0;
+#else
+            MoveToEndOfReplay();
+#endif
             EndMouseCursor();
             S3RegisterSampleFilters(NULL, NULL);
             UnlockInterfaceStuff();
+#ifdef DETHRACE_FIX_BUGS
+            if (!Session_IsOnline()) // there the time went on for everybody
+#endif
             AddLostTime(PDGetTotalTime() - gStopped_time);
             if (!gRace_finished) {
                 RestoreCameraPosition(0);
             }
-            if (gNet_mode == eNet_mode_host) {
+            if (gNet_mode == eNet_mode_host && !HERE_ONLY) {
                 SendGameplayToAllPlayers(eNet_gameplay_host_unpaused, 0, 0, 0, 0);
             }
         }
         gAction_replay_mode = !gAction_replay_mode;
         ForceRebuildActiveCarList();
+#ifdef DETHRACE_FIX_BUGS
+        if (gAction_replay_mode) {
+            Split_ReplayBegins();
+        } else {
+            WatchEnds();
+        }
+#endif
     } else {
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -4, GetMiscString(kMiscString_ACTION_REPLAY_UNAVAILABLE));
     }
@@ -522,6 +664,11 @@ void PollActionReplayControls(tU32 pFrame_period) {
         }
     }
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gKey_down == KEY_RETURN && old_key_down == -1) {
+        WatchNext();
+    }
+#endif
     if (gKey_down == KEY_KP_MULTIPLY) {
         gCam_change_button_down = 1;
         if (old_key_down != KEY_KP_MULTIPLY) {
@@ -634,6 +781,17 @@ void PollActionReplayControls(tU32 pFrame_period) {
 // IDA: void __cdecl CheckReplayTurnOn()
 // FUNCTION: CARM95 0x0041c03b
 void CheckReplayTurnOn(void) {
+#ifdef DETHRACE_FIX_BUGS
+    if (gWanted >= 0) {
+        if (!gAction_replay_mode) {
+            gStarting = 1;
+            ToggleReplay();
+            gStarting = 0;
+        }
+        gWanted = -1;
+        return;
+    }
+#endif
     if (!gAction_replay_mode) {
         if (KeyIsDown(KEYMAP_REPLAYMODE) && !gEntering_message) {
             if (gKey_down == -1) {

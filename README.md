@@ -46,6 +46,7 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 | Right stick left / right (cockpit) | Look left / right |
 | Right stick up / down | Raise or lower the outside camera, and it eases back |
 | D-pad up / down | Zoom the outside camera closer or further |
+| RB (hold) | In a game with several players: say something. The right stick or the D-pad chooses, letting go sends |
 | LB (hold) | Developer roster (only with `--developer`), see below |
 | Any stick or D-pad | Navigate the menus, one direction at a time |
 
@@ -60,17 +61,20 @@ Only in developer mode (`--developer`, or `--dev`): hold **LB** for half a secon
 Play the original's multiplayer games on one screen: *New network game*, and *Split screen* if the game asks.
 - **Who plays?** Everybody presses A on their controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. Up and down choose the name, left and right the place on the screen; with two players, X or Tab switches between side by side and stacked.
 - **Player 1 chooses** the game, the options and the track; then everybody chooses a car at the same time.
-- **All seven games**: fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox. After every race a table shows the points and what comes next.
+- **Twelve games**: the original's seven (fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox) and five new ones, still in beta versions only: a race over laps, clean the streets, wreck them all, against the law, and the police king. In the new ones the computer's opponents or the police drive too. After every race a table shows the points and what comes next.
 - **Everyone for themselves**: every player has their own car, damage, credits, repairs, power-ups, map, horn and vibration, and hears what is near their car.
 - **Start or Esc** pauses for everybody. Whoever paused has the menu; one player can leave while the others go on. If a controller is lost, press a button on another one.
 - Four players cost about a quarter more computing time than one (measured on an Apple M4 at 1920x1080).
-- Only the outside view, and no computer opponents, police or action replay.
+- **Outside view or cockpit** for every player: X, or C and L on the keyboard. In a wide, low view the instruments do not fit.
+- **Action replay** for everybody on the whole screen, from the pause menu; the race waits. Y or Enter shows the next player's car, A stops and goes on, X changes the camera, the triggers wind, B goes back to the race.
 
 ### Network play
 Up to 6 players at several computers in the same local network. **Not finished: on in beta versions, off in final ones.** To switch it on in a final version, start with `--feature=NetworkPlay`, or put `NetworkPlay = 1` under `[Features]` in [dethrace.ini](docs/CONFIGURATION.md).
 - **Host**: *New network game*, *Network*, *Host game*; choose the game type and the race. **Join**: choose the game in the list at the same place. With *Split screen and network* 2 to 4 players at your computer take part together.
 - In the waiting room every player says "ready", or takes it back, with A, Space or Enter. The race starts when all are ready, or when the host presses *Start now*.
 - Everybody needs the same version of the game. Windows may ask whether the game may use the network. The host uses UDP port 12286, or the next free one.
+- **Chat**, in the race and in the waiting room: hold RB for a list of short messages, or press the key left of 1 and type. The host can silence a player with `/MUTE name` (and `/UNMUTE name`), or send them away with `/KICK name`.
+- **Action replay** when the race is over: Y on the controller, or the replay key.
 - If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.
 - By command line: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there). With `--local-players=2` to `4` several players at one computer take part, with a split screen.
 - Not over the internet yet, and not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).

@@ -1,4 +1,6 @@
 #include "session.h"
+#include "piping.h"
+#include "netchat.h"
 #include "displays.h"
 #include "globvars.h"
 #include "globvrkm.h"
@@ -191,6 +193,9 @@ void Session_ListChanged(void) {
             }
         }
     }
+    if (gProgram_state.racing) {
+        Piping_CarsChanged();
+    }
 }
 
 void Session_CarLoaded(int pPlayer_index) {
@@ -279,6 +284,7 @@ void Session_StatusChanged(tPlayer_status pNew_status) {
 }
 
 void Session_Ended(void) {
+    Chat_GameBegins();
 
     if (gSeat_count > 1) {
         Seat_SetCount(1);
@@ -323,7 +329,36 @@ void Session_Deliver(int pSeat, tNet_message* pMessage) {
     Seat_Switch(from);
 }
 
+void Session_Arrived(tNet_message* pMessage, void* pSender_address, tU32 pReceive_time) {
+    int type = pMessage->contents.header.type;
+    int news = pMessage->num_contents == 1 && (type == NETMSGID_RACEOVER || type == NETMSGID_WASTED || type == NETMSGID_HEADUP);
+    int whom = news && gSeat_count > 1 && pMessage->version != NET_FOR_ALL ? Session_SeatOfID((tPlayer_ID)pMessage->version) : -1;
+    int from = gSeat_active;
+    int outer = gDelivering;
+    int i;
+
+    if (whom <= 0) {
+        ReceivedMessage(pMessage, pSender_address, pReceive_time);
+    }
+    if (!news || whom == 0) {
+        return;
+    }
+    for (i = 1; i < gSeat_count; i++) {
+        if (whom < 0 || whom == i) {
+            Seat_Switch(i);
+            gDelivering = whom < 0;
+            ReceivedMessage(pMessage, pSender_address, pReceive_time);
+            gDelivering = outer;
+        }
+    }
+    Seat_Switch(from);
+}
+
 #else
+
+void Session_Arrived(tNet_message* pMessage, void* pSender_address, tU32 pReceive_time) {
+    ReceivedMessage(pMessage, pSender_address, pReceive_time);
+}
 
 int Session_SeatOfID(tPlayer_ID pID) {
     return pID == gLocal_net_ID ? 0 : -1;

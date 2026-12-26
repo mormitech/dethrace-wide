@@ -28,7 +28,7 @@ holds what is decided and what the code looks like; it grows with every stage.
 8. The browser version gets shared screen only.
 9. No public list of games for now: local search and connecting by address.
 10. The lobby shows the addresses; the host can hide them from the other players.
-11. Chat comes later, for keyboard and controller.
+11. Chat works with a keyboard and with a controller.
 12. Single player stays exactly as it is. The lab (docs/LAB.md) compares every step with the version before.
 
 ## The own car
@@ -246,8 +246,27 @@ With a split screen Start or Esc opens a menu of its own (`JoinScreen_Pause`); a
   have won. If "it" or the fox leaves, somebody else becomes it. Code that goes through all seats has to skip empty ones, and that can be seat 0.
 - **The next race** without those who left is a new game with the same rules, in which the others keep their points (`GoOnWithoutGone`). Alone there is
   no next race, only another game or the main menu.
-- **Action replay** is off with a split screen and says so (`ToggleReplay`): it is made for one camera and one player. Cheats and flying are as in the
-  original network game.
+- **Cheats and flying** are as in the original network game.
+
+## Action replay (`common/replay.c`, `common/piping.c`)
+
+The original has none in a game with several players. Here everything is recorded in those too, in the first player's turn.
+
+- **One picture for all.** `Split_On()` is 0 during the replay, so it has the whole screen and seat 0 is active. It shows one player's car at a time
+  (`Watch`), first that of whoever asked. A wish in the middle of a frame is only noted (`Replay_Want`) and carried out by `CheckReplayTurnOn`.
+- **Everybody here**: the race waits. **Others play too**: it cannot wait, so there is a replay only when the race is decided (`Replay_AfterRace`).
+  Time goes on (no `AddLostTime`), and so does the network, but the positions of the others are not used until it is over.
+- **The end.** Everything is run forward to where it was, also while Escape is still down; nothing waits for a key to come up, since that stops the picture.
+- **Places are kept short**, from one car: always the first seat's (`REDUCED_FROM`), or a place written in one player's turn is wrong in another's.
+- **Somebody comes or goes**: the cars get other numbers, so what was recorded is thrown away (`Piping_CarsChanged`).
+
+## Chat (`common/netchat.c`)
+
+- **Ready phrases** need no keyboard: RB opens the list, the stick chooses, letting go sends. Typing uses the original's own key and line. Two players who
+  share a keyboard cannot type, only use a controller.
+- **The host passes on.** What a silenced player says, or more than four messages at once and then one every 1.5 seconds, it drops, whatever the
+  other program does. `/MUTE`, `/UNMUTE` and `/KICK` with the beginning of a name are typed by the host and not sent.
+- Off with the original's option for messages: then nothing is shown or passed on.
 
 ## Network (`common/netonline.c`, `harness/net/udp.c`, `common/netcodec.c`, `common/netcars.c`)
 
@@ -303,6 +322,9 @@ holds the crush point, the car's model (near, far, inside) and whether a driver'
 Smoke is not sent. It follows the damage: at the end of a physics step for cars driven here, on arrival for the others.
 
 ### Late news
+
+News for one player (won, lost, a message) carries that player's ID, since several may sit at one computer; `Session_Arrived` gives it to the right seat, and
+news for all to every seat.
 
 What arrives about a car is old by the time the way takes. `netcars.c` remembers where each car was in the last 32 physics steps of 40 ms. A message for time T is
 compared with the car at T, and only the difference is applied to the car of now. So a car on its expected way does not move at all, and
@@ -367,7 +389,7 @@ this file are written by it.
 - **`gMap_mode`, `gCamera_mode` and the view settings** are asked in code that also moves the world.
 - **Cars are drawn between two physics steps.** The drawn place of a car is worked out once per frame; the camera follows it once per seat.
 - **`CalcForce.slide_dist` and `stop_timer`, `CollCheck.oldk`** are shared by all cars in the original already. They stay as they are.
-- **The action replay, the telemetry (`drivelog.c`), the developer wheel and the camera tools** follow seat 0.
+- **The telemetry (`drivelog.c`), the developer wheel and the camera tools** follow seat 0.
 - **`newgame.c` copies and clears `gProgram_state` as a whole** (`DoOnePlayerStart`). Saved games do not: they have a format of their own.
 
 ### Sound in split screen

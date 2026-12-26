@@ -47,6 +47,7 @@ void Split_ToggleMap(void);
 void Split_Prepare(void);
 void Split_RaceBegins(void);
 void Split_Finish(void);
+void Split_ReplayBegins(void); // the first player's picture is as large as the screen; Split_Begin makes it small again
 
 // Enters the seat, and everything is drawn in its view until Split_End
 void Split_Begin(int pSeat);

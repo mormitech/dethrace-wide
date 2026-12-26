@@ -6,6 +6,8 @@
 #include "graphics.h"
 #include "harness/trace.h"
 #include "input.h"
+#include "netchat.h"
+#include "racestrt.h"
 #include "loading.h"
 #include "main.h"
 #include "pd/sys.h"
@@ -303,6 +305,11 @@ int DoInterfaceScreen(tInterface_spec* pSpec, int pOptions, int pCurrent_choice)
             ResetInterfaceTimeout();
         }
         EdgeTriggerModeOn();
+#ifdef DETHRACE_FIX_BUGS
+        if (pSpec->draw_proc == NetSynchStartDraw) {
+            Chat_Lobby();
+        }
+#endif
         if ((gTyping_slot < 0 || gAlways_typing) && (PDKeyDown(KEY_LEFT) || PDKeyDown(KEY_KP_4) || the_key == KEY_LEFT)) {
             the_key = -1;
             if (pSpec->move_left_delta[gCurrent_mode] != 0) {

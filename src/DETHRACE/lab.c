@@ -1,5 +1,6 @@
 // dethrace-wide: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
 // CSV file, so that movement can be measured and compared at any frame rate. For development only: cmake -DDETHRACE_PLATFORM_LAB=ON, see docs/LAB.md.
+#include "common/replay.h"
 #include "brender.h"
 #include "crush.h"
 #include "common/drivelog.h"
@@ -60,6 +61,8 @@ static struct {
     unsigned buttons;
     double until;
 } gLab_buttons[MAX_SEATS]; // LAB_DO: press_<player><button>
+static int gLab_key;
+static double gLab_key_until;
 static FILE* gLab_out;
 
 static double Setting(const char* pName, double pDefault) {
@@ -241,17 +244,29 @@ static void DoThings(void) {
             } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
                 PassCheckpoint(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
-                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), h (horn), and s = Start
+                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), h (horn), r (the messages, held, a few down), and s = Start
                 // (once more after a second, which closes the menu)
-                static const char letters[] = "abxysmlh";
-                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder, eGamepad_left_stick };
+                static const char letters[] = "abxysmlhr";
+                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder, eGamepad_left_stick, eGamepad_right_shoulder };
                 const char* letter = strchr(letters, what[5]);
 
                 gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
-                gLab_buttons[number].until = gLab_time + (what[5] == 'l' ? 2500.0 : 200.0);
+                gLab_buttons[number].until = gLab_time + (what[5] == 'l' || what[5] == 'r' ? 2500.0 : 200.0);
                 harness_game_config.developer |= what[5] == 'l';
+            } else if (strcmp(what, "key") == 0) { // the key with this scan code, for a tenth of a second
+                gLab_key = number;
+                gLab_key_until = gLab_time + 100.0;
             } else if (strcmp(what, "pull") == 0 && number >= 0 && number < MAX_SEATS) {
                 Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
+            } else if (strcmp(what, "replay") == 0) { // the player's wish, or back to the race
+                if (gAction_replay_mode) {
+                    ToggleReplay();
+                } else {
+                    int from = Seat_Switch(number);
+
+                    ToggleReplay();
+                    Seat_Switch(from);
+                }
             } else if (strcmp(what, "fps") == 0) {
                 Lab_ShowFps();
             } else if (strcmp(what, "cut") == 0) { // for so many seconds
@@ -469,6 +484,9 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
         if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
                 || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
             pState->buttons = gLab_buttons[i].buttons;
+            if (pState->buttons == eGamepad_right_shoulder && gLab_time > gLab_buttons[i].until - 2000.0 && gLab_time < gLab_buttons[i].until - 1200.0) {
+                pState->right_y = 1.0f; // down the list of messages
+            }
         }
         if (i > 0 && pHandle == &gLab_pads[i]) {
             if (gLab_race_start >= 0.0) {
@@ -939,7 +957,7 @@ static void Lab_SetKeyHandler(void (*pHandler)(void)) {
 
 // Tells the menus about the keys of LAB_MENU, as a window would when one is pressed
 static void Lab_ProcessWindowMessages(void) {
-    if (gLab_key_handler != NULL && (getenv("LAB_MENU") != NULL || getenv("LAB_MENU_RACE") != NULL)) {
+    if (gLab_key_handler != NULL && (gLab_time < gLab_key_until + 200.0 || getenv("LAB_MENU") != NULL || getenv("LAB_MENU_RACE") != NULL)) {
         gLab_key_handler();
     }
 }
@@ -949,6 +967,9 @@ static void Lab_GetKeyboardState(br_uint_32* pBuffer) {
         memcpy(pBuffer, gLab_menu_keys, 32);
     } else {
         memset(pBuffer, 0, 32);
+    }
+    if (gLab_time < gLab_key_until) {
+        pBuffer[(gLab_key >> 5) & 7] |= 1u << (gLab_key & 31);
     }
     if (Replaying() && gRow >= 1) {
         memcpy(pBuffer, gRows[gRow].keys, 32);

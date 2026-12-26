@@ -8,6 +8,7 @@
 #include "harness/perf.h"
 #include "harness/trace.h"
 #include "netcodec.h"
+#include "netchat.h"
 #include "netgame.h"
 #include "netlink.h"
 #include "network.h"
@@ -443,6 +444,7 @@ static void SendContents(tNet_message* pMessage, int pTo, int pGuaranteed) {
     tCodec c;
     tU8 kind = ePacket_game;
     tU8 to = (tU8)pTo;
+    tU32 whom = pMessage->version == NET_FOR_ALL ? 0 : (tU32)pMessage->version; // of the players at that computer
     tNet_contents* contents;
 
     for (guaranteed = 1; guaranteed >= 0; guaranteed--) {
@@ -469,6 +471,7 @@ static void SendContents(tNet_message* pMessage, int pTo, int pGuaranteed) {
                 Codec_U32(&c, &pMessage->sender);
                 Codec_U32(&c, &pMessage->senders_time_stamp);
                 c.at = 11;
+                Codec_U32(&c, &whom);
             }
             before = c.at;
             Codec_Contents(&c, contents, pMessage->num_contents == 1 && contents->header.type != NETMSGID_MECHANICS ? 0 : contents->header.contents_size);
@@ -560,7 +563,7 @@ static void Bad(tComputer* p, const char* pWhat) {
     }
 }
 
-static tNet_message* Arrive(const tNet_contents* pContents, tPlayer_ID pSender, tU32 pTime) {
+static tNet_message* Arrive(const tNet_contents* pContents, tPlayer_ID pSender, tU32 pTime, tU32 pWhom) {
     tNet_message* m;
 
     if (gArrived_count == COUNT_OF(gArrived)) {
@@ -569,6 +572,7 @@ static tNet_message* Arrive(const tNet_contents* pContents, tPlayer_ID pSender, 
     m = NetAllocateMessage(sizeof(tNet_message));
     if (m != NULL) {
         m->sender = pSender;
+        m->version = pWhom == 0 ? NET_FOR_ALL : (int)pWhom;
         m->senders_time_stamp = pTime;
         m->num_contents = 1;
         m->overall_size = sizeof(tNet_message);
@@ -594,6 +598,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
     static tNet_contents contents[MOST_CONTENTS];
     tComputer* from = &gComputers[pComputer];
     tNet_game_player_info* player;
+    tU32 whom;
     tU8 kind, to, count;
     tU32 sender, time;
     tPlayer_ID who;
@@ -607,6 +612,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
     Codec_U32(&c, &sender);
     Codec_U32(&c, &time);
     Codec_U8(&c, &count);
+    Codec_U32(&c, &whom);
     if (c.bad || count == 0 || count > MOST_CONTENTS) {
         Bad(from, "beginning");
         return;
@@ -636,6 +642,9 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
                 }
                 return;
             }
+            if (contents[i].header.type == NETMSGID_CHAT && !Chat_HostPassesOn(who)) {
+                return;
+            }
         }
         if (to != 0) {
             if (player != NULL) {
@@ -653,11 +662,11 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
                 continue; // overtaken by a newer one
             }
             if (contents[i].header.type == NETMSGID_TIMESYNC) {
-                Arrive(&contents[i], sender, time + stats.ping / 2); // the clock over there has gone on since
+                Arrive(&contents[i], sender, time + stats.ping / 2, whom); // the clock over there has gone on since
                 continue;
             }
         }
-        Arrive(&contents[i], sender, time);
+        Arrive(&contents[i], sender, time, whom);
     }
     if (!e->guaranteed && (tS32)(time - from->newest) > 0) {
         from->newest = time;
@@ -842,7 +851,7 @@ static void ComputerGone(int pComputer, tNet_reason pReason) {
     memset(&contents, 0, sizeof(contents));
     contents.header.type = NETMSGID_LEAVE;
     for (i = 0; i < gNumber_of_net_players; i++) {
-        if (NetOnline_ComputerOf(i) == pComputer && Arrive(&contents, gNet_players[i].ID, PDGetTotalTime()) != NULL) {
+        if (NetOnline_ComputerOf(i) == pComputer && Arrive(&contents, gNet_players[i].ID, PDGetTotalTime(), 0) != NULL) {
             if (Net_IsGone(i)) {
                 continue; // everybody knows
             }

@@ -134,6 +134,8 @@ target_sources(dethrace PRIVATE
     common/weather.c
     common/gametype.c
     common/gametype.h
+    common/netchat.c
+    common/netchat.h
     common/netopponents.c
     common/netopponents.h
     common/netcodec.c

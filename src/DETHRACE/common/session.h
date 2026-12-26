@@ -44,6 +44,8 @@ void Session_ShowToOthers(const char* pText);
 void Session_Deliver(int pSeat, tNet_message* pMessage);
 // 1 while such a message is read: what it says about the game was done already, only the player has to hear it
 int Session_Delivering(void);
+// From another computer: news for one player goes to the seat of that player, news for all to every seat
+void Session_Arrived(tNet_message* pMessage, void* pSender_address, tU32 pReceive_time);
 
 int Session_Test(void);
 

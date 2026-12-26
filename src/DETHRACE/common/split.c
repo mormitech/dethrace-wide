@@ -95,7 +95,7 @@ int Split_Layout(int pPlayers, int pWidth, int pHeight, int pDirection, tSplit_v
 
 int Split_On(void) {
 
-    return gSeat_count > 1 && gNet_mode != eNet_mode_none;
+    return gSeat_count > 1 && gNet_mode != eNet_mode_none && !gAction_replay_mode; // the replay has the whole screen
 }
 
 int Split_InCockpit(void) {
@@ -406,6 +406,17 @@ void Split_Finish(void) {
         ((br_camera*)gCamera_list[k]->type_data)->aspect = gFirst_seat.aspect[k];
     }
     AdjustRenderScreenSize();
+}
+
+void Split_ReplayBegins(void) {
+
+    if (gSeat_count < 2) {
+        return;
+    }
+    AdjustRenderScreenSize();
+    gRender_screen->row_bytes = gBack_screen->row_bytes;
+    gRender_screen->flags &= ~(BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS);
+    ((br_camera*)gCamera->type_data)->aspect = (float)gRender_screen->width / (float)gRender_screen->height;
 }
 
 // The picture of the track
@@ -1030,6 +1041,9 @@ void Split_RaceBegins(void) {
 }
 
 void Split_Finish(void) {
+}
+
+void Split_ReplayBegins(void) {
 }
 
 int Split_InCockpit(void) {

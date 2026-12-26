@@ -227,11 +227,18 @@ static const char *get_pipe_chunk_type_name(tPipe_chunk_type type)
 #define PIPING_REQUIRE(V)
 #endif
 
+// dethrace-wide: these places are kept from one car, always the same, whoever of the players here is active
+#ifdef DETHRACE_FIX_BUGS
+#define REDUCED_FROM (gSeat_count > 1 ? &gSeat_cars[0] : &gProgram_state.current_car)
+#else
+#define REDUCED_FROM (&gProgram_state.current_car)
+#endif
+
 // IDA: void __usercall GetReducedPos(br_vector3 *v@<EAX>, tReduced_pos *p@<EDX>)
 // FUNCTION: CARM95 0x00427ed0
 void GetReducedPos(br_vector3* v, tReduced_pos* p) {
     BrVector3InvScale(v, p, 800.0);
-    BrVector3Accumulate(v, &gProgram_state.current_car.car_master_actor->t.t.translate.t);
+    BrVector3Accumulate(v, &REDUCED_FROM->car_master_actor->t.t.translate.t);
 }
 
 // IDA: void __usercall SaveReducedPos(tReduced_pos *p@<EAX>, br_vector3 *v@<EDX>)
@@ -239,7 +246,7 @@ void GetReducedPos(br_vector3* v, tReduced_pos* p) {
 void SaveReducedPos(tReduced_pos* p, br_vector3* v) {
     br_vector3 tv;
 
-    BrVector3Sub(&tv, v, &gProgram_state.current_car.car_master_actor->t.t.translate.t);
+    BrVector3Sub(&tv, v, &REDUCED_FROM->car_master_actor->t.t.translate.t);
     p->v[0] = tv.v[0] * 800.f;
     p->v[1] = tv.v[1] * 800.f;
     p->v[2] = tv.v[2] * 800.f;
@@ -984,6 +991,11 @@ void PipeSingleWallIncident(float pSeverity, br_vector3* pImpact_point) {
 // IDA: void __usercall PipeSingleScreenShake(int pWobble_x@<EAX>, int pWobble_y@<EDX>)
 // FUNCTION: CARM95 0x00429415
 void PipeSingleScreenShake(int pWobble_x, int pWobble_y) {
+#ifdef DETHRACE_FIX_BUGS
+    if (gSeat_active != 0) {
+        return;
+    }
+#endif
 
     StartPipingSession(ePipe_chunk_screen_shake);
     AddScreenWobbleToPipingSession(pWobble_x, pWobble_y);
@@ -1051,7 +1063,11 @@ void ResetPiping(void) {
 // FUNCTION: CARM95 0x00429596
 void InitialisePiping(void) {
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gAusterity_mode) { // the original has no replay in a game with several players
+#else
     if (gAusterity_mode || gNet_mode != eNet_mode_none) {
+#endif
         gPipe_buffer_start = NULL;
         gLocal_buffer = NULL;
         gModel_geometry_space = NULL;
@@ -1088,6 +1104,27 @@ void DisposePiping(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: somebody has come or gone during a race. What was recorded has the old numbers of the cars
+void Piping_CarsChanged(void) {
+    tCar_spec* car;
+    int cat, i;
+
+    if (gAction_replay_mode) {
+        ToggleReplay();
+    }
+    for (cat = eVehicle_self; cat <= eVehicle_rozzer; cat++) {
+        for (i = 0; i < GetCarCount(cat); i++) {
+            car = GetCarSpec(cat, i);
+            if (car != NULL) {
+                car->car_ID = (cat << 8) + i;
+            }
+        }
+    }
+    ResetPiping();
+}
+#endif
+
 // IDA: void __cdecl InitLastDamageArrayEtc()
 // FUNCTION: CARM95 0x004296e9
 void InitLastDamageArrayEtc(void) {
@@ -1109,6 +1146,11 @@ void InitLastDamageArrayEtc(void) {
             } else {
                 car = GetCarSpec(cat, i);
             }
+#ifdef DETHRACE_FIX_BUGS
+            if (car == NULL) {
+                continue;
+            }
+#endif
             if (cat != eVehicle_not_really) {
                 for (j = 0; j < COUNT_OF(car->frame_start_damage); j++) {
                     car->frame_start_damage[j] = 0;
@@ -1168,6 +1210,11 @@ void PipeCarPositions(void) {
             } else {
                 car = GetCarSpec(cat, i);
             }
+#ifdef DETHRACE_FIX_BUGS
+            if (car == NULL || car->car_master_actor == NULL) {
+                continue;
+            }
+#endif
             AddCarToPipingSession((cat << 8) + i,
                 &car->car_master_actor->t.t.mat, &car->v, car->speedo_speed,
                 car->lf_sus_position, car->rf_sus_position, car->lr_sus_position, car->rr_sus_position,
