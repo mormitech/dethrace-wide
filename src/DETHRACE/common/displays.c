@@ -1485,6 +1485,9 @@ void PoshDrawLine(float pAngle, br_pixelmap* pDestn, int pX1, int pY1, int pX2, 
     }
 }
 
+// dethrace-wide: the car whose pictures are drawn, NULL = the player's own
+static const tCar_spec* gInstruments_of;
+
 // IDA: void __usercall DoInstruments(tU32 pThe_time@<EAX>)
 // FUNCTION: CARM95 0x004c6474
 void DoInstruments(tU32 pThe_time) {
@@ -1501,6 +1504,7 @@ void DoInstruments(tU32 pThe_time) {
     double sin_angle;
     double cos_angle;
     double speed_mph;
+    const tCar_spec* pictures = gInstruments_of != NULL ? gInstruments_of : &gProgram_state.current_car;
 
     if (gProgram_state.current_car_index != gProgram_state.current_car.index) {
         return;
@@ -1523,8 +1527,8 @@ void DoInstruments(tU32 pThe_time) {
             the_wobble_x = 0;
             the_wobble_y = 0;
         }
-        tacho_image = gProgram_state.current_car.tacho_image[gProgram_state.cockpit_on];
-        if (gProgram_state.current_car.tacho_radius_2[gProgram_state.cockpit_on] < 0) {
+        tacho_image = pictures->tacho_image[gProgram_state.cockpit_on];
+        if (pictures->tacho_radius_2[gProgram_state.cockpit_on] < 0) {
             if (tacho_image != NULL) {
 #ifdef DETHRACE_3DFX_PATCH
                 DRPixelmapRectangleCopy(
@@ -1532,19 +1536,19 @@ void DoInstruments(tU32 pThe_time) {
                 BrPixelmapRectangleCopy(
 #endif
                     gBack_screen,
-                    the_wobble_x + gProgram_state.current_car.tacho_x[gProgram_state.cockpit_on],
-                    the_wobble_y + gProgram_state.current_car.tacho_y[gProgram_state.cockpit_on],
-                    gProgram_state.current_car.tacho_image[gProgram_state.cockpit_on],
+                    the_wobble_x + pictures->tacho_x[gProgram_state.cockpit_on],
+                    the_wobble_y + pictures->tacho_y[gProgram_state.cockpit_on],
+                    pictures->tacho_image[gProgram_state.cockpit_on],
                     0,
                     0,
-                    (((float)(gCar_to_view->revs - 1.0f)) / (double)gCar_to_view->red_line * (double)gProgram_state.current_car.tacho_image[gProgram_state.cockpit_on]->width + 1.0f),
-                    gProgram_state.current_car.tacho_image[gProgram_state.cockpit_on]->height);
+                    (((float)(gCar_to_view->revs - 1.0f)) / (double)gCar_to_view->red_line * (double)pictures->tacho_image[gProgram_state.cockpit_on]->width + 1.0f),
+                    pictures->tacho_image[gProgram_state.cockpit_on]->height);
             }
         } else {
             if (DR_FF(gCar_to_view->revs) > gCar_to_view->red_line) {
-                the_angle = DEG_TO_RAD((double)gProgram_state.current_car.tacho_end_angle[gProgram_state.cockpit_on]);
+                the_angle = DEG_TO_RAD((double)pictures->tacho_end_angle[gProgram_state.cockpit_on]);
             } else {
-                the_angle = DEG_TO_RAD((double)(gProgram_state.current_car.tacho_end_angle[gProgram_state.cockpit_on] - gProgram_state.current_car.tacho_start_angle[gProgram_state.cockpit_on]) * gCar_to_view->revs / (double)gCar_to_view->red_line + (double)gProgram_state.current_car.tacho_start_angle[gProgram_state.cockpit_on]);
+                the_angle = DEG_TO_RAD((double)(pictures->tacho_end_angle[gProgram_state.cockpit_on] - pictures->tacho_start_angle[gProgram_state.cockpit_on]) * gCar_to_view->revs / (double)gCar_to_view->red_line + (double)pictures->tacho_start_angle[gProgram_state.cockpit_on]);
             }
             if (the_angle < 0.0) {
                 the_angle += TAU;
@@ -1601,8 +1605,8 @@ void DoInstruments(tU32 pThe_time) {
             if (tacho_image != NULL) {
                 DRPixelmapRectangleMaskedCopy(
                     gBack_screen,
-                    the_wobble_x + gProgram_state.current_car.tacho_x[gProgram_state.cockpit_on],
-                    the_wobble_y + gProgram_state.current_car.tacho_y[gProgram_state.cockpit_on],
+                    the_wobble_x + pictures->tacho_x[gProgram_state.cockpit_on],
+                    the_wobble_y + pictures->tacho_y[gProgram_state.cockpit_on],
                     tacho_image,
                     0,
                     0,
@@ -1613,19 +1617,19 @@ void DoInstruments(tU32 pThe_time) {
             PoshDrawLine(
                 the_angle,
                 gBack_screen,
-                ((double)gProgram_state.current_car.tacho_radius_1[gProgram_state.cockpit_on] * cos_angle
-                    + (double)gProgram_state.current_car.tacho_centre_x[gProgram_state.cockpit_on]
+                ((double)pictures->tacho_radius_1[gProgram_state.cockpit_on] * cos_angle
+                    + (double)pictures->tacho_centre_x[gProgram_state.cockpit_on]
                     + (double)the_wobble_x),
-                ((double)gProgram_state.current_car.tacho_centre_y[gProgram_state.cockpit_on]
-                    - (double)gProgram_state.current_car.tacho_radius_1[gProgram_state.cockpit_on] * sin_angle
+                ((double)pictures->tacho_centre_y[gProgram_state.cockpit_on]
+                    - (double)pictures->tacho_radius_1[gProgram_state.cockpit_on] * sin_angle
                     + (double)the_wobble_y),
-                ((double)gProgram_state.current_car.tacho_radius_2[gProgram_state.cockpit_on] * cos_angle
-                    + (double)gProgram_state.current_car.tacho_centre_x[gProgram_state.cockpit_on]
+                ((double)pictures->tacho_radius_2[gProgram_state.cockpit_on] * cos_angle
+                    + (double)pictures->tacho_centre_x[gProgram_state.cockpit_on]
                     + (double)the_wobble_x),
-                ((double)gProgram_state.current_car.tacho_centre_y[gProgram_state.cockpit_on]
-                    - (double)gProgram_state.current_car.tacho_radius_2[gProgram_state.cockpit_on] * sin_angle
+                ((double)pictures->tacho_centre_y[gProgram_state.cockpit_on]
+                    - (double)pictures->tacho_radius_2[gProgram_state.cockpit_on] * sin_angle
                     + (double)the_wobble_y),
-                gProgram_state.current_car.tacho_needle_colour[gProgram_state.cockpit_on]);
+                pictures->tacho_needle_colour[gProgram_state.cockpit_on]);
         }
         if (!gProgram_state.cockpit_on || gProgram_state.cockpit_image_index < 0 || gProgram_state.which_view == eView_forward) {
             if (gCar_to_view->gear >= 0) {
@@ -1643,7 +1647,7 @@ void DoInstruments(tU32 pThe_time) {
 #define GEAR_HEIGHT 16
 #define GEAR_HEIGHT_HIRES 28
 #else
-#define GEAR_HEIGHT ((int)gProgram_state.current_car.gears_image->height / 8)
+#define GEAR_HEIGHT ((int)pictures->gears_image->height / 8)
 #define GEAR_HEIGHT_HIRES GEAR_HEIGHT
 #endif
 #ifdef DETHRACE_FIX_BUGS
@@ -1651,31 +1655,31 @@ void DoInstruments(tU32 pThe_time) {
 #endif
             DRPixelmapRectangleMaskedCopy(
                 gBack_screen,
-                the_wobble_x + gProgram_state.current_car.gear_x[gProgram_state.cockpit_on],
-                the_wobble_y + gProgram_state.current_car.gear_y[gProgram_state.cockpit_on],
-                gProgram_state.current_car.gears_image,
+                the_wobble_x + pictures->gear_x[gProgram_state.cockpit_on],
+                the_wobble_y + pictures->gear_y[gProgram_state.cockpit_on],
+                pictures->gears_image,
                 0,
 #ifdef DETHRACE_FIX_BUGS
                 (gear + 1) * gear_height,
 #else
                 (gear + 1) * GEAR_HEIGHT,
 #endif
-                gProgram_state.current_car.gears_image->width,
+                pictures->gears_image->width,
 #ifdef DETHRACE_FIX_BUGS
                 gear_height);
 #else
                 GEAR_HEIGHT);
 #endif
         }
-        speedo_image = gProgram_state.current_car.speedo_image[gProgram_state.cockpit_on];
-        if (gProgram_state.current_car.speedo_radius_2[gProgram_state.cockpit_on] < 0) {
+        speedo_image = pictures->speedo_image[gProgram_state.cockpit_on];
+        if (pictures->speedo_radius_2[gProgram_state.cockpit_on] < 0) {
             if (speedo_image != NULL) {
                 DrawNumberAt(
                     speedo_image,
-                    the_wobble_x + gProgram_state.current_car.speedo_x[gProgram_state.cockpit_on],
-                    the_wobble_y + gProgram_state.current_car.speedo_y[gProgram_state.cockpit_on],
-                    gProgram_state.current_car.speedo_x_pitch[gProgram_state.cockpit_on],
-                    gProgram_state.current_car.speedo_y_pitch[gProgram_state.cockpit_on],
+                    the_wobble_x + pictures->speedo_x[gProgram_state.cockpit_on],
+                    the_wobble_y + pictures->speedo_y[gProgram_state.cockpit_on],
+                    pictures->speedo_x_pitch[gProgram_state.cockpit_on],
+                    pictures->speedo_y_pitch[gProgram_state.cockpit_on],
                     speed_mph,
                     3,
                     1);
@@ -1684,8 +1688,8 @@ void DoInstruments(tU32 pThe_time) {
             if (speedo_image && (!gProgram_state.cockpit_on || gProgram_state.cockpit_image_index < 0)) {
                 DRPixelmapRectangleMaskedCopy(
                     gBack_screen,
-                    the_wobble_x + gProgram_state.current_car.speedo_x[gProgram_state.cockpit_on],
-                    the_wobble_y + gProgram_state.current_car.speedo_y[gProgram_state.cockpit_on],
+                    the_wobble_x + pictures->speedo_x[gProgram_state.cockpit_on],
+                    the_wobble_y + pictures->speedo_y[gProgram_state.cockpit_on],
                     speedo_image,
                     0,
                     0,
@@ -1693,9 +1697,9 @@ void DoInstruments(tU32 pThe_time) {
                     speedo_image->height);
             }
             if ((double)gProgram_state.current_car.max_speed < speed_mph) {
-                the_angle = DEG_TO_RAD((double)gProgram_state.current_car.speedo_end_angle[gProgram_state.cockpit_on]);
+                the_angle = DEG_TO_RAD((double)pictures->speedo_end_angle[gProgram_state.cockpit_on]);
             } else {
-                the_angle = DEG_TO_RAD((double)(gProgram_state.current_car.speedo_end_angle[gProgram_state.cockpit_on] - gProgram_state.current_car.speedo_start_angle[gProgram_state.cockpit_on]) * speed_mph / (double)gProgram_state.current_car.max_speed + (double)gProgram_state.current_car.speedo_start_angle[gProgram_state.cockpit_on]);
+                the_angle = DEG_TO_RAD((double)(pictures->speedo_end_angle[gProgram_state.cockpit_on] - pictures->speedo_start_angle[gProgram_state.cockpit_on]) * speed_mph / (double)gProgram_state.current_car.max_speed + (double)pictures->speedo_start_angle[gProgram_state.cockpit_on]);
             }
 
             if (the_angle < 0.0) {
@@ -1726,24 +1730,24 @@ void DoInstruments(tU32 pThe_time) {
             PoshDrawLine(
                 the_angle,
                 gBack_screen,
-                ((double)gProgram_state.current_car.speedo_radius_1[gProgram_state.cockpit_on] * cos_angle
-                    + (double)gProgram_state.current_car.speedo_centre_x[gProgram_state.cockpit_on]
+                ((double)pictures->speedo_radius_1[gProgram_state.cockpit_on] * cos_angle
+                    + (double)pictures->speedo_centre_x[gProgram_state.cockpit_on]
                     + (double)the_wobble_x),
-                ((double)gProgram_state.current_car.speedo_centre_y[gProgram_state.cockpit_on]
-                    - (double)gProgram_state.current_car.speedo_radius_1[gProgram_state.cockpit_on] * sin_angle
+                ((double)pictures->speedo_centre_y[gProgram_state.cockpit_on]
+                    - (double)pictures->speedo_radius_1[gProgram_state.cockpit_on] * sin_angle
                     + (double)the_wobble_y),
-                ((double)gProgram_state.current_car.speedo_radius_2[gProgram_state.cockpit_on] * cos_angle
-                    + (double)gProgram_state.current_car.speedo_centre_x[gProgram_state.cockpit_on]
+                ((double)pictures->speedo_radius_2[gProgram_state.cockpit_on] * cos_angle
+                    + (double)pictures->speedo_centre_x[gProgram_state.cockpit_on]
                     + (double)the_wobble_x),
-                ((double)gProgram_state.current_car.speedo_centre_y[gProgram_state.cockpit_on]
-                    - (double)gProgram_state.current_car.speedo_radius_2[gProgram_state.cockpit_on] * sin_angle
+                ((double)pictures->speedo_centre_y[gProgram_state.cockpit_on]
+                    - (double)pictures->speedo_radius_2[gProgram_state.cockpit_on] * sin_angle
                     + (double)the_wobble_y),
-                gProgram_state.current_car.speedo_needle_colour[gProgram_state.cockpit_on]);
+                pictures->speedo_needle_colour[gProgram_state.cockpit_on]);
             if (speedo_image != NULL && gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0) {
                 DRPixelmapRectangleMaskedCopy(
                     gBack_screen,
-                    the_wobble_x + gProgram_state.current_car.speedo_x[gProgram_state.cockpit_on],
-                    the_wobble_y + gProgram_state.current_car.speedo_y[gProgram_state.cockpit_on],
+                    the_wobble_x + pictures->speedo_x[gProgram_state.cockpit_on],
+                    the_wobble_y + pictures->speedo_y[gProgram_state.cockpit_on],
                     speedo_image,
                     0,
                     0,
@@ -1752,6 +1756,136 @@ void DoInstruments(tU32 pThe_time) {
             }
     }
 }
+
+#ifdef DETHRACE_FIX_BUGS
+// The nearest colour of the race's palette, remembered for every colour that was asked for
+static tU8 MixedColour(int pRed, int pGreen, int pBlue) {
+    static short known[32 * 32 * 32];
+    static br_uint_32 palette[256];
+    static int begun;
+    int index = (pRed >> 3) << 10 | (pGreen >> 3) << 5 | pBlue >> 3;
+
+    if (pRed < 0) { // a new picture begins
+        if (!begun || memcmp(palette, gRender_palette->pixels, sizeof(palette)) != 0) {
+            memcpy(palette, gRender_palette->pixels, sizeof(palette));
+            memset(known, -1, sizeof(known));
+            begun = 1;
+        }
+        return 0;
+    }
+    if (known[index] < 0) {
+        known[index] = Split_NearestColour(pRed, pGreen, pBlue, gRender_palette);
+    }
+    return (tU8)known[index];
+}
+
+// A part of a picture, smaller. Every pixel is the mean of 16 places, so that thin lines stay; 0 is transparent
+static void DrawSmaller(const br_pixelmap* pFrom, int pLeft, int pTop, int pWidth, int pHeight, int pX, int pY, int pNew_width, int pNew_height) {
+    const br_uint_32* palette = gRender_palette->pixels;
+    int x, y, i;
+
+    MixedColour(-1, 0, 0);
+    for (y = 0; y < pNew_height; y++) {
+        for (x = 0; x < pNew_width; x++) {
+            int red = 0, green = 0, blue = 0, count = 0;
+
+            if (pX + x < 0 || pX + x >= gBack_screen->width || pY + y < 0 || pY + y >= gBack_screen->height) {
+                continue;
+            }
+            for (i = 0; i < 16; i++) {
+                int from_x = pLeft + (8 * x + 2 * (i & 3) + 1) * pWidth / (8 * pNew_width);
+                int from_y = pTop + (8 * y + 2 * (i >> 2) + 1) * pHeight / (8 * pNew_height);
+                tU8 colour = ((const tU8*)pFrom->pixels)[from_y * pFrom->row_bytes + from_x];
+
+                if (colour != 0) {
+                    red += palette[colour] >> 16 & 0xff;
+                    green += palette[colour] >> 8 & 0xff;
+                    blue += palette[colour] & 0xff;
+                    count++;
+                }
+            }
+            if (count >= 6) {
+                ((tU8*)gBack_screen->pixels)[(pY + y) * gBack_screen->row_bytes + pX + x] = MixedColour(red / count, green / count, blue / count);
+            }
+        }
+    }
+}
+
+// Revs, gear and speed in a player's view: those of the outside view, smaller, at the left edge above the line with the credits
+void DoSplitInstruments(tU32 pThe_time) {
+    static br_pixelmap* whole;
+    const tCar_spec* car = &gSeat_cars[0]; // only this one was loaded with the pictures
+    const tGraf_spec* spec = &gGraf_specs[gGraf_spec_index];
+    br_pixelmap* screen = gBack_screen;
+    int text = gFonts[kFont_NEWHITE].height;
+    int last = screen->height - text - text / 4 - 4;
+    int gear_height = gGraf_spec_index ? 28 : 16;
+    int cockpit_on = gProgram_state.cockpit_on;
+    int left, top, right, bottom;
+    int width, height;
+    int i;
+
+    if (car->gears_image == NULL || car->speedo_image[0] == NULL) {
+        return;
+    }
+    left = car->gear_x[0];
+    top = car->gear_y[0];
+    right = left + car->gears_image->width;
+    bottom = top + gear_height;
+    if (car->tacho_image[0] != NULL) {
+        left = MIN(left, car->tacho_x[0]);
+        top = MIN(top, car->tacho_y[0]);
+        right = MAX(right, car->tacho_x[0] + car->tacho_image[0]->width);
+        bottom = MAX(bottom, car->tacho_y[0] + car->tacho_image[0]->height);
+    }
+    left = MIN(left, car->speedo_x[0]);
+    top = MIN(top, car->speedo_y[0]);
+    if (car->speedo_radius_2[0] < 0) {
+        right = MAX(right, car->speedo_x[0] + 2 * car->speedo_x_pitch[0] + car->speedo_image[0]->width);
+        bottom = MAX(bottom, car->speedo_y[0] + car->speedo_y_pitch[0]);
+    } else {
+        right = MAX(right, car->speedo_x[0] + car->speedo_image[0]->width);
+        bottom = MAX(bottom, car->speedo_y[0] + car->speedo_image[0]->height);
+    }
+    for (i = 0; i < car->dim_count[0]; i++) { // the dark plates behind the numbers
+        if (car->dim_left[0][i] < right && car->dim_right[0][i] > left && car->dim_top[0][i] < bottom && car->dim_bottom[0][i] > top) {
+            right = MAX(right, car->dim_right[0][i]);
+            bottom = MAX(bottom, car->dim_bottom[0][i]);
+        }
+    }
+    left = MAX(left, 0);
+    top = MAX(top, 0);
+    right = MIN(right, spec->total_width);
+    bottom = MIN(bottom, spec->total_height);
+    if (right <= left || bottom <= top) {
+        return;
+    }
+    width = (right - left) * 7 / 10;
+    height = (bottom - top) * 7 / 10;
+    if (whole != NULL && (whole->width != spec->total_width || whole->height != spec->total_height)) {
+        BrPixelmapFree(whole);
+        whole = NULL;
+    }
+    if (whole == NULL) {
+        whole = BrPixelmapAllocate(screen->type, spec->total_width, spec->total_height, NULL, BR_PMAF_NORMAL);
+    }
+    BrPixelmapRectangleFill(whole, left, top, right - left, bottom - top, 0);
+    gBack_screen = whole;
+    gInstruments_of = car;
+    gProgram_state.cockpit_on = 0;
+    DoInstruments(pThe_time);
+    gProgram_state.cockpit_on = cockpit_on;
+    gInstruments_of = NULL;
+    gBack_screen = screen;
+    for (i = 0; i < car->dim_count[0]; i++) {
+        if (car->dim_left[0][i] >= left && car->dim_right[0][i] <= right && car->dim_top[0][i] >= top && car->dim_bottom[0][i] <= bottom) {
+            DimRectangle(screen, 2 + (car->dim_left[0][i] - left) * 7 / 10, last - height + (car->dim_top[0][i] - top) * 7 / 10,
+                2 + (car->dim_right[0][i] - left) * 7 / 10, last - height + (car->dim_bottom[0][i] - top) * 7 / 10, 0);
+        }
+    }
+    DrawSmaller(whole, left, top, right - left, bottom - top, 2, last - height, width, height);
+}
+#endif
 
 // IDA: void __usercall DoSteeringWheel(tU32 pThe_time@<EAX>)
 // FUNCTION: CARM95 0x004c72e1

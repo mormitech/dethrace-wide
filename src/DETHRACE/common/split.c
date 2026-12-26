@@ -920,6 +920,7 @@ void Split_DrawHud(tU32 pTime) {
     if (!map_open) {
         DrawOthers(pTime);
         if (!inside) {
+            DoSplitInstruments(pTime);
             DoDamageScreen(pTime);
         }
         DrawPowerups(pTime);

@@ -107,6 +107,8 @@ void PoshDrawLine(float pAngle, br_pixelmap* pDestn, int pX1, int pY1, int pX2, 
 
 void DoInstruments(tU32 pThe_time);
 
+void DoSplitInstruments(tU32 pThe_time);
+
 void DoSteeringWheel(tU32 pThe_time);
 
 void ChangingView(void);

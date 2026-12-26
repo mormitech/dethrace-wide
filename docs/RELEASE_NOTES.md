@@ -6,6 +6,7 @@
 **New since beta 13**
 - **Split screen: every player sees the pedestrians on their map**, in *Carnage Accumulator* and in *Clean the Streets*. Only the first player did.
 - **Split screen: every player sees the damage of their car**, also when the cars change between races, and now in every layout, not only side by side.
+- **Split screen: revs, gear and speed** in every player's view, as in single player but smaller.
 - **Who leads?** When pedestrians are counted, everybody is told when somebody takes the lead or is tied for it.
 - The new game types are written in the same letters as the old ones in the setup screen.
 - **Armour, power and offence on the developer wheel**: hold LB, point at A, P or O, let go. It costs credits, as with the keys, and works in multiplayer games.
