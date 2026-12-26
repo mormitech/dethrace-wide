@@ -1,4 +1,5 @@
 #include "pedestrn.h"
+#include "gametype.h"
 #include "brender.h"
 #include "car.h"
 #include "constants.h"
@@ -2128,7 +2129,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                             gProgram_state.peds_killed++;
                         }
                         if (pPedestrian->ref_number < 100 && the_car->driver >= eDriver_net_human) {
-                            if (pPedestrian->murderer == -1 && gNet_mode == eNet_mode_host && gCurrent_net_game->type == eNet_game_type_carnage) {
+                            if (pPedestrian->murderer == -1 && gNet_mode == eNet_mode_host && (gCurrent_net_game->type == eNet_game_type_carnage || GameType_Is(eNet_game_type_clean_streets))) {
                                 NetPlayerFromCar((tCar_spec*)the_car)->score++;
                             }
                             if (gNet_mode != eNet_mode_none) {
@@ -2803,6 +2804,32 @@ int GetPedPosition(int pIndex, br_vector3* pPos) {
             return -1;
         } else {
             return 0;
+        }
+    }
+}
+
+// dethrace-wide: how many can still be run over
+int PedestriansLeft(void) {
+    br_vector3 place;
+    int left = 0;
+    int i;
+
+    for (i = 0; i < gPed_count; i++) {
+        left += GetPedPosition(i, &place) > 0;
+    }
+    return left;
+}
+
+// For the lab: all but so many of them are dead at once
+void PedestriansKeep(int pCount, tPlayer_ID pMurderer) {
+    int i;
+
+    for (i = 0; i < gPed_count; i++) {
+        br_vector3 place;
+
+        if (GetPedPosition(i, &place) > 0 && --pCount < 0) {
+            gPedestrian_array[i].murderer = pMurderer;
+            KillPedestrian(&gPedestrian_array[i]);
         }
     }
 }
@@ -4256,7 +4283,7 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
                 && modified_action == the_pedestrian->fatal_car_impact_action
                 && the_pedestrian->ref_number < 100
                 && gNet_mode == eNet_mode_host
-                && gCurrent_net_game->type == eNet_game_type_carnage
+                && (gCurrent_net_game->type == eNet_game_type_carnage || GameType_Is(eNet_game_type_clean_streets))
                 && murderer != NULL
                 && the_pedestrian->murderer == -1) {
                 the_pedestrian->reverse_frames = 0;

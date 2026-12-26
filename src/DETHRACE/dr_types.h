@@ -205,7 +205,9 @@ typedef enum tNet_game_type {
     eNet_game_type_sudden_death = 4,
     eNet_game_type_tag = 5,
     eNet_game_type_foxy = 6,
-    eNet_game_type_count = 7
+    eNet_game_type_race = 7, // from here on dethrace-wide's own, see gametype.h
+    eNet_game_type_clean_streets = 8,
+    eNet_game_type_count
 } tNet_game_type;
 
 typedef enum tNet_game_stage {

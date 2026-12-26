@@ -22,6 +22,7 @@ static const struct {
     tStage stage;
 } gFeatures[eFeature_count] = {
     { "NetworkPlay", eStage_beta },
+    { "NewGameTypes", eStage_beta },
 };
 
 static signed char gFeature_wanted[eFeature_count]; // by the player: 1 on, -1 off, 0 as the version has it

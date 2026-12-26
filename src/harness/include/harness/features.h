@@ -4,6 +4,7 @@
 // Features that are in the code of every version, but not finished: on in a beta, off in a final version (see features.c)
 typedef enum tFeature {
     eFeature_network_play, // games with other computers
+    eFeature_new_game_types, // the ones the original does not have (gametype.h)
     eFeature_count
 } tFeature;
 

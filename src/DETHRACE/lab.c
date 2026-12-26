@@ -25,6 +25,7 @@
 #include "netonline.h"
 #include "network.h"
 #include "controls.h"
+#include "pedestrn.h"
 #include "powerup.h"
 #include "seat.h"
 #include "seatinput.h"
@@ -228,6 +229,8 @@ static void DoThings(void) {
                 DeclareWinner(number);
             } else if (strcmp(what, "target") == 0 && Session_IsMultiplayer()) {
                 gCurrent_net_game->options.race_end_target = number;
+            } else if (strcmp(what, "peds") == 0) { // only so many are left; the others are run over by player 0
+                PedestriansKeep(number, gNet_players[0].ID);
             } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
                 PassCheckpoint(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {

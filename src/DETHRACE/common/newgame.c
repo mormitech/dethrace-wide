@@ -1,4 +1,5 @@
 #include "newgame.h"
+#include "gametype.h"
 #include "cutscene.h"
 #include "displays.h"
 #include "drmem.h"
@@ -24,6 +25,7 @@
 #include "pd/sys.h"
 #include "racestrt.h"
 #include "sound.h"
+#include "split.h"
 #include "structur.h"
 #include "utility.h"
 #include "world.h"
@@ -71,7 +73,7 @@ tJoinable_game gGames_to_join[6];
 tNet_game_options* gOptions;
 
 // GLOBAL: CARM95 0x005500a0
-int gNet_target[7];
+int gNet_target[eNet_game_type_count];
 
 // GLOBAL: CARM95 0x0053e5f0
 int gLast_graph_sel__newgame; // suffix added to avoid duplicate symbol
@@ -622,7 +624,7 @@ void DrawGames(int pCurrent_choice, int pCurrent_mode) {
                     }
                     sprintf(s, "%s", gGames_to_join[i].game->host_name);
                     DrawAnItem__newgame(gCurrent_graf_data->joinable_games_x_1, current_index, font_index, s);
-                    s2 = GetMiscString(kMiscString_NetworkGameTypeNames_START + gGames_to_join[i].game->type);
+                    s2 = (char*)GameType_Name(gGames_to_join[i].game->type);
                     sprintf(s, "%s", s2);
                     DrawAnItem__newgame(gCurrent_graf_data->joinable_games_x_2, current_index, font_index, s);
                     sprintf(s, "%d", gGames_to_join[i].game->num_players);
@@ -1157,7 +1159,7 @@ void RevertToDefaults(void) {
     PathCat(the_path, gApplication_path, "NETDEFLT.TXT");
     f = DRfopen(the_path, "rt");
     if (f != NULL) {
-        for (i = 0; i < gCurrent_game_selection + 1; i++) {
+        for (i = 0; i < (int)GameType_Original(gCurrent_game_selection) + 1; i++) {
             ReadNetworkSettings(f, &net_options);
         }
         SetNetOptions(&net_options);
@@ -1359,37 +1361,178 @@ void PlayRadioOff__newgame(int pIndex) {
 void SetOptions(tNet_game_type pGame_type, tNet_game_options* pGame_options) {
 
     pGame_options->show_players_on_map = gNet_settings[0].show_players_on_map;
-    pGame_options->show_peds_on_map = gNet_settings[pGame_type + 1].show_peds_on_map;
+    pGame_options->show_peds_on_map = gNet_settings[GameType_Original(pGame_type) + 1].show_peds_on_map;
     pGame_options->enable_text_messages = gNet_settings[0].enable_text_messages;
     pGame_options->powerup_respawn = gNet_settings[0].powerup_respawn;
     pGame_options->show_powerups_on_map = gNet_settings[0].show_powerups_on_map;
-    pGame_options->open_game = gNet_settings[pGame_type + 1].open_game;
-    pGame_options->grid_start = gNet_settings[pGame_type + 1].grid_start;
+    pGame_options->open_game = gNet_settings[GameType_Original(pGame_type) + 1].open_game;
+    pGame_options->grid_start = gNet_settings[GameType_Original(pGame_type) + 1].grid_start;
     pGame_options->random_car_choice = gNet_settings[0].random_car_choice;
     pGame_options->car_choice = gNet_settings[0].car_choice;
     pGame_options->starting_money_index = gNet_settings[0].starting_money_index;
     pGame_options->race_sequence_type = gNet_settings[0].race_sequence_type;
 }
 
+// dethrace-wide: the picture of the screen has the names of the original's seven types in it. The others are on a second page, written over it
+#define TYPES_ON_PAGE 7
+
+static int gType_page;
+static br_pixelmap* gTypes_picture;
+
+static int TypesOnPage(void) {
+    int left = GameType_Count() - gType_page * TYPES_ON_PAGE;
+
+    return left > TYPES_ON_PAGE ? TYPES_ON_PAGE : left;
+}
+
+static void TypesPlace(int* pX, int* pY, int* pWidth, int* pHeight) {
+    const tMouse_area* first = &gThe_interface_spec__newgame->mouse_areas[4];
+    const tMouse_area* last = &gThe_interface_spec__newgame->mouse_areas[10];
+
+    *pX = first->left[gGraf_data_index] + WsScreenOffsetX();
+    *pY = first->top[gGraf_data_index];
+    *pWidth = first->right[gGraf_data_index] - first->left[gGraf_data_index] + 1;
+    *pHeight = last->bottom[gGraf_data_index] - first->top[gGraf_data_index] + 1;
+}
+
+static void KeepTypes(void) {
+    int x, y, width, height;
+
+    TypesPlace(&x, &y, &width, &height);
+    if (gTypes_picture != NULL) {
+        BrPixelmapFree(gTypes_picture);
+    }
+    gTypes_picture = BrPixelmapAllocate(gBack_screen->type, (width + 3) & ~3, height, NULL, 0);
+    BrPixelmapRectangleCopy(gTypes_picture, 0, 0, gBack_screen, x, y, width, height);
+}
+
+// The names of the second page, in every frame: the original writes its own there when a line is chosen. pChosen: the line, or -1
+static void WriteTypes(int pChosen) {
+    const tFlicette* row;
+    char s[64];
+    int grey = Split_NearestColour(120, 120, 120, gCurrent_palette);
+    int x, y, width, height, left, type;
+    int i;
+
+    if (GameType_Count() <= TYPES_ON_PAGE) {
+        return;
+    }
+    TypesPlace(&x, &y, &width, &height);
+    for (i = 0; i < TYPES_ON_PAGE && gType_page > 0; i++) {
+        row = &gThe_interface_spec__newgame->pushed_flics[i + 4];
+        type = gType_page * TYPES_ON_PAGE + i;
+        left = row->x[gGraf_data_index] + WsScreenOffsetX() + (i < TypesOnPage() ? 7 : 0);
+        BrPixelmapRectangleFill(gBack_screen, left, row->y[gGraf_data_index] - 1, x + width - 1 - left, 7, 0);
+        if (i >= TypesOnPage()) {
+            continue;
+        }
+        snprintf(s, sizeof(s), "%s", GameType_Name(type));
+        if (type == eNet_game_type_race && GameType_ChosenLaps() > 0) {
+            snprintf(s, sizeof(s), "%s, %d %s", GameType_Name(type), GameType_ChosenLaps(), GameType_ChosenLaps() == 1 ? "LAP" : "LAPS");
+        }
+        TransBrPixelmapText(gBack_screen, left + 2, row->y[gGraf_data_index] - 2, i == pChosen ? 2 : grey, gFont_7, s);
+    }
+    strcpy(s, gType_page == 0 ? "MORE BELOW" : "MORE ABOVE");
+    TransBrPixelmapText(gBack_screen, x + width - BrPixelmapTextWidth(gBack_screen, gFont_7, s) - 4, y + height - 8, grey, gFont_7, s);
+}
+
+static void ShowTypes(int pPage) {
+    int x, y, width, height;
+    int i;
+
+    gType_page = pPage;
+    TypesPlace(&x, &y, &width, &height);
+    RemoveTransientBitmaps(1);
+    BrPixelmapRectangleCopy(gBack_screen, x, y, gTypes_picture, 0, 0, width, height);
+    DontLetFlicFuckWithPalettes();
+    TurnFlicTransparencyOn();
+    for (i = 0; i < TypesOnPage() && pPage > 0; i++) {
+        PlayRadioOff__newgame(i);
+    }
+    if (gCurrent_game_selection / TYPES_ON_PAGE == pPage) {
+        PlayRadioOn__newgame(gCurrent_game_selection % TYPES_ON_PAGE);
+    }
+    TurnFlicTransparencyOff();
+    LetFlicFuckWithPalettes();
+    WriteTypes(-1);
+}
+
+static void OtherTypes(int* pCurrent_choice, int pLast) {
+
+    if (gLast_net_choose_box >= 0) {
+        EraseAGraphBox__newgame(gLast_net_choose_box);
+    }
+    ShowTypes(!gType_page);
+    gLast_net_choose_box = -1;
+    *pCurrent_choice = pLast ? 3 + TypesOnPage() : 4;
+}
+
+static int NetChooseUp(int* pCurrent_choice, int* pCurrent_mode) {
+
+    if (*pCurrent_mode == 1 && *pCurrent_choice == 3 && GameType_Count() > TYPES_ON_PAGE) {
+        OtherTypes(pCurrent_choice, 1);
+    } else if (*pCurrent_mode == 1 && *pCurrent_choice == 3) {
+        *pCurrent_choice = 10;
+    }
+    return 0;
+}
+
+static int NetChooseDown(int* pCurrent_choice, int* pCurrent_mode) {
+
+    if (*pCurrent_mode == 1 && *pCurrent_choice >= 4 + TypesOnPage()) {
+        if (GameType_Count() > TYPES_ON_PAGE) {
+            OtherTypes(pCurrent_choice, 0);
+        } else {
+            *pCurrent_choice = 4;
+        }
+    }
+    return 0;
+}
+
+static int NetChooseMore(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+
+    if (GameType_Count() > TYPES_ON_PAGE) {
+        OtherTypes(pCurrent_choice, 0);
+    }
+    return 0;
+}
+
 // IDA: void __cdecl DrawNetChooseInitial()
 // FUNCTION: CARM95 0x004b1d23
 void DrawNetChooseInitial(void) {
 
-    PlayRadioOn__newgame(gCurrent_game_selection);
+    KeepTypes();
+    ShowTypes(gCurrent_game_selection / TYPES_ON_PAGE);
 }
 
 // IDA: int __usercall NetChooseGoAhead@<EAX>(int *pCurrent_choice@<EAX>, int *pCurrent_mode@<EDX>)
 // FUNCTION: CARM95 0x004b1d9c
 int NetChooseGoAhead(int* pCurrent_choice, int* pCurrent_mode) {
 
+    static const int laps[] = { 0, 1, 2, 3, 4, 5, 7, 10, 15, 20 };
+    int type = gType_page * TYPES_ON_PAGE + *pCurrent_choice - 4;
+    int i;
+
     if (*pCurrent_mode != 0) {
-        if (*pCurrent_choice - 4 != gCurrent_game_selection) {
+        if (type >= GameType_Count()) {
+            return 0;
+        }
+        if (type == gCurrent_game_selection && type == eNet_game_type_race) {
+            for (i = 0; i < COUNT_OF(laps) - 1 && laps[i] <= GameType_ChosenLaps(); i++) {
+            }
+            GameType_ChooseLaps(laps[i] > GameType_ChosenLaps() ? laps[i] : 0);
+            ShowTypes(gType_page);
+            return 0;
+        }
+        if (type != gCurrent_game_selection) {
             RemoveTransientBitmaps(1);
             DontLetFlicFuckWithPalettes();
             TurnFlicTransparencyOn();
-            PlayRadioOff__newgame(gCurrent_game_selection);
-            gCurrent_game_selection = *pCurrent_choice - 4;
-            PlayRadioOn__newgame(gCurrent_game_selection);
+            if (gCurrent_game_selection / TYPES_ON_PAGE == gType_page) {
+                PlayRadioOff__newgame(gCurrent_game_selection % TYPES_ON_PAGE);
+            }
+            gCurrent_game_selection = type;
+            PlayRadioOn__newgame(gCurrent_game_selection % TYPES_ON_PAGE);
             LoadRaces(gRace_list, &gNumber_of_races, gCurrent_game_selection);
             SetOptions(gCurrent_game_selection, gOptions);
             TurnFlicTransparencyOff();
@@ -1449,6 +1592,7 @@ void DrawNetChoose(int pCurrent_choice, int pCurrent_mode) {
     if (gLast_net_choose_box >= 0) {
         EraseAGraphBox__newgame(gLast_net_choose_box);
     }
+    WriteTypes(pCurrent_mode != 0 ? pCurrent_choice - 4 : -1);
     if (pCurrent_mode != 0) {
         gLast_net_choose_box = pCurrent_choice;
         DrawAGraphBox__newgame(gLast_net_choose_box);
@@ -1472,7 +1616,7 @@ void DrawNetChoose(int pCurrent_choice, int pCurrent_mode) {
         gCurrent_graf_data->net_descr_race_bot - gCurrent_graf_data->net_descr_race_top,
         0);
     OoerrIveGotTextInMeBoxMissus(9,
-        GetMiscString(kMiscString_NetworkGameTypeDescriptions_START + (pCurrent_mode ? pCurrent_choice - 4 : gCurrent_game_selection)),
+        (char*)GameType_Description(pCurrent_mode && gType_page * TYPES_ON_PAGE + pCurrent_choice - 4 < GameType_Count() ? gType_page * TYPES_ON_PAGE + pCurrent_choice - 4 : gCurrent_game_selection),
         gBack_screen,
         gCurrent_graf_data->net_descr_race_l,
         gCurrent_graf_data->net_descr_race_top,
@@ -1495,7 +1639,11 @@ void DrawNetChoose(int pCurrent_choice, int pCurrent_mode) {
 // FUNCTION: CARM95 0x004b233e
 int NetChooseLR(int* pCurrent_choice, int* pCurrent_mode) {
 
-    *pCurrent_choice = gCurrent_game_selection + 4;
+    if (gType_page != gCurrent_game_selection / TYPES_ON_PAGE) {
+        ShowTypes(gCurrent_game_selection / TYPES_ON_PAGE);
+        gLast_net_choose_box = -1;
+    }
+    *pCurrent_choice = gCurrent_game_selection % TYPES_ON_PAGE + 4;
     return 0;
 }
 
@@ -1513,6 +1661,9 @@ void SetGameTarget(tNet_game_type* pGame_type, tNet_game_options* pGame_options)
         break;
     case eNet_game_type_foxy:
         pGame_options->race_end_target = 1000 * gNet_target[*pGame_type];
+        break;
+    case eNet_game_type_race:
+        pGame_options->race_end_target = GameType_ChosenLaps();
         break;
     default:
         pGame_options->race_end_target = gNet_target[*pGame_type];
@@ -1566,7 +1717,7 @@ int NetGameChoices(tNet_game_type* pGame_type, tNet_game_options* pGame_options,
         { 168, { 74, 98 }, { 133, 288 } },
     };
     // GLOBAL: CARM95 0x0051fc38
-    static tMouse_area mouse_areas[11] = {
+    static tMouse_area mouse_areas[12] = {
         { { 226, 90 }, { 117, 396 }, { 290, 214 }, { 137, 444 }, 0, 0, 0, NULL },
         { { 226, 440 }, { 148, 396 }, { 290, 552 }, { 168, 444 }, 1, 0, 0, NULL },
         { { 226, 98 }, { 42, 84 }, { 290, 568 }, { 62, 103 }, 2, 0, 0, NULL },
@@ -1578,6 +1729,7 @@ int NetGameChoices(tNet_game_type* pGame_type, tNet_game_options* pGame_options,
         { { 53, 98 }, { 111, 233 }, { 211, 568 }, { 119, 252 }, 8, 1, 0, NULL },
         { { 53, 98 }, { 121, 264 }, { 211, 568 }, { 129, 283 }, 9, 1, 0, NULL },
         { { 53, 98 }, { 131, 264 }, { 211, 568 }, { 139, 283 }, 10, 1, 0, NULL },
+        { { 150, 460 }, { 131, 264 }, { 211, 568 }, { 139, 283 }, -1, -1, 0, NetChooseMore },
     };
 
     // GLOBAL: CARM95 0x0051FE48
@@ -1585,8 +1737,8 @@ int NetGameChoices(tNet_game_type* pGame_type, tNet_game_options* pGame_options,
         0, 122, 0, 0, 0, 0, -1,
         { 1, 0 }, { 4, -10 }, { 4, 0 }, { 4, 0 }, { NetChooseLR, NULL },
         { 1, 0 }, { 4, -10 }, { 4, 0 }, { 4, 0 }, { NetChooseLR, NULL },
-        { -1, -1 }, { -1, -1 }, { 0, 4 }, { 3, 10 }, { NULL, NULL },
-        { -1, -1 }, { 1, 1 }, { 0, 4 }, { 3, 10 }, { NULL, NULL },
+        { -1, -1 }, { -1, -1 }, { 0, 3 }, { 3, 11 }, { NetChooseUp, NetChooseUp },
+        { -1, -1 }, { 1, 1 }, { 0, 4 }, { 3, 11 }, { NetChooseDown, NetChooseDown },
         { 1, 1 }, { NetChooseGoAhead, NetChooseGoAhead }, { 1, 1 }, { NULL, NULL },
         NULL, DrawNetChoose, 0, NULL, DrawNetChooseInitial, NULL, 0, { 0, 0 }, NULL,
         1, 1,
@@ -1629,7 +1781,9 @@ int NetGameChoices(tNet_game_type* pGame_type, tNet_game_options* pGame_options,
     } while (result > 1);
     gLast_game_type = *pGame_type;
     gNet_settings[0] = *pGame_options;
-    memcpy(gNet_settings + 1 + gLast_game_type, pGame_options, sizeof(*pGame_options));
+    if (GameType_Original(gLast_game_type) == gLast_game_type) { // the new types have no settings of their own in OPTIONS.TXT
+        memcpy(gNet_settings + 1 + gLast_game_type, pGame_options, sizeof(*pGame_options));
+    }
     SaveOptions();
     SetGameTarget(pGame_type, pGame_options);
     return result == 0;

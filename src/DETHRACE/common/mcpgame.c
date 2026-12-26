@@ -165,7 +165,7 @@ static int RaceRuns(void) {
 }
 
 static void Phase(tGame_phase* p) {
-    static const char* types[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy" };
+    static const char* types[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy", "race", "clean the streets" };
 
     p->race = RaceRuns();
     p->stopped = gInterface_within_race_mode ? "menu" : gAction_replay_mode ? "action replay" : gHost_has_paused ? "host" : NULL;
@@ -1603,7 +1603,7 @@ static int ToolOpponents(tText* t, const tGame_tool_args* a) {
 }
 
 static int ToolNetwork(tText* t, const tGame_tool_args* a) {
-    static const char* kinds[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy" };
+    static const char* kinds[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy", "race", "clean the streets" };
     tNet_online_state s;
     tUdp_stats way;
     tNet_car_stats car;

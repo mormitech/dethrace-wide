@@ -1,5 +1,6 @@
 #include "graphics.h"
 
+#include "gametype.h"
 #include "brender.h"
 #include "car.h"
 #include "constants.h"
@@ -2498,7 +2499,7 @@ static void DrawHud(tU32 the_time) {
                     }
                     flags >>= 1;
                 }
-            } else if (gCurrent_net_game->type == eNet_game_type_sudden_death
+            } else if (GameType_InOrder()
                 && gNet_players[gThis_net_player_index].score >= 0) {
                 FlashyMapCheckpoint(
                     gNet_players[gThis_net_player_index].score % gCurrent_race.check_point_count,

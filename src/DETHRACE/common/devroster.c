@@ -11,6 +11,7 @@
 #include "depth.h"
 #include "displays.h"
 #include "drivelog.h"
+#include "gametype.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
@@ -1136,9 +1137,10 @@ static int QuickStartLocalGame(int pPlayers) {
     if (harness_game_config.net_connect[0] != '\0') {
         return JoinScreen_JoinGame(harness_game_config.net_connect, pPlayers, names);
     }
-    if (harness_game_config.game_type >= 0 && harness_game_config.game_type < eNet_game_type_count) {
+    if (harness_game_config.game_type >= 0 && harness_game_config.game_type < GameType_Count()) {
         gLast_game_type = harness_game_config.game_type;
     }
+    GameType_ChooseLaps(harness_game_config.laps);
     LoadRaces(gRace_list, &gNumber_of_races, gLast_game_type);
     ReadNetGameChoices(&type, &options, &race);
 #ifdef DETHRACE_PLATFORM_LAB

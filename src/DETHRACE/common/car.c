@@ -1,6 +1,7 @@
 // car.c + stuff.c
 
 #include "car.h"
+#include "gametype.h"
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -3752,6 +3753,9 @@ void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_c
             } else {
                 fudge_multiplier = gOffensive_powerup_factor[car2->power_up_levels[2]] * car2->damage_multiplier * fudge_multiplier;
             }
+        }
+        if (c->driver >= eDriver_net_human && car2->driver >= eDriver_net_human) {
+            fudge_multiplier *= GameType_FriendlyFire();
         }
         if (c->driver == eDriver_oppo && car2->driver == eDriver_oppo) {
             fudge_multiplier = fudge_multiplier * 0.2f;

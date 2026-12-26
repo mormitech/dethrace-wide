@@ -1,5 +1,6 @@
 #include "split.h"
 
+#include "gametype.h"
 #include "globvars.h"
 
 #ifdef DETHRACE_FIX_BUGS
@@ -408,13 +409,14 @@ static void MarkMap(const tSplit_view* pMap, int pOwn, tU32 pTime) {
                 MarkCheckpoint(pMap, i, pTime);
             }
         }
-    } else if (pOwn >= 0 && gCurrent_net_game->type == eNet_game_type_sudden_death && gNet_players[pOwn].score >= 0 && gCurrent_race.check_point_count > 0) {
+    } else if (pOwn >= 0 && GameType_InOrder() && gNet_players[pOwn].score >= 0 && gCurrent_race.check_point_count > 0) {
         MarkCheckpoint(pMap, gNet_players[pOwn].score % gCurrent_race.check_point_count, pTime);
     }
-    if (gCurrent_net_game->options.show_powerups_on_map && (pTime & 0x100) == 0) {
+    if ((gCurrent_net_game->options.show_powerups_on_map || gShow_peds_on_map) && (pTime & 0x100) == 0) {
         for (i = 0; i < GetPedCount(); i++) {
-            if (GetPedPosition(i, &place) < 0 && OnMap(pMap, &place, 2, &x, &y)) {
-                BrPixelmapRectangleFill(gBack_screen, x, y, size > 3 ? 2 : 1, size > 3 ? 2 : 1, 4);
+            k = GetPedPosition(i, &place);
+            if (k != 0 && (k < 0 ? gCurrent_net_game->options.show_powerups_on_map : gShow_peds_on_map) && OnMap(pMap, &place, 2, &x, &y)) {
+                BrPixelmapRectangleFill(gBack_screen, x, y, size > 3 ? 2 : 1, size > 3 ? 2 : 1, k < 0 ? 4 : 52);
             }
         }
     }

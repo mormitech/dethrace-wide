@@ -115,7 +115,7 @@ float gOpponent_speed_factor;
 float gCar_crush_min_fold;
 
 // GLOBAL: CARM95 0x00549fc0
-float gNet_recovery_cost[7];
+float gNet_recovery_cost[eNet_game_type_count];
 
 // GLOBAL: CARM95 0x00545474
 float gCar_crush_softness;
@@ -130,7 +130,7 @@ float gCar_crush_max_fold;
 tBrender_storage gNet_cars_storage_space;
 
 // GLOBAL: CARM95 0x00545380
-float gNet_softness[7];
+float gNet_softness[eNet_game_type_count];
 
 // GLOBAL: CARM95 0x0054a094
 tS32 gJoystick_deadzone;
@@ -139,7 +139,7 @@ tS32 gJoystick_deadzone;
 float gCar_crush_limit_deviant;
 
 // GLOBAL: CARM95 0x005452e0
-float gNet_offensive[7];
+float gNet_offensive[eNet_game_type_count];
 
 // GLOBAL: CARM95 0x00545470
 float gCar_crush_split_chance;
@@ -166,7 +166,7 @@ SEAT_VAR tU32 gKeys_pressed;
 tSpecial_volume* gDefault_water_spec_vol;
 
 // GLOBAL: CARM95 0x00549f60
-float gNet_repair_cost[7];
+float gNet_repair_cost[eNet_game_type_count];
 
 // GLOBAL: CARM95 0x0054537c
 br_font* gFont_7;

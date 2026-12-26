@@ -160,6 +160,10 @@ int GetPedCount(void);
 
 int GetPedPosition(int pIndex, br_vector3* pPos);
 
+int PedestriansLeft(void);
+
+void PedestriansKeep(int pCount, tPlayer_ID pMurderer);
+
 void CreatePedestrian(FILE* pG, tPedestrian_instruction* pInstructions, int pInstruc_count, int pInit_instruc, int pRef_num, int pForce_read);
 
 void ResetProxRay(void);

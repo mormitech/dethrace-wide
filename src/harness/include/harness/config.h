@@ -61,11 +61,12 @@ typedef struct tHarness_game_config {
     int game_completed;
     // --quickstart: skip the intro and menus, start a race with a random car and track at once (with or without --developer)
     int quickstart;
-    // --local-players=N: quickstart with 2 to 4 players at this computer; --game-type=0..6 (tNet_game_type), -1 = as chosen last in the menus
+    // --local-players=N: quickstart with 2 to 4 players at this computer; --game-type=0..8 (tNet_game_type), -1 = as chosen last in the menus
     int local_players;
     // two players: 0 by the shape of the screen, 1 side by side, 2 one above the other
     int split_direction;
     int game_type;
+    int laps; // --laps=N: of game type 7, 0 = as many as the track has
     // --mcp-port=N (or --mcp): an MCP server for live camera tuning on 127.0.0.1:N. 0 = off
     int mcp_port;
     // --developer (or --dev): developer mode = the LB roster, the MCP server (default port) and a frozen race clock

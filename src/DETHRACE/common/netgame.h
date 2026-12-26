@@ -58,6 +58,7 @@ void DoNetScores2(int pOnly_sort_scores);
 
 // dethrace-wide: who won the race of now (index in gNet_players), and the points a player got for it. For the computer that decides
 enum {
+    eRace_everybody_won = -3,
     eRace_undecided = -2,
     eRace_nobody_won = -1
 };
@@ -75,6 +76,8 @@ void InitNetHeadups(void);
 void DisposeNetHeadups(void);
 
 void EverybodysLost(void);
+
+void DeclareTeamWin(void);
 
 void DeclareWinner(int pWinner_index);
 

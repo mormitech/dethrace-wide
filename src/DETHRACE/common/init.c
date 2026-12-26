@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <time.h>
 
+#include "gametype.h"
 #include "car.h"
 #include "controls.h"
 #include "depth.h"
@@ -916,6 +917,7 @@ void InitRace(void) {
     gTotal_laps = gCurrent_race.total_laps;
     gCheckpoint = 1;
     gCheckpoint_count = gCurrent_race.check_point_count;
+    GameType_RaceBegins();
     gFreeze_timer = 0;
     gFree_repairs = 0;
     if (gNet_mode) {

@@ -1,4 +1,5 @@
 #include "joinscreen.h"
+#include "gametype.h"
 #include "brender.h"
 #include "displays.h"
 #include "errors.h"
@@ -1232,7 +1233,7 @@ static void DrawTable(const int* pOrder) {
         sprintf(s, "%d", seat + 1);
         TransBrPixelmapText(gBack_screen, INSIDE_LEFT + 7 + (11 - TextWidth(s)) / 2, y, 0, gFont_7, s);
         snprintf(s, sizeof(s), "%.12s", p->player_name);
-        Text(INSIDE_LEFT + 22, y, pOrder[i] == Net_RaceWinner() ? GREEN : WHITE, s);
+        Text(INSIDE_LEFT + 22, y, pOrder[i] == Net_RaceWinner() || Net_RaceWinner() == eRace_everybody_won ? GREEN : WHITE, s);
         if (Seat_IsGone(seat)) {
             RightText(INSIDE_LEFT + 152, y, GREY, "LEFT");
         } else {
@@ -1327,7 +1328,7 @@ int JoinScreen_EndOfRace(void) {
     if (winner >= 0) {
         snprintf(title, sizeof(title), "%.12s WINS", gNet_players[winner].player_name);
     } else {
-        strcpy(title, winner == eRace_nobody_won ? "NOBODY WINS" : "RACE ENDED");
+        strcpy(title, winner == eRace_everybody_won ? "YOU HAVE WON" : winner == eRace_nobody_won ? GameType_IsTeam() ? "YOU HAVE LOST" : "NOBODY WINS" : "RACE ENDED");
     }
     OpenScreen();
     while (!done) {

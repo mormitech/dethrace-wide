@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gametype.h"
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -530,6 +531,7 @@ void LoadGeneralParameters(void) {
         sscanf(str, "%d", &gNet_target[i]);
         str = strtok(NULL, "\t ,/");
     }
+    GameType_FillTables();
 
     gMin_respawn_time = 1000 * GetAnInt(f);
     gRespawn_variance = 1000 * GetAnInt(f);
@@ -2719,7 +2721,7 @@ void LoadRaces(tRace_list_spec* pRace_list, int* pCount, int pRace_type_index) {
     char s[256];
     char* str;
 
-    gCurrent_race_file_index = pRace_type_index + 1;
+    gCurrent_race_file_index = (pRace_type_index < 0 ? pRace_type_index : (int)GameType_Original(pRace_type_index)) + 1;
     f = OpenRaceFile();
     i = 0;
 
@@ -3896,7 +3898,7 @@ int SaveOptions(void) {
         || fprintf(f, "EVolume %d\n", gProgram_state.effects_volume) < 0
         || fprintf(f, "MVolume %d\n", gProgram_state.music_volume) < 0
         || fprintf(f, "KeyMapIndex %d\n", gKey_map_index) < 0
-        || fprintf(f, "NETGAMETYPE %d\n", gLast_game_type) < 0
+        || fprintf(f, "NETGAMETYPE %d\n", GameType_Original(gLast_game_type)) < 0
         || PrintNetOptions(f, 0) < 0
         || PrintNetOptions(f, 1) < 0
         || PrintNetOptions(f, 2) < 0

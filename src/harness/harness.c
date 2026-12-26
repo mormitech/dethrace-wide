@@ -503,6 +503,9 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             // two players at one screen: side by side, or one above the other. Without it by the shape of the screen
             harness_game_config.split_direction = SplitDirection(argv[i] + strlen("--split="));
             consumed = 1;
+        } else if (strstr(argv[i], "--laps=") == argv[i]) {
+            harness_game_config.laps = atoi(argv[i] + strlen("--laps="));
+            consumed = 1;
         } else if (strstr(argv[i], "--game-type=") == argv[i]) {
             harness_game_config.game_type = atoi(argv[i] + strlen("--game-type="));
             consumed = 1;

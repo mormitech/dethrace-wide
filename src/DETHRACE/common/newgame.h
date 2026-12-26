@@ -11,7 +11,7 @@ extern char* gBasic_car_names[2];
 extern tNet_game_options gNet_settings[8];
 extern tJoinable_game gGames_to_join[6];
 extern tNet_game_options* gOptions;
-extern int gNet_target[7];
+extern int gNet_target[eNet_game_type_count];
 extern int gLast_graph_sel__newgame;                   // suffix added to avoid duplicate symbol
 extern tInterface_spec* gThe_interface_spec__newgame;  // suffix added to avoid duplicate symbol
 extern tNet_sequence_type gNet_race_sequence__newgame; // suffix added to avoid duplicate symbol

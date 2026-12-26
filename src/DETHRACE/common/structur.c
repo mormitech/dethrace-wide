@@ -1,6 +1,7 @@
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
 #endif
+#include "gametype.h"
 #include "structur.h"
 #include "car.h"
 #include "controls.h"
@@ -258,7 +259,7 @@ void CheckCheckpoints(void) {
     int car_index;
     tNet_game_player_info* net_player;
 
-    if (gNet_mode == eNet_mode_client || (gNet_mode == eNet_mode_host && gCurrent_net_game->type != eNet_game_type_checkpoint && gCurrent_net_game->type != eNet_game_type_sudden_death)) {
+    if (gNet_mode == eNet_mode_client || (gNet_mode == eNet_mode_host && gCurrent_net_game->type != eNet_game_type_checkpoint && !GameType_InOrder())) {
         return;
     }
     // in single-player mode (=eNet_mode_none), only the player will be checked,
@@ -303,6 +304,7 @@ void CheckCheckpoints(void) {
                                 }
                             } else if (net_player->score % gCurrent_race.check_point_count == i) {
                                 net_player->score++;
+                                GameType_PassedCheckpoint(net_player - gNet_players);
                                 SendGameplay(net_player->ID, eNet_gameplay_checkpoint, i, 0, 0, 0);
                             } else {
                                 SendGameplay(net_player->ID, eNet_gameplay_wrong_checkpoint, i, 0, 0, 0);
