@@ -1637,7 +1637,15 @@ int LoadFlic(int pIndex) {
             }
 
             gMain_flic_list[pIndex].the_size = GetFileLength(f);
+#ifdef DETHRACE_FIX_BUGS
+            // Three of the game's animations (NEWGDNAV, NEWGDNGY, NEWGDNIN) end one row too early: zeros after the end are an empty row
+            gMain_flic_list[pIndex].data_ptr = BrMemAllocate(gMain_flic_list[pIndex].the_size + 16, 0x90u);
+            if (gMain_flic_list[pIndex].data_ptr != NULL) {
+                memset((char*)gMain_flic_list[pIndex].data_ptr + gMain_flic_list[pIndex].the_size, 0, 16);
+            }
+#else
             gMain_flic_list[pIndex].data_ptr = BrMemAllocate(gMain_flic_list[pIndex].the_size, 0x90u);
+#endif
 
             if (gMain_flic_list[pIndex].data_ptr == NULL) {
                 if (AllocationErrorsAreFatal()) {

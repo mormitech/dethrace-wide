@@ -611,13 +611,31 @@ void RecordLastDamage(tCar_spec* pCar) {
     pCar->pre_car_col_velocity_car_space = pCar->velocity_car_space;
 }
 
+#ifdef DETHRACE_FIX_BUGS
+static int gHit_by_car; // DamageSystems works on a collision with another car
+#endif
+
 // IDA: void __usercall DoDamage(tCar_spec *pCar@<EAX>, tDamage_type pDamage_type@<EDX>, float pMagnitude, float pNastiness)
 // FUNCTION: CARM95 0x004bf3b9
 void DoDamage(tCar_spec* pCar, tDamage_type pDamage_type, float pMagnitude, float pNastiness) {
 
     if (pCar->driver >= eDriver_net_human) {
         if (gNet_mode != eNet_mode_none) {
+#ifdef DETHRACE_FIX_BUGS
+            // As much as in a game of one player. It was half of that, and DamageUnit2 drops whatever is below 5: most crashes did nothing.
+            // And when players ram each other a small hit counts too, or the victim of a normal ram has nothing. It cannot wreck a car.
+            int amount = pNastiness * pMagnitude * 30.0f;
+
+            if (gHit_by_car && amount > 0 && amount < 5) {
+                if (!pCar->invulnerable && pDamage_type != eDamage_driver && pCar->damage_units[pDamage_type].damage_level + amount < 99) {
+                    pCar->damage_units[pDamage_type].damage_level += amount;
+                }
+            } else {
+                DamageUnit2(pCar, pDamage_type, amount);
+            }
+#else
             DamageUnit2(pCar, pDamage_type, pNastiness * pMagnitude * 15.0f);
+#endif
         } else if (PercentageChance(pNastiness * pMagnitude * 1500.0f)) {
             DamageUnit2(pCar, pDamage_type, pNastiness * pMagnitude * 30.0f);
         }
@@ -797,6 +815,9 @@ void DamageSystems(tCar_spec* pCar, br_vector3* pImpact_point, br_vector3* pEner
             energy_magnitude = energy_magnitude / 2.0f;
         }
 
+#ifdef DETHRACE_FIX_BUGS
+        gHit_by_car = pWas_hitting_a_car;
+#endif
         the_program = &pCar->damage_programs[impact_location];
         for (i = 0, the_clause = the_program->clauses; i < the_program->clause_count; i++, the_clause++) {
             result = 1;

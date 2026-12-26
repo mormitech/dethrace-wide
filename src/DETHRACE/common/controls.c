@@ -2094,6 +2094,9 @@ static void GameStateUpdate(tCar_spec* c) {
     int i;
     double heading;
 
+    if (gSeat_active != 0) {
+        return; // split screen: "me" is the first player
+    }
     g->valid = 1;
     g->updated_ms = CamTune_Now();
     g->racing = gProgram_state.racing && c->car_master_actor != NULL;

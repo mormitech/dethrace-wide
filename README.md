@@ -108,6 +108,7 @@ With developer mode these MCP tools work on the running race:
 | `car_get` | every detail of the player's car, an opponent or a cop; `describe=true` adds units, ranges and explanations |
 | `car_set` | changes attributes one by one or several at once, felt immediately; `reset=true` restores the original car |
 | `car_compare` | cars side by side: the opponents, named cars or every car of the game |
+| `players_info`, `network_info` | every player of a multiplayer game with status, score, car, levels and damage, and how good the connections are |
 | `race_info`, `opponents_info`, `map_info` | the race, every opponent and cop, and the map with checkpoints, special areas and power-ups |
 
 Changes are refused in network games, menus and the action replay.

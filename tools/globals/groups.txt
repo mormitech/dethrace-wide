@@ -131,6 +131,7 @@ temp globvrpb gRendering_mirror
 fixed car ControlCar gCar_simplification_factor gDefensive_powerup_factor gEngine_powerup_factor gOffensive_powerup_factor gZero_v__car
 fixed cockpit
 fixed controls gAbuse_text gEdit_funcs gEdit_mode_names gKev_keys gToggle_array
+temp crush gHit_by_car
 fixed crush gSmoke_damage_step gSteal_ranks gWheel_circ_to_width
 fixed displays gBR_fonts gHeadup_images gCached_font
 fixed drmem gMem_names gStainless_classes

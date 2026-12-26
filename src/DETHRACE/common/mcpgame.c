@@ -196,15 +196,28 @@ static tOpponent_spec* CarAi(int pIndex) {
     return pIndex < ai->number_of_opponents ? &ai->opponents[pIndex] : &ai->cops[pIndex - ai->number_of_opponents];
 }
 
+// The cars of a multiplayer game have a number of their own: this plus the number of the player
+#define PLAYERS 1000
+
+static int PlayerCount(void) {
+
+    return Session_IsMultiplayer() && gCurrent_net_game != NULL ? gNumber_of_net_players : 0;
+}
+
 static tCar_spec* CarAt(int pIndex) {
 
+    if (pIndex >= PLAYERS) {
+        return gNet_players[pIndex - PLAYERS].car;
+    }
     return pIndex < 1 ? ME : CarAi(pIndex)->car_spec;
 }
 
 static void CarLabel(int pIndex, char* pOut, size_t pSize) {
     int opponents = gProgram_state.AI_vehicles.number_of_opponents;
 
-    if (pIndex == 0) {
+    if (pIndex >= PLAYERS) {
+        snprintf(pOut, pSize, "player %d %s", pIndex - PLAYERS, gNet_players[pIndex - PLAYERS].player_name);
+    } else if (pIndex == 0) {
         snprintf(pOut, pSize, "me");
     } else if (pIndex <= opponents) {
         snprintf(pOut, pSize, "%s", CarAt(pIndex)->driver_name);
@@ -213,7 +226,8 @@ static void CarLabel(int pIndex, char* pOut, size_t pSize) {
     }
 }
 
-// a car of the race by "me", number, "cop 2", driver or car file name; -1 = none, -2 = several
+// a car of the race by "me", number, "cop 2", driver or car file name; -1 = none, -2 = several. In a multiplayer game a number
+// is that of a player, also as "player 1": names need not be different there
 static int FindCar(const char* pName) {
     int i;
     int found = -1;
@@ -224,7 +238,10 @@ static int FindCar(const char* pName) {
     if (pName == NULL || pName[0] == '\0' || SameText(pName, "me") || SameText(pName, "player")) {
         return 0;
     }
-    number = strtol(pName, &end, 10);
+    number = strtol(HasText(pName, "player ") ? pName + strlen("player ") : pName, &end, 10);
+    if (*end == '\0' && PlayerCount() > 0) {
+        return number >= 0 && number < PlayerCount() ? PLAYERS + (int)number : -1;
+    }
     if (*end == '\0') {
         return number >= 0 && number < CarCount() ? (int)number : -1;
     }
@@ -243,6 +260,14 @@ static int FindCar(const char* pName) {
             found = i;
         }
     }
+    for (i = 0; i < PlayerCount(); i++) {
+        if (CarAt(PLAYERS + i) != NULL && (HasText(gNet_players[i].player_name, pName) || HasText(CarAt(PLAYERS + i)->name, pName))) {
+            if (found >= 0) {
+                return -2;
+            }
+            found = PLAYERS + i;
+        }
+    }
     return found;
 }
 
@@ -253,7 +278,15 @@ static void PutCarError(tText* t, const char* pName, int pFound) {
     Put(t, "%s \"%.40s\". Cars of this race: ", pFound == -2 ? "More than one car matches" : "No car of this race matches", pName);
     for (i = 0; i < CarCount(); i++) {
         CarLabel(i, label, sizeof(label));
-        Put(t, "%s%d = %s (%s)", i ? ", " : "", i, label, CarAt(i) != NULL ? CarAt(i)->name : "?");
+        if (PlayerCount() > 0) {
+            Put(t, "%s%s (%s)", i ? ", " : "", label, CarAt(i) != NULL ? CarAt(i)->name : "?");
+        } else {
+            Put(t, "%s%d = %s (%s)", i ? ", " : "", i, label, CarAt(i) != NULL ? CarAt(i)->name : "?");
+        }
+    }
+    for (i = 0; i < PlayerCount(); i++) {
+        CarLabel(PLAYERS + i, label, sizeof(label));
+        Put(t, ", %d = %s (%s)", i, label, CarAt(PLAYERS + i) != NULL ? CarAt(PLAYERS + i)->name : "?");
     }
     Put(t, ".");
 }
@@ -615,6 +648,11 @@ static int InThisRace(const tCar_spec* c) {
             return 1;
         }
     }
+    for (i = 0; i < PlayerCount(); i++) {
+        if (gNet_players[i].car == c) {
+            return 1;
+        }
+    }
     return 0;
 }
 
@@ -786,7 +824,7 @@ static int ToolCarGet(tText* t, const tGame_tool_args* a) {
     Put(t, "{\"car\":");
     PutString(t, label);
     Put(t, ",\"driver\":");
-    PutString(t, index == 0 ? gProgram_state.player_name[gProgram_state.frank_or_anniness] : c->driver_name);
+    PutString(t, index >= PLAYERS ? gNet_players[index - PLAYERS].player_name : index == 0 ? gProgram_state.player_name[gProgram_state.frank_or_anniness] : c->driver_name);
     Put(t, ",\"file\":");
     PutString(t, c->name);
     Put(t, ",\n\"state\":{");
@@ -1045,8 +1083,11 @@ static int ToolCarCompare(tText* t, const tGame_tool_args* a) {
             count = AddFromFile(list, count, gOpponents[i].name, gOpponents[i].car_file_name);
         }
     } else {
-        for (i = 0; i <= gProgram_state.AI_vehicles.number_of_opponents; i++) {
+        for (i = PlayerCount() > 0; i <= gProgram_state.AI_vehicles.number_of_opponents; i++) {
             count = AddFromRace(list, count, i);
+        }
+        for (i = 0; i < PlayerCount(); i++) {
+            count = AddFromRace(list, count, PLAYERS + i);
         }
     }
     if (!error) {
@@ -1515,6 +1556,10 @@ static int ToolOpponents(tText* t, const tGame_tool_args* a) {
 
     if (a->car != NULL && a->car[0] != '\0') {
         only = FindCar(a->car);
+        if (only >= PLAYERS) {
+            Put(t, "That is a player, no opponent: see players_info.");
+            return 1;
+        }
         if (only < 1) {
             PutCarError(t, a->car, only == 0 ? -1 : only);
             return 1;
@@ -1596,6 +1641,162 @@ static int ToolNetwork(tText* t, const tGame_tool_args* a) {
         Put(t, "%s{\"seconds_ago\":%d,\"what\":\"%s\"}", i ? "," : "", ago, note);
     }
     Put(t, "],\"about\":\"everything goes through the host (computer 0); at a client ping and loss are those of the way to the host; bytes are of all connections together\"}");
+    return 0;
+}
+
+// When each player's car was last being repaired. The repair time of a car counts up while it is, also at the other computers.
+static struct {
+    const tCar_spec* car;
+    tU32 repair_time;
+    tU32 at;
+    int seen;
+} gRepairs[COUNT_OF(gNet_players)];
+
+static void WatchRepairs(void) {
+    int i;
+
+    for (i = 0; i < PlayerCount(); i++) {
+        const tCar_spec* c = gNet_players[i].car;
+
+        if (c == NULL) {
+            continue;
+        }
+        if (gRepairs[i].car != c || c->repair_time < gRepairs[i].repair_time) {
+            gRepairs[i].seen = 0; // another car or another race
+        } else if (c->repair_time > gRepairs[i].repair_time) {
+            gRepairs[i].at = GetTotalTime();
+            gRepairs[i].seen = 1;
+        }
+        gRepairs[i].car = c;
+        gRepairs[i].repair_time = c->repair_time;
+    }
+}
+
+static int Repairing(int pPlayer) {
+
+    return gRepairs[pPlayer].seen && gRepairs[pPlayer].car == gNet_players[pPlayer].car && GetTotalTime() - gRepairs[pPlayer].at < 700;
+}
+
+static const char* PlayerStatus(int pPlayer) {
+    static const char* names[] = { "unknown", "ready", "loading", "wrecks gallery", "summary", "not responding", "racing", "menu", "recovering", "action replay" };
+    const tNet_game_player_info* p = &gNet_players[pPlayer];
+
+    if (Net_IsGone(pPlayer)) {
+        return "left";
+    }
+    if (p->car != NULL && p->car->knackered) {
+        return "wasted";
+    }
+    if (p->car != NULL && p->car->time_to_recover != 0) {
+        return "recovering";
+    }
+    return p->player_status >= 0 && p->player_status < COUNT_OF(names) ? names[p->player_status] : "unknown";
+}
+
+static int IsIt(int pPlayer) {
+
+    return (gCurrent_net_game->type == eNet_game_type_tag || gCurrent_net_game->type == eNet_game_type_foxy) && gIt_or_fox == pPlayer;
+}
+
+static int ToolPlayers(tText* t, const tGame_tool_args* a) {
+    int only = -1;
+    int first = 1;
+    int i;
+    int k;
+
+    if (PlayerCount() == 0) {
+        Put(t, "{\"players\":[],\"note\":\"a game of one player: see opponents_info\"}");
+        return 0;
+    }
+    if (a->car != NULL && a->car[0] != '\0') {
+        only = FindCar(a->car);
+        if (only == 0) {
+            only = PLAYERS + gThis_net_player_index;
+        }
+        if (only < PLAYERS) {
+            PutCarError(t, a->car, only > 0 ? -1 : only);
+            return 1;
+        }
+    }
+    Put(t, "{\"players\":[");
+    for (i = 0; i < PlayerCount(); i++) {
+        const tNet_game_player_info* p = &gNet_players[i];
+        const tCar_spec* c = p->car;
+        int seat = Session_SeatOfPlayer(i);
+        int first_powerup = 1;
+
+        if (only >= 0 && only != PLAYERS + i) {
+            continue;
+        }
+        Put(t, "%s\n{\"number\":%d,\"name\":", first ? "" : ",", i);
+        first = 0;
+        PutString(t, p->player_name);
+        Put(t, ",\"me\":%s,\"here\":%s,\"host\":%s,\"status\":\"%s\",\"score\":%d,\"points_of_all_races\":%d,\"races_won\":%d,\"races_played\":%d,\"it_or_fox\":%s", Bool(i == gThis_net_player_index),
+            Bool(seat >= 0), Bool(p->host), PlayerStatus(i), p->score, p->games_score, p->won, p->played, Bool(IsIt(i)));
+        if (c == NULL || c->car_master_actor == NULL) {
+            Put(t, ",\"car\":null}");
+            continue;
+        }
+        Put(t, ",\"car\":");
+        PutString(t, c->name);
+        Put(t, ",");
+        PutCarState(t, i == gThis_net_player_index ? 0 : PLAYERS + i);
+        Put(t, ",\"repairing\":%s,\"invulnerable\":%s,\"levels\":{\"armour\":%d,\"power\":%d,\"offensive\":%d},\"damage\":[", Bool(Repairing(i)), Bool(c->invulnerable), c->power_up_levels[0],
+            c->power_up_levels[1], c->power_up_levels[2]);
+        for (k = 0; k < COUNT_OF(c->damage_units); k++) {
+            Put(t, "%s%d", k ? "," : "", c->damage_units[k].damage_level);
+        }
+        Put(t, "],\"powerups\":[");
+        for (k = 0; k < gNumber_of_powerups && k < COUNT_OF(c->powerups); k++) {
+            char slug[80];
+
+            if (c->powerups[k] == 0 || !PowerupUsable(k)) {
+                continue;
+            }
+            PowerupSlug(k, slug, sizeof(slug));
+            Put(t, "%s{\"name\":\"%s\",\"seconds_left\":", first_powerup ? "" : ",", slug);
+            first_powerup = 0;
+            if (c->powerups[k] > 0) {
+                Put(t, "%.0f}", (int)(c->powerups[k] - GetTotalTime()) / 1000.0);
+            } else {
+                Put(t, "null}");
+            }
+        }
+        Put(t, "]}");
+    }
+    Put(t, "],\n\"damage_order\":\"engine, transmission, driver, steering, brakes (front left, front right, rear left, rear right), wheels (same order); percent\","
+           "\"units\":\"distance in game units, bearing in degrees from your car's nose, + = right\"}");
+    return 0;
+}
+
+// for the text of game_get_state
+static int ToolPlayersBrief(tText* t, const tGame_tool_args* a) {
+    static const char* units[] = { "engine", "transmission", "driver", "steering", "brake FL", "brake FR", "brake RL", "brake RR", "wheel FL", "wheel FR", "wheel RL", "wheel RR" };
+    int i;
+    int k;
+
+    (void)a;
+    for (i = 0; i < PlayerCount(); i++) {
+        const tCar_spec* c = gNet_players[i].car;
+        int hurt = 0;
+
+        Put(t, "player %d %s%s: %s, score %d", i, gNet_players[i].player_name, i == gThis_net_player_index ? " (me)" : "", PlayerStatus(i), gNet_players[i].score);
+        if (IsIt(i)) {
+            Put(t, ", %s", gCurrent_net_game->type == eNet_game_type_tag ? "is it" : "is the fox");
+        }
+        if (c != NULL) {
+            Put(t, ", %s, armour %d power %d offensive %d%s%s, damage:", c->name, c->power_up_levels[0], c->power_up_levels[1], c->power_up_levels[2], c->invulnerable ? ", INVULNERABLE" : "",
+                Repairing(i) ? ", repairing" : "");
+            for (k = 0; k < COUNT_OF(units) && k < COUNT_OF(c->damage_units); k++) {
+                if (c->damage_units[k].damage_level > 0) {
+                    Put(t, "%s %s %d%%", hurt ? "," : "", units[k], c->damage_units[k].damage_level);
+                    hurt = 1;
+                }
+            }
+            Put(t, "%s", hurt ? "" : " none");
+        }
+        Put(t, "\n");
+    }
     return 0;
 }
 
@@ -1699,6 +1900,8 @@ static const struct {
     { "opponents_info", ToolOpponents, 0 },
     { "map_info", ToolMapInfo, 0 },
     { "network_info", ToolNetwork, 0 },
+    { "players_info", ToolPlayers, 0 },
+    { "players_brief", ToolPlayersBrief, 0 }, // only for game_get_state
 };
 
 static char* RunTool(const char* pTool, const tGame_tool_args* pArgs, int* pError) {
@@ -1735,6 +1938,7 @@ void McpGameEnter(void) {
     gGame_tool = RunTool;
     gGame_phase = Phase;
     gMcp_in_race = 1;
+    WatchRepairs();
 }
 
 void McpGameLeave(void) {

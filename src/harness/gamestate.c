@@ -56,6 +56,36 @@ static int Fresh(tGame_phase* pPhase) {
     return (int)(CamTune_Now() - gGame_state.updated_ms) < 500 || (pPhase->race && pPhase->stopped != NULL);
 }
 
+/* What the game itself says about the players of a multiplayer game; malloc'd, NULL when there is nothing to say */
+static char* Players(const char* pTool, const tGame_phase* pPhase) {
+    tGame_tool_args none;
+    int error = 0;
+    char* text;
+
+    if (gGame_tool == NULL || pPhase->type == NULL) {
+        return NULL;
+    }
+    memset(&none, 0, sizeof(none));
+    text = gGame_tool(pTool, &none, &error);
+    if (error) {
+        free(text);
+        return NULL;
+    }
+    return text;
+}
+
+static void PutAll(tBuf* b, const char* pText) {
+    size_t left = strlen(pText);
+
+    while (left > 0) {
+        int part = left > 400 ? 400 : (int)left;
+
+        Put(b, "%.*s", part, pText);
+        pText += part;
+        left -= (size_t)part;
+    }
+}
+
 /* "25R" / "170L" / "0" */
 static void Bearing(char* out, size_t size, double b) {
     int v = (int)floor(fabs(b) + 0.5);
@@ -75,6 +105,7 @@ char* GameState_Brief(void) {
     int worst = 0;
     int worst_i = 0;
     char alerts[400];
+    char* players;
     tGame_phase phase;
 
     if (!Fresh(&phase)) {
@@ -143,6 +174,11 @@ char* GameState_Brief(void) {
         }
         Put(&b, "\n");
     }
+    players = Players("players_brief", &phase);
+    if (players != NULL) {
+        PutAll(&b, players);
+        free(players);
+    }
     if (s->walls_valid && s->speed_mph > 10.0 && s->wall[0] < s->speed_mph * 0.35) {
         snprintf(alerts + strlen(alerts), sizeof(alerts) - strlen(alerts), "wall ahead within braking distance; ");
     }
@@ -172,6 +208,7 @@ char* GameState_Json(void) {
     const tGame_state* s = &gGame_state;
     tBuf b = { NULL, 0, 0 };
     int i;
+    char* players;
     tGame_phase phase;
 
     if (!Fresh(&phase)) {
@@ -220,7 +257,15 @@ char* GameState_Json(void) {
     for (i = 0; i < s->nbpeds; i++) {
         Put(&b, "%s{\"dist\":%.1f,\"bearing\":%.1f}", i ? "," : "", s->peds[i].dist, s->peds[i].bearing);
     }
-    Put(&b, "],\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
+    Put(&b, "],");
+    players = Players("players_info", &phase);
+    if (players != NULL) {
+        Put(&b, "\"all_players\":");
+        PutAll(&b, players);
+        Put(&b, ",");
+        free(players);
+    }
+    Put(&b, "\"units\":\"distance in game units, speed mph, heading deg (forward=(-sin h,-cos h)), bearing deg + = right\"}");
     return b.d;
 }
 

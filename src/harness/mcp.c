@@ -393,7 +393,7 @@ static const char* kToolsJson =
     "{\"name\":\"game_get_state\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
     "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
     "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). "
-    "While the race is paused (menu, action replay, or the host of a network game paused it) it says so and gives the values of that moment. Also says whether it is a single player, split screen or network game. "
+    "While the race is paused (menu, action replay, or the host of a network game paused it) it says so and gives the values of that moment. Also says whether it is a single player, split screen or network game, and in a multiplayer game every player's status, score, car, levels and damage. "
     "Says so when there is no race.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"brief\",\"json\"]}}}},"
     "{\"name\":\"game_wait\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Returns when a condition becomes true, or after timeout seconds (default 10, at most 60); the game keeps running while it waits. Conditions (any of them ends the wait): "
     "checkpoint_passed, collision (a new crash), stopped (speed below 1 mph), race_finished, speed_above (mph), speed_below (mph), wall_closer_than (game units, in the cone ahead, ahead-left and ahead-right). "
@@ -443,7 +443,7 @@ static const char kGameToolsJson[] =
     "conds\":{\"type\":\"number\"},\"value\":{\"type\":\"number\"},\"car\":{\"type\":\"string\"}},\"required\":[\"name\"]}}"
     ",{\"name\":\"car_get\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Every detail of a car: engine, brakes, tyres, steering, suspension, b"
     "ody, fighting values, damage and what it does now (speed, position, gear). car: default the player's car; else a driver's name, a number from opponent"
-    "s_info or 'cop 1'. group: only body, engine, brakes, tyres, steering, suspension, fight or damage. describe=true adds units, allowed ranges and explan"
+    "s_info (in a multiplayer game: from players_info) or 'cop 1'. group: only body, engine, brakes, tyres, steering, suspension, fight or damage. describe=true adds units, allowed ranges and explan"
     "ations: read that once before changing values. changed_from shows the original value of what was changed.\",\"inputSchema\":{\"type\":\"object\",\"pro"
     "perties\":{\"car\":{\"type\":\"string\"},\"group\":{\"type\":\"string\"},\"describe\":{\"type\":\"boolean\"}}}}"
     ",{\"name\":\"car_set\",\"description\":\"Changes attributes of a car while the race runs, felt at once. One: name and value. Several: values, an objec"
@@ -468,6 +468,10 @@ static const char kGameToolsJson[] =
     ",{\"name\":\"network_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The multiplayer game: who plays and at which computer, ping, jitter, l"
     "ost packets, bytes sent and received, how old the last message about each car was, how far it had to be corrected, and what happened to the connections.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
+    ",{\"name\":\"players_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Every player of a multiplayer game (split screen or network), also those at other computers: "
+    "status (racing, recovering, wasted, left, menu, loading, ...), score, car, position, speed, all 12 damage values, armour/power/offensive levels, invulnerable, repairing now or not, and running power-ups. "
+    "number tells players with the same name apart; car_get and car_compare take it too, as car. car: only this player (number or name).\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"car\":{\"type\":\"string\"}}}}"
     "]";
 
 static void SbBase64(tSb* sb, const unsigned char* d, size_t n);
@@ -616,7 +620,7 @@ static int ArgNumber(tJson* j, int args, const char* key, double* value) {
 }
 
 static int IsGameTool(const char* name) {
-    static const char* names[] = { "cheat_list", "cheat", "car_get", "car_set", "car_compare", "race_info", "opponents_info", "map_info", "network_info" };
+    static const char* names[] = { "cheat_list", "cheat", "car_get", "car_set", "car_compare", "race_info", "opponents_info", "map_info", "network_info", "players_info" };
     size_t i;
 
     for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
