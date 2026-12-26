@@ -63,6 +63,8 @@ enum {
 };
 // dethrace-wide: a player at this computer gives up and the others go on, by the rules of the game; the last one who is left has won
 void Net_PlayerLeaves(int pIndex);
+void Net_ThrowOut(int pIndex);
+int Net_IsGone(int pIndex); // left the game while others at the same computer play on
 int Net_RaceWinner(void);
 int Net_RacePoints(int pIndex);
 

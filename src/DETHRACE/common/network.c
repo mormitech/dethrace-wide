@@ -1,3 +1,6 @@
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
 #include "harness/camtune.h"
 #include "network.h"
 #include "brender.h"
@@ -13,6 +16,7 @@
 #include "harness/trace.h"
 #include "loading.h"
 #include "netlink.h"
+#include "netonline.h"
 #include "netgame.h"
 #include "newgame.h"
 #include "oil.h"
@@ -324,6 +328,21 @@ void DisposeCurrentJoinPollGame(void) {
 void DoNextJoinPoll(void) {
     tNet_message* the_message;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gNet_link->found != NULL) {
+        // dethrace-wide: whoever is found has said everything already, and nobody has to be asked one after the other
+        tNet_game_details found;
+        tNet_game_details* game;
+        int i;
+
+        for (i = 0; i < 32 && gNet_link->found(&found); i++) {
+            game = NetAllocatePIDGameDetails();
+            *game = found;
+            gAdd_proc(game);
+        }
+        return;
+    }
+#endif
     if (gTime_for_next_one) {
         gCurrent_join_poll_game = NetAllocatePIDGameDetails();
         if (gCurrent_join_poll_game != NULL) {
@@ -368,7 +387,7 @@ void NetStartProducingJoinList(void (*pAdd_proc)(tNet_game_details*)) {
     gTime_for_next_one = 1;
     gJoin_poll_index = 0;
     gCurrent_join_poll_game = NULL;
-    PDNetStartProducingJoinList();
+    gNet_link->search(1);
 }
 
 // IDA: void __cdecl NetEndJoinList()
@@ -377,8 +396,11 @@ void NetEndJoinList(void) {
 
     gJoin_list_mode = 0;
     DisposeCurrentJoinPollGame();
-    LeaveTempGame();
-    PDNetEndJoinList();
+#ifdef DETHRACE_FIX_BUGS
+    if (gNet_link->found == NULL) // else the search made no connection that would have to end
+#endif
+        LeaveTempGame();
+    gNet_link->search(0);
 }
 
 // IDA: void __usercall NetDisposePIDGameInfo(tNet_game_details *pDetails@<EAX>)
@@ -778,7 +800,7 @@ int NetInitClient(tNet_game_details* pDetails) {
 // FUNCTION: CARM95 0x00447883
 int NetJoinGameLowLevel(tNet_game_details* pDetails, char* pPlayer_name) {
 
-    return PDNetJoinGame(pDetails, pPlayer_name);
+    return gNet_link->join(pDetails, pPlayer_name);
 }
 
 DR_STATIC_ASSERT(offsetof(tNet_message_join, player_info) == 4);
@@ -793,6 +815,9 @@ int NetJoinGame(tNet_game_details* pDetails, char* pPlayer_name, int pCar_index)
     int result;
     tNet_message* the_message;
     tU32 start_time;
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+#endif
 
     result = NetJoinGameLowLevel(pDetails, pPlayer_name);
     if (result == 0) {
@@ -807,14 +832,27 @@ int NetJoinGame(tNet_game_details* pDetails, char* pPlayer_name, int pCar_index)
         gJoin_request_denied = 0;
         gCar_was_taken = 0;
         gHost_died = 0;
+#ifdef DETHRACE_FIX_BUGS
+        ReenableNetService();
+        for (seat = 0; seat < gSeat_count; seat++) { // dethrace-wide: everybody at this computer
+            the_message = NetBuildMessage(NETMSGID_JOIN, 0);
+            the_message->contents.data.join.group_index = seat;
+            the_message->contents.data.join.group_count = gSeat_count;
+            Seat_Switch(seat);
+            FillInThisPlayer(pDetails, &the_message->contents.data.join.player_info, seat == 0 ? pCar_index : Session_CarOfSeat(seat), 0);
+            Seat_Switch(0);
+            NetGuaranteedSendMessageToAddress(pDetails, the_message, pDetails, NULL);
+        }
+#else
         the_message = NetBuildMessage(NETMSGID_JOIN, 0);
         FillInThisPlayer(pDetails, &the_message->contents.data.join.player_info, pCar_index, 0);
         ReenableNetService();
         NetGuaranteedSendMessageToAddress(pDetails, the_message, pDetails, NULL);
+#endif
         start_time = PDGetTotalTime();
         do {
             NetService(0);
-        } while (!gNumber_of_net_players && PDGetTotalTime() - start_time < 30000 && !gJoin_request_denied && !gHost_died);
+        } while (!gNumber_of_net_players && PDGetTotalTime() - start_time < 30000 && !gJoin_request_denied && !gHost_died && !NetOnline_Failed());
         DisableNetService();
         InitialisePlayerStati();
         if (gNumber_of_net_players == 0) {
@@ -851,7 +889,7 @@ void NetObtainSystemUserName(char* pName, int pMax_length) {
 // FUNCTION: CARM95 0x004478c5
 tU32 NetExtractGameID(tNet_game_details* pDetails) {
 
-    return PDNetExtractGameID(pDetails);
+    return gNet_link->game_id(pDetails);
 }
 
 // IDA: tPlayer_ID __usercall NetExtractPlayerID@<EAX>(tNet_game_details *pDetails@<EAX>)
@@ -874,7 +912,7 @@ int NetSendMessageToAddress(tNet_game_details* pDetails, tNet_message* pMessage,
         pMessage->sender = gLocal_net_ID;
         pMessage->senders_time_stamp = PDGetTotalTime();
         DoCheckSum(pMessage);
-        return gNet_link->send(pDetails, pMessage, pAddress);
+        return gNet_link->send(pDetails, pMessage, pAddress, 0);
     } else {
         return -3;
     }
@@ -892,7 +930,7 @@ int NetSendMessageToPlayer(tNet_game_details* pDetails, tNet_message* pMessage, 
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (gNet_players[i].ID == pPlayer) {
             DoCheckSum(pMessage);
-            return gNet_link->send(pDetails, pMessage, &gNet_players[i]);
+            return gNet_link->send(pDetails, pMessage, &gNet_players[i], 0);
         }
     }
     return -3;
@@ -905,7 +943,7 @@ int NetSendMessageToHost(tNet_game_details* pDetails, tNet_message* pMessage) {
         pMessage->sender = gLocal_net_ID;
         pMessage->senders_time_stamp = PDGetTotalTime();
         DoCheckSum(pMessage);
-        return gNet_link->send(pDetails, pMessage, &pDetails->pd_net_info);
+        return gNet_link->send(pDetails, pMessage, &pDetails->pd_net_info, 0);
     } else {
         return -3;
     }
@@ -924,7 +962,7 @@ int NetSendMessageToAllPlayers(tNet_game_details* pDetails, tNet_message* pMessa
     pMessage->sender = gLocal_net_ID;
     pMessage->senders_time_stamp = PDGetTotalTime();
     DoCheckSum(pMessage);
-    return gNet_link->send_to_all(pDetails, pMessage);
+    return gNet_link->send_to_all(pDetails, pMessage, 0);
 }
 
 // IDA: tU32 __usercall NetGetContentsSize@<EAX>(tNet_message_type pType@<EAX>, tS32 pSize_decider@<EDX>)
@@ -1085,6 +1123,9 @@ tNet_message* NetBuildMessage(tNet_message_type pType, tS32 pSize_decider) {
     the_size = NetGetMessageSize(pType, pSize_decider);
     the_message = NetAllocateMessage(the_size);
     if (the_message != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+        memset(&the_message->contents, 0, NetGetContentsSize(pType, pSize_decider)); // not every sender fills in everything
+#endif
         the_message->num_contents = 1;
         the_message->overall_size = the_size;
         the_message->contents.header.type = pType;
@@ -1110,6 +1151,9 @@ tNet_contents* NetGetToHostContents(tNet_message_type pType, tS32 pSize_decider)
     }
     contents = (tNet_contents*)((char*)gTo_host_stack + gTo_host_stack->overall_size);
     gTo_host_stack->overall_size += the_size;
+#ifdef DETHRACE_FIX_BUGS
+    memset(contents, 0, the_size);
+#endif
     contents->header.type = pType;
     contents->header.contents_size = the_size;
     gTo_host_stack->num_contents++;
@@ -1134,6 +1178,9 @@ tNet_contents* NetGetBroadcastContents(tNet_message_type pType, tS32 pSize_decid
     }
     contents = (tNet_contents*)((char*)gBroadcast_stack + gBroadcast_stack->overall_size);
     gBroadcast_stack->overall_size += the_size;
+#ifdef DETHRACE_FIX_BUGS
+    memset(contents, 0, the_size);
+#endif
     contents->header.type = pType;
     contents->header.contents_size = the_size;
     gBroadcast_stack->num_contents++;
@@ -1324,6 +1371,97 @@ void SendOutPlayerList(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+
+static void DenyJoin(int pNumber, void* pSender_address) {
+    tNet_message* message = NetBuildMessage(NETMSGID_NEWPLAYERLIST, 0);
+
+    message->contents.data.player_list.number_of_players = pNumber; // 0: full or begun, -1: the car is taken, -1 - n: only n places are left
+    NetGuaranteedSendMessageToAddress(gCurrent_net_game, message, pSender_address, NULL);
+}
+
+// dethrace-wide: the players of one computer come in one message each, right after each other, and are taken in together or not at all
+void ReceivedJoin(tNet_contents* pContents, void* pSender_address) {
+    static tNet_game_player_info group[MAX_SEATS];
+    static tPD_net_player_info from;
+    static int count;
+    tNet_game_player_info new_players[COUNT_OF(gNet_players)];
+    tNet_game_player_info* p;
+    int index = pContents->data.join.group_index;
+    int i;
+    int j;
+
+    if (pSender_address == NULL || gNet_mode != eNet_mode_host) {
+        return;
+    }
+    if (index == 0) {
+        from = *(tPD_net_player_info*)pSender_address;
+        count = 0;
+    }
+    if (index != count || index >= MAX_SEATS || memcmp(&from, pSender_address, sizeof(from)) != 0) {
+        return;
+    }
+    group[count++] = pContents->data.join.player_info;
+    if (count < pContents->data.join.group_count) {
+        return;
+    }
+    if ((!gCurrent_net_game->options.open_game && gProgram_state.racing) || gNumber_of_net_players + count > COUNT_OF(gNet_players) || gDont_allow_joiners) {
+        i = COUNT_OF(gNet_players) - gNumber_of_net_players;
+        DenyJoin(i > 0 && count > i ? -1 - i : 0, pSender_address);
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        for (j = 0; j < gNumber_of_net_players + i; j++) {
+            p = j < gNumber_of_net_players ? &gNet_players[j] : &group[j - gNumber_of_net_players];
+            if (p->ID == group[i].ID) {
+                return; // in the game already
+            }
+            if (group[i].car_index >= 0 && p->car_index == group[i].car_index) {
+                DenyJoin(-1, pSender_address);
+                return;
+            }
+        }
+        if (group[i].ID == 0 || group[i].ID >= (tPlayer_ID)-2 || group[i].car_index >= gNumber_of_racers) {
+            DenyJoin(0, pSender_address);
+            return;
+        }
+    }
+    memcpy(new_players, gNet_players, gNumber_of_net_players * sizeof(tNet_game_player_info));
+    for (i = 0; i < count; i++) {
+        p = &new_players[gNumber_of_net_players + i];
+        if (group[i].car_index < 0) {
+            group[i].car_index = PickARandomCar();
+        }
+        gCar_details[group[i].car_index].ownership = eCar_owner_someone;
+        *p = group[i];
+        // Everything else about a player is known here, whatever they say
+        p->host = 0;
+        p->car = NULL;
+        p->player_status = ePlayer_status_loading;
+        p->last_heard_from_him = PDGetTotalTime();
+        p->grid_position_set = 0;
+        p->reposition_time = 0;
+        p->last_waste_message = 0;
+        p->wasteage_attributed = 0;
+        p->awaiting_confirmation = 0;
+        p->wasted = 0;
+        p->played = 0;
+        p->won = 0;
+        p->games_score = 0;
+        p->race_stuff_initialised = 0;
+        p->next_car_index = -1;
+        InitialisePlayerScore(p);
+        if (p->player_name[0] == '\0') {
+            sprintf(p->player_name, "%s %d", "PLAYER", gNumber_of_net_players + i + 1);
+        }
+        NetSetPlayerSystemInfo(p, pSender_address);
+    }
+    NetPlayersChanged(gNumber_of_net_players + count, new_players);
+    SendOutPlayerList();
+}
+
+#else
+
 // IDA: void __usercall ReceivedJoin(tNet_contents *pContents@<EAX>, void *pSender_address@<EDX>)
 // FUNCTION: CARM95 0x00449330
 void ReceivedJoin(tNet_contents* pContents, void* pSender_address) {
@@ -1387,6 +1525,8 @@ void ReceivedJoin(tNet_contents* pContents, void* pSender_address) {
     }
 }
 
+#endif
+
 // IDA: void __usercall KickPlayerOut(tPlayer_ID pID@<EAX>)
 // FUNCTION: CARM95 0x004496f8
 void KickPlayerOut(tPlayer_ID pID) {
@@ -1425,9 +1565,50 @@ void KickPlayerOut(tPlayer_ID pID) {
 // IDA: void __usercall ReceivedLeave(tNet_contents *pContents@<EAX>, tNet_message *pMessage@<EDX>)
 // FUNCTION: CARM95 0x004496de
 void ReceivedLeave(tNet_contents* pContents, tNet_message* pMessage) {
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+    int player = -1;
+    int others = 0;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].ID == pMessage->sender) {
+            player = i;
+        }
+    }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        others += player >= 0 && i != player && NetOnline_ComputerOf(i) == NetOnline_ComputerOf(player) && !Net_IsGone(i);
+    }
+    // dethrace-wide: one of several players at a computer. The others there play on, and as long as they do, the place in the list stays
+    if (others > 0 && NetOnline_IsConnected(NetOnline_ComputerOf(player))) {
+        Net_PlayerLeaves(player);
+        return;
+    }
+#endif
 
     KickPlayerOut(pMessage->sender);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+static const char* gFull_screen_text; // instead of one of the original texts
+static int gPlaces_left; // at the host that did not let us in
+
+// Tells the player why there is no game with others. Call it before the connection is closed
+void Net_SayWhyNot(void) {
+    char text[80];
+    const char* s = NetOnline_WhyNot();
+
+    if (gJoin_request_denied && gPlaces_left > 0) {
+        snprintf(text, sizeof(text), "ONLY %d PLACE%s LEFT IN THAT GAME", gPlaces_left, gPlaces_left == 1 ? "" : "S");
+        s = text;
+    } else if (gJoin_request_denied) {
+        s = "THAT GAME IS FULL OR HAS BEGUN";
+    }
+    LOG_INFO2("no network game: %s", s);
+    gFull_screen_text = s;
+    NetFullScreenMessage(kMiscString_PANIC_HOST_HAS_DISAPPEARED, 0);
+    gFull_screen_text = NULL;
+}
+#endif
 
 // IDA: void __usercall NetFullScreenMessage(int pStr_index@<EAX>, int pLeave_it_up_there@<EDX>)
 // FUNCTION: CARM95 0x00448495
@@ -1439,6 +1620,9 @@ void NetFullScreenMessage(int pStr_index, int pLeave_it_up_there) {
     char* gPixels_copy;
     char* gPalette_copy;
 
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_Text(gFull_screen_text != NULL ? gFull_screen_text : GetMiscString(pStr_index));
+#endif
     if (!(pLeave_it_up_there || (gProgram_state.racing && !gInterface_within_race_mode))) {
         gPixel_buffer_size = gBack_screen->height * gBack_screen->row_bytes;
         gPixels_copy = BrMemAllocate(gPixel_buffer_size, 0xB0u);
@@ -1457,6 +1641,11 @@ void NetFullScreenMessage(int pStr_index, int pLeave_it_up_there) {
     } else {
         s = "FIXED THAT YOU TWISTED BASTARDS";
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (gFull_screen_text != NULL) {
+        s = (char*)gFull_screen_text;
+    }
+#endif
     OoerrIveGotTextInMeBoxMissus(
         FONT_MEDIUMHD,
         s,
@@ -1498,7 +1687,13 @@ void HostHasBittenTheDust(int pMessage_index) {
 
     if (!gHost_died) {
         gHost_died = 1;
+#ifdef DETHRACE_FIX_BUGS
+        gFull_screen_text = NetOnline_HostGoneText();
         NetFullScreenMessage(pMessage_index, 0);
+        gFull_screen_text = NULL;
+#else
+        NetFullScreenMessage(pMessage_index, 0);
+#endif
         gProgram_state.prog_status = eProg_idling;
     }
 }
@@ -1523,7 +1718,12 @@ void ReceivedNewPlayerList(tNet_contents* pContents, tNet_message* pM) {
 
     if (pContents->data.player_list.number_of_players <= 0) {
         gJoin_request_denied = 1;
+#ifdef DETHRACE_FIX_BUGS
+        gPlaces_left = pContents->data.player_list.number_of_players < -1 ? -1 - pContents->data.player_list.number_of_players : 0;
+        if (pContents->data.player_list.number_of_players == -1) {
+#else
         if (pContents->data.player_list.number_of_players < 0) {
+#endif
             gCar_was_taken = 1;
         }
         return;
@@ -1592,6 +1792,11 @@ void ReceivedStatusReport(tNet_contents* pContents, tNet_message* pMessage) {
 
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (gNet_players[i].ID == pMessage->sender) {
+#ifdef DETHRACE_FIX_BUGS
+            if (gNet_mode == eNet_mode_host && Net_IsGone(i)) {
+                return;
+            }
+#endif
             gNet_players[i].player_status = pContents->data.report.status;
             gNet_players[i].last_heard_from_him = PDGetTotalTime();
             if (gNet_players[i].player_status >= ePlayer_status_racing && gNet_players[i].player_status != ePlayer_status_recovering) {
@@ -1613,6 +1818,17 @@ void ReceivedStartRace(tNet_contents* pContents) {
     int i;
     int index;
 
+#ifdef DETHRACE_FIX_BUGS
+    // The list of players this belongs to came before it. Whoever left since then is not in the next one
+    if (gNet_mode == eNet_mode_host) {
+        return;
+    }
+    for (i = 0; i < (pContents->data.start_race.car_count < 0 ? 1 : pContents->data.start_race.car_count); i++) {
+        if (pContents->data.start_race.car_list[i].index >= gNumber_of_net_players) {
+            return;
+        }
+    }
+#endif
     if (pContents->data.start_race.car_count == -1) {
         if (gProgram_state.racing) {
             index = pContents->data.start_race.car_list[0].index;
@@ -1703,6 +1919,18 @@ void ReceivedHostQuery(tNet_contents* pContents, tNet_message* pMessage) {
 void ReceivedHostReply(tNet_contents* pContents) {
     tNet_message* message;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gProgram_state.racing) {
+        // dethrace-wide: this computer was away in the middle of a race (netonline.c, BringUpToDate)
+        if (!pContents->data.heres_where_we_at.race_has_started || pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
+            if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
+                gPending_race = pContents->data.heres_where_we_at.race_index;
+            }
+            RaceCompleted(eRace_over_network_loss); // it ended in the meantime
+        }
+        return;
+    }
+#endif
     if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
         NetLeaveGame(gCurrent_net_game);
         NetFullScreenMessage(kMiscString_RACE_CHANGED_DURING_LOADING, 0);
@@ -1747,6 +1975,27 @@ int PlayerIsInList(tPlayer_ID pID) {
 // IDA: void __usercall ReceivedTimeSync(tNet_contents *pContents@<EAX>, tNet_message *pMessage@<EDX>, tU32 pReceive_time@<EBX>)
 // FUNCTION: CARM95 0x00448874
 void ReceivedTimeSync(tNet_contents* pContents, tNet_message* pMessage, tU32 pReceive_time) {
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: the original only ever put the clock forward, to the packet that was fastest. netonline.c has added the time the packet took;
+    // the rest is noise in both directions. A big difference (the race has just begun) is taken over, a small one is worked off millisecond by millisecond.
+    static float average;
+    float ahead = (tS32)(pMessage->senders_time_stamp - pContents->data.time_sync.race_start_time - pReceive_time);
+
+    if (gNet_mode != eNet_mode_client) {
+        return;
+    }
+    if (ahead > 200.0f || ahead < -200.0f) {
+        gRace_start -= (int)ahead;
+        average = 0.0f;
+        return;
+    }
+    average += (ahead - average) * 0.05f;
+    if (average > 3.0f || average < -3.0f) {
+        gRace_start -= average > 0.0f ? 1 : -1;
+        average -= average > 0.0f ? 1.0f : -1.0f;
+    }
+    return;
+#endif
 
     if (pMessage->senders_time_stamp - pContents->data.time_sync.race_start_time > pReceive_time + 10) {
         gRace_start -= pMessage->senders_time_stamp - pContents->data.time_sync.race_start_time - pReceive_time;
@@ -1769,6 +2018,17 @@ void ReceivedConfirm(tNet_contents* pContents) {
 // IDA: void __usercall ReceivedDisableCar(tNet_contents *pContents@<EAX>)
 // FUNCTION: CARM95 0x00448914
 void ReceivedDisableCar(tNet_contents* pContents) {
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+
+    // dethrace-wide: the original never sent it. The host has thrown out one of the players here (Net_ThrowOut)
+    for (i = 0; gNet_mode == eNet_mode_client && i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].ID == pContents->data.disable_car.player) {
+            Net_PlayerLeaves(i);
+            return;
+        }
+    }
+#endif
 }
 
 // IDA: void __usercall ReceivedEnableCar(tNet_contents *pContents@<EAX>)
@@ -2084,6 +2344,25 @@ void NetReceiveAndProcessMessages(void) {
 // FUNCTION: CARM95 0x0044a046
 void BroadcastStatus(void) {
     tNet_message* message;
+#ifdef DETHRACE_FIX_BUGS
+    int from = gSeat_active;
+    int seat;
+
+    if (!Session_HasRemotePlayers()) {
+        return;
+    }
+    for (seat = 0; seat < gSeat_count; seat++) { // each player at this computer for themselves
+        Seat_Switch(seat);
+        if (gThis_net_player_index >= 0) {
+            message = NetBuildMessage(NETMSGID_STATUSREPORT, 0);
+            // the car of somebody who has left is not in the race: at the others "loading" does that
+            message->contents.data.report.status = Seat_IsGone(seat) ? ePlayer_status_loading : gNet_players[gThis_net_player_index].player_status;
+            NetSendMessageToAllPlayers(gCurrent_net_game, message);
+        }
+    }
+    Seat_Switch(from);
+    return;
+#endif
 
     message = NetBuildMessage(NETMSGID_STATUSREPORT, 0);
     message->contents.data.report.status = gNet_players[gThis_net_player_index].player_status;
@@ -2099,6 +2378,11 @@ void CheckForDisappearees(void) {
     char s[256];
     char* s2;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gNet_link->guarantees) {
+        return; // the connection notices it itself, also when nothing had to be said (netonline.c, ComputerGone)
+    }
+#endif
     the_time = PDGetTotalTime();
     if (gNet_mode == eNet_mode_host) {
         for (i = 0; i < gNumber_of_net_players; i++) {
@@ -2161,6 +2445,9 @@ void NetService(int pIn_race) {
                 BroadcastStatus();
             }
             CheckForDisappearees();
+#ifdef DETHRACE_FIX_BUGS
+            NetOnline_Service();
+#endif
             CheckForPendingStartRace();
         }
     }
@@ -2235,9 +2522,21 @@ int NetGuaranteedSendMessageToAllPlayers(tNet_game_details* pDetails, tNet_messa
             }
 #endif
             sent = 1;
+#ifdef DETHRACE_FIX_BUGS
+            if (gNet_link->guarantees) {
+                continue; // once for all, below
+            }
+#endif
             err |= NetGuaranteedSendMessageToAddress(pDetails, pMessage, &gNet_players[i], pNotifyFail);
         }
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (sent && gNet_link->guarantees) {
+        pMessage->sender = gLocal_net_ID;
+        pMessage->senders_time_stamp = PDGetTotalTime();
+        return gNet_link->send_to_all(pDetails, pMessage, 1);
+    }
+#endif
     if (!sent) {
         NetDisposeMessage(pDetails, pMessage);
     }
@@ -2297,8 +2596,10 @@ int NetGuaranteedSendMessageToPlayer(tNet_game_details* pDetails, tNet_message* 
 int NetGuaranteedSendMessageToAddress(tNet_game_details* pDetails, tNet_message* pMessage, void* pAddress, int (*pNotifyFail)(tU32, tNet_message*)) {
     char buffer[256]; // Added by Dethrace
 
-    if (!gNet_link->online) {
-        return gNet_link->send(pDetails, pMessage, pAddress); // nobody will answer: nothing to repeat
+    if (gNet_link->guarantees) { // nothing to repeat
+        pMessage->sender = gLocal_net_ID;
+        pMessage->senders_time_stamp = PDGetTotalTime();
+        return gNet_link->send(pDetails, pMessage, pAddress, 1);
     }
     if (gNet_mode != eNet_mode_none || gJoin_list_mode) {
         pMessage->sender = gLocal_net_ID;
@@ -2322,7 +2623,7 @@ int NetGuaranteedSendMessageToAddress(tNet_game_details* pDetails, tNet_message*
             return 0;
         }
         DoCheckSum(pMessage);
-        return gNet_link->send(pDetails, pMessage, pAddress);
+        return gNet_link->send(pDetails, pMessage, pAddress, 1);
     } else {
         return -3;
     }
@@ -2354,7 +2655,7 @@ void ResendGuaranteedMessages(void) {
             if (time > gGuarantee_list[j].next_resend_time) {
                 gGuarantee_list[j].message->guarantee_number = gGuarantee_list[j].guarantee_number;
                 DoCheckSum(gGuarantee_list[j].message);
-                gNet_link->send(gCurrent_net_game, gGuarantee_list[j].message, &gGuarantee_list[j].pd_address);
+                gNet_link->send(gCurrent_net_game, gGuarantee_list[j].message, &gGuarantee_list[j].pd_address, 1);
                 gGuarantee_list[j].resend_period = (tU32)(gGuarantee_list[j].resend_period * 1.2);
                 gGuarantee_list[j].next_resend_time += gGuarantee_list[j].resend_period;
             }

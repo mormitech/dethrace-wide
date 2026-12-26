@@ -30,6 +30,8 @@ int JoinScreen_WhoPaused(int pSeat);
 void JoinScreen_RacePlayed(int pRace);
 
 // The way from the choices to the race, the same steps as a host takes in DoMultiPlayerStart. pNames may be NULL
-int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int pRace, int pCount, const int* pCars, char (*pNames)[32]);
+int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int pRace, int pCount, const int* pCars, char (*pNames)[32], int pOnline);
+// The game at that address, with so many players from this computer; the host chooses their cars. 0 if it does not work (see NetOnline_State)
+int JoinScreen_JoinGame(const char* pAddress, int pCount, char (*pNames)[32]);
 
 #endif

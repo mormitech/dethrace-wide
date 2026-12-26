@@ -464,6 +464,9 @@ static const char kGameToolsJson[] =
     ",{\"name\":\"map_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The current map: size, road totals, start, checkpoints, cop start po"
     "ints, special areas (water and the like) and where the power-ups still are. game_get_map has the road network itself.\",\"inputSchema\":{\"type\":\"ob"
     "ject\",\"properties\":{}}}"
+    ",{\"name\":\"network_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The multiplayer game: who plays and at which computer, ping, jitter, l"
+    "ost packets, bytes sent and received, how old the last message about each car was, how far it had to be corrected, and what happened to the connections.\","
+    "\"inputSchema\":{\"type\":\"object\",\"properties\":{}}}"
     "]";
 
 static void SbBase64(tSb* sb, const unsigned char* d, size_t n);
@@ -612,7 +615,7 @@ static int ArgNumber(tJson* j, int args, const char* key, double* value) {
 }
 
 static int IsGameTool(const char* name) {
-    static const char* names[] = { "cheat_list", "cheat", "car_get", "car_set", "car_compare", "race_info", "opponents_info", "map_info" };
+    static const char* names[] = { "cheat_list", "cheat", "car_get", "car_set", "car_compare", "race_info", "opponents_info", "map_info", "network_info" };
     size_t i;
 
     for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {

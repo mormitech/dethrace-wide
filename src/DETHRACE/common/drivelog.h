@@ -9,6 +9,7 @@
 
 #define DRIVELOG_SECONDS 60
 #define DRIVELOG_OTHERS 4
+#define DRIVELOG_PLAYERS 6
 #define DRIVELOG_CARS 15 // 5 opponents and 10 cops
 
 typedef struct {
@@ -79,6 +80,16 @@ typedef struct {
     int cam_collided, cam_flags, cam_flip_stage, map_open;
     float cam_heading, cam_target, cam_travel, cam_offset;
     float cam_d_follow, cam_d_swing, cam_d_flip, cam_d_crash, cam_d_collision, cam_d_external, cam_d_stick, cam_d_correction, cam_d_unattributed;
+    // a game with other computers; the player's number is the place in the row
+    int net;              // 0 = none, 1 = this computer is the host, 2 = connected to one
+    int net_me;           // the number of the player whose car the rest of the row is about
+    int net_sent, net_received; // bytes since the game was opened, with everything UDP carries but its own 28 bytes per packet
+    int net_computer[DRIVELOG_PLAYERS];  // where that player sits: 0 = the host, -1 = no such player
+    int net_ping[DRIVELOG_PLAYERS], net_jitter[DRIVELOG_PLAYERS], net_loss[DRIVELOG_PLAYERS], net_silence[DRIVELOG_PLAYERS]; // of the way to that computer
+    float net_x[DRIVELOG_PLAYERS], net_y[DRIVELOG_PLAYERS], net_z[DRIVELOG_PLAYERS], net_heading[DRIVELOG_PLAYERS], net_mph[DRIVELOG_PLAYERS];
+    int net_score[DRIVELOG_PLAYERS], net_wasted[DRIVELOG_PLAYERS];
+    int net_news[DRIVELOG_PLAYERS], net_age[DRIVELOG_PLAYERS], net_jumps[DRIVELOG_PLAYERS];
+    float net_corrected[DRIVELOG_PLAYERS], net_offset[DRIVELOG_PLAYERS];
 } tDrive_row;
 
 // The input of this frame, from the keyboard and controller code

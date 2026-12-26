@@ -244,5 +244,6 @@ tU32 DoCheckSum(tNet_message* pMessage);
 void GetCheckSum(tNet_message* pMessage);
 
 void CheckCheckSum(tNet_message* pMessage);
+void Net_SayWhyNot(void);
 
 #endif

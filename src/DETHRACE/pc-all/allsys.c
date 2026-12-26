@@ -605,6 +605,7 @@ static void PerfContext(char* buffer, int size) {
 }
 
 extern void Smoke_CrashContext(void (*print)(const char* fmt, ...));
+extern void NetOnline_CrashContext(void (*print)(const char* fmt, ...));
 
 // Added by dethrace-wide: game state for the crash report (see OS_crash_context_hook)
 static void CrashContext(void (*print)(const char* fmt, ...)) {
@@ -625,6 +626,7 @@ static void CrashContext(void (*print)(const char* fmt, ...)) {
         print("Depth buffer: %dx%d row_bytes %d\n", (int)gDepth_buffer->width, (int)gDepth_buffer->height, (int)gDepth_buffer->row_bytes);
     }
     print("Track file: %s\n", gProgram_state.track_file_name);
+    NetOnline_CrashContext(print);
     Smoke_CrashContext(print);
 }
 #endif

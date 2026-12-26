@@ -2,6 +2,8 @@
 #include "harness/lab.h"
 #endif
 #include "devroster.h"
+#include "netonline.h"
+#include "netcars.h"
 
 #include "brender.h"
 #include "constants.h"
@@ -974,6 +976,59 @@ static void DrawFps(void) {
     DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text), margin, text);
 }
 
+// In a game with other computers, further down on the right: ping, lost packets, what goes in and out per second, and how far the cars of the others had to be put right on
+// average. At the host it is the worst of the connections.
+static void DrawNetwork(void) {
+    static tU32 last;
+    static unsigned long long last_sent, last_received;
+    static double out, in;
+    char text[3][24];
+    tUdp_stats way;
+    tUdp_stats worst;
+    tNet_car_stats car;
+    float corrected = 0.0f;
+    int margin = gBack_screen->height >= 480 ? 6 : 3;
+    int height = gFonts[kFont_ORANGHED].height;
+    int top = gBack_screen->height * 27 / 100; // below the credits and the three bars
+    int cars = 0;
+    int i;
+
+    if (!Session_IsOnline()) {
+        return;
+    }
+    memset(&worst, 0, sizeof(worst));
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (Session_SeatOfPlayer(i) >= 0 || !NetOnline_StatsOf(NetOnline_ComputerOf(i), &way)) {
+            continue;
+        }
+        worst.ping = MAX(worst.ping, way.ping);
+        worst.loss = MAX(worst.loss, way.loss);
+        worst.sent = way.sent;
+        worst.received = way.received;
+        NetCars_Stats((const tCollision_info*)gNet_players[i].car, &car);
+        corrected += car.average;
+        cars++;
+    }
+    if (cars == 0) {
+        return;
+    }
+    if (last == 0 || worst.sent < last_sent || PDGetTotalTime() - last >= 1000) {
+        double seconds = (PDGetTotalTime() - last) / 1000.0;
+
+        out = last != 0 && worst.sent >= last_sent ? (worst.sent - last_sent) / seconds / 1024.0 : 0.0;
+        in = last != 0 && worst.received >= last_received ? (worst.received - last_received) / seconds / 1024.0 : 0.0;
+        last = PDGetTotalTime();
+        last_sent = worst.sent;
+        last_received = worst.received;
+    }
+    snprintf(text[0], sizeof(text[0]), "%d MS %d%%", worst.ping, worst.loss);
+    snprintf(text[1], sizeof(text[1]), "%.0f/%.0f KB", out, in);
+    snprintf(text[2], sizeof(text[2]), "%d CM", (int)(corrected / cars * 100.0f));
+    for (i = 0; i < 3; i++) {
+        DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text[i]), top + i * (height + margin / 3), text[i]);
+    }
+}
+
 static void ShowRoster(void) {
 
     if (gRoster_alpha > 0.0f) {
@@ -986,6 +1041,12 @@ static void ShowRoster(void) {
         RosterRunItem(item);
     }
 }
+
+#ifdef DETHRACE_PLATFORM_LAB
+void Lab_ShowFps(void) {
+    gFps_shown = 1;
+}
+#endif
 
 void DevRosterDraw(void) {
     static tU32 last_time = 0;
@@ -1001,6 +1062,7 @@ void DevRosterDraw(void) {
     }
     if (gFps_shown && !gAction_replay_mode) {
         DrawFps(); // before the wheel, which goes on top of everything
+        DrawNetwork();
     }
     if (step > 1.0f || step < 0.0f) {
         step = 1.0f;
@@ -1058,14 +1120,22 @@ static int QuickCar(void) {
     return -1;
 }
 
-// --local-players=N: a split screen game without the join screen
+// --local-players=N: a split screen game without the join screen; with --host others can join, --connect=address joins them
 static int QuickStartLocalGame(int pPlayers) {
     tNet_game_type type;
     tNet_game_options options;
     int cars[MAX_SEATS];
     int race;
     int i;
+    char names[MAX_SEATS][32];
+    const char* own = harness_game_config.net_name[0] != '\0' ? harness_game_config.net_name : gProgram_state.player_name[0];
 
+    for (i = 0; i < MAX_SEATS; i++) {
+        snprintf(names[i], sizeof(names[i]), i == 0 ? "%.12s" : "%.12s %d", own, i + 1);
+    }
+    if (harness_game_config.net_connect[0] != '\0') {
+        return JoinScreen_JoinGame(harness_game_config.net_connect, pPlayers, names);
+    }
     if (harness_game_config.game_type >= 0 && harness_game_config.game_type < eNet_game_type_count) {
         gLast_game_type = harness_game_config.game_type;
     }
@@ -1073,6 +1143,9 @@ static int QuickStartLocalGame(int pPlayers) {
     ReadNetGameChoices(&type, &options, &race);
 #ifdef DETHRACE_PLATFORM_LAB
     race = Lab_Pick("LAB_RACE", gNumber_of_races);
+    if (getenv("LAB_GRID") != NULL) {
+        options.grid_start = atoi(getenv("LAB_GRID")); // 1: next to each other
+    }
 #endif
     gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
     SetNetAvailability(&options);
@@ -1085,11 +1158,14 @@ static int QuickStartLocalGame(int pPlayers) {
 #endif
         gCar_details[cars[i]].ownership = eCar_owner_someone;
     }
-    if (!JoinScreen_StartGame(type, &options, race, pPlayers, cars, NULL)) {
+    if (!JoinScreen_StartGame(type, &options, race, pPlayers, cars, harness_game_config.net_host ? names : NULL, harness_game_config.net_host)) {
         return 0;
     }
     gQuickstart_active = 1;
+    gQuickstart_instant = !harness_game_config.net_host; // friends want the countdown
+#ifdef DETHRACE_PLATFORM_LAB
     gQuickstart_instant = 1;
+#endif
     return 1;
 }
 
@@ -1100,7 +1176,7 @@ int QuickStartNewGame(void) {
     if (gNumber_of_racers <= 0 || gNumber_of_races <= 0) {
         return 0;
     }
-    if (harness_game_config.local_players > 1) {
+    if (harness_game_config.local_players > 1 || harness_game_config.net_host || harness_game_config.net_connect[0] != '\0') {
         return QuickStartLocalGame(harness_game_config.local_players);
     }
     car_index = QuickCar();

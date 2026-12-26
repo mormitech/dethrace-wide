@@ -20,6 +20,7 @@
 #include "main.h"
 #include "netgame.h"
 #include "netlink.h"
+#include "netonline.h"
 #include "network.h"
 #include "mainmenu.h"
 #include "newgame.h"
@@ -884,10 +885,10 @@ static int KindScreen(void) {
     return result == 0 ? eJoin_started : result == 1 ? eJoin_network : eJoin_cancelled;
 }
 
-int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int pRace, int pCount, const int* pCars, char (*pNames)[32]) {
+int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int pRace, int pCount, const int* pCars, char (*pNames)[32], int pOnline) {
     int i;
 
-    gNet_link = &gLink_nothing;
+    gNet_link = pOnline ? &gLink_network : &gLink_nothing;
     if (NetInitialise()) {
         gNet_link = &gLink_network;
         return 0;
@@ -916,6 +917,9 @@ int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int 
         Session_NamePlayers(pNames);
     }
     if (NetHostGame(pType, pOptions, pRace, gProgram_state.player_name[0], pCars[0]) == NULL) {
+        if (pOnline) {
+            Net_SayWhyNot();
+        }
         Session_Ended();
         DisposeNetStorageSpace();
         ReenableNetService();
@@ -926,10 +930,76 @@ int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int 
     return 1;
 }
 
+int JoinScreen_JoinGame(const char* pAddress, int pCount, char (*pNames)[32]) {
+    static const int any_car[MAX_SEATS] = { -1, -1, -1, -1 };
+    tNet_game_details found;
+    tNet_game_details* game;
+    tU32 start;
+    int here = 0;
+    int i;
+
+    gNet_link = &gLink_network;
+    if (NetInitialise()) {
+        return 0;
+    }
+    gSynch_race_start = 0;
+    gPending_race = -1;
+    gCurrent_race.number_of_racers = 0;
+    AboutToLoadFirstCar();
+    gProgram_state.frank_or_anniness = eFrankie;
+    if (gCar_details == NULL) {
+        gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+    }
+    NetOnline_SearchOnly(pAddress);
+    gNet_link->search(1);
+    start = PDGetTotalTime();
+    while (!(here = gNet_link->found(&found)) && !NetOnline_Failed() && PDGetTotalTime() - start < 15000) {
+        gHarness_platform.Sleep(10);
+    }
+    gNet_link->search(0);
+    NetOnline_SearchOnly("");
+    if (!here) {
+        Net_SayWhyNot();
+        gNet_link->close();
+        return 0;
+    }
+    game = NetAllocatePIDGameDetails();
+    *game = found;
+    StartLoadingScreen();
+    InitNetStorageSpace();
+    if (!Session_SeatPlayers(pCount, any_car)) {
+        DisposeNetStorageSpace();
+        return 0;
+    }
+    if (pNames != NULL) {
+        Session_NamePlayers(pNames);
+    }
+    if (NetJoinGame(game, gProgram_state.player_name[0], -1) != 0) {
+        Net_SayWhyNot();
+        gNet_mode = eNet_mode_none;
+        Session_Ended();
+        DisposeNetStorageSpace();
+        gNet_link->leave(game);
+        NetDisposeGameDetails(game);
+        gCurrent_net_game = NULL;
+        ReenableNetService();
+        return 0;
+    }
+    for (i = 0; i < gSeat_count; i++) {
+        if (Session_PlayerOfSeat(i) >= 0) {
+            SEAT_VALUE(int, i, gProgram_state.current_car_index) = gNet_players[Session_PlayerOfSeat(i)].car_index;
+        }
+    }
+    LoadRaces(gRace_list, &gNumber_of_races, gCurrent_net_game->type);
+    SetUpOtherNetThings(game);
+    ReenableNetService();
+    return 1;
+}
+
 static int StartChosen(void) {
     int i;
 
-    if (!JoinScreen_StartGame(gJoin_game.type, &gJoin_game.options, gJoin_game.race, gJoin_game.count, gJoin_game.cars, gJoin_game.names)) {
+    if (!JoinScreen_StartGame(gJoin_game.type, &gJoin_game.options, gJoin_game.race, gJoin_game.count, gJoin_game.cars, gJoin_game.names, 0)) {
         return 0;
     }
     for (i = 0; i < gJoin_game.count; i++) {

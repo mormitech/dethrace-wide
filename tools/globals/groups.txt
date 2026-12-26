@@ -66,6 +66,12 @@ session mcpgame gMcp_in_race gOriginals
 session netgame
 session network
 session netlink
+session netonline
+session netcars
+machine udp
+machine udptest
+machine netcodec
+machine netcodectest
 session session
 machine split
 machine joinscreen

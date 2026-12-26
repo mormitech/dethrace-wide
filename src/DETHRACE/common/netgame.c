@@ -15,6 +15,7 @@
 #include "harness/mcp.h"
 #include "harness/trace.h"
 #include "loading.h"
+#include "netonline.h"
 #include "network.h"
 #include "newgame.h"
 #include "opponent.h"
@@ -88,12 +89,21 @@ void SendCarData(tU32 pNext_frame_time) {
     if (!Session_IsOnline()) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (time > last_time && last_time + 30 > time) { // dethrace-wide: every step of the physics, 25 per second
+#else
     if (time > last_time && last_time + 80 > time) {
+#endif
         return;
     }
     last_time = time;
-    contents = NetGetBroadcastContents(NETMSGID_TIMESYNC, 0);
-    contents->data.time_sync.race_start_time = gRace_start;
+#ifdef DETHRACE_FIX_BUGS
+    if (gNet_mode == eNet_mode_host) // nobody else's clock counts
+#endif
+    {
+        contents = NetGetBroadcastContents(NETMSGID_TIMESYNC, 0);
+        contents->data.time_sync.race_start_time = gRace_start;
+    }
 
     if (gNet_mode == eNet_mode_host) {
         for (i = 0; i < gNumber_of_net_players; i++) {
@@ -160,19 +170,32 @@ void SendCarData(tU32 pNext_frame_time) {
                     contents->data.cop_info.damage[j] = car->damage_units[j].damage_level;
                 }
                 for (j = 0; j < COUNT_OF(contents->data.cop_info.d); j++) {
+#ifdef DETHRACE_FIX_BUGS
+                    contents->data.cop_info.d[j] = (int)(car->oldd[j] / car->susp_height[j >> 1] * 255.0f); // as it is read
+#else
                     contents->data.cop_info.d[j] = car->oldd[j];
+#endif
                 }
             }
         }
     } else if (gNet_mode == eNet_mode_client) {
+#ifdef DETHRACE_FIX_BUGS
+        for (i = 0; i < gNumber_of_net_players; i++) { // dethrace-wide: everybody at this computer
+            if (Session_SeatOfPlayer(i) < 0 || gNet_players[i].car->disabled) {
+                continue;
+            }
+            car = gNet_players[i].car;
+#else
+        i = gThis_net_player_index;
         car = &gProgram_state.current_car;
         if (car->disabled) {
             return;
         }
+#endif
         damaged_wheels = car->damage_units[eDamage_lf_wheel].damage_level > 30 || car->damage_units[eDamage_rf_wheel].damage_level > 30 || car->damage_units[eDamage_lr_wheel].damage_level > 30 || car->damage_units[eDamage_rr_wheel].damage_level > 30;
         contents = NetGetToHostContents(NETMSGID_MECHANICS, damaged_wheels);
         GetReducedMatrix(&contents->data.mech.mat, &car->car_master_actor->t.t.mat);
-        contents->data.mech.ID = gNet_players[gThis_net_player_index].ID;
+        contents->data.mech.ID = gNet_players[i].ID;
         contents->data.mech.time = pNext_frame_time;
         BrVector3Copy(&contents->data.mech.omega, &car->omega);
         BrVector3Copy(&contents->data.mech.v, &car->v);
@@ -200,9 +223,12 @@ void SendCarData(tU32 pNext_frame_time) {
         }
         if (car->time_to_recover != 0 && car->time_to_recover - 500 < pNext_frame_time) {
             contents = NetGetToHostContents(NETMSGID_RECOVER, 0);
-            contents->data.recover.ID = gNet_players[gThis_net_player_index].ID;
+            contents->data.recover.ID = gNet_players[i].ID;
             contents->data.recover.time_to_recover = car->time_to_recover;
         }
+#ifdef DETHRACE_FIX_BUGS
+        }
+#endif
     }
 }
 
@@ -272,10 +298,16 @@ void ReceivedMechanics(tNet_contents* pContents) {
         return;
     }
     if (gNet_mode == eNet_mode_host) {
-        if (gThis_net_player_index != i) {
+        if (Session_SeatOfPlayer(i) < 0) {
             if (DR_FF(car->last_car_car_collision) <= pContents->data.mech.cc_coll_time) {
                 CopyMechanics(car, pContents);
             }
+#ifdef DETHRACE_FIX_BUGS
+            else { // dethrace-wide: the place is from before a crash, but what the player does now counts
+                car->message.keys = pContents->data.mech.keys;
+                car->curvature = pContents->data.mech.curvature * car->maxcurve / 32767.0f;
+            }
+#endif
             car->power_up_levels[0] = pContents->data.mech.powerups & 7;
             car->power_up_levels[1] = (pContents->data.mech.powerups >> 3) & 7;
             car->power_up_levels[2] = (pContents->data.mech.powerups >> 6) & 7;
@@ -292,7 +324,7 @@ void ReceivedMechanics(tNet_contents* pContents) {
             }
         }
     } else if (gNet_mode == eNet_mode_client) {
-        if (gThis_net_player_index != i) {
+        if (Session_SeatOfPlayer(i) < 0) {
             CopyMechanics(car, pContents);
             car->power_up_levels[0] = pContents->data.mech.powerups & 7;
             car->power_up_levels[1] = (pContents->data.mech.powerups >> 3) & 7;
@@ -333,6 +365,11 @@ void ReceivedCopInfo(tNet_contents* pContents) {
     if (gNet_mode != eNet_mode_client) {
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (pContents->data.cop_info.ID >> 8 != eVehicle_rozzer || (int)(pContents->data.cop_info.ID & 0xff) >= GetCarCount(eVehicle_rozzer)) {
+        return;
+    }
+#endif
     if (pContents->data.cop_info.ID >> 8 == 0) {
         c = &gProgram_state.current_car;
     } else {
@@ -397,6 +434,11 @@ void SendAllNonCarPositions(void) {
 void ReceivedNonCarPosition(tNet_contents* pContents) {
     br_actor* actor;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (pContents->data.non_car_position.ID >= (tU32)gProgram_state.track_spec.ampersand_digits) {
+        return;
+    }
+#endif
     actor = gProgram_state.track_spec.non_car_list[pContents->data.non_car_position.ID];
     if (actor == NULL || gNet_mode == eNet_mode_host) {
         return;
@@ -1038,9 +1080,40 @@ int Net_RacePoints(int pIndex) {
     return gNet_players[pIndex].games_score - gScores_before[pIndex];
 }
 
+// Players at other computers who have left while somebody else there plays on
+static tPlayer_ID gGone[COUNT_OF(gNet_players)];
+
+int Net_IsGone(int pIndex) {
+    int i;
+
+    for (i = 0; i < COUNT_OF(gGone); i++) {
+        if (gGone[i] != 0 && gGone[i] == gNet_players[pIndex].ID) {
+            return 1;
+        }
+    }
+    return Seat_IsGone(Session_SeatOfPlayer(pIndex));
+}
+
 static int PlayerGone(int pIndex) {
 
-    return Seat_IsGone(Session_SeatOfPlayer(pIndex));
+    return Net_IsGone(pIndex);
+}
+
+static void SetGone(int pIndex) {
+    static int next;
+
+    if (Session_SeatOfPlayer(pIndex) >= 0) {
+        Seat_SetGone(Session_SeatOfPlayer(pIndex));
+    } else {
+        gGone[next] = gNet_players[pIndex].ID; // IDs are never used again, so nobody has to be taken out
+        next = (next + 1) % COUNT_OF(gGone);
+    }
+}
+
+static int LastPlace(void) {
+    tNet_game_type type = gCurrent_net_game->type;
+
+    return type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death ? -1 : -1000000;
 }
 
 void Net_PlayerLeaves(int pIndex) {
@@ -1051,24 +1124,35 @@ void Net_PlayerLeaves(int pIndex) {
     int last = -1;
     int i;
 
-    if (pIndex < 0 || pIndex >= gNumber_of_net_players || Session_SeatOfPlayer(pIndex) < 0 || PlayerGone(pIndex)) {
+    if (pIndex < 0 || pIndex >= gNumber_of_net_players || (Session_SeatOfPlayer(pIndex) < 0 && gNet_mode != eNet_mode_host) || PlayerGone(pIndex)) {
         return;
     }
     LOG_INFO("%s leaves the race", p->player_name);
-    Seat_SetGone(Session_SeatOfPlayer(pIndex));
+    SetGone(pIndex);
     p->car->knackered = 1;
     p->car->time_to_recover = 0;
     p->wasted = 1;
     p->reposition_time = 0;
     p->last_waste_message = 0;
     DisableCar(p->car);
+    if (gNet_mode == eNet_mode_client) {
+        // The host decides what it means for the race, and tells everybody
+        tNet_message* message;
+        int from = Seat_Switch(Session_SeatOfPlayer(pIndex));
+
+        message = NetBuildMessage(NETMSGID_LEAVE, 0);
+        NetGuaranteedSendMessageToHost(gCurrent_net_game, message, NULL);
+        Seat_Switch(from);
+        return;
+    }
+    p->player_status = ePlayer_status_loading;
     sprintf(s, "%s %s", p->player_name, GetMiscString(kMiscString_HasLeftTheGame));
     NetSendHeadupToEverybody(s);
     if (gRace_winner != eRace_undecided) {
         return;
     }
     // behind all others in the table, the way each game type counts
-    p->score = type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death ? -1 : -1000000;
+    p->score = LastPlace();
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (PlayerGone(i)
             || (type == eNet_game_type_fight_to_death && gNet_players[i].wasted)
@@ -1085,6 +1169,28 @@ void Net_PlayerLeaves(int pIndex) {
     } else if ((type == eNet_game_type_tag || type == eNet_game_type_foxy) && gIt_or_fox == pIndex) {
         SelectRandomItOrFox(pIndex);
     }
+}
+
+// The host throws a player out. If somebody else plays at the same computer, only that player goes; if not, the computer, and it cannot come back
+void Net_ThrowOut(int pIndex) {
+    tNet_message* message;
+    int computer;
+    int i;
+
+    if (gNet_mode != eNet_mode_host || pIndex < 0 || pIndex >= gNumber_of_net_players || Session_SeatOfPlayer(pIndex) >= 0) {
+        return;
+    }
+    computer = NetOnline_ComputerOf(pIndex);
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (i != pIndex && NetOnline_ComputerOf(i) == computer && !Net_IsGone(i)) {
+            message = NetBuildMessage(NETMSGID_DISABLECAR, 0);
+            message->contents.data.disable_car.player = gNet_players[pIndex].ID;
+            NetGuaranteedSendMessageToPlayer(gCurrent_net_game, message, gNet_players[pIndex].ID, NULL);
+            Net_PlayerLeaves(pIndex);
+            return;
+        }
+    }
+    NetOnline_Kick(computer);
 }
 
 // Of everybody at this computer. The original counts the pedestrians of all players in one number; here each player has their own
@@ -1630,6 +1736,16 @@ void DoNetGameManagement(void) {
 
     if (gNet_mode == eNet_mode_host) {
         CalcPlayerScores();
+#ifdef DETHRACE_FIX_BUGS
+        {
+            static tU32 last;
+
+            if (!Session_IsOnline() || PDGetTotalTime() - last < 50) { // not with every frame that is drawn
+                return;
+            }
+            last = PDGetTotalTime();
+        }
+#endif
         SendPlayerScores();
     }
 }
@@ -1679,6 +1795,10 @@ void InitPlayers(void) {
     gRace_winner = eRace_undecided;
     for (i = 0; i < gNumber_of_net_players; i++) {
         gScores_before[i] = gNet_players[i].games_score;
+        if (gNet_mode == eNet_mode_host && Session_IsOnline() && Net_IsGone(i)) {
+            gNet_players[i].score = LastPlace();
+            gNet_players[i].wasted = 1;
+        }
     }
 #endif
     if (gNet_mode == eNet_mode_host) {

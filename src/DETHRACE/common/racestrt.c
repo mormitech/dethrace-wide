@@ -2739,11 +2739,15 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             i,
             (gNet_players[i].player_status == ePlayer_status_ready) ? 83 : ((gNet_players[i].player_status == ePlayer_status_not_responding) ? 247 : 4),
             GetMiscString(kMiscString_NetworkPlayerStatus_START + gNet_players[i].player_status));
+#ifdef DETHRACE_FIX_BUGS
+        if (gNet_players[i].player_status == ePlayer_status_ready || (gNet_mode == eNet_mode_host && Net_IsGone(i))) {
+#else
         if (gNet_players[i].player_status == ePlayer_status_ready) {
+#endif
             number_ready++;
         }
     }
-    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || gQuickstart_instant || !Session_IsOnline())) {
+    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || !Session_IsOnline() || (harness_game_config.net_wait > 0 && gNumber_of_net_players >= harness_game_config.net_wait))) {
         SignalToStartRace();
         gSynch_race_start = 1;
         gNo_races_yet = 0;

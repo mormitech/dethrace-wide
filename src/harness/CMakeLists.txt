@@ -59,6 +59,8 @@ target_sources(harness PRIVATE
     drive.c
     gamestate.c
     mcp.c
+    net/udp.c
+    net/udptest.c
     perf.c
     winstate.c
     include/harness/winstate.h
@@ -69,6 +71,7 @@ target_sources(harness PRIVATE
     include/harness/drive.h
     include/harness/gamestate.h
     include/harness/mcp.h
+    include/harness/udp.h
     cockpit.c
     harness.c
     harness.h
@@ -99,6 +102,11 @@ elseif(UNIX)
     target_sources(harness PRIVATE os/linux.c)
 else()
     message(FATAL_ERROR "Unsupported or unknown platform: ${CMAKE_SYSTEM_NAME}")
+endif()
+
+if(DETHRACE_NET_ENABLED)
+    target_compile_definitions(harness PUBLIC DETHRACE_NET)
+    target_link_libraries(harness PRIVATE enet)
 endif()
 
 if(DETHRACE_PLATFORM_LAB)

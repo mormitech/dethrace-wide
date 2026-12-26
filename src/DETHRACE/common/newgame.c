@@ -16,6 +16,7 @@
 #include "input.h"
 #include "intrface.h"
 #include "loading.h"
+#include "netonline.h"
 #include "network.h"
 #include "pd/sys.h"
 #include "racestrt.h"
@@ -1752,7 +1753,7 @@ int ChooseNetCar(tNet_game_details* pNet_game, tNet_game_options* pOptions, int*
     if (!pIm_the_host_so_fuck_off) {
         RequestCarDetails(pNet_game);
         start_time = PDGetTotalTime();
-        while (!gReceived_car_details && PDGetTotalTime() - start_time < 10000) {
+        while (!gReceived_car_details && PDGetTotalTime() - start_time < 10000 && !NetOnline_Failed()) {
             NetService(0);
         }
         gNet_mode = eNet_mode_none;
@@ -1858,6 +1859,11 @@ int DoMultiPlayerStart(void) {
     case eJoin_or_host_cancel:
         return 0;
     case eJoin_or_host_join:
+#if defined(DETHRACE_FIX_BUGS)
+        if (gCar_details == NULL) {
+            gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+        }
+#endif
         gProgram_state.frank_or_anniness = eFrankie;
         if (!CarmaCDinDriveOrFullGameInstalled()) {
             DoErrorInterface(kMiscString_PLEASE_INSERT_THE_CARMAGEDDON_CD);
@@ -1884,6 +1890,11 @@ int DoMultiPlayerStart(void) {
                 NetSendHeadupToAllPlayers(s);
                 start_rank = 1;
             } else {
+#ifdef DETHRACE_FIX_BUGS
+                if (start_rank != -4) { // the car is taken: choose another one
+                    Net_SayWhyNot();
+                }
+#endif
                 DisposeNetStorageSpace();
             }
         }
@@ -1895,7 +1906,9 @@ int DoMultiPlayerStart(void) {
         }
     case eJoin_or_host_host:
 #if defined(DETHRACE_FIX_BUGS)
-        gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+        if (gCar_details == NULL) {
+            gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+        }
 #endif
 #if defined(DETHRACE_FIX_BUGS)
         /* Don't allow hosting a game when the game is launched with --no-bind */

@@ -218,6 +218,81 @@ With a split screen Start or Esc opens a menu of its own (`JoinScreen_Pause`); a
 - **Action replay** is off with a split screen and says so (`ToggleReplay`): it is made for one camera and one player. Cheats and flying are as in the
   original network game.
 
+## Network (`common/netonline.c`, `harness/net/udp.c`, `common/netcodec.c`, `common/netcars.c`)
+
+The original's network game is still what decides about races, cars and scores. What carries its messages is new. `netlink.h` has the few functions that a
+connection must offer; `gLink_network` is the one over UDP, `gLink_nothing` the one for a split screen game.
+
+- **Everything goes through the host.** Every computer has one connection, to the host. The host checks each message (does this computer have that
+  player, may a client say this at all) and passes it on. A client never learns the addresses of the others.
+- **UDP with ENet** (`lib/enet`). Two ways in one connection: guaranteed and in order (joining, race start, scores), and fast, where a lost packet is not
+  repeated because a newer one is on its way (cars). `udp.c` is the only file that knows ENet. ENet's own rule for lost connections is replaced: a
+  connection is lost after 15 seconds without any sign of life, not after one packet without an answer.
+- **The message format** (`netcodec.c`) is written value by value with fixed sizes and limits, the same on every platform; the original sent its structures
+  as they lay in memory. A value that cannot be is an error, and the message is dropped. A computer that sends 50 unreadable packets is thrown out.
+  A car takes 84 bytes. `NET_PROTOCOL` goes up when the format changes.
+- **Joining**: hello (protocol, version, a checksum of the cars and races), then welcome with a number and a secret, or a refusal with the reason. All
+  players of a computer join together or not at all. `Net_SayWhyNot` tells the player what was in the way: another version, other cars, full, only so
+  many places left, no answer, port in use.
+- **Finding a game**: a question to everybody in the local network on ports 12286 to 12293; the host answers from its game port. The answer is never longer
+  than the question, so that nobody can misuse a host to flood somebody else.
+- **Data**: about 5 KB per second each way for two computers. Cars are sent 25 times per second.
+
+Options: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there),
+`--local-players=<1 to 4>`, and for testing `--net-lag=` and `--net-jitter=` in ms, `--net-loss=` in percent. The menus have the original's list of games
+and its waiting room, for one player per computer; several players at a computer need `--local-players` until the new lobby is there.
+
+### The messages
+
+All of the original's are kept. A client may send only what is listed for it (`Codec_ClientMaySay`), and about a car only if its player sits there. Everything is guaranteed (sent again until it arrives) except mechanics, non-car info, cop info, time sync, recover, scores and pedestrian: there the next message is
+newer. Pedestrians that count for the score are guaranteed.
+
+| Who | Messages |
+|---|---|
+| Client to host | send me details, car details request, join (one per player, with their number in the group), leave, host query, status report, headup, confirm, suicide (gameplay) |
+| Client to everybody, through the host | mechanics (own cars), recover, power-up, oil spill, wasted, pedestrian, crush point |
+| Host only | details, new player list (also the answer "no": full, car taken, only n places), car details, start race, host reply, race over, hosticide, time sync, scores, game scores, gameplay, non-car info and position, cop info, disable car (new use: that player was thrown out), enable car (not used) |
+
+### Late news
+
+What arrives about a car is old by the time the way takes. `netcars.c` remembers where each car was in the last 32 physics steps of 40 ms. A message for time T is
+compared with the car at T, and only the difference is applied to the car of now. So a car on its expected way does not move at all, and
+a correction is not made twice. The physics uses the corrected place at once; the picture glides there in about a tenth of a second. A difference of more
+than 12 m is shown as a jump. A message that is ahead of the physics here waits for its step.
+
+Crashes are the host's: after a crash it ignores what a client says about its car until the client has heard of it (`cc_coll_time`), but takes the
+client's steering and pedals. Everybody else sees the host's result.
+
+How far the shown car is from the true one, two cars racing, measured with `tools/lab/net.sh` (metres, middle and 95% of the time):
+
+| Ping, lost packets | Car of the host at the client | Car of the client at the host |
+|---|---|---|
+| 50 ms | 0.2, 0.5 | 0.1, 0.4 |
+| 200 ms, 2% | 0.6, 1.6 | 0.1, 0.5 |
+| 300 ms, 2% | 0.8, 1.6 | 0.2, 1.0 |
+| 500 ms, 3% | 1.7, 6.3 | 0.2, 1.1 |
+
+Two cars pushing each other for ten seconds at 300 ms stay within 0.7 m (95%). At 500 ms the others visibly swim in bends.
+
+### Lost connections and leaving
+
+- After 5 seconds of silence everybody reads "WAITING FOR ...", after 15 the computer is gone with all its players.
+- **Coming back**: from 3 seconds on a silent client knocks again with its number and its secret. If its address has changed (another Wi-Fi), the host moves
+  the place to the new connection and sends the list of players and the state of the race again. Car and score stay.
+- **One of several players** at a computer can leave alone (`Net_PlayerLeaves`); the others there play on. Their place in the list stays until the computer goes.
+- **Throwing out** (`Net_ThrowOut`): one player, or the computer if it was the last one there; that address does not come into this game again. There is no button yet.
+- **The host leaves**: the game ends for everybody, with a message. Moving the host is not planned.
+
+### Seeing what goes on
+
+With **Toggle FPS** on the developer wheel a network game also shows ping and lost packets, KB per second out and in, and the average correction. Save
+telemetry has the `net_` columns, MCP has `network_info`, and crash reports have the state and the last 32 events. None of them contains an address.
+
+### For playing over the internet later
+
+Prepared: one port at the host only, addresses as text, answers never longer than questions, a secret per computer, limits for everything that is read. Missing: a way
+through home routers (a meeting server, or a relay), and encryption.
+
 ## Which variables belong to whom
 
 `tools/globals/groups.txt` sorts every changeable variable of the game, also the static ones inside functions, into one of five groups.
