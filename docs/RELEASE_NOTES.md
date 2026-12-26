@@ -11,6 +11,7 @@
   - *Against the law*: all together against the police, who send new cars for a long time.
   - *The police king*: all together against one big police truck that takes a lot, and gives a lot.
 - **Opponents and cops in games with several players**, for the first time. They choose whom they are after, and are on the map.
+- **Windows: one keyboard for each player.** Plug in a second keyboard and press Space on it on the *Who plays?* screen. Everybody has all keys then, also the same ones at the same time.
 - **Split screen: the cockpit view**, with mirror and instruments, for every player: X on the controller, C or L on the keyboard.
 - **Action replay in games with several players**, on the whole screen, with the car of any player: from the pause menu, or in a network game when the race is over (Y).
 - **Chat** in network games, in the race and in the waiting room: hold RB for a list of messages, or type with a keyboard. The host can silence somebody.

@@ -66,6 +66,10 @@ and out. A number is never used again: a controller that comes back is a new dev
 - `SeatInput_Give(seat, device, keys)`: a device belongs to one player at most. A keyboard can be given as a whole (the player's own keys) or as a left
   and a right half with ready-made keys (`gLeft_keys` around W A S D, `gRight_keys` around the arrow keys).
 - With one player nothing is given: all keyboards and the first controller work together, as always.
+- **Several keyboards** (`harness/keyboards.c`, `harness/os/rawkeyboards.c`): Windows only, from the first *Who plays?* on. The game asks for raw input besides the
+  normal messages, so menus, typing and Alt+Enter work as before. SDL's own raw mode is not used: it has one state for all keyboards, and if two players
+  hold the same key, the second one to let go is not heard. A keyboard is a device from its first key press on, because mice and headsets say
+  they are keyboards too. macOS would want the permission to watch all keys, Linux the right to read the devices: there all keyboards are one.
 - With several, each player has only their own device while driving. In menus and in the action replay every device works. Esc and F1 to F12 belong
   to the game: they work on every keyboard, for seat 0.
 - `SeatInput_Pressed` says which device (and which half) was just used, for the join screen.

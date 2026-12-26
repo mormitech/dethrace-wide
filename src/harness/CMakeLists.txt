@@ -56,6 +56,8 @@ target_sources(harness PRIVATE
     capture.c
     crashreports.c
     devices.c
+    keyboards.c
+    os/rawkeyboards.c
     drive.c
     features.c
     gamestate.c
@@ -69,6 +71,7 @@ target_sources(harness PRIVATE
     include/harness/camtune.h
     include/harness/capture.h
     include/harness/devices.h
+    include/harness/keyboards.h
     include/harness/drive.h
     include/harness/features.h
     include/harness/gamestate.h

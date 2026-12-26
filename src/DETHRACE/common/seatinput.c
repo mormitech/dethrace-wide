@@ -242,6 +242,10 @@ int SeatInput_Pressed(int* pDevice, int* pKeys) {
         if (slot < 0) {
             continue;
         }
+        if (new_one && d->by_key) {
+            memset(&gSeen[slot], 0, sizeof(gSeen[slot]));
+            new_one = 0;
+        }
         gSeen[slot].id = d->id;
         if (d->kind == eDevice_gamepad) {
             buttons = 0;

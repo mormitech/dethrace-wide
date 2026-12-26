@@ -59,7 +59,7 @@ Only in developer mode (`--developer`, or `--dev`): hold **LB** for half a secon
 
 ### Split screen for 2 to 4 players
 Play the original's multiplayer games on one screen: *New network game*, and *Split screen* if the game asks.
-- **Who plays?** Everybody presses A on their controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. Up and down choose the name, left and right the place on the screen; with two players, X or Tab switches between side by side and stacked.
+- **Who plays?** Everybody presses A on their controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. On Windows every keyboard counts for itself: plug in a second one, press Space on it, and each player has all keys. macOS and Linux do not tell a game which keyboard a key is on. Up and down choose the name, left and right the place on the screen; with two players, X or Tab switches between side by side and stacked.
 - **Player 1 chooses** the game, the options and the track; then everybody chooses a car at the same time.
 - **Twelve games**: the original's seven (fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox) and five new ones, still in beta versions only: a race over laps, clean the streets, wreck them all, against the law, and the police king. In the new ones the computer's opponents or the police drive too. After every race a table shows the points and what comes next.
 - **Everyone for themselves**: every player has their own car, damage, credits, repairs, power-ups, map, horn and vibration, and hears what is near their car.

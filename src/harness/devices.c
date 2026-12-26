@@ -47,6 +47,16 @@ int Devices_Plugged(int pKind, void* pHandle, const char* pName) {
     return d->id;
 }
 
+int Devices_PluggedByKey(void* pHandle) {
+    int id = Devices_Plugged(eDevice_keyboard, pHandle, NULL);
+    tDevice* d = Find(eDevice_keyboard, pHandle);
+
+    if (d != NULL) {
+        d->by_key = 1;
+    }
+    return id;
+}
+
 void Devices_Unplugged(int pKind, void* pHandle) {
     tDevice* d = Find(pKind, pHandle);
 

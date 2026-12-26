@@ -10,6 +10,7 @@
 #include "graphics.h"
 #include "harness/config.h"
 #include "harness/devices.h"
+#include "harness/keyboards.h"
 #include "harness/features.h"
 #include "harness/os.h"
 #include "harness/trace.h"
@@ -261,7 +262,7 @@ static void ReadSources(void) {
             if (gSources[n].device != d->id || gSources[n].half != half) {
                 gSources[n].device = d->id;
                 gSources[n].half = half;
-                gSources[n].down = down | ~0u; // new: what is pressed now does not count
+                gSources[n].down = d->by_key ? 0 : down | ~0u; // new: what is pressed now does not count, or it would not be there without
             }
             // the low half: down now. The high half: pressed in this frame
             {
@@ -513,6 +514,7 @@ static int PlayersScreen(void) {
     for (i = 0; i < MAX_SEATS; i++) {
         gJoin[i].ready = 0;
     }
+    Keyboards_Separate(); // if that is possible
     OpenScreen();
     while (result < 0) {
         CheckDevices();

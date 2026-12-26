@@ -12,6 +12,7 @@
 #include "harness/capture.h"
 #include "harness/config.h"
 #include "harness/devices.h"
+#include "harness/keyboards.h"
 #include "harness/perf.h"
 #include "car.h"
 #include "input.h"
@@ -83,6 +84,7 @@ static int gDrive_opponents[32], gDrive_opponent_count;
 static unsigned gLab_menu_buttons[MAX_SEATS];
 static double gLab_menu_until; // some loops wait for the button to be let go and show no picture
 static br_uint_32 gLab_menu_keys[8];
+static br_uint_32 gLab_keyboards[2][8]; // kone_, ktwo_ in LAB_MENU
 static br_colour gLab_palette[256];
 
 extern tU32 gLast_mechanics_time;
@@ -674,13 +676,18 @@ static void Menus(const br_pixelmap* pPicture) {
     gLab_menu_until = gLab_time + 200.0;
     memset(gLab_menu_buttons, 0, sizeof(gLab_menu_buttons));
     memset(gLab_menu_keys, 0, sizeof(gLab_menu_keys));
+    memset(gLab_keyboards, 0, sizeof(gLab_keyboards));
     while (p != NULL && *p != '\0') {
         double at = 0.0;
+        double held = 0.1;
         char what[8] = "";
         int number = 0;
 
-        if (sscanf(p, "%lf:%7[a-z]_%d", &at, what, &number) == 3 && at_now >= at && at_now < at + 0.1) {
+        if (sscanf(p, "%lf:%7[a-z]_%d+%lf", &at, what, &number, &held) >= 3 && at_now >= at && at_now < at + held) {
             if (strcmp(what, "key") == 0) {
+                gLab_menu_keys[(number >> 5) & 7] |= 1u << (number & 31);
+            } else if (strcmp(what, "kone") == 0 || strcmp(what, "ktwo") == 0) { // a keyboard of its own
+                gLab_keyboards[what[1] == 't'][(number >> 5) & 7] |= 1u << (number & 31);
                 gLab_menu_keys[(number >> 5) & 7] |= 1u << (number & 31);
             } else if (strcmp(what, "pull") == 0) {
                 Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
@@ -692,6 +699,16 @@ static void Menus(const br_pixelmap* pPicture) {
         if (p != NULL) {
             p++;
         }
+    }
+    for (int k = 0; k < COUNT_OF(gLab_keyboards); k++) {
+        static br_uint_32 before[COUNT_OF(gLab_keyboards)][8];
+
+        for (int key = 1; key < 256; key++) {
+            if (((gLab_keyboards[k][key >> 5] ^ before[k][key >> 5]) >> (key & 31)) & 1) {
+                Keyboards_Key(&gLab_keyboards[k], key, (gLab_keyboards[k][key >> 5] >> (key & 31)) & 1);
+            }
+        }
+        memcpy(before[k], gLab_keyboards[k], sizeof(before[k]));
     }
     // the screen after a race in a game with several players waits for a button
     if (p == NULL && getenv("LAB_MENU_RACE") == NULL && gLab_race_start >= 0.0 && !gProgram_state.racing && Session_IsMultiplayer()
@@ -951,6 +968,11 @@ static int Lab_ShowCursor(int pShow) {
 
 static void (*gLab_key_handler)(void);
 
+static int Lab_SeparateKeyboards(void) {
+
+    return getenv("LAB_KEYBOARDS") != NULL;
+}
+
 static void Lab_SetKeyHandler(void (*pHandler)(void)) {
     gLab_key_handler = pHandler;
 }
@@ -1012,6 +1034,7 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     pPlatform->DestroyWindow = Nothing;
     pPlatform->SetKeyHandler = Lab_SetKeyHandler;
     pPlatform->GetKeyboardState = Lab_GetKeyboardState;
+    pPlatform->SeparateKeyboards = Lab_SeparateKeyboards;
     pPlatform->GetMousePosition = Lab_GetMouse;
     pPlatform->GetMouseButtons = Lab_GetMouse;
     pPlatform->ReadGamepad = Lab_ReadGamepad;

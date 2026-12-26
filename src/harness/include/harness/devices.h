@@ -17,12 +17,14 @@ typedef struct {
     int id;        /* 1, 2, 3 ... in the order of plugging in; never used again, also not when the same thing comes back */
     int kind;
     int connected;
+    int by_key;    /* a keyboard that is known since its first key press: that press counts */
     char name[64];
     void* handle;  /* what the platform layer knows it by */
 } tDevice;
 
 /* For the platform layer. A handle that is known already gives its id again. 0 = no room */
 int Devices_Plugged(int pKind, void* pHandle, const char* pName);
+int Devices_PluggedByKey(void* pHandle); /* a keyboard, see keyboards.h */
 void Devices_Unplugged(int pKind, void* pHandle);
 /* For tests: forgets everything */
 void Devices_Clear(void);

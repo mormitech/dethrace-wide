@@ -77,6 +77,8 @@ typedef struct tHarness_platform {
     void (*VibrateGamepad)(void* handle, float low, float high, unsigned int ms);
     // The keys of one keyboard. NULL if the platform cannot tell keyboards apart: then it has one keyboard device, and GetKeyboardState is used.
     void (*ReadKeyboard)(void* handle, br_uint_32* buffer);
+    // From now on the platform calls Keyboards_Key (harness/keyboards.h) for every keyboard. Returns 0 if it cannot. May be NULL.
+    int (*SeparateKeyboards)(void);
 
 } tHarness_platform;
 

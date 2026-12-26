@@ -75,7 +75,7 @@ Without `--quickstart` and `--local-players` the program starts in the main menu
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `LAB_MENU` | list of `second:what` from the start of the program on, each for a tenth of a second: `a_1` is A on the controller of player 2 (from 0; also `b`, `x`, `y`, `s` = Start, `u`, `d`, `l`, `r` = up, down, left, right), `key_57` the key with that scan code, `pull_1` pulls that controller out | |
+| `LAB_MENU` | list of `second:what` from the start of the program on, each for a tenth of a second: `a_1` is A on the controller of player 2 (from 0; also `b`, `x`, `y`, `s` = Start, `u`, `d`, `l`, `r` = up, down, left, right), `key_57` the key with that scan code, `kone_57` and `ktwo_57` the same on one of two keyboards that are told apart (`LAB_KEYBOARDS=1`), `+2` after it holds it for 2 seconds, `pull_1` pulls that controller out | |
 | `LAB_MENU_RACE` | the same with the seconds since the first race began, for the menus in it and after it | |
 | `LAB_MENU_PICTURE` | start of the names of the pictures, one every `LAB_MENU_EVERY` seconds | 1 |
 | `LAB_MENU_SECONDS` | when to stop if no race began | 1000 |

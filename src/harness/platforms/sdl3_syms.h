@@ -3,6 +3,12 @@
 
 #include <SDL3/SDL.h>
 
+#ifdef _WIN32
+#define FOREACH_SDL3_WINDOWS_SYM(X) X(SetWindowsMessageHook, void, (SDL_WindowsMessageHook, void*))
+#else
+#define FOREACH_SDL3_WINDOWS_SYM(X)
+#endif
+
 #define FOREACH_SDL3_SYM(X)                                                                             \
     X(free, void, (void *))                                                                             \
     X(Init, bool, (Uint32))                                                                             \
@@ -58,6 +64,8 @@
     X(GamepadConnected, bool, (SDL_Gamepad*))                                                           \
     X(RumbleGamepad, bool, (SDL_Gamepad*, Uint16, Uint16, Uint32))                                      \
     X(GetGamepadButton, bool, (SDL_Gamepad*, SDL_GamepadButton))                                        \
-    X(GetGamepadAxis, Sint16, (SDL_Gamepad*, SDL_GamepadAxis))
+    X(GetWindowProperties, SDL_PropertiesID, (SDL_Window*))                                              \
+    X(GetGamepadAxis, Sint16, (SDL_Gamepad*, SDL_GamepadAxis))                                           \
+    FOREACH_SDL3_WINDOWS_SYM(X)
 
 #endif /* sdl3_syms_h */

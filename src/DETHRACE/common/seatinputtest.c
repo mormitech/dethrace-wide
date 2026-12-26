@@ -2,6 +2,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/devices.h"
+#include "harness/keyboards.h"
 #include "harness/hooks.h"
 #include "input.h"
 #include "pd/sys.h"
@@ -264,6 +265,49 @@ static void Menu(void) {
     Expect(SeatInput_MenuButtons(pad, eKeys_all) == 0, "menu: a controller that is gone presses nothing");
 }
 
+static int YesSeparate(void) {
+    return 1;
+}
+
+// What the system tells about each keyboard, see harness/keyboards.h
+static void SeparateKeyboards(void) {
+    int up = gScan_code[gKey_mapping[48]][0];
+    int one, two; // only their addresses count
+    int device, keys, a, b;
+
+    Start(2);
+    gHarness_platform.SeparateKeyboards = NULL;
+    Devices_Plugged(eDevice_keyboard, NULL, "Keyboard");
+    Expect(!Keyboards_Separate() && Devices_At(0)->connected, "one keyboard, if the system does not tell them apart");
+    gHarness_platform.SeparateKeyboards = YesSeparate;
+    Expect(Keyboards_Separate() && !Devices_At(0)->connected, "each keyboard for itself");
+    Expect(!SeatInput_Pressed(&device, &keys) && Devices_Count() == 1, "a keyboard is there from its first key on");
+    Keyboards_Key(&one, up, 1);
+    Expect(SeatInput_Pressed(&a, &keys), "the first key counts");
+    Keyboards_Key(&two, up, 1);
+    Expect(SeatInput_Pressed(&b, &keys) && a != b, "also on the second keyboard");
+    Expect(!SeatInput_Pressed(&device, &keys), "and only once");
+    Expect(SeatInput_Give(0, a, eKeys_all) && SeatInput_Give(1, b, eKeys_all), "give");
+    PollAll();
+    Expect(Down(0, 48) && Down(1, 48), "both hold the same key");
+    Keyboards_Key(&one, up, 0);
+    PollAll();
+    Expect(!Down(0, 48) && Down(1, 48), "one lets go");
+    Keyboards_Key(&two, up, 0);
+    PollAll();
+    Expect(!Down(0, 48) && !Down(1, 48), "the other lets go");
+    Keyboards_Key(&two, up, 1);
+    Keyboards_AllUp();
+    PollAll();
+    Expect(!Down(1, 48), "another window in front: nothing is held");
+    Keyboards_Key(&two, up, 1);
+    Keyboards_Unplugged(&two);
+    PollAll();
+    Expect(!Down(1, 48) && SeatInput_Lost() == 1 && SeatInput_Rejoin() == -1, "a keyboard is pulled out");
+    Keyboards_Key(&two, up, 1);
+    Expect(SeatInput_Rejoin() == 1, "and comes back with its first key");
+}
+
 static void OnePlayer(void) {
 
     Start(1);
@@ -315,6 +359,7 @@ int SeatInput_Test(void) {
     PulledOut();
     Menu();
     OnePlayer();
+    SeparateKeyboards(); // the last one: it stays so
     Start(1);
     gProgram_state.racing = 0;
     gHarness_platform = before;

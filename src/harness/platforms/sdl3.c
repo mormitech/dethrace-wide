@@ -10,6 +10,7 @@
 #include "harness/winstate.h"
 #include "harness/trace.h"
 #include "sdl3_scancode_map.h"
+#include "harness/keyboards.h"
 #include "sdl3_syms.h"
 
 SDL_COMPILE_TIME_ASSERT(sdl3_platform_requires_SDL3, SDL_MAJOR_VERSION == 3);
@@ -293,10 +294,32 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
             find_gamepads();
             break;
 
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            Keyboards_AllUp();
+            break;
+
         case SDL_EVENT_QUIT:
             QuitGame();
         }
     }
+}
+
+#ifdef _WIN32
+static bool SDLCALL see_message(void* userdata, MSG* msg) {
+    (void)userdata;
+    RawKeyboards_Message(msg);
+    return true; // SDL goes on with it
+}
+#endif
+
+static int SDL3_Harness_SeparateKeyboards(void) {
+#ifdef _WIN32
+    if (RawKeyboards_Begin(SDL3_GetPointerProperty(SDL3_GetWindowProperties(window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, NULL))) {
+        SDL3_SetWindowsMessageHook(see_message, NULL);
+        return 1;
+    }
+#endif
+    return 0;
 }
 
 static void SDL3_Harness_SetKeyHandler(void (*handler_func)(void)) {
@@ -598,6 +621,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
     platform->DestroyWindow = SDL3_Harness_DestroyWindow;
     platform->SetKeyHandler = SDL3_Harness_SetKeyHandler;
     platform->GetKeyboardState = SDL3_Harness_GetKeyboardState;
+    platform->SeparateKeyboards = SDL3_Harness_SeparateKeyboards;
     platform->ReadGamepad = SDL3_Harness_ReadGamepad;
     platform->VibrateGamepad = SDL3_Harness_VibrateGamepad;
     platform->GetMousePosition = SDL3_Harness_GetMousePosition;
