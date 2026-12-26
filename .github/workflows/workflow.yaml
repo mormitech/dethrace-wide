@@ -297,5 +297,6 @@ jobs:
               --verify-tag \
               --title "$RELEASE_NAME" \
               --notes-file docs/RELEASE_NOTES.md \
-              --generate-notes
+              --generate-notes \
+              || gh release upload "$RELEASE_TAG" "${files[@]}" --clobber # the Mac package was published in the same moment
           fi
