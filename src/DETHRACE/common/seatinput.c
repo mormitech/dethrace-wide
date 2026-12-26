@@ -415,6 +415,23 @@ int SeatInput_KeyDown(int pKey, const tU8* pScan_codes) {
     return BitsDown(gKeys_own, pScan_codes) && (keys == eKeys_all || InHalf(keys, pKey));
 }
 
+int SeatInput_HasHalf(void) {
+
+    return !LikeOnePlayer() && gSeat_input[gSeat_active].keys != eKeys_all;
+}
+
+int SeatInput_GameKeyDown(int pKey) {
+    extern tU8 gScan_code[123][2];
+    int i;
+
+    for (i = 0; i < gSeat_count; i++) {
+        if (gSeat_input[i].device != 0 && gSeat_input[i].keys != eKeys_all) {
+            return 0;
+        }
+    }
+    return BitsDown(LikeOnePlayer() ? gKeys_one_player : gKeys_any, gScan_code[pKey]);
+}
+
 int SeatInput_KeyFor(int pAction) {
     const tHalf_key* half;
     int i, n;

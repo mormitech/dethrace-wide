@@ -478,7 +478,7 @@ void GameType_Headups(char* pText) {
         break;
     case eNet_game_type_clean_streets:
         sprintf(pText, "LEFT \xf8%d\xfa", gTeam_left);
-        if (gTeam_left > 0 && gTeam_left < SHOW_LAST_PEDS) {
+        if (gTeam_left > 0 && gTeam_left <= SHOW_LAST_PEDS) {
             gShow_peds_on_map = 1;
         }
         break;

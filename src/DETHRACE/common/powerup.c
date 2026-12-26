@@ -252,7 +252,11 @@ int GotPowerupX(tCar_spec* pCar, int pIndex, int pTell_net_players, int pDisplay
                && (strstr(the_powerup->message, "Ped") != NULL
                    || strstr(the_powerup->message, "ped") != NULL
                    || strstr(the_powerup->message, "corpses") != NULL))
-        || (gNet_mode != eNet_mode_none && the_powerup->net_type == eNet_powerup_inappropriate)) {
+        || (gNet_mode != eNet_mode_none && the_powerup->net_type == eNet_powerup_inappropriate
+#ifdef DETHRACE_FIX_BUGS
+            && the_powerup->got_proc != ShowPedestrians // only its player sees them, so it is as good with others as alone
+#endif
+            )) {
         pIndex = 0;
         the_powerup = &gPowerup_array[pIndex];
     }
@@ -1256,7 +1260,12 @@ int ShowPedestrians(tPowerup* pPowerup, tCar_spec* pCar) {
 void HidePedestrians(tPowerup* pPowerup, tCar_spec* pCar) {
 
     if (pCar->driver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+        // the host may have chosen them for the whole game
+        gShow_peds_on_map = gNet_mode != eNet_mode_none && gCurrent_net_game->options.show_peds_on_map;
+#else
         gShow_peds_on_map = 0;
+#endif
     }
 }
 

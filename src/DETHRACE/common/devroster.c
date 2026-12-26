@@ -90,6 +90,25 @@ static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF",
 static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE TELEMETRY", "ARMOUR", "POWER", "OFFENCE" };
 static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S", "", "", "" };
 
+void Dev_ToggleFps(void) {
+
+    gFps_shown = !gFps_shown;
+}
+
+void Dev_ToggleVsync(void) {
+
+    // the drawing code sees the new value with the next frame
+    gCamTune.vsync = gCamTune.vsync >= 0.5 ? 0.0 : 1.0;
+    NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gCamTune.vsync >= 0.5 ? "Vsync on" : "Vsync off");
+}
+
+void Dev_NextWeather(void) {
+    int next = gWeather == eWeather_none ? eWeather_snow : gWeather == eWeather_snow ? eWeather_rain : eWeather_none;
+
+    WeatherSet(next);
+    NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, next == eWeather_snow ? "Snow on" : next == eWeather_rain ? "Rain on" : "Rain off");
+}
+
 static void RosterRunItem(int pIndex) {
     char msg[300];
     int seat;
@@ -119,12 +138,10 @@ static void RosterRunItem(int pIndex) {
         }
         break;
     case ROSTER_ITEM_FPS:
-        gFps_shown = !gFps_shown;
+        Dev_ToggleFps();
         break;
     case ROSTER_ITEM_VSYNC:
-        // the drawing code sees the new value with the next frame
-        gCamTune.vsync = gCamTune.vsync >= 0.5 ? 0.0 : 1.0;
-        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gCamTune.vsync >= 0.5 ? "Vsync on" : "Vsync off");
+        Dev_ToggleVsync();
         break;
     case ROSTER_ITEM_DRIVE:
         seat = Seat_Switch(0); // the first player's drive is the one that is remembered

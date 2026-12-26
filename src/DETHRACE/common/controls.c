@@ -6,6 +6,7 @@
 #include "constants.h"
 #include "crush.h"
 #include "depth.h"
+#include "devroster.h"
 #include "displays.h"
 #include "finteray.h"
 #include "flicplay.h"
@@ -1970,6 +1971,59 @@ void GetPowerup(int pNum) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: more keys, on every computer, for keyboards without Insert, Delete, End and Page Down (a MacBook's).
+// The original's keys work too. A key that the player has given to something else keeps that.
+static int KeyIsTaken(int pKey) {
+    static const int numbers[] = { KEYMAP_EDITMODE_0, KEYMAP_EDITMODE_1, KEYMAP_EDITMODE_2, KEYMAP_EDITMODE_3, KEYMAP_EDITMODE_4,
+        KEYMAP_EDITMODE_5, KEYMAP_EDITMODE_6, KEYMAP_EDITMODE_7, KEYMAP_EDITMODE_8, KEYMAP_EDITMODE_9 };
+    int cheats = gI_am_cheating == 0xa11ee75d || (gI_am_cheating == 0x564e78b9 && gNet_mode == eNet_mode_none);
+    int i, k;
+
+    for (i = 0; i < COUNT_OF(gKey_mapping); i++) {
+        if (gKey_mapping[i] != pKey || i == KEYMAP_ARROW) { // that one does nothing
+            continue;
+        }
+        for (k = 0; k < COUNT_OF(numbers) && numbers[k] != i; k++) {
+        }
+        if (k == COUNT_OF(numbers) || cheats) { // the numbers only do something with cheats
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void Shortcuts(void) {
+    SEAT_VAR static int down[7];
+    static const struct {
+        int key;
+        int all; // for the whole game, not for one player
+        void (*action)(void);
+    } keys[] = {
+        { KEY_1, 0, BuyArmour },
+        { KEY_2, 0, BuyPower },
+        { KEY_3, 0, BuyOffense },
+        { KEY_R, 0, SetRecovery },
+        { KEY_F, 1, Dev_ToggleFps },
+        { KEY_T, 1, Dev_NextWeather },
+        { KEY_V, 1, Dev_ToggleVsync },
+    };
+    int now;
+    int i;
+
+    for (i = 0; i < COUNT_OF(keys); i++) {
+        if (keys[i].all) {
+            now = gSeat_active == 0 && SeatInput_GameKeyDown(keys[i].key);
+        } else {
+            now = !SeatInput_HasHalf() && gKey_array[keys[i].key] != 0;
+        }
+        if (now && !down[i] && !gTyping && !gEntering_message && !KeyIsTaken(keys[i].key)
+            && !PDKeyDown(KEY_SHIFT_ANY) && !PDKeyDown(KEY_ALT_ANY) && !PDKeyDown(KEY_CTRL_ANY) && !PDKeyDown(KEY_CTRL_ANY_2)) {
+            keys[i].action();
+        }
+        down[i] = now;
+    }
+}
+
 // dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
 void CheckPlayersKeys(void) {
     SEAT_VAR static int down[10];
@@ -1998,6 +2052,7 @@ void CheckPlayersKeys(void) {
         }
         down[i] = now;
     }
+    Shortcuts();
     CheckOtherRacingKeys();
 }
 #endif
@@ -2017,6 +2072,9 @@ void CheckSystemKeys(int pRacing) {
     AddLostTime(PDGetTotalTime() - start_menu_time);
     CheckToggles(pRacing);
     if (pRacing && !gAction_replay_mode) {
+#ifdef DETHRACE_FIX_BUGS
+        Shortcuts();
+#endif
         CheckOtherRacingKeys();
     }
 }

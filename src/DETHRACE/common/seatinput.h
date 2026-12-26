@@ -49,6 +49,10 @@ int SeatInput_ReadPad(tHarness_gamepad* pPad);
 // pOne_player: the state of all keyboards, as the key handler keeps it
 void SeatInput_BeginKeys(const tU32* pOne_player);
 int SeatInput_KeyDown(int pKey, const tU8* pScan_codes);
+// Two players share the keyboard and this seat has a part of it: only the ready-made keys count
+int SeatInput_HasHalf(void);
+// A key that belongs to the game and not to a player, on any keyboard; not while two players share one, who need all keys
+int SeatInput_GameKeyDown(int pKey);
 // The key for an action (index into gKey_mapping)
 int SeatInput_KeyFor(int pAction);
 

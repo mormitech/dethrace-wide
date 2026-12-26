@@ -4,10 +4,12 @@
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
 **New since beta 13**
-- **Split screen: every player sees the pedestrians on their map**, in *Carnage Accumulator* and in *Clean the Streets*. Only the first player did.
+- **Split screen: every player sees the pedestrians on their map** when they should be there. Only the first player did.
 - **Split screen: every player sees the damage of their car**, also when the cars change between races, and now in every layout, not only side by side.
 - **Split screen: revs, gear and speed** in every player's view, as in single player but smaller.
 - **Who leads?** When pedestrians are counted, everybody is told when somebody takes the lead or is tied for it.
+- **Pedestrians on the map** only show for a player who got the barrel for it (it now works in games with several players, too) and in *Clean the Streets* when 100 or fewer are left. They were shown from the start in *Carnage Accumulator* and in game types that take their settings from it, like *The Police King*. The host can still switch them on in the options of a game.
+- **More keys, for a MacBook and everybody else**: 1, 2, 3 buy armour, power and offence, R recovers the car, F shows the frames per second, T changes the weather, V switches vsync.
 - The new game types are written in the same letters as the old ones in the setup screen.
 - **Armour, power and offence on the developer wheel**: hold LB, point at A, P or O, let go. It costs credits, as with the keys, and works in multiplayer games.
 

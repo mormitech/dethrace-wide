@@ -19,6 +19,11 @@ void DevRosterClose(void);
 // Draws the wheel on top of the finished frame.
 void DevRosterDraw(void);
 
+// What the keys F, V and T do (Shortcuts in controls.c); the wheel has them too
+void Dev_ToggleFps(void);
+void Dev_ToggleVsync(void);
+void Dev_NextWeather(void); // snow, rain, none
+
 // -quickstart: skips the intro, menus and the grid screen, see DoProgram and DoGame
 extern int gQuickstart_pending; // the next idle state starts the quick game
 extern int gQuickstart_active;  // the game that is being set up is a quick game

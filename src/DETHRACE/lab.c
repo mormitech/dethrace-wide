@@ -229,6 +229,17 @@ static void DoThings(void) {
                 ToggleMap();
             } else if (strcmp(what, "power") == 0) {
                 GotPowerup(&gProgram_state.current_car, number);
+            } else if (strcmp(what, "barrel") == 0 && number >= 0 && number < gSeat_count) { // this player gets the one that shows pedestrians on the map
+                int from = Seat_Switch(number);
+                int i;
+
+                for (i = 0; i < gNumber_of_powerups; i++) {
+                    if (gPowerup_array[i].got_proc == ShowPedestrians) {
+                        GotPowerup(&gProgram_state.current_car, i);
+                        break;
+                    }
+                }
+                Seat_Switch(from);
             } else if (strcmp(what, "smoke") == 0) {
                 CreateSmokeColumn(&gProgram_state.current_car, number, 0, 10000);
             } else if (strcmp(what, "smash") == 0 && number >= 0 && number < GetCarCount(eVehicle_opponent) + GetCarCount(eVehicle_rozzer)) {
@@ -321,8 +332,8 @@ static void ShowPlayers(void) {
         tNet_game_player_info* p = &gNet_players[i];
 
         seat = Session_SeatOfPlayer(i);
-        snprintf(line, sizeof(line), "%d %s: seat %d, car %d, status %d, %s%sgames %d, won %d, points %d%s", i, p->player_name, seat, p->car_index, p->player_status,
-            p->car->knackered ? "wrecked, " : "", p->car->disabled ? "not in the race, " : "", p->played, p->won, p->games_score,
+        snprintf(line, sizeof(line), "%d %s: seat %d, car %d, status %d, %s%s%sgames %d, won %d, points %d%s", i, p->player_name, seat, p->car_index, p->player_status,
+            seat >= 0 && SEAT_VALUE(int, seat, gShow_peds_on_map) ? "pedestrians on the map, " : "", p->car->knackered ? "wrecked, " : "", p->car->disabled ? "not in the race, " : "", p->played, p->won, p->games_score,
             seat >= 0 && SEAT_VALUE(tU32, seat, gRace_finished) ? ", finished" : "");
         if (strcmp(line, shown[i]) != 0) {
             strcpy(shown[i], line);
