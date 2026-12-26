@@ -1,62 +1,26 @@
 ## Dethrace Wide
 
-### Beta: split screen for 2 to 4 players, and network play
-**This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
+### New in 1.2.1
+- **Mac: the game starts again** when DOSlib had installed the wrong one of two apps in the download, the one without its graphics libraries ("Could not find SDL3 library"). There is only one app in it now. If a library cannot be loaded, the game says why. Windows and Linux: nothing else changed.
 
-**New in beta 9**
-- **Mac: the game starts again** when DOSlib had installed the wrong one of two apps in the download, the one without its graphics libraries ("Could not find SDL3 library"). There is only one app in it now. If a library cannot be loaded, the game says why.
-- Otherwise the same as 1.2.1, with network play switched on. All computers in a network game need this version.
-
-**New in beta 8**
-- Unfinished features are on in beta versions and off in final ones. The first one is network play: the final 1.2.0 comes from the same code, with network play switched off. To choose yourself: `--feature=NetworkPlay` or `--no-feature=NetworkPlay`, or `NetworkPlay = 1` or `0` under `[Features]` in `dethrace.ini`.
-
-**New in beta 7**
-- **Play with other computers** in the same local network, up to 6 players in one game, all seven game types. One computer hosts: *New network game*, *Network*, *Host game*; the others find it in the list there. The host presses *Start now* when all are ready.
-- Everybody needs this same version. Windows may ask whether the game may use the network: allow it on private networks. The host uses UDP port 12286, or the next free one.
-- Your own car reacts at once, however slow the connection is. In the simulator it plays well up to a ping of about 300 ms. **It was not tried on two real computers yet**: please tell us how it goes.
-- If a connection breaks, the others see who is missing for 5 to 15 seconds; whoever comes back in that time keeps their car and score.
-- Several players at one computer can join a network game too, for now only with options: `--connect=<address> --local-players=2`. The host's options are `--host --wait-for=<players>`.
-- Not there yet: playing over the internet, chat, a button for throwing somebody out. It does not work together with the original game.
-- No more snow and rain in tunnels and mines whose roof can only be seen from inside.
-- Over MCP, the state of the race can be read while it is paused, and says so. In developer mode, *Toggle FPS* also shows the connection in a network game.
-
-**New in beta 6**
-- The picture is drawn a little faster, with one player and with several. It looks exactly the same.
-- The README explains split screen.
-
-**New in beta 5**
-- Every player can pause, with Start or Esc. The menu shows who paused, and only that player moves it: go on, options, leave, end the race, main menu, quit.
-- One player can leave while the others go on. The screen is divided again among those who stay, and the next race goes on without the one who left; the points stay. The last one left wins.
-- There is no action replay with a split screen; the game says so.
-
-**New in beta 4**
-- Sound for every player: you hear what is near any player's car, not only player 1's. Each sound plays once, as the nearest player hears it.
-- Every player's engine can be heard, a little quieter with more players. Side by side, a player's sounds come a little more from their side.
-- Every player's horn has its own pitch, and letting go no longer silences the others.
-- The volumes were not judged by ear yet. Please tell us what is too loud or too quiet.
-
-**New in beta 3**
-- After every race a table: who won, the points, and what comes next. Any player can choose the next track, the same one again, another game or other cars with the same players, or the main menu.
-- A race is decided once. Wrecking your car after you had won made you lose, and gave all points twice.
-- When the last two wreck each other in the same moment, nobody wins; before, a wreck did.
-- Carnage counts the pedestrians of all players for its target, and ends when the best two are level and nobody is left to run over.
-- A wrecked fox is not chosen as the next fox, and who is out in tag or sudden death stays out.
-- Every player can skip the wait after a race with A.
-
-**New in beta 2**
-- B goes back from "Who plays?".
-- Every player has their own map: Back on the controller, Tab on the keyboard (P for the player on the right half). The fox has none, and in tag only the one who is "it".
-- The other players' names are over their cars. In fox and tag games an arrow points to the car to catch.
-- The score list shows whole names. Side by side, everybody sees the damage of their car.
-- The developer wheel opens on the screen of the player who holds LB.
-
-**How it works**
-- **Start it** with New network game, then Split screen.
+### New in 1.2.0: split screen for 2 to 4 players
+The original's multiplayer games on one screen, without a network. Single player drives exactly as in 1.1.0.
+- **Start it** with New network game.
 - **Who plays?** Press A on a controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. Up and down choose the name, left and right the place on the screen. With two players, X or Tab switches between side by side and stacked.
-- **Player 1 chooses** the game type, the options and the track. Then everybody chooses a car at the same time.
-- **Everyone for themselves**: each player drives, crashes, earns, repairs, recovers and collects power-ups on their own. All seven game types of the original are there. Three players get the map in the fourth part of the screen.
+- **Player 1 chooses** the game, the options and the track. Then everybody chooses a car at the same time.
+- **All seven games**: fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox. After every race a table shows the points and what comes next.
+- **Everyone for themselves**: own car, damage, credits, repairs, power-ups, map, horn and vibration. The others' names are over their cars, and in fox and tag games an arrow points to the car to catch.
+- **Sound for every player**: you hear what is near any player's car.
+- **Pause** with Start or Esc: whoever paused has the menu. One player can leave while the others go on.
 - **Controller gone?** Press a button on another one and drive on.
-- **Not finished yet**: only the outside view, no computer opponents or police.
+- **Not there**: only the outside view, no computer opponents, police or action replay, and no play with other computers yet.
+- Fixed in the original's rules: the winner of a multiplayer race can no longer lose by wrecking their car afterwards, and when the last two wreck each other, nobody wins.
+
+Also new:
+- **Snow and rain stay out of tunnels and mines** whose roof can only be seen from inside.
+- The picture is drawn a little faster, and looks exactly the same.
+- Over MCP, the state of the race can be read while it is paused, and says so.
+- **Playing with other computers** is being rebuilt and not finished: it is on in the beta versions and off here, and the original's old network game is gone. To try it anyway, start every copy with `--feature=NetworkPlay`.
 
 Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **game controller support**, in the original software renderer. Get it the easy way with [DOSlib](https://github.com/mormitech/dos-library), or put the program in your Carmageddon folder.
 
