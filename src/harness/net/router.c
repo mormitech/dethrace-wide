@@ -73,7 +73,7 @@ static int IsPrivate(unsigned a) {
     return a >> 24 == 10 || a >> 20 == 0xac1 || a >> 16 == 0xc0a8 || a >> 16 == 0xa9fe || a >> 22 == 0x191 || a >> 24 == 127 || a >> 24 == 0;
 }
 
-static const char* FindText(const char* pText, const char* pWord) { /* upper and lower case are the same */
+static const char* TextIn(const char* pText, const char* pWord) { /* upper and lower case are the same */
     size_t n = strlen(pWord), i;
 
     for (; *pText != '\0'; pText++) {
@@ -92,7 +92,7 @@ static int Inside(const char* pText, const char* pEnd, const char* pTag, char* p
     const char *p, *q;
 
     snprintf(tag, sizeof(tag), "<%s>", pTag);
-    p = FindText(pText, tag);
+    p = TextIn(pText, tag);
     if (p == NULL || (pEnd != NULL && p >= pEnd)) {
         return 0;
     }
@@ -248,7 +248,7 @@ static void ReadSearch(void) {
             break;
         }
         text[size] = '\0';
-        p = FindText(text, "\nLocation:");
+        p = TextIn(text, "\nLocation:");
         if (p == NULL || !IsPrivate(Number(&from))) {
             continue;
         }
@@ -274,18 +274,18 @@ static void ReadSearch(void) {
 
 static int FindService(void) {
     static const char* const kinds[] = { "WANIPConnection:2", "WANIPConnection:1", "WANPPPConnection:1" };
-    char url[200];
+    char url[sizeof(gControl) - 1];
     const char *p, *end;
     ENetAddress at;
     int i;
 
     for (i = 0; i < 3; i++) {
         snprintf(gService, sizeof(gService), "urn:schemas-upnp-org:service:%s", kinds[i]);
-        p = FindText(gAnswer, gService);
+        p = TextIn(gAnswer, gService);
         if (p == NULL) {
             continue;
         }
-        end = FindText(p, "</service>");
+        end = TextIn(p, "</service>");
         if (end == NULL || !Inside(p, end, "controlURL", url, sizeof(url))) {
             continue;
         }
@@ -359,11 +359,11 @@ static int Complete(void) {
     if (p == NULL) {
         return 0;
     }
-    length = FindText(gAnswer, "\nContent-Length:");
+    length = TextIn(gAnswer, "\nContent-Length:");
     if (length != NULL && length < p) {
         return gAnswer + gAnswer_size - (p + 4) >= atoi(length + 16);
     }
-    return FindText(p, "</root>") != NULL || FindText(p, "Envelope>\r") != NULL || FindText(p, ":Envelope>") != NULL;
+    return TextIn(p, "</root>") != NULL || TextIn(p, "Envelope>\r") != NULL || TextIn(p, ":Envelope>") != NULL;
 }
 
 static void ServiceHttp(void) {
