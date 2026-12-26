@@ -1222,7 +1222,17 @@ void PrepareCars(tU32 pFrame_start_time) {
                 car->joystick.dec = -1;
                 car->keys.horn = 0;
             }
+#ifdef DETHRACE_FIX_BUGS
+            // dethrace-wide: not every crash went through CrashEarnings to the smoke, and was forgotten here. A car from another computer smokes when its
+            // damage arrives (GetNetPos)
+            if (gNet_mode == eNet_mode_none) {
+                SetSmokeLastDamageLevel(car);
+            } else if (NetCarIsDrivenHere(car)) {
+                SortOutSmoke(car);
+            }
+#else
             SetSmokeLastDamageLevel(car);
+#endif
         }
         BrMatrix34Copy(&car->car_master_actor->t.t.mat, &car->oldmat);
     }
@@ -3777,10 +3787,19 @@ void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_c
             CarInContactWithItOrFox(NetPlayerFromCar(c));
         }
     }
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: what a wall does to a car that is driven at another computer comes from there; here it would only be a guess
+    if (gNet_mode != eNet_mode_client || (car2 == NULL && NetCarIsDrivenHere(c))) {
+#else
     if (gNet_mode != eNet_mode_client || car2 == NULL) {
+#endif
         DamageSystems(c, &position, &force, car2 != NULL);
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (!c->invulnerable && NetDentIsDecidedHere(c, car2 != NULL)) {
+#else
     if (c->driver <= eDriver_non_car || !c->invulnerable) {
+#endif
         for (i = 0; i < c->car_actor_count; i++) {
             if (c->car_model_actors[i].min_distance_squared == -1.0f) {
                 if (pForce_car_space->v[1] < 0.0f) {

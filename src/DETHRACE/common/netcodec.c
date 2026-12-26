@@ -599,7 +599,9 @@ int Codec_ClientMaySay(const tNet_contents* pContents, tPlayer_ID* pWho) {
     case NETMSGID_HEADUP:
     case NETMSGID_WASTED: // whoever sees it first says it, also about others
     case NETMSGID_PEDESTRIAN:
+        return 1;
     case NETMSGID_CRUSHPOINT:
+        *pWho = pContents->data.crush.id;
         return 1;
     case NETMSGID_MECHANICS:
         *pWho = pContents->data.mech.ID;

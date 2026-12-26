@@ -2056,6 +2056,85 @@ void DefaultNetName(void) {
     NetObtainSystemUserName(gNet_player_name, 32);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: every dent is decided at one computer, and all the others make the same one. Between two cars that is the host, like the damage; for
+// a wall, the computer where the car is driven. The original's clients bent the cars near them by what they saw themselves, which was something else.
+#define DENT_OF_DRIVER 0x8000 // a wall
+#define DENT_MODEL_SHIFT 10   // a car has several models: near, far, from inside
+#define DENT_POINT 0x3ff
+
+int NetCarIsDrivenHere(tCar_spec* pCar) {
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].car == pCar) {
+            return Session_SeatOfPlayer(i) >= 0;
+        }
+    }
+    return gNet_mode != eNet_mode_client;
+}
+
+int NetDentIsDecidedHere(tCar_spec* pCar, int pHit_a_car) {
+
+    if (gNet_mode == eNet_mode_none) {
+        return 1;
+    }
+    return pHit_a_car ? gNet_mode == eNet_mode_host : NetCarIsDrivenHere(pCar);
+}
+
+static void SendDent(tPlayer_ID pID, int pWhich, br_vector3* pEnergy_vector) {
+    tNet_contents* contents;
+
+    contents = gNet_mode == eNet_mode_host ? NetGetBroadcastContents(NETMSGID_CRUSHPOINT, 0) : NetGetToHostContents(NETMSGID_CRUSHPOINT, 0);
+    contents->data.crush.id = pID;
+    contents->data.crush.vertex = pWhich;
+    BrVector3Copy(&contents->data.crush.energy_vector, pEnergy_vector);
+}
+
+void NetSendDent(tCar_spec* pCar, int pModel_index, int pCrush_point_index, br_vector3* pEnergy_vector) {
+    int i;
+
+    if (pModel_index >= DENT_OF_DRIVER >> DENT_MODEL_SHIFT || pCrush_point_index > DENT_POINT) {
+        return;
+    }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].car == pCar) {
+            SendDent(gNet_players[i].ID, (gNet_mode == eNet_mode_client ? DENT_OF_DRIVER : 0) | pModel_index << DENT_MODEL_SHIFT | pCrush_point_index, pEnergy_vector);
+            return;
+        }
+    }
+}
+
+void RecievedCrushPoint(tNet_contents* pContents) {
+    tCar_spec* car = NetCarFromPlayerID(pContents->data.crush.id);
+    br_vector3 energy = pContents->data.crush.energy_vector;
+    int which = pContents->data.crush.vertex;
+    int model = (which & ~DENT_OF_DRIVER) >> DENT_MODEL_SHIFT;
+    int point = which & DENT_POINT;
+    tCar_actor* actor;
+
+    if (car == NULL || gArrow_mode) {
+        return;
+    }
+    if (gNet_mode == eNet_mode_host) {
+        if (!(which & DENT_OF_DRIVER) || NetCarIsDrivenHere(car)) {
+            return;
+        }
+        SendDent(pContents->data.crush.id, which, &energy); // to the others
+    } else if ((which & DENT_OF_DRIVER) && NetCarIsDrivenHere(car)) {
+        return; // our own, back from the host
+    }
+    if (model >= car->car_actor_count) {
+        return;
+    }
+    actor = &car->car_model_actors[model];
+    if (point >= actor->crush_data.number_of_crush_points || actor->actor == NULL || actor->actor->model == NULL) {
+        return;
+    }
+    CrushModelPoint(car, model, actor->actor->model, point, &energy, BrVector3Length(&energy) + 0.06f, &actor->crush_data);
+    SetModelForUpdate(actor->actor->model, car, NetCarIsDrivenHere(car)); // the size of the others' cars comes with their place
+}
+#else
 // IDA: void __usercall NetSendPointCrush(tCar_spec *pCar@<EAX>, tU16 pCrush_point_index@<EDX>, br_vector3 *pEnergy_vector@<EBX>)
 // FUNCTION: CARM95 0x004342e6
 void NetSendPointCrush(tCar_spec* pCar, tU16 pCrush_point_index, br_vector3* pEnergy_vector) {
@@ -2093,6 +2172,7 @@ void RecievedCrushPoint(tNet_contents* pContents) {
         SetModelForUpdate(car->car_model_actors[car->principal_car_actor].actor->model, car, 0);
     }
 }
+#endif
 
 // IDA: void __usercall GetReducedMatrix(tReduced_matrix *m1@<EAX>, br_matrix34 *m2@<EDX>)
 // FUNCTION: CARM95 0x0043447f

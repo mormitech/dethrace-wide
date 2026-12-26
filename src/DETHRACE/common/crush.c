@@ -188,9 +188,11 @@ void CrushModelPoint(tCar_spec* pCar, int pModel_index, br_model* pModel, int pC
     ((((int)(VECTOR_SUM(p) * 63.0f) & 1) * (factor) != 0.0) ? (amount) : -(amount))
 
     pipe_vertex_count = 0;
+#ifndef DETHRACE_FIX_BUGS // CrushModel does it
     if (gNet_mode == eNet_mode_host && pCar->car_model_actors[pModel_index].min_distance_squared == 0.0f) {
         NetSendPointCrush(pCar, pCrush_point_index, pEnergy_vector);
     }
+#endif
     working_min_fold = pCrush_data->min_fold_factor * gCar_crush_min_fold;
     working_max_fold = pCrush_data->max_fold_factor * gCar_crush_max_fold;
     working_wibble = pCrush_data->wibble_factor * gCar_crush_wibble;
@@ -306,6 +308,11 @@ void CrushModel(tCar_spec* pCar, int pModel_index, br_actor* pActor, br_vector3*
         }
     }
     if (nearest_index >= 0) {
+#ifdef DETHRACE_FIX_BUGS
+        if (gNet_mode != eNet_mode_none) {
+            NetSendDent(pCar, pModel_index, nearest_index, &energy_vector_scaled);
+        }
+#endif
         CrushModelPoint(pCar, pModel_index, pActor->model, nearest_index, &energy_vector_scaled, total_energy, pCrush_data);
         SetModelForUpdate(pActor->model, pCar, 1);
     }
@@ -1393,6 +1400,11 @@ void DoWheelDamage(tU32 pFrame_period) {
 void CrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
 
     if (DoCrashEarnings(pCar1, pCar2)) {
+#ifdef DETHRACE_FIX_BUGS
+        if (gNet_mode != eNet_mode_none) {
+            return; // at the end of the step
+        }
+#endif
         SortOutSmoke(pCar1);
         SortOutSmoke(pCar2);
     }

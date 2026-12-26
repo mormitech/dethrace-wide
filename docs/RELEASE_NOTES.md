@@ -3,8 +3,13 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 11**
+- **Network: smoke and dents are the same on every computer.** A damaged car could smoke and hang in pieces on its player's screen and look new on the others'. One computer now decides each dent, and all the others show it.
+- With a split screen, too, some hits raised the damage without starting the smoke.
+- All computers in a network game need this version.
+
 **New in beta 10**
-- **Crashes hurt in multiplayer games**, in a network and with a split screen. Until now a hit did half as much damage as in single player, and small ones did none, so hardly anything happened. Now a crash costs as much as in single player, and when players ram each other small hits count too: the victim is hurt more than the one who rammed. The percentage at the top of fight to death goes down with the engine, the transmission and the wheels; dents are the same on every computer.
+- **Crashes hurt in multiplayer games**, in a network and with a split screen. Until now a hit did half as much damage as in single player, and small ones did none, so hardly anything happened. Now a crash costs as much as in single player, and when players ram each other small hits count too: the victim is hurt more than the one who rammed. The percentage at the top of fight to death goes down with the engine, the transmission and the wheels.
 - **MCP: every player of a multiplayer game**, also those at other computers: status (racing, recovering, wasted, left, menu...), score, car, all 12 damage values, armour, power and offensive levels, invulnerable, repairing or not, and power-ups. The new tool is `players_info`; `game_get_state` has it too, and `car_get` and `car_compare` take a player's number.
 - With a split screen, "me" in `game_get_state` is the first player; it was the last one.
 - Three small animations of the menus were read one byte too far.

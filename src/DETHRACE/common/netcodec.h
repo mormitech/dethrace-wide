@@ -7,7 +7,7 @@
 // nothing is copied out of or into the memory as it lies: every value is written on its own, lowest byte first, and checked when it is read. A message that
 // does not fit is refused as a whole; nothing in it reaches the game.
 
-#define NET_PROTOCOL 1 // counts up whenever what is written here changes
+#define NET_PROTOCOL 2 // counts up whenever what is written here changes
 
 typedef struct tCodec {
     tU8* data;

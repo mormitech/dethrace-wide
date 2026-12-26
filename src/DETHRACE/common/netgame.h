@@ -124,6 +124,11 @@ void DefaultNetName(void);
 
 void NetSendPointCrush(tCar_spec* pCar, tU16 pCrush_point_index, br_vector3* pEnergy_vector);
 
+// dethrace-wide
+int NetCarIsDrivenHere(tCar_spec* pCar); // by a player at this computer
+int NetDentIsDecidedHere(tCar_spec* pCar, int pHit_a_car);
+void NetSendDent(tCar_spec* pCar, int pModel_index, int pCrush_point_index, br_vector3* pEnergy_vector);
+
 void RecievedCrushPoint(tNet_contents* pContents);
 
 void GetReducedMatrix(tReduced_matrix* m1, br_matrix34* m2);

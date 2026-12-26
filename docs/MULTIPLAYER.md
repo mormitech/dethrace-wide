@@ -253,6 +253,13 @@ newer. Pedestrians that count for the score are guaranteed.
 | Client to everybody, through the host | mechanics (own cars), recover, power-up, oil spill, wasted, pedestrian, crush point |
 | Host only | details, new player list (also the answer "no": full, car taken, only n places), car details, start race, host reply, race over, hosticide, time sync, scores, game scores, gameplay, non-car info and position, cop info, disable car (new use: that player was thrown out), enable car (not used) |
 
+### Dents and smoke
+
+Every dent is decided at one computer and sent as a crush point; all the others make the same one (only the random crumpling around it differs a little).
+Between two cars the host decides, like the damage. For a wall it is the computer where the car is driven; the host passes it on. The number in the message
+holds the crush point, the car's model (near, far, inside) and whether a driver's computer decided.
+Smoke is not sent. It follows the damage: at the end of a physics step for cars driven here, on arrival for the others.
+
 ### Late news
 
 What arrives about a car is old by the time the way takes. `netcars.c` remembers where each car was in the last 32 physics steps of 40 ms. A message for time T is
