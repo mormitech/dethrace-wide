@@ -7,6 +7,7 @@
 #include "oil.h"
 #include "piping.h"
 #include "utility.h"
+#include "view.h"
 #include <float.h>
 #include <math.h>
 #include <stdlib.h>
@@ -373,6 +374,19 @@ void SkidsPerFrame(void) {
         }
     }
 }
+
+#ifdef DETHRACE_FIX_BUGS
+void MoveSkidsToView(void) {
+    int skid;
+
+    for (skid = 0; skid < COUNT_OF(gSkids); skid++) {
+        if (gSkids[skid].actor->render_style != BR_RSTYLE_NONE) {
+            View_Keep(&gSkids[skid].actor->t, sizeof(gSkids[skid].actor->t));
+        }
+    }
+    SkidsPerFrame();
+}
+#endif
 
 // IDA: void __cdecl RemoveMaterialsFromSkidmarks()
 void RemoveMaterialsFromSkidmarks(void) {

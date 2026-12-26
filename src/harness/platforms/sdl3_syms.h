@@ -53,6 +53,8 @@
     X(GetGamepads, SDL_JoystickID*, (int*))                                                             \
     X(OpenGamepad, SDL_Gamepad*, (SDL_JoystickID))                                                      \
     X(CloseGamepad, void, (SDL_Gamepad*))                                                               \
+    X(GetGamepadID, SDL_JoystickID, (SDL_Gamepad*))                                                     \
+    X(GetGamepadName, const char*, (SDL_Gamepad*))                                                      \
     X(GamepadConnected, bool, (SDL_Gamepad*))                                                           \
     X(RumbleGamepad, bool, (SDL_Gamepad*, Uint16, Uint16, Uint32))                                      \
     X(GetGamepadButton, bool, (SDL_Gamepad*, SDL_GamepadButton))                                        \

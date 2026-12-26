@@ -18,6 +18,8 @@
 #include "mainmenu.h"
 #include "network.h"
 #include "pd/sys.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "world.h"
 
@@ -240,6 +242,33 @@ br_scalar SRandomPosNeg(br_scalar pN) {
 
     return SRandomBetween(-pN, pN);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+static tU32 gPicture_random;
+
+void PictureSeed(tU32 pSeed) {
+
+    // seeds are often neighbours, and must not give neighbouring numbers
+    pSeed = (pSeed ^ (pSeed >> 16)) * 0x45d9f3bu;
+    gPicture_random = pSeed ^ (pSeed >> 16);
+}
+
+static tU32 PictureRandom(void) {
+
+    gPicture_random = gPicture_random * 1664525u + 1013904223u;
+    return gPicture_random >> 8; // 24 bits
+}
+
+int IPictureBetween(int pA, int pB) {
+
+    return pA + (int)((PictureRandom() * (unsigned long long)(pB + 1 - pA)) >> 24);
+}
+
+br_scalar SPictureBetween(br_scalar pA, br_scalar pB) {
+
+    return PictureRandom() * (pB - pA) / 16777216.0f + pA;
+}
+#endif
 
 // IDA: char* __usercall GetALineWithNoPossibleService@<EAX>(FILE *pF@<EAX>, unsigned char *pS@<EDX>)
 // FUNCTION: CARM95 0x004c175c
@@ -896,7 +925,7 @@ tU32 GetTotalTime(void) {
 
     if (gAction_replay_mode) {
         return gLast_replay_frame_time;
-    } else if (gNet_mode != eNet_mode_none) {
+    } else if (Session_IsOnline()) { // dethrace-wide: a game with everybody at this computer waits while the menu is open, like one alone
         return PDGetTotalTime();
     }
 

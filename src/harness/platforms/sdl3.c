@@ -3,6 +3,7 @@
 #include "harness.h"
 #include "harness/camtune.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/hooks.h"
 #include "harness/perf.h"
 #include "harness/wide_tuning.h"
@@ -28,7 +29,7 @@ static int render_width, render_height;
 static Uint32 last_frame_time;
 
 static void (*gKeyHandler_func)(void);
-static SDL_Gamepad* gamepad;
+static SDL_Gamepad* gamepads[DEVICES_MAX];
 
 // 32 bytes, 1 bit per key. Matches dos executable behavior
 static br_uint_32 key_state[8];
@@ -160,38 +161,53 @@ static float pad_axis(Sint16 v) {
     return f;
 }
 
-static void open_first_gamepad(void) {
-    int n = 0, i;
+// Opens every controller that is new and lets go of those that are gone
+static void find_gamepads(void) {
+    int n = 0, i, k;
     SDL_JoystickID* ids;
-    if (gamepad != NULL && SDL3_GamepadConnected(gamepad)) {
-        return;
-    }
-    if (gamepad != NULL) {
-        SDL3_CloseGamepad(gamepad);
-        gamepad = NULL;
+
+    for (i = 0; i < DEVICES_MAX; i++) {
+        if (gamepads[i] != NULL && !SDL3_GamepadConnected(gamepads[i])) {
+            Devices_Unplugged(eDevice_gamepad, gamepads[i]);
+            SDL3_CloseGamepad(gamepads[i]);
+            gamepads[i] = NULL;
+        }
     }
     ids = SDL3_GetGamepads(&n);
     if (ids == NULL) {
         return;
     }
-    for (i = 0; i < n && gamepad == NULL; i++) {
-        gamepad = SDL3_OpenGamepad(ids[i]);
+    for (i = 0; i < n; i++) {
+        int room = -1, known = 0;
+        for (k = 0; k < DEVICES_MAX; k++) {
+            if (gamepads[k] == NULL) {
+                room = room < 0 ? k : room;
+            } else if (SDL3_GetGamepadID(gamepads[k]) == ids[i]) {
+                known = 1;
+            }
+        }
+        if (known || room < 0) {
+            continue;
+        }
+        gamepads[room] = SDL3_OpenGamepad(ids[i]);
+        if (gamepads[room] != NULL) {
+            Devices_Plugged(eDevice_gamepad, gamepads[room], SDL3_GetGamepadName(gamepads[room]));
+        }
     }
     SDL3_free(ids);
-    if (gamepad != NULL) {
-        LOG_INFO("Game controller connected");
-    }
 }
 
-static void SDL3_Harness_VibrateGamepad(float low, float high, unsigned int ms) {
-    if (gamepad != NULL && SDL3_GamepadConnected(gamepad)) {
+static void SDL3_Harness_VibrateGamepad(void* handle, float low, float high, unsigned int ms) {
+    SDL_Gamepad* gamepad = handle;
+    if (SDL3_GamepadConnected(gamepad)) {
         SDL3_RumbleGamepad(gamepad, (Uint16)(low * 65535.0f), (Uint16)(high * 65535.0f), ms);
     }
 }
 
-static int SDL3_Harness_GetGamepadState(tHarness_gamepad* out) {
+static int SDL3_Harness_ReadGamepad(void* handle, tHarness_gamepad* out) {
+    SDL_Gamepad* gamepad = handle;
     unsigned int b = 0;
-    if (gamepad == NULL || !SDL3_GamepadConnected(gamepad)) {
+    if (!SDL3_GamepadConnected(gamepad)) {
         return 0;
     }
 #define PAD_BTN(sdl, bit) \
@@ -274,7 +290,7 @@ static void SDL3_Harness_ProcessWindowMessages(void) {
 
         case SDL_EVENT_GAMEPAD_ADDED:
         case SDL_EVENT_GAMEPAD_REMOVED:
-            open_first_gamepad();
+            find_gamepads();
             break;
 
         case SDL_EVENT_QUIT:
@@ -582,7 +598,7 @@ static int SDL3_Harness_Platform_Init(tHarness_platform* platform) {
     platform->DestroyWindow = SDL3_Harness_DestroyWindow;
     platform->SetKeyHandler = SDL3_Harness_SetKeyHandler;
     platform->GetKeyboardState = SDL3_Harness_GetKeyboardState;
-    platform->GetGamepadState = SDL3_Harness_GetGamepadState;
+    platform->ReadGamepad = SDL3_Harness_ReadGamepad;
     platform->VibrateGamepad = SDL3_Harness_VibrateGamepad;
     platform->GetMousePosition = SDL3_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL3_Harness_GetMouseButtons;

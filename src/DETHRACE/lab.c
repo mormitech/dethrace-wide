@@ -1,17 +1,35 @@
 // dethrace-wide: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
 // CSV file, so that movement can be measured and compared at any frame rate. For development only: cmake -DDETHRACE_PLATFORM_LAB=ON, see docs/LAB.md.
 #include "brender.h"
+#include "crush.h"
 #include "common/drivelog.h"
+#include "constants.h"
 #include "globvars.h"
 #include "globvrkm.h"
+#include "globvrpb.h"
+#include "graphics.h"
+#include "harness/capture.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/perf.h"
+#include "car.h"
+#include "input.h"
 #include "pd/sys.h"
 #include "harness/camtune.h"
 #include "harness/hooks.h"
 #include "harness/lab.h"
 #include "harness/wide_tuning.h"
 #include "mainloop.h"
+#include "netgame.h"
+#include "network.h"
+#include "controls.h"
+#include "powerup.h"
+#include "seat.h"
+#include "seatinput.h"
+#include "session.h"
+#include "spark.h"
+#include "structur.h"
+#include "weather.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,8 +38,17 @@
 static double gLab_time = 1000.0; // ms, the moment the picture is shown
 static double gLab_late;          // ms, by how much the game starts its frame later than that (LAB_JITTER)
 static int gLab_reads;            // of the clock since the last picture
+static int gLab_waits;            // the game waits for the clock, as when it fades the screen
 static double gLab_race_start = -1.0;
 static double gLab_steer, gLab_gas;
+static struct {
+    int player; // 1 to 3
+    double steer, gas;
+} gLab_pads[MAX_SEATS]; // the controllers of the other players: LAB_DRIVE_2 to LAB_DRIVE_4
+static struct {
+    unsigned buttons;
+    double until;
+} gLab_buttons[MAX_SEATS]; // LAB_DO: press_<player><button>
 static FILE* gLab_out;
 
 static double Setting(const char* pName, double pDefault) {
@@ -38,6 +65,11 @@ static int gWarm_up;
 static double gLast_sync;
 static int gDrive_race, gDrive_car;
 static int gDrive_opponents[32], gDrive_opponent_count;
+
+static unsigned gLab_menu_buttons[MAX_SEATS];
+static double gLab_menu_until; // some loops wait for the button to be let go and show no picture
+static br_uint_32 gLab_menu_keys[8];
+static br_colour gLab_palette[256];
 
 extern tU32 gLast_mechanics_time;
 
@@ -75,6 +107,173 @@ static int FirstRow(void) {
     return i + 1; // the one before gives the state
 }
 
+// LAB_SEATS=2..4: goes through the other seats before every frame and changes things there. Seat 0 has to drive as if it were alone.
+static void VisitSeats(void) {
+    int seats = (int)Setting("LAB_SEATS", 1.0);
+    int i;
+
+    if (seats < 2 || !gProgram_state.racing || Session_IsMultiplayer()) {
+        return;
+    }
+    if (gSeat_count != seats && !Seat_SetCount(seats)) {
+        exit(2);
+    }
+    if (seats > 1 && SeatInput_Device(0, NULL) == 0) {
+        SeatInput_Give(0, Devices_FirstGamepad(), eKeys_all);
+    }
+    for (i = 1; i < seats; i++) {
+        if (!Seat_Enter(i)) {
+            exit(2);
+        }
+        gCamera_yaw += 91 * i;
+        gCamera_zoom = 0.3f * i;
+        gLap = 100 + i;
+        gRace_finished = 5000;
+        gMap_mode = !gMap_mode;
+        gGas_pull = 0.5f;
+        gProgram_state.credits -= 1000;
+        gProgram_state.which_view = eView_left;
+        memset(gKey_array, 1, sizeof(gKey_array));
+        Seat_Leave();
+    }
+}
+
+// Every player has a controller of their own
+static void GiveControllers(void) {
+    int i;
+
+    for (i = 0; i < gSeat_count && Session_IsMultiplayer(); i++) {
+        if (SeatInput_Device(i, NULL) == 0 && Devices_At(i) != NULL && !Seat_IsGone(i)) {
+            SeatInput_Give(i, Devices_At(i)->id, eKeys_all);
+        }
+    }
+}
+
+// Puts the car right behind the checkpoint this player needs next, as if it had just driven through it
+static void PassCheckpoint(int pPlayer) {
+    tNet_game_player_info* p = &gNet_players[pPlayer];
+    br_matrix34* m = &p->car->car_master_actor->t.t.mat;
+    const br_vector3* v;
+    br_vector3 n;
+    int i = 0;
+    int k;
+
+    if (gCurrent_net_game->type == eNet_game_type_checkpoint) {
+        while (i < gCurrent_race.check_point_count - 1 && !(p->score & (1 << i))) {
+            i++;
+        }
+    } else {
+        i = p->score % gCurrent_race.check_point_count;
+    }
+    v = gCurrent_race.checkpoints[i].vertices[0];
+    n = gCurrent_race.checkpoints[i].normal[0];
+    for (k = 0; k < 3; k++) {
+        float middle = (v[0].v[k] + v[1].v[k] + v[2].v[k]) / 3.0f;
+
+        m->m[3][k] = middle + n.v[k] * 0.5f;
+        p->car->old_frame_mat.m[3][k] = middle - n.v[k] * 0.5f;
+        p->car->oldmat.m[3][k] = m->m[3][k] * WORLD_SCALE;
+    }
+}
+
+// LAB_DO is a list of "second:what", done once at that second of the race: "1:snow,3:cockpit,5:power_12"
+static void DoThings(void) {
+    static double done = -1.0;
+    const char* p = getenv("LAB_DO");
+    double seconds;
+
+    if (p == NULL || gLab_race_start < 0.0 || !gProgram_state.racing) {
+        return;
+    }
+    seconds = (gLab_time - gLab_race_start) / 1000.0;
+    while (p != NULL && *p != '\0') {
+        double at = 0.0;
+        char what[40] = "";
+        int number = 0;
+
+        if (sscanf(p, "%lf:%39[a-z]_%d", &at, what, &number) >= 2 && at > done && at <= seconds) {
+            if (strcmp(what, "snow") == 0) {
+                WeatherSet(eWeather_snow);
+            } else if (strcmp(what, "rain") == 0) {
+                WeatherSet(eWeather_rain);
+            } else if (strcmp(what, "cover") == 0) {
+                WeatherCoverReport();
+            } else if (strcmp(what, "record") == 0) { // for so many seconds
+                char message[200];
+
+                Capture_Start("gif", number > 0 ? number : 2.0, 2, message, sizeof(message));
+                printf("recording: %s\n", message);
+            } else if (strcmp(what, "cockpit") == 0) {
+                ToggleCockpit();
+            } else if (strcmp(what, "mirror") == 0) {
+                ToggleMirror();
+            } else if (strcmp(what, "map") == 0) {
+                ToggleMap();
+            } else if (strcmp(what, "power") == 0) {
+                GotPowerup(&gProgram_state.current_car, number);
+            } else if (strcmp(what, "smoke") == 0) {
+                CreateSmokeColumn(&gProgram_state.current_car, number, 0, 10000);
+            } else if (strcmp(what, "wreck") == 0 && number < gNumber_of_net_players) {
+                KnackerThisCar(gNet_players[number].car);
+            } else if (strcmp(what, "win") == 0 && number < gNumber_of_net_players) {
+                DeclareWinner(number);
+            } else if (strcmp(what, "target") == 0 && Session_IsMultiplayer()) {
+                gCurrent_net_game->options.race_end_target = number;
+            } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
+                PassCheckpoint(number);
+            } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
+                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), h (horn), and s = Start
+                // (once more after a second, which closes the menu)
+                static const char letters[] = "abxysmlh";
+                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder, eGamepad_left_stick };
+                const char* letter = strchr(letters, what[5]);
+
+                gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
+                gLab_buttons[number].until = gLab_time + (what[5] == 'l' ? 2500.0 : 200.0);
+                harness_game_config.developer |= what[5] == 'l';
+            } else if (strcmp(what, "pull") == 0 && number >= 0 && number < MAX_SEATS) {
+                Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
+            } else if (strcmp(what, "abandon") == 0) {
+                gAbandon_game = 1;
+            } else if (strcmp(what, "leave") == 0) {
+                gProgram_state.prog_status = eProg_idling;
+            } else {
+                fprintf(stderr, "LAB_DO: what is \"%s\"?\n", what);
+                exit(4);
+            }
+        }
+        p = strchr(p, ',');
+        if (p != NULL) {
+            p++;
+        }
+    }
+    done = seconds;
+}
+
+// With several players (--local-players): a line whenever the state of one of them changes
+static void ShowPlayers(void) {
+    static char shown[6][200];
+    char line[200];
+    int seat;
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        tNet_game_player_info* p = &gNet_players[i];
+
+        seat = Session_SeatOfPlayer(i);
+        snprintf(line, sizeof(line), "%d %s: seat %d, car %d, status %d, %s%sgames %d, won %d, points %d%s", i, p->player_name, seat, p->car_index, p->player_status,
+            p->car->knackered ? "wrecked, " : "", p->car->disabled ? "not in the race, " : "", p->played, p->won, p->games_score,
+            seat >= 0 && SEAT_VALUE(tU32, seat, gRace_finished) ? ", finished" : "");
+        if (strcmp(line, shown[i]) != 0) {
+            strcpy(shown[i], line);
+            setvbuf(stdout, NULL, _IOLBF, 0);
+            printf("%8.3f  %s  (score %d, at %.2f %.2f %.2f, credits %d, reason %d)\n", gLab_race_start < 0.0 ? 0.0 : (gLab_time - gLab_race_start) / 1000.0, line, p->score,
+                p->car->car_master_actor->t.t.mat.m[3][0], p->car->car_master_actor->t.t.mat.m[3][1], p->car->car_master_actor->t.t.mat.m[3][2],
+                seat >= 0 ? SEAT_VALUE(int, seat, gProgram_state.credits_earned) : 0, seat >= 0 ? (int)SEAT_VALUE(tRace_over_reason, seat, gRace_over_reason) : 0);
+        }
+    }
+}
+
 void Lab_BeforeFrame(void) {
     const tDrive_row* now;
     const tDrive_row* before;
@@ -82,6 +281,10 @@ void Lab_BeforeFrame(void) {
     int start;
     int gap;
 
+    VisitSeats();
+    GiveControllers();
+    DoThings();
+    ShowPlayers();
     if (gRow < 1) {
         return;
     }
@@ -121,8 +324,9 @@ int Lab_Pick(const char* pName, int pCount) {
 static br_uint_32 Lab_GetTicks(void) {
     // Code that waits for the time to pass without drawing would wait for ever
     // (the fades before the race do little else, so they need not take long)
-    if (++gLab_reads > (gLab_race_start < 0.0 ? 20 : 20000)) {
+    if (++gLab_reads > (gLab_waits || gLab_race_start < 0.0 || !gProgram_state.racing ? 20 : 20000)) {
         gLab_reads = 0;
+        gLab_waits = 1;
         gLab_time += 1.0;
     }
     return (br_uint_32)(gLab_time + gLab_late);
@@ -133,17 +337,13 @@ static void Lab_Sleep(br_uint_32 pMs) {
 }
 
 // LAB_DRIVE is a list of "second:steer:gas", in force from that second of the race on: "0:0:0.1,3:0.2:0.1"
-static void Script(double pSeconds) {
-    const char* s = getenv("LAB_DRIVE");
+static void ScriptOf(const char* s, double pSeconds, double* pSteer, double* pGas) {
     double t, steer, gas;
 
-    if (s == NULL) {
-        s = "0:0:0.1,3:0.2:0.1";
-    }
     while (s != NULL && sscanf(s, "%lf:%lf:%lf", &t, &steer, &gas) == 3) {
         if (pSeconds >= t) {
-            gLab_steer = steer;
-            gLab_gas = gas;
+            *pSteer = steer;
+            *pGas = gas;
         }
         s = strchr(s, ',');
         if (s != NULL) {
@@ -152,10 +352,44 @@ static void Script(double pSeconds) {
     }
 }
 
-static int Lab_GetGamepadState(tHarness_gamepad* pState) {
+static void Script(double pSeconds) {
+    const char* s = getenv("LAB_DRIVE");
+    char name[20];
+    int i;
+
+    ScriptOf(s != NULL ? s : "0:0:0.1,3:0.2:0.1", pSeconds, &gLab_steer, &gLab_gas);
+    for (i = 1; i < MAX_SEATS; i++) {
+        snprintf(name, sizeof(name), "LAB_DRIVE_%d", i + 1);
+        ScriptOf(getenv(name), pSeconds, &gLab_pads[i].steer, &gLab_pads[i].gas);
+    }
+}
+
+static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
     static int wiggle;
+    static int wiggle_other[MAX_SEATS];
+    int i;
 
     memset(pState, 0, sizeof(*pState));
+    for (i = 0; i < MAX_SEATS; i++) {
+        if (pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) {
+            pState->buttons = gLab_time < gLab_menu_until ? gLab_menu_buttons[i] : 0;
+        }
+        if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
+                || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
+            pState->buttons = gLab_buttons[i].buttons;
+        }
+        if (i > 0 && pHandle == &gLab_pads[i]) {
+            if (gLab_race_start >= 0.0) {
+                pState->left_x = (float)gLab_pads[i].steer;
+                pState->right_trigger = gLab_pads[i].gas > 0.0 ? (float)gLab_pads[i].gas : 0.0f;
+                pState->left_trigger = gLab_pads[i].gas < 0.0 ? (float)-gLab_pads[i].gas : 0.0f;
+                if (wiggle_other[i] < 4) {
+                    pState->right_trigger = wiggle_other[i]++ & 1 ? 1.0f : 0.0f;
+                }
+            }
+            return 1;
+        }
+    }
     if (Replaying()) {
         const tDrive_row* r = gRow >= 1 ? &gRows[gRow] : &gRows[FirstRow()];
 
@@ -189,22 +423,221 @@ static double Degrees(double x, double z) {
     return atan2(x, z) * 180.0 / 3.14159265358979;
 }
 
-static void Lab_Swap(br_pixelmap* pBack_buffer) {
+static int gLab_same, gLab_other;
+
+static unsigned Checksum(const br_pixelmap* pPicture) {
+    unsigned sum = 2166136261u;
+    int bytes = pPicture->type == BR_PMT_INDEX_8 ? pPicture->width : pPicture->row_bytes;
+    int x;
+    int y;
+
+    for (y = 0; y < pPicture->height; y++) {
+        const unsigned char* row = (const unsigned char*)pPicture->pixels + y * pPicture->row_bytes;
+
+        for (x = 0; x < bytes; x++) {
+            sum = (sum ^ row[x]) * 16777619u;
+        }
+    }
+    return sum;
+}
+
+// LAB_PICTURE=<file name start>: the picture of every LAB_PICTURE_EVERY seconds, in the colours of the race
+static void SavePicture(const br_pixelmap* pPicture, double pSeconds) {
+    static double next;
+    const br_colour* colours = gRender_palette->pixels;
+    char name[500];
+    FILE* f;
+    int x;
+    int y;
+
+    if (pSeconds < next || pPicture->type != BR_PMT_INDEX_8 || Setting("LAB_PICTURE_EVERY", 0.0) <= 0.0) {
+        return;
+    }
+    snprintf(name, sizeof(name), "%s%07.3f.ppm", getenv("LAB_PICTURE"), pSeconds);
+    next += Setting("LAB_PICTURE_EVERY", 0.0);
+    f = fopen(name, "wb");
+    if (f == NULL) {
+        return;
+    }
+    fprintf(f, "P6 %d %d 255\n", pPicture->width, pPicture->height);
+    for (y = 0; y < pPicture->height; y++) {
+        for (x = 0; x < pPicture->width; x++) {
+            br_colour c = colours[((const unsigned char*)pPicture->pixels)[y * pPicture->row_bytes + x]];
+
+            fputc(BR_RED(c), f);
+            fputc(BR_GRN(c), f);
+            fputc(BR_BLU(c), f);
+        }
+    }
+    fclose(f);
+}
+
+// LAB_DRAWS: the pictures of the frame that were drawn before (pReal 0) have to be the same as the real one, to the pixel. This is compared
+// within one run, as two runs of the game differ in a few pixels.
+void Lab_Drawn(br_pixelmap* pPicture, int pReal) {
+    static unsigned sums[8];
+    static int count;
+    static unsigned char* copy; // LAB_SHOW=1: prints the pixels that differ from the last picture before
+    int i;
+
+    if (gCamTune.draw_times < 2.0 || count == 8) {
+        return;
+    }
+    if (!pReal) {
+        sums[count++] = Checksum(pPicture);
+        if (getenv("LAB_SHOW") != NULL) {
+            if (copy == NULL) {
+                copy = malloc((size_t)pPicture->row_bytes * pPicture->height);
+            }
+            if (copy != NULL) {
+                memcpy(copy, pPicture->pixels, (size_t)pPicture->row_bytes * pPicture->height);
+            }
+        }
+        return;
+    }
+    for (i = 0; i < count; i++) {
+        gLab_same += sums[i] == Checksum(pPicture);
+        gLab_other += sums[i] != Checksum(pPicture);
+    }
+    if (copy != NULL && count > 0 && sums[count - 1] != Checksum(pPicture)) {
+        printf("%.3f:", (gLab_time - gLab_race_start) / 1000.0);
+        for (i = 0; i < pPicture->row_bytes * pPicture->height; i++) {
+            if (copy[i] != ((unsigned char*)pPicture->pixels)[i]) {
+                printf(" %d,%d %d>%d", i % pPicture->row_bytes, i / pPicture->row_bytes, copy[i], ((unsigned char*)pPicture->pixels)[i]);
+            }
+        }
+        printf("\n");
+    }
+    count = 0;
+}
+
+static int gLab_views, gLab_views_wrong;
+
+void Lab_View(br_pixelmap* pWhole, int pX, int pY, int pWidth, int pHeight, int pBegin) {
+    static unsigned char* copy;
+    static int left, top, right, bottom;
+    size_t size = (size_t)pWhole->row_bytes * pWhole->height;
+    const unsigned char* now = pWhole->pixels;
+    int wrong = 0;
+    int x;
+    int y;
+
+    if (Setting("LAB_SPEED", 0.0) != 0.0) {
+        return; // the check takes longer than drawing a small view
+    }
+    if (copy == NULL && (copy = malloc(size)) == NULL) {
+        return;
+    }
+    if (pBegin) {
+        memcpy(copy, now, size);
+        left = pX;
+        top = pY;
+        right = pX + pWidth;
+        bottom = pY + pHeight;
+        return;
+    }
+    gLab_views++;
+    for (y = 0; y < pWhole->height; y++) {
+        for (x = 0; x < pWhole->row_bytes; x++) {
+            if ((x < left || x >= right || y < top || y >= bottom) && copy[y * pWhole->row_bytes + x] != now[y * pWhole->row_bytes + x]) {
+                if (wrong++ == 0 && gLab_views_wrong < 20) {
+                    printf("%.3f: seat %d drew outside its view %d,%d to %d,%d: at %d,%d\n", (gLab_time - gLab_race_start) / 1000.0, gSeat_active, left, top, right, bottom, x, y);
+                }
+            }
+        }
+    }
+    gLab_views_wrong += wrong != 0;
+}
+
+// Before the race. LAB_MENU: a list of "second:what" from the start of the program on, each for a tenth of a second: "3:a_1" is A on the
+// controller of player 1 (from 0; also b, x, y, s = Start, u, d, l, r = the directions), "4:key_57" the key with that scan code.
+// LAB_MENU_PICTURE=<file name start>: the picture of every LAB_MENU_EVERY seconds
+// LAB_MENU_RACE: the same with the seconds since the first race began, for the menus in it and after it
+static void Menus(const br_pixelmap* pPicture) {
+    static double next;
+    static const char letters[] = "abxysudlr";
+    static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_dpad_up, eGamepad_dpad_down, eGamepad_dpad_left, eGamepad_dpad_right };
+    const char* p = getenv(gLab_race_start < 0.0 ? "LAB_MENU" : "LAB_MENU_RACE");
+    double seconds = (gLab_time - 1000.0) / 1000.0;
+    double at_now = gLab_race_start < 0.0 ? seconds : (gLab_time - gLab_race_start) / 1000.0;
+
+    gLab_menu_until = gLab_time + 200.0;
+    memset(gLab_menu_buttons, 0, sizeof(gLab_menu_buttons));
+    memset(gLab_menu_keys, 0, sizeof(gLab_menu_keys));
+    while (p != NULL && *p != '\0') {
+        double at = 0.0;
+        char what[8] = "";
+        int number = 0;
+
+        if (sscanf(p, "%lf:%7[a-z]_%d", &at, what, &number) == 3 && at_now >= at && at_now < at + 0.1) {
+            if (strcmp(what, "key") == 0) {
+                gLab_menu_keys[(number >> 5) & 7] |= 1u << (number & 31);
+            } else if (strcmp(what, "pull") == 0) {
+                Devices_Unplugged(eDevice_gamepad, number == 0 ? (void*)&gLab_steer : (void*)&gLab_pads[number]);
+            } else if (number >= 0 && number < MAX_SEATS && strchr(letters, what[0]) != NULL) {
+                gLab_menu_buttons[number] |= buttons[strchr(letters, what[0]) - letters];
+            }
+        }
+        p = strchr(p, ',');
+        if (p != NULL) {
+            p++;
+        }
+    }
+    // the screen after a race in a game with several players waits for a button
+    if (p == NULL && getenv("LAB_MENU_RACE") == NULL && gLab_race_start >= 0.0 && !gProgram_state.racing && Session_IsMultiplayer()
+        && fmod(gLab_time, 1000.0) < 100.0) {
+        gLab_menu_buttons[0] |= eGamepad_a;
+    }
+    if (getenv("LAB_MENU_PICTURE") != NULL && seconds >= next && pPicture->type == BR_PMT_INDEX_8) {
+        char name[500];
+        FILE* f;
+        int x, y;
+
+        next = seconds + Setting("LAB_MENU_EVERY", 1.0);
+        snprintf(name, sizeof(name), "%s%07.3f.ppm", getenv("LAB_MENU_PICTURE"), seconds);
+        f = fopen(name, "wb");
+        if (f != NULL) {
+            fprintf(f, "P6 %d %d 255\n", pPicture->width, pPicture->height);
+            for (y = 0; y < pPicture->height; y++) {
+                for (x = 0; x < pPicture->width; x++) {
+                    br_colour c = gLab_palette[((const unsigned char*)pPicture->pixels)[y * pPicture->row_bytes + x]];
+
+                    fputc((c >> 16) & 0xff, f);
+                    fputc((c >> 8) & 0xff, f);
+                    fputc(c & 0xff, f);
+                }
+            }
+            fclose(f);
+        }
+    }
+    if (seconds > Setting("LAB_MENU_SECONDS", 1000.0)) {
+        exit(0);
+    }
+}
+
+static void Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
     double seconds;
     static unsigned noise = 1;
 
+    gLab_waits = 0;
     if (gProgram_state.racing && gProgram_state.current_car.car_master_actor != NULL) {
         if (gLab_race_start < 0.0) {
             const char* name = getenv("LAB_OUT");
 
+            // what happened before the race, and how often the clock was read for it, must not matter
+            gLab_time = ceil(gLab_time / 1000.0) * 1000.0;
+            gLab_late = 0.0;
+            gLab_reads = 0;
+            noise = 1;
             gLab_race_start = gLab_time;
             gLab_out = fopen(name != NULL ? name : "lab.csv", "w");
             if (gLab_out == NULL) {
                 exit(2);
             }
-            fprintf(gLab_out, "t,frame_ms,tick_ms,car_yaw,car_x,car_y,car_z,cm_x,cm_z,cam_yaw,cam_x,cam_y,cam_z,dir_yaw,omega,wheel,speed,phys_yaw,follow,swing,pitch,roll,rec_t,rec_car_yaw,rec_cam_yaw,rec_x,rec_z\n");
+            fprintf(gLab_out, "t,frame_ms,tick_ms,car_yaw,car_x,car_y,car_z,cm_x,cm_z,cam_yaw,cam_x,cam_y,cam_z,dir_yaw,omega,wheel,speed,phys_yaw,follow,swing,pitch,roll,rec_t,rec_car_yaw,rec_cam_yaw,rec_x,rec_z%s\n", getenv("LAB_PICTURE") != NULL ? ",picture" : "");
+            gCamTune.draw_times = Setting("LAB_DRAWS", 1.0); // CamTune_Set would show a message
         }
         seconds = (gLab_time - gLab_race_start) / 1000.0;
         {
@@ -220,11 +653,16 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
             if (gRow >= 1) {
                 const tDrive_row* r = &gRows[gRow];
 
-                fprintf(gLab_out, ",%.3f,%.6f,%.6f,%.6f,%.6f\n", (double)(r->game_ms - gRows[0].game_ms), Degrees(r->drawn_axis.v[0], r->drawn_axis.v[2]),
+                fprintf(gLab_out, ",%.3f,%.6f,%.6f,%.6f,%.6f", (double)(r->game_ms - gRows[0].game_ms), Degrees(r->drawn_axis.v[0], r->drawn_axis.v[2]),
                     Degrees(r->cam_axis.v[0], r->cam_axis.v[2]), r->drawn_pos.v[0], r->drawn_pos.v[2]);
             } else {
-                fprintf(gLab_out, ",,,,,\n");
+                fprintf(gLab_out, ",,,,,");
             }
+            if (getenv("LAB_PICTURE") != NULL) {
+                fprintf(gLab_out, ",%08x", Checksum(pBack_buffer));
+                SavePicture(pBack_buffer, seconds);
+            }
+            fprintf(gLab_out, "\n");
         }
         Script(seconds);
         if (Replaying()) {
@@ -255,9 +693,31 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
                     printf("saved %d frames\n", DriveLog_SaveTo(getenv("LAB_SAVE")));
                 }
             }
+            if (gCamTune.draw_times >= 2.0) {
+                printf("drawn again: %d pictures the same, %d different\n", gLab_same, gLab_other);
+            }
+            for (int i = 0; i < gSeat_count && Session_IsMultiplayer(); i++) {
+                int damage = 0;
+
+                for (int k = 0; k < (int)(sizeof(gSeat_cars[i].damage_units) / sizeof(gSeat_cars[i].damage_units[0])); k++) {
+                    damage += gSeat_cars[i].damage_units[k].damage_level;
+                }
+                printf("player %d: killed %d, earned %d, lost %d, damage %d, power-ups %d%d%d\n", i + 1, SEAT_VALUE(int, i, gProgram_state.peds_killed),
+                    SEAT_VALUE(int, i, gProgram_state.credits_earned), SEAT_VALUE(int, i, gProgram_state.credits_lost), damage,
+                    gSeat_cars[i].power_up_levels[0], gSeat_cars[i].power_up_levels[1], gSeat_cars[i].power_up_levels[2]);
+            }
+            if (gLab_views > 0) {
+                printf("%d views drawn, %d with something outside\n", gLab_views, gLab_views_wrong);
+            }
+            if (Setting("LAB_SPEED", 0.0) != 0.0) {
+                Perf_WriteParts(stdout);
+            }
             fclose(gLab_out);
             exit(0);
         }
+    }
+    if (!gProgram_state.racing || getenv("LAB_MENU_RACE") != NULL) {
+        Menus(pBack_buffer);
     }
     if (gRow >= 1) {
         gLab_time += gRows[gRow].frame_ms;
@@ -268,6 +728,18 @@ static void Lab_Swap(br_pixelmap* pBack_buffer) {
     noise = noise * 1664525u + 1013904223u;
     gLab_late = jitter * ((noise >> 8) % 1000) / 1000.0;
     gLab_reads = 0;
+}
+
+// With LAB_SPEED the real time is measured: what an average frame costs this computer, by parts
+static void Lab_Swap(br_pixelmap* pBack_buffer) {
+    int on = Setting("LAB_SPEED", 0.0) != 0.0;
+
+    if (on) {
+        Perf_SetEnabled(1);
+    }
+    Perf_SwapBegin();
+    Swap(pBack_buffer);
+    Perf_SwapEnd();
 }
 
 static void Nothing(void) {
@@ -285,7 +757,11 @@ static void Lab_SetKeyHandler(void (*pHandler)(void)) {
 }
 
 static void Lab_GetKeyboardState(br_uint_32* pBuffer) {
-    memset(pBuffer, 0, 32);
+    if (gLab_time < gLab_menu_until) {
+        memcpy(pBuffer, gLab_menu_keys, 32);
+    } else {
+        memset(pBuffer, 0, 32);
+    }
     if (Replaying() && gRow >= 1) {
         memcpy(pBuffer, gRows[gRow].keys, 32);
         pBuffer[0] &= ~(1u << 1); // not Escape
@@ -307,6 +783,7 @@ static void Lab_CreateWindow(const char* pTitle, int pWidth, int pHeight, tHarne
 }
 
 static void Lab_PaletteChanged(br_colour pEntries[256]) {
+    memcpy(gLab_palette, pEntries, sizeof(gLab_palette));
 }
 
 static void Lab_GetViewport(int* pX, int* pY, float* pWidth, float* pHeight) {
@@ -315,6 +792,9 @@ static void Lab_GetViewport(int* pX, int* pY, float* pWidth, float* pHeight) {
 }
 
 static int Lab_Init(tHarness_platform* pPlatform) {
+    static char name[20];
+    int i;
+
     pPlatform->ProcessWindowMessages = Nothing;
     pPlatform->Sleep = Lab_Sleep;
     pPlatform->GetTicks = Lab_GetTicks;
@@ -325,7 +805,12 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     pPlatform->GetKeyboardState = Lab_GetKeyboardState;
     pPlatform->GetMousePosition = Lab_GetMouse;
     pPlatform->GetMouseButtons = Lab_GetMouse;
-    pPlatform->GetGamepadState = Lab_GetGamepadState;
+    pPlatform->ReadGamepad = Lab_ReadGamepad;
+    Devices_Plugged(eDevice_gamepad, &gLab_steer, "Lab");
+    for (i = 1; i < MAX_SEATS && (i < harness_game_config.local_players || i < (int)Setting("LAB_PADS", 1.0)); i++) {
+        snprintf(name, sizeof(name), "Lab %d", i + 1);
+        Devices_Plugged(eDevice_gamepad, &gLab_pads[i], name);
+    }
     pPlatform->ShowErrorMessage = Lab_ShowErrorMessage;
     pPlatform->CreateWindow_ = Lab_CreateWindow;
     pPlatform->Swap = Lab_Swap;

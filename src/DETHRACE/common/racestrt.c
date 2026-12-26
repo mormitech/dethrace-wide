@@ -1,6 +1,7 @@
 #include "racestrt.h"
 #include "brender.h"
 #include "cutscene.h"
+#include "devroster.h"
 #include "displays.h"
 #include "drmem.h"
 #include "errors.h"
@@ -20,6 +21,8 @@
 #include "opponent.h"
 #include "pd/sys.h"
 #include "racestrt.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "structur.h"
 #include "utility.h"
@@ -30,13 +33,13 @@
 int gGrid_number_colour[4] = { 49u, 201u, 1u, 201u };
 
 // GLOBAL: CARM95 0x0050f1a8
-int gJust_bought_part;
+SEAT_VAR int gJust_bought_part;
 
 // GLOBAL: CARM95 0x0050f1ac
 tU32 gLast_host_query;
 
 // GLOBAL: CARM95 0x00550acc
-br_pixelmap* gDead_car;
+SEAT_VAR br_pixelmap* gDead_car;
 
 // GLOBAL: CARM95 0x00536408
 int gFade_away_parts_shop;
@@ -57,7 +60,7 @@ int gSwap_grid_1;
 int gChange_race_net_mode;
 
 // GLOBAL: CARM95 0x0053641c
-tParts_category gPart_category;
+SEAT_VAR tParts_category gPart_category;
 
 // GLOBAL: CARM95 0x00536348
 tU32 gNet_synch_start;
@@ -66,7 +69,7 @@ tU32 gNet_synch_start;
 tNet_game_details* gChoose_car_net_game;
 
 // GLOBAL: CARM95 0x00536404
-int gPart_index;
+SEAT_VAR int gPart_index;
 
 // GLOBAL: CARM95 0x0053636c
 int gChallenger_index__racestrt; // suffix added to avoid duplicate symbol
@@ -105,10 +108,10 @@ int gChallenger_position;
 int gOpponent_index;
 
 // GLOBAL: CARM95 0x005363fc
-int gChallenge_time;
+SEAT_VAR int gChallenge_time;
 
 // GLOBAL: CARM95 0x00536354
-int gOriginal_position;
+SEAT_VAR int gOriginal_position;
 
 // GLOBAL: CARM95 0x00536420
 int gCurrent_race_index;
@@ -117,10 +120,10 @@ int gCurrent_race_index;
 tInterface_spec* gStart_interface_spec;
 
 // GLOBAL: CARM95 0x00536424
-int gCurrent_car_index;
+SEAT_VAR int gCurrent_car_index;
 
 // GLOBAL: CARM95 0x00536368
-int gOur_starting_position;
+SEAT_VAR int gOur_starting_position;
 
 // IDA: void __usercall DrawRaceList(int pOffset@<EAX>)
 // FUNCTION: CARM95 0x0044e944
@@ -2653,7 +2656,7 @@ void CheckPlayersAreResponding(void) {
 
     time = PDGetTotalTime();
     for (i = 0; i < gNumber_of_net_players; i++) {
-        if (i != gThis_net_player_index && time - gNet_players[i].last_heard_from_him > 20000) {
+        if (Session_SeatOfPlayer(i) < 0 && time - gNet_players[i].last_heard_from_him > 20000) {
             gNet_players[i].player_status = ePlayer_status_not_responding;
         }
     }
@@ -2740,9 +2743,10 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             number_ready++;
         }
     }
-    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6)) {
+    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || gQuickstart_instant || !Session_IsOnline())) {
         SignalToStartRace();
         gSynch_race_start = 1;
+        gNo_races_yet = 0;
     }
 }
 

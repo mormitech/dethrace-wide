@@ -29,22 +29,25 @@
 #include "pratcam.h"
 #include "racestrt.h"
 #include "racesumm.h"
+#include "joinscreen.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
 #include "utility.h"
 #include "world.h"
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00509a60
-int gLast_wrong_checkpoint = -1;
+SEAT_VAR int gLast_wrong_checkpoint = -1;
 
 // GLOBAL: CARM95 0x00509a64
-int gMirror_on__structur = 1; // suffix added to avoid duplicate symbol
+SEAT_VAR int gMirror_on__structur = 1; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00509a68
-int gPratcam_on = 1;
+SEAT_VAR int gPratcam_on = 1;
 
 // GLOBAL: CARM95 0x00509a6c
-int gCockpit_on = 1;
+SEAT_VAR int gCockpit_on = 1;
 
 // GLOBAL: CARM95 0x00509a70
 int gOpponent_mix[10][5] = {
@@ -61,10 +64,10 @@ int gOpponent_mix[10][5] = {
 };
 
 // GLOBAL: CARM95 0x00509b38
-tU32 gLast_checkpoint_time;
+SEAT_VAR tU32 gLast_checkpoint_time;
 
 // GLOBAL: CARM95 0x00551dbc
-tRace_over_reason gRace_over_reason;
+SEAT_VAR tRace_over_reason gRace_over_reason; // dethrace-wide: one player wins, another at the same computer loses
 
 #ifdef DETHRACE_FIX_BUGS
 // This avoids the main menu fading out and reappearing when starting the game with -nocutscenes
@@ -97,7 +100,7 @@ int NumberOfOpponentsLeft(void) {
 void RaceCompleted(tRace_over_reason pReason) {
 
     if (!gRace_finished) {
-        if (gNet_mode == eNet_mode_host && pReason < eRace_over_network_victory) {
+        if (gNet_mode == eNet_mode_host && !Session_Delivering() && pReason < eRace_over_network_victory) {
             NetFinishRace(gCurrent_net_game, pReason);
         }
         if (pReason == eRace_over_out_of_time || pReason == eRace_over_demo) {
@@ -493,6 +496,7 @@ void SwapNetCarsLoad(void) {
             (gThis_net_player_index - i == 0) ? eDriver_local_human : eDriver_net_human,
             gNet_players[i].car, gNet_players[i].car_index, gNet_players[i].player_name,
             &gNet_cars_storage_space);
+        Session_CarLoaded(i);
     }
     if (switched_res) {
         SwitchToLoresMode();
@@ -644,6 +648,9 @@ void DoGame(void) {
                         SwitchToLoresMode();
                         DisposeRace();
                         if (gNet_mode != eNet_mode_none) {
+#ifdef DETHRACE_FIX_BUGS
+                            JoinScreen_RacePlayed(gProgram_state.current_race_index);
+#endif
                             gProgram_state.current_race_index = gPending_race;
                             gCurrent_net_game->start_race = gProgram_state.current_race_index;
                             gPending_race = -1;
@@ -658,6 +665,11 @@ void DoGame(void) {
                                 }
                             } while (options_result == eSO_main_menu_invoked && gProgram_state.prog_status == eProg_game_ongoing);
                         }
+#ifdef DETHRACE_FIX_BUGS
+                        if (race_result == eRace_aborted) {
+                            JoinScreen_EndOfRace(); // with several players at this computer: what now?
+                        }
+#endif
                         if (gNet_mode) {
                             for (i = 0; i < gNumber_of_net_players; i++) {
                                 TotallyRepairACar(gNet_players[i].car);

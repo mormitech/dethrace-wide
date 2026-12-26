@@ -7,5 +7,10 @@ int Lab_Pick(const char* pName, int pCount);
 int Lab_Opponent(int pIndex, int pChosen);
 // Every frame, when its time is known and before anything moves
 void Lab_BeforeFrame(void);
+// A picture of this frame is ready: the real one, or one drawn before it for testing (setting draw_times)
+struct br_pixelmap;
+void Lab_Drawn(struct br_pixelmap* pPicture, int pReal);
+// A player's view (split screen) is going to be drawn (pBegin 1), or was: nothing outside it may have changed
+void Lab_View(struct br_pixelmap* pWhole, int pX, int pY, int pWidth, int pHeight, int pBegin);
 
 #endif

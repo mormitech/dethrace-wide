@@ -2,6 +2,7 @@
 #define _GLOBVARS_H_
 
 #include "dr_types.h"
+#include "seat.h"
 
 extern int gTyping;
 extern int gArrow_mode;
@@ -69,6 +70,9 @@ extern tBrender_storage gTheir_cars_storage_space;
 extern br_font* gHeadup_font;
 extern tU32 gRace_finished;
 extern tU32 gFrame_start_time;
+#ifdef DETHRACE_FIX_BUGS
+extern tCar_spec gSeat_cars[MAX_SEATS]; // dethrace-wide: the cars of the players at this computer; gProgram_state.current_car is one of them
+#endif
 extern tProgram_state gProgram_state;
 extern tU32 gCredit_period_single[3];
 extern tU32 gRace_start;

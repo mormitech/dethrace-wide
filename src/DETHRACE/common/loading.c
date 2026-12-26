@@ -35,6 +35,7 @@
 #include "racestrt.h"
 #include "sound.h"
 #include "spark.h"
+#include "seat.h"
 #include "utility.h"
 #include "world.h"
 #include <errno.h>
@@ -1116,6 +1117,11 @@ void DisposeCar(tCar_spec* pCar_spec, int pOwner) {
     int j;
 
     if (pCar_spec->driver_name[0] != '\0') {
+#ifdef DETHRACE_FIX_BUGS
+        if (Seat_OfCar(pCar_spec) > 0) {
+            pCar_spec->driver = eDriver_net_human; // as it was loaded, see Session_CarLoaded
+        }
+#endif
 
         gFunk_groove_flags[pCar_spec->fg_index] = 0;
         pCar_spec->driver_name[0] = '\0';

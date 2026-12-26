@@ -50,6 +50,10 @@ void DisposePratcam(void);
 
 void DoPratcam(tU32 pThe_time);
 
+#ifdef DETHRACE_FIX_BUGS
+void UpdatePratcam(tU32 pThe_time);
+#endif
+
 void TestPratCam(int pIndex);
 
 void PratCam0(void);

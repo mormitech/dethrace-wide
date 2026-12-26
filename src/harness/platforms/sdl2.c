@@ -6,6 +6,7 @@
 #include "harness.h"
 #include "harness/camtune.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/hooks.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
@@ -31,7 +32,7 @@ static int render_width, render_height;
 static Uint32 last_frame_time;
 
 static void (*gKeyHandler_func)(void);
-static SDL_GameController* gamepad;
+static SDL_GameController* gamepads[DEVICES_MAX];
 
 // 32 bytes, 1 bit per key. Matches dos executable behavior
 static br_uint_32 key_state[8];
@@ -167,36 +168,51 @@ static float pad_axis(Sint16 v) {
     return f;
 }
 
-static void open_first_gamepad(void) {
-    int i, n;
-    if (gamepad != NULL && SDL2_GameControllerGetAttached(gamepad)) {
-        return;
-    }
-    if (gamepad != NULL) {
-        SDL2_GameControllerClose(gamepad);
-        gamepad = NULL;
+// Opens every controller that is new and lets go of those that are gone
+static void find_gamepads(void) {
+    int i, k, n;
+
+    for (i = 0; i < DEVICES_MAX; i++) {
+        if (gamepads[i] != NULL && !SDL2_GameControllerGetAttached(gamepads[i])) {
+            Devices_Unplugged(eDevice_gamepad, gamepads[i]);
+            SDL2_GameControllerClose(gamepads[i]);
+            gamepads[i] = NULL;
+        }
     }
     n = SDL2_NumJoysticks();
     for (i = 0; i < n; i++) {
-        if (SDL2_IsGameController(i)) {
-            gamepad = SDL2_GameControllerOpen(i);
-            if (gamepad != NULL) {
-                LOG_INFO("Game controller connected");
-                return;
+        int room = -1, known = 0;
+        if (!SDL2_IsGameController(i)) {
+            continue;
+        }
+        for (k = 0; k < DEVICES_MAX; k++) {
+            if (gamepads[k] == NULL) {
+                room = room < 0 ? k : room;
+            } else if (SDL2_JoystickInstanceID(SDL2_GameControllerGetJoystick(gamepads[k])) == SDL2_JoystickGetDeviceInstanceID(i)) {
+                known = 1;
             }
+        }
+        if (known || room < 0) {
+            continue;
+        }
+        gamepads[room] = SDL2_GameControllerOpen(i);
+        if (gamepads[room] != NULL) {
+            Devices_Plugged(eDevice_gamepad, gamepads[room], SDL2_GameControllerName(gamepads[room]));
         }
     }
 }
 
-static void SDL2_Harness_VibrateGamepad(float low, float high, unsigned int ms) {
-    if (gamepad != NULL && SDL2_GameControllerGetAttached(gamepad)) {
+static void SDL2_Harness_VibrateGamepad(void* handle, float low, float high, unsigned int ms) {
+    SDL_GameController* gamepad = handle;
+    if (SDL2_GameControllerGetAttached(gamepad)) {
         SDL2_GameControllerRumble(gamepad, (Uint16)(low * 65535.0f), (Uint16)(high * 65535.0f), ms);
     }
 }
 
-static int SDL2_Harness_GetGamepadState(tHarness_gamepad* out) {
+static int SDL2_Harness_ReadGamepad(void* handle, tHarness_gamepad* out) {
+    SDL_GameController* gamepad = handle;
     unsigned int b = 0;
-    if (gamepad == NULL || !SDL2_GameControllerGetAttached(gamepad)) {
+    if (!SDL2_GameControllerGetAttached(gamepad)) {
         return 0;
     }
 #define PAD_BTN(sdl, bit) \
@@ -286,7 +302,7 @@ static void SDL2_Harness_ProcessWindowMessages(void) {
 
         case SDL_CONTROLLERDEVICEADDED:
         case SDL_CONTROLLERDEVICEREMOVED:
-            open_first_gamepad();
+            find_gamepads();
             break;
 
         case SDL_QUIT:
@@ -610,7 +626,7 @@ static int SDL2_Harness_Platform_Init(tHarness_platform* platform) {
     platform->GetKeyboardState = SDL2_Harness_GetKeyboardState;
     platform->GetMousePosition = SDL2_Harness_GetMousePosition;
     platform->GetMouseButtons = SDL2_Harness_GetMouseButtons;
-    platform->GetGamepadState = SDL2_Harness_GetGamepadState;
+    platform->ReadGamepad = SDL2_Harness_ReadGamepad;
     platform->VibrateGamepad = SDL2_Harness_VibrateGamepad;
     platform->ShowErrorMessage = SDL2_Harness_ShowErrorMessage;
 

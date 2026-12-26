@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include "harness/seat_var.h"
 
 tCam_tune gCamTune = {
     WIDE_CAM_FLIP_DELAY_REVERSE_MS,
@@ -107,9 +108,10 @@ tCam_tune gCamTune = {
     WIDE_VIBRATE_CRASH_MS,
     WIDE_ROSTER_POINTER_FROM,
     WIDE_VSYNC,
+    WIDE_DRAW_TIMES,
 };
 
-tCam_telemetry gCamTelemetry;
+SEAT_VAR tCam_telemetry gCamTelemetry;
 
 static int gChange_notice;
 
@@ -329,6 +331,8 @@ static tCam_param gParams[] = {
     /* ---- the display ---- */
     P(vsync, "display", "0 or 1", WIDE_VSYNC, WIDE_VSYNC, 0, 1,
         "Vertical sync. 1 = the display paces the game (120 Hz = 120 fps), no tearing. 0 = as many frames as the computer can draw, up to 500 fps; the picture can tear. Works at once."),
+    P(draw_times, "display", "times", WIDE_DRAW_TIMES, WIDE_DRAW_TIMES, 1, 4,
+        "For testing: how often every frame's picture is drawn. More than 1 must look and play exactly the same, only slower: 2 = the same picture twice, 3 and 4 = also once from another place."),
 };
 
 int CamTune_Count(void) {
@@ -495,13 +499,13 @@ static int gSample_head;
 static int gSample_count;
 static unsigned gLast_sample_time;
 
-tCam_frame gCamFrame;
-const char* gCamTune_why;
-const char* gCamTune_idle_why;
+SEAT_VAR tCam_frame gCamFrame;
+SEAT_VAR const char* gCamTune_why;
+SEAT_VAR const char* gCamTune_idle_why;
 
-static double gSh_yaw;
-static int gSh_sign = -1;
-static double gUnattr_pending;
+SEAT_VAR static double gSh_yaw;
+SEAT_VAR static int gSh_sign = -1;
+SEAT_VAR static double gUnattr_pending;
 
 static double OffsetDeg(int pYaw) {
 
@@ -556,9 +560,9 @@ double CamTune_TakeUnattributed(void) {
     gUnattr_pending = 0.0;
     return d;
 }
-float gCamPending_stick;
-float gCamPending_correction;
-static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
+SEAT_VAR float gCamPending_stick;
+SEAT_VAR float gCamPending_correction;
+SEAT_VAR static tCam_sample gAccum; /* sums of the d_ values over the frames since the last kept sample */
 
 #define RECORD_MAX 8192
 static tCam_frame* gRecord;

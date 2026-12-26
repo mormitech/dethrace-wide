@@ -284,6 +284,11 @@ void GrooveThisDelic(tGroovidelic_spec* pGroove, tU32 pTime, int pInterrupt_it);
 
 void GrooveThoseDelics(void);
 
+#ifdef DETHRACE_FIX_BUGS
+// Animated objects that face the camera do so for the view that is drawn next
+void TurnGroovesToView(void);
+#endif
+
 void StopGroovidelic(br_actor* pActor);
 
 void SetGrooveInterrupt(int pGroove_index, br_matrix34* pMatrix, int pPath_interrupt, int pObject_interrupt, float pPath_resumption, float pObject_resumption);

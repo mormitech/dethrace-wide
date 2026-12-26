@@ -362,7 +362,7 @@ static const char* kToolsJson =
     "{\"name\":\"camera_help\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Explains how the automatic camera alignment works (reverse flip, swing, follow, spin guard, player override) "
     "and which parameters to try for typical complaints. Read this first.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"camera_list_params\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Lists every tunable camera parameter with its current value, factory default, allowed range, unit, group and a description. "
-    "Optionally only one group: flip, swing, follow, spin, override, correct, or for the manual camera (right stick) stick_yaw, stick_pitch, or stick (all of the stick); vibration (controller, on pedestrian hits and crashes); roster (the developer wheel); display (vsync on or off).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
+    "Optionally only one group: flip, swing, follow, spin, override, correct, or for the manual camera (right stick) stick_yaw, stick_pitch, or stick (all of the stick); vibration (controller, on pedestrian hits and crashes); roster (the developer wheel); display (vsync on or off, and draw_times, a test).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"group\":{\"type\":\"string\"}}}},"
     "{\"name\":\"camera_set_params\",\"description\":\"Changes camera parameters while the game runs. The change is felt at once. Values outside the allowed range are clamped. "
     "Example: {\\\"values\\\":{\\\"flip_delay_reverse_ms\\\":2000,\\\"flip_swing_scale\\\":0.6}}\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"values\":{\"type\":\"object\",\"additionalProperties\":{\"type\":\"number\"}}},\"required\":[\"values\"]}},"
@@ -379,7 +379,7 @@ static const char* kToolsJson =
     "seconds = how long the command lasts (default 1, at most 10; each call replaces the previous one, and it lapses by itself). With no arguments it only reports. "
     "The player's own input always wins over the command. Works only while a race runs and the car can be driven.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"throttle\":{\"type\":\"number\"},\"brake\":{\"type\":\"number\"},\"steer\":{\"type\":\"number\"},"
-    "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"}}}},"
+    "\"recover\":{\"type\":\"boolean\"},\"seconds\":{\"type\":\"number\"},\"seat\":{\"type\":\"number\",\"description\":\"which player at this computer, default 0 = the first\"}}}},"
     "{\"name\":\"camera_stick\",\"description\":\"Holds the right stick for a moment, to try the manual camera settings with exactly the same push every time. x -1..1 (sideways, + = right), y -1..1 (+ = down, as the "
     "controller reports it, so up is negative), seconds = how long (default 1, at most 10; each call replaces the previous one). Goes through the dead zones, curve and easing like a real push. The player's own stick "
     "always wins. Works only in the outside view with the controller as the active device. With no arguments it only reports the stick at every stage.\","
@@ -392,7 +392,8 @@ static const char* kToolsJson =
     "{\"name\":\"game_get_state\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The state of the race as data, instead of a screenshot. format=brief (default): a few short text lines for you to read "
     "(race, my car, road, nearest cars, alerts), everything relative to my car: distance in game units, then the angle with R (right) or L (left). format=json: the same as full numbers "
     "for a script (absolute and relative values; heading convention forward = (-sin h, -cos h), bearings + = right). "
-    "Says so when no race is running.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"brief\",\"json\"]}}}},"
+    "While the race is paused (menu, action replay, or the host of a network game paused it) it says so and gives the values of that moment. Also says whether it is a single player, split screen or network game. "
+    "Says so when there is no race.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"format\":{\"type\":\"string\",\"enum\":[\"brief\",\"json\"]}}}},"
     "{\"name\":\"game_wait\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"Returns when a condition becomes true, or after timeout seconds (default 10, at most 60); the game keeps running while it waits. Conditions (any of them ends the wait): "
     "checkpoint_passed, collision (a new crash), stopped (speed below 1 mph), race_finished, speed_above (mph), speed_below (mph), wall_closer_than (game units, in the cone ahead, ahead-left and ahead-right). "
     "Answers with the reason (or timeout) and the brief state.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"checkpoint_passed\":{\"type\":\"boolean\"},\"collision\":{\"type\":\"boolean\"},\"stopped\":{\"type\":\"boolean\"},"
@@ -1075,15 +1076,20 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         int rc = JGet(j, args, "recover");
         int se = JGet(j, args, "seconds");
         int any = th >= 0 || br >= 0 || st >= 0 || rc >= 0;
-        const tDrive_telemetry* t = &gDrive_telemetry;
+        int seat = (int)ArgOr(j, args, "seat", 0.0);
+        int no_seat = seat < 0 || seat >= Drive_Players();
+        const tDrive_telemetry* t = Drive_Telemetry(no_seat ? 0 : seat);
         int fresh = t->valid && (int)(CamTune_Now() - t->updated_ms) < 500;
 
-        if (any) {
+        if (no_seat) {
+            SbPrintf(&text, "There is no player %d: %d sit at this computer, the first one is 0. This is player 0.\n", seat, Drive_Players());
+            is_error = 1;
+        } else if (any) {
             if (!fresh || !t->racing) {
                 SbAppend(&text, "No command was set: the car cannot be driven now (no race running, the race is over, the car is wrecked or the start is still counting down).\n");
                 is_error = 1;
             } else {
-                Drive_Set((th >= 0 && j->nodes[th].type == J_NUM) ? j->nodes[th].num : 0.0, (br >= 0 && j->nodes[br].type == J_NUM) ? j->nodes[br].num : 0.0,
+                Drive_Set(seat, (th >= 0 && j->nodes[th].type == J_NUM) ? j->nodes[th].num : 0.0, (br >= 0 && j->nodes[br].type == J_NUM) ? j->nodes[br].num : 0.0,
                     (st >= 0 && j->nodes[st].type == J_NUM) ? j->nodes[st].num : 0.0, rc >= 0 && j->nodes[rc].type == J_BOOL && j->nodes[rc].num != 0.0,
                     (se >= 0 && j->nodes[se].type == J_NUM) ? j->nodes[se].num : 1.0);
                 SbAppend(&text, "Command set.\n");
@@ -1091,7 +1097,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         }
         SbPrintf(&text, "{\"race_running\":%s,\"can_drive\":%s,\"race_finished\":%s,\"wrecked\":%s,\"waiting_for_start\":%s,\"command_in_force\":%s,\"player_input_overrides\":%s,",
             fresh ? "true" : "false", fresh && t->racing ? "true" : "false", t->race_finished ? "true" : "false", t->wrecked ? "true" : "false",
-            t->waiting_for_start ? "true" : "false", Drive_Active() ? "true" : "false", t->player_override ? "true" : "false");
+            t->waiting_for_start ? "true" : "false", Drive_ActiveFor(no_seat ? 0 : seat) ? "true" : "false", t->player_override ? "true" : "false");
         SbAppend(&text, "\"speed_mph\":");
         SbNumber(&text, t->speed_mph);
         SbPrintf(&text, ",\"gear\":%d,\"position\":[", t->gear);

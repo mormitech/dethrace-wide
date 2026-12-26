@@ -286,6 +286,8 @@ int Harness_Init(int* argc, char* argv[]) {
     // this setting runs physics every frame, smoothing movement out.
     // disabled by default for now until we are happy it doesn't cause other issues
     harness_game_config.physics_per_frame = 0;
+    harness_game_config.local_players = 1;
+    harness_game_config.game_type = -1;
     // dethrace-wide: no frame cap by default. The display's vsync paces the game (120 Hz, 144 Hz...)
     harness_game_config.fps = 0;
     // do not freeze timer
@@ -357,6 +359,10 @@ void Harness_Quit(void) {
     if (harness_game_config.install_signalhandler) {
         OS_RemoveSignalHandler();
     }
+}
+
+static int SplitDirection(const char* pName) {
+    return strcasecmp(pName, "side") == 0 ? 1 : strcasecmp(pName, "stacked") == 0 ? 2 : 0;
 }
 
 int Harness_ProcessCommandLine(int* argc, char* argv[]) {
@@ -470,6 +476,20 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             // skip the intro and the menus: random track, random car with maxed-out upgrades, last grid slot, instant start
             harness_game_config.quickstart = 1;
             consumed = 1;
+        } else if (strstr(argv[i], "--local-players=") == argv[i]) {
+            // shared screen, in development: the rules of the network game with everybody at this computer
+            int n = atoi(argv[i] + strlen("--local-players="));
+
+            harness_game_config.local_players = n < 1 ? 1 : n > 4 ? 4 : n;
+            harness_game_config.quickstart = 1;
+            consumed = 1;
+        } else if (strstr(argv[i], "--split=") == argv[i]) {
+            // two players at one screen: side by side, or one above the other. Without it by the shape of the screen
+            harness_game_config.split_direction = SplitDirection(argv[i] + strlen("--split="));
+            consumed = 1;
+        } else if (strstr(argv[i], "--game-type=") == argv[i]) {
+            harness_game_config.game_type = atoi(argv[i] + strlen("--game-type="));
+            consumed = 1;
         } else if (strcasecmp(argv[i], "--developer") == 0 || strcasecmp(argv[i], "--dev") == 0) {
             // one switch for everything meant for development: the roster and the MCP server. The game starts normally (see --quickstart)
             harness_game_config.developer = 1;
@@ -567,6 +587,9 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         harness_game_config.start_full_screen = (value[0] == '0');
     } else if (MATCH("General", "Emulate3DFX")) {
         harness_game_config.opengl_3dfx_mode = (value[0] == '1');
+    } else if (MATCH("General", "SplitScreen")) {
+        // SideBySide or Stacked, for two players
+        harness_game_config.split_direction = strcasecmp(value, "SideBySide") == 0 ? 1 : strcasecmp(value, "Stacked") == 0 ? 2 : 0;
     } else if (MATCH("General", "DefaultGame")) {
         safe_strcpy(harness_game_config.default_game, value);
     } else if (MATCH("General", "BoringMode")) {

@@ -1,6 +1,8 @@
 #include "weather.h"
 
 #include "brender.h"
+#include "brucetrk.h"
+#include "finteray.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
@@ -63,24 +65,31 @@ static const tSnow_box gRain_boxes[SNOW_BOXES] = {
     { 3200, 3200, 17.0f, 0.44f, RAIN_WIDTH, 1.65f },
 };
 
+// The weather belongs to the race: what falls, how far it has fallen and the wind are the same for all players, who see the same flakes
+// from different places. Only what depends on the camera is kept per seat: its speed, for the streaks, and the shelter around it.
 int gWeather = eWeather_none;
+static int gWeather_count; // changes with every WeatherSet: what a seat knows from before is out of date
+SEAT_VAR static int gWeather_count_seen;
+static int gWeather_falling; // it has moved since WeatherSet
+static float gWeather_dt;    // seconds since the frame before
 
 static tFlake gFlakes[SNOW_FLAKES];
 static int gFlakes_ready = 0;
 static float gSnow_drift[SNOW_BOXES][SNOW_FALL_CLASSES][3]; // how far the snow has fallen and blown, within the box size
 static float gSnow_wind[2];
 static tU32 gSnow_last_time;
-static br_vector3 gSnow_last_camera;
-static float gSnow_camera_speed[3];
-static int gSnow_have_camera = 0;
+SEAT_VAR static br_vector3 gSnow_last_camera;
+SEAT_VAR static float gSnow_camera_speed[3];
+SEAT_VAR static int gSnow_have_camera = 0;
 
-// The highest surface of the track in the cells around the camera: snow does not fall below it, so it stays out of tunnels and does
-// not fall through bridges. A cell belongs to a fixed place in the world and is looked at once, when it comes near.
+// The highest surface of the track in the cells around the camera, a floor or a ceiling: snow does not fall below it, so it stays out of tunnels
+// and does not fall through bridges. A cell belongs to a fixed place in the world and is looked at once, when it comes near.
 #define COVER_CELLS 24
 #define COVER_CELL_SIZE 1.0f
 #define COVER_RAYS_PER_FRAME 3
 #define COVER_HEIGHT 12.0f // rays start this high above the camera
 #define COVER_NONE (-1.0e6f)
+#define CEILING_SLACK 0.75f
 
 typedef struct {
     int x, z;
@@ -89,8 +98,8 @@ typedef struct {
     float top;
 } tCover;
 
-static tCover gCover[COVER_CELLS][COVER_CELLS];
-static int gCover_next = 0;
+SEAT_VAR static tCover gCover[COVER_CELLS][COVER_CELLS];
+SEAT_VAR static int gCover_next = 0;
 
 static int WrapIndex(int pI) {
     int r = pI % COVER_CELLS;
@@ -131,13 +140,103 @@ static void InitFlakes(void) {
 void WeatherSet(int pWeather) {
 
     gWeather = pWeather;
-    gSnow_have_camera = 0;
-    memset(gCover, 0, sizeof(gCover)); // another race may have another track
+    gWeather_falling = 0;
+    gWeather_count++;
 }
 
+// The faces of the track have one side. The roof of many tunnels is only there from below, so a ray that comes from above goes through it and
+// finds the road. This one goes up from there. COVER_NONE if there is nothing.
+static float CeilingAbove(const br_vector3* pFloor) {
+    tTrack_spec* track = &gProgram_state.track_spec;
+    br_vector3 from;
+    br_vector3 way;
+    tU8 cx;
+    tU8 cz;
+    int x;
+    int z;
+
+    BrVector3Copy(&from, pFloor);
+    from.v[1] += 0.1f;
+    BrVector3Set(&way, 0.0f, COVER_HEIGHT, 0.0f);
+    XZToColumnXZ(&cx, &cz, from.v[0], from.v[2], track);
+    gNearest_T = 100.0f;
+    for (z = cz - 1; z <= cz + 1; z++) {
+        for (x = cx - 1; x <= cx + 1; x++) {
+            if (x >= 0 && z >= 0 && x < track->ncolumns_x && z < track->ncolumns_z && track->columns[z][x] != NULL) {
+                DRSceneRayPick2D(track->columns[z][x], &from, &way, FindHighestCallBack__finteray);
+            }
+        }
+    }
+    return gNearest_T <= 1.0f ? from.v[1] + gNearest_T * COVER_HEIGHT : COVER_NONE;
+}
+
+static float CoverAt(float pX, float pCamera_y, float pZ) {
+    br_vector3 from;
+    float ceiling;
+
+    BrVector3Set(&from, pX, pCamera_y + COVER_HEIGHT, pZ);
+    from.v[1] = FindYVerticallyBelow(&from);
+    if (from.v[1] < COVER_NONE) {
+        return COVER_NONE; // outside the track
+    }
+    ceiling = CeilingAbove(&from);
+    // roofs are not level within a cell, and nobody sees what is right above one that has no upper side
+    return ceiling > from.v[1] ? ceiling + CEILING_SLACK : from.v[1];
+}
+
+static float CoverOfCell(int pX, int pZ, float pCamera_y) {
+    static const float places[5][2] = { { 0.5f, 0.5f }, { 0.1f, 0.1f }, { 0.9f, 0.9f }, { 0.1f, 0.9f }, { 0.9f, 0.1f } };
+    float top = COVER_NONE;
+    int i;
+
+    // At the wall of a tunnel the middle of the cell can be in the rock, where there is nothing to find
+    for (i = 0; i < 5 && top == COVER_NONE; i++) {
+        top = CoverAt((pX + places[i][0]) * COVER_CELL_SIZE, pCamera_y, (pZ + places[i][1]) * COVER_CELL_SIZE);
+    }
+    return top;
+}
+
+#ifdef DETHRACE_PLATFORM_LAB
+// For all points of the opponents' paths of this track: is there a roof, seen from above only, and with the ceilings
+void WeatherCoverReport(void) {
+    int i;
+    int above = 0;
+    int both = 0;
+    int n = gProgram_state.AI_vehicles.number_of_path_nodes;
+
+    for (i = 0; i < n; i++) {
+        const br_vector3* p = &gProgram_state.AI_vehicles.path_nodes[i].p;
+        br_vector3 from;
+        float top;
+        float cover;
+
+        BrVector3Set(&from, p->v[0], p->v[1] + 0.5f + COVER_HEIGHT, p->v[2]);
+        top = FindYVerticallyBelow(&from);
+        cover = CoverAt(p->v[0], p->v[1] + 0.5f, p->v[2]);
+        above += top > p->v[1] + 0.75f;
+        both += cover > p->v[1] + 0.75f;
+        if (cover > p->v[1] + 0.75f && top <= p->v[1] + 0.75f) {
+            printf("cover: only a ceiling %.1f above %.1f, %.1f, %.1f\n", cover - p->v[1], p->v[0], p->v[1], p->v[2]);
+        }
+    }
+    printf("cover: %s: %d points, roof from above %d, with ceilings %d\n", gCurrent_race.track_file_name, n, above, both);
+    for (i = 0; i < gProgram_state.special_volume_count; i++) {
+        const tSpecial_volume* v = &gProgram_state.special_volumes[i];
+
+        if (v->engine_noise_index == 1 && !v->no_mat) {
+            br_vector3 from;
+
+            BrVector3Set(&from, v->mat.m[3][0], v->mat.m[3][1] + COVER_HEIGHT, v->mat.m[3][2]);
+            printf("cover: volume at %.1f, %.1f, %.1f: from above %.1f, with ceilings %.1f\n", v->mat.m[3][0], v->mat.m[3][1], v->mat.m[3][2], FindYVerticallyBelow(&from),
+                CoverAt(v->mat.m[3][0], v->mat.m[3][1], v->mat.m[3][2]));
+        }
+    }
+    printf("cover: at -84.06, -14.57, 20.47: %.2f\n", CoverAt(-84.06f, -14.57f, 20.47f));
+}
+#endif
+
 void WeatherUpdate(br_matrix34* pCamera_to_world) {
-    static tTrack_spec* last_track = NULL;
-    static void* last_columns = NULL;
+    SEAT_VAR static void* last_columns = NULL;
     int rays = COVER_RAYS_PER_FRAME;
     int cx;
     int cz;
@@ -146,8 +245,11 @@ void WeatherUpdate(br_matrix34* pCamera_to_world) {
     if (gWeather == eWeather_none || gProgram_state.track_spec.columns == NULL) {
         return;
     }
-    if (last_track != &gProgram_state.track_spec || last_columns != (void*)gProgram_state.track_spec.columns) {
-        last_track = &gProgram_state.track_spec;
+    if (gWeather_count_seen != gWeather_count || last_columns != (void*)gProgram_state.track_spec.columns) {
+        if (gWeather_count_seen != gWeather_count) {
+            gSnow_have_camera = 0;
+        }
+        gWeather_count_seen = gWeather_count;
         last_columns = (void*)gProgram_state.track_spec.columns;
         memset(gCover, 0, sizeof(gCover));
     }
@@ -166,19 +268,11 @@ void WeatherUpdate(br_matrix34* pCamera_to_world) {
         }
         c = &gCover[WrapIndex(z)][WrapIndex(x)];
         if (!c->known || c->x != x || c->z != z || fabsf(c->camera_y - pCamera_to_world->m[3][1]) > COVER_HEIGHT * 0.5f) {
-            br_vector3 from;
-
-            from.v[0] = (x + 0.5f) * COVER_CELL_SIZE;
-            from.v[1] = pCamera_to_world->m[3][1] + COVER_HEIGHT;
-            from.v[2] = (z + 0.5f) * COVER_CELL_SIZE;
             c->x = x;
             c->z = z;
             c->known = 1;
             c->camera_y = pCamera_to_world->m[3][1];
-            c->top = FindYVerticallyBelow(&from);
-            if (c->top < COVER_NONE) {
-                c->top = COVER_NONE;
-            }
+            c->top = CoverOfCell(x, z, c->camera_y);
             rays--;
         }
     }
@@ -296,17 +390,24 @@ static void DrawStreak(const tView* pV, int pX, int pY, int pTx, int pTy, int pW
     }
 }
 
-static void MoveWeather(const br_matrix34* pCamera_to_world, const tSnow_box* pBoxes) {
-    tU32 now = PDGetTotalTime();
-    float dt = (float)(now - gSnow_last_time) / 1000.0f;
+void WeatherFall(void) {
+    const tSnow_box* pBoxes = gWeather == eWeather_rain ? gRain_boxes : gSnow_boxes;
+    tU32 now;
+    float dt;
     int b;
     int k;
-    int i;
 
-    gSnow_last_time = now;
-    if (dt > 0.1f || !gSnow_have_camera) {
-        dt = gSnow_have_camera ? 0.1f : 0.0f;
+    if (gWeather == eWeather_none) {
+        return;
     }
+    now = PDGetTotalTime();
+    dt = (float)(now - gSnow_last_time) / 1000.0f;
+    gSnow_last_time = now;
+    if (dt > 0.1f || !gWeather_falling) {
+        dt = gWeather_falling ? 0.1f : 0.0f;
+    }
+    gWeather_falling = 1;
+    gWeather_dt = dt;
     // a gentle gust that comes and goes and turns
     gSnow_wind[0] = 0.16f * sinf(now * 0.00031f) + 0.09f * sinf(now * 0.00083f + 1.3f);
     gSnow_wind[1] = 0.14f * sinf(now * 0.00023f + 2.1f) + 0.08f * sinf(now * 0.00071f);
@@ -319,6 +420,15 @@ static void MoveWeather(const br_matrix34* pCamera_to_world, const tSnow_box* pB
             d[1] = WrapFloat(d[1] - pBoxes[b].fall * speed * dt, pBoxes[b].size);
             d[2] = WrapFloat(d[2] + gSnow_wind[1] * (1.6f - speed * 0.6f) * dt, pBoxes[b].size);
         }
+    }
+}
+
+void WeatherSeatMoved(br_matrix34* pCamera_to_world) {
+    float dt = gSnow_have_camera ? gWeather_dt : 0.0f;
+    int i;
+
+    if (gWeather == eWeather_none) {
+        return;
     }
     // the camera's speed, for the streaks; a cut to another camera is not a movement
     if (dt > 0.0005f) {
@@ -370,7 +480,6 @@ void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_a
     if (unit < 1) {
         unit = 1;
     }
-    MoveWeather(pCamera_to_world, boxes);
     time = (float)(gSnow_last_time % 6283185u) / 1000.0f;
     view.pixels = (tU8*)pRender_screen->pixels + pRender_screen->base_x + pRender_screen->base_y * pRender_screen->row_bytes;
     view.row = pRender_screen->row_bytes;

@@ -18,10 +18,10 @@
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x0050f064
-tS3_sound_tag gWhirr_noise = 0;
+SEAT_VAR tS3_sound_tag gWhirr_noise = 0;
 
 // GLOBAL: CARM95 0x005362b0
-tFlic_descriptor gPrat_flic;
+SEAT_VAR tFlic_descriptor gPrat_flic;
 
 // GLOBAL: CARM95 0x00536334
 tPrat_sequence* gPratcam_sequences;
@@ -30,16 +30,16 @@ tPrat_sequence* gPratcam_sequences;
 tPrat_flic_spec* gPratcam_flics;
 
 // GLOBAL: CARM95 0x00536320
-int gCurrent_pratcam_chunk;
+SEAT_VAR int gCurrent_pratcam_chunk;
 
 // GLOBAL: CARM95 0x0053632c
-int gPending_ambient_prat;
+SEAT_VAR int gPending_ambient_prat;
 
 // GLOBAL: CARM95 0x005362a0
-int gCurrent_pratcam_index;
+SEAT_VAR int gCurrent_pratcam_index;
 
 // GLOBAL: CARM95 0x00536340
-br_pixelmap* gPrat_buffer;
+SEAT_VAR br_pixelmap* gPrat_buffer;
 
 // GLOBAL: CARM95 0x00536330
 int gNumber_of_prat_sequences;
@@ -48,16 +48,16 @@ int gNumber_of_prat_sequences;
 int gNumber_of_prat_flics;
 
 // GLOBAL: CARM95 0x0053633c
-tU32 gLast_pratcam_frame_time;
+SEAT_VAR tU32 gLast_pratcam_frame_time;
 
 // GLOBAL: CARM95 0x00536328
-int gCurrent_pratcam_precedence;
+SEAT_VAR int gCurrent_pratcam_precedence;
 
 // GLOBAL: CARM95 0x00536338
-int gCurrent_ambient_prat_sequence;
+SEAT_VAR int gCurrent_ambient_prat_sequence;
 
 // GLOBAL: CARM95 0x005362a8
-int gCurrent_pratcam_alternative;
+SEAT_VAR int gCurrent_pratcam_alternative;
 
 // IDA: int __cdecl PratcamGetCurrent()
 // FUNCTION: CARM95 0x0044d0b0
@@ -438,10 +438,69 @@ void DisposePratcam(void) {
     BrMemFree(gPratcam_sequences);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: plays the driver's film, once per frame. DoPratcam only draws it.
+void UpdatePratcam(tU32 pThe_time) {
+    int i;
+    tU32 old_last_time;
+
+    if (gAusterity_mode) {
+        return;
+    }
+    if (pThe_time - gProgram_state.pratcam_move_start > 400) {
+        if (gWhirr_noise) {
+            DRS3StopSound(gWhirr_noise);
+            gWhirr_noise = 0;
+        }
+        if (!gProgram_state.prat_cam_on) {
+            gCurrent_pratcam_index = -1;
+            gPending_ambient_prat = -1;
+            gCurrent_pratcam_precedence = 0;
+            return;
+        }
+    }
+    old_last_time = gLast_pratcam_frame_time;
+
+    DontLetFlicFuckWithPalettes();
+    DisableTranslationText();
+    for (i = 0; i < (old_last_time != 0 ? ((pThe_time - old_last_time) / gPrat_flic.frame_period) : 1); i++) {
+        if (gPrat_flic.data == NULL) {
+            switch (gRace_over_reason) {
+            case eRace_over_laps:
+            case eRace_over_peds:
+            case eRace_over_opponents:
+                ChangeAmbientPratcamNow(kPratcam_race_complete, 0);
+                break;
+            case eRace_over_demo:
+            case eRace_over_out_of_time:
+                ChangeAmbientPratcamNow(kPratcam_out_of_time, 0);
+                break;
+            case eRace_over_abandoned:
+            case eRace_over_network_victory:
+            case eRace_over_network_loss:
+                ChangeAmbientPratcamNow(kPratcam_network_timeout, 0);
+                break;
+            default:
+            case eRace_not_over_yet:
+                ChangeAmbientPratcamNow(kPratcam_stationary_or_below_25mph, 0);
+                break;
+            }
+        }
+        if (PlayNextFlicFrame(&gPrat_flic)) {
+            NextPratcamChunk();
+            break;
+        }
+        // the next picture counts from when this one was due, not from the frame that showed it
+        gLast_pratcam_frame_time = old_last_time != 0 ? old_last_time + (i + 1) * gPrat_flic.frame_period : pThe_time;
+    }
+    EnableTranslationText();
+    LetFlicFuckWithPalettes();
+}
+#endif
+
 // IDA: void __usercall DoPratcam(tU32 pThe_time@<EAX>)
 // FUNCTION: CARM95 0x0044e2e6
 void DoPratcam(tU32 pThe_time) {
-    int i;
     int offset;
     int y_offset;
     int top_border_height;
@@ -450,7 +509,10 @@ void DoPratcam(tU32 pThe_time) {
     int prat_left;
     int prat_right;
     tU32 time_diff;
+#ifndef DETHRACE_FIX_BUGS
+    int i;
     tU32 old_last_time;
+#endif
     br_pixelmap* the_image;
     br_pixelmap* right_image;
     br_pixelmap* left_image;
@@ -486,14 +548,18 @@ void DoPratcam(tU32 pThe_time) {
     }
     time_diff = pThe_time - gProgram_state.pratcam_move_start;
     if (time_diff > 400) {
+#ifndef DETHRACE_FIX_BUGS
         if (gWhirr_noise) {
             DRS3StopSound(gWhirr_noise);
             gWhirr_noise = 0;
         }
+#endif
         if (!gProgram_state.prat_cam_on) {
+#ifndef DETHRACE_FIX_BUGS
             gCurrent_pratcam_index = -1;
             gPending_ambient_prat = -1;
             gCurrent_pratcam_precedence = 0;
+#endif
             return;
         } else {
             offset = prat_cam_move_width;
@@ -508,48 +574,21 @@ void DoPratcam(tU32 pThe_time) {
     if (!right_hand) {
         offset = -offset;
     }
+#ifndef DETHRACE_FIX_BUGS
     old_last_time = gLast_pratcam_frame_time;
 
     DontLetFlicFuckWithPalettes();
     DisableTranslationText();
     for (i = 0; i < (old_last_time != 0 ? ((pThe_time - old_last_time) / gPrat_flic.frame_period) : 1); i++) {
-#ifdef DETHRACE_FIX_BUGS
-        if (gPrat_flic.data == NULL) {
-            switch (gRace_over_reason) {
-            case eRace_over_laps:
-            case eRace_over_peds:
-            case eRace_over_opponents:
-                ChangeAmbientPratcamNow(kPratcam_race_complete, 0);
-                break;
-            case eRace_over_demo:
-            case eRace_over_out_of_time:
-                ChangeAmbientPratcamNow(kPratcam_out_of_time, 0);
-                break;
-            case eRace_over_abandoned:
-            case eRace_over_network_victory:
-            case eRace_over_network_loss:
-                ChangeAmbientPratcamNow(kPratcam_network_timeout, 0);
-                break;
-            default:
-            case eRace_not_over_yet:
-                ChangeAmbientPratcamNow(kPratcam_stationary_or_below_25mph, 0);
-                break;
-            }
-        }
-#endif
         if (PlayNextFlicFrame(&gPrat_flic)) {
             NextPratcamChunk();
             break;
         }
-#ifdef DETHRACE_FIX_BUGS
-        // the next picture counts from when this one was due, not from the frame that showed it
-        gLast_pratcam_frame_time = old_last_time != 0 ? old_last_time + (i + 1) * gPrat_flic.frame_period : pThe_time;
-#else
         gLast_pratcam_frame_time = pThe_time;
-#endif
     }
     EnableTranslationText();
     LetFlicFuckWithPalettes();
+#endif
 
 #ifdef DETHRACE_3DFX_PATCH
     PDUnlockRealBackScreen(1);

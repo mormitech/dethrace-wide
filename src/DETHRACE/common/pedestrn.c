@@ -11,7 +11,7 @@
 #include "graphics.h"
 #include "harness/wide_tuning.h"
 #include "harness/trace.h"
-#include "harness/vibrate.h"
+#include "seatinput.h"
 #include "input.h"
 #include "loading.h"
 #include "network.h"
@@ -27,7 +27,10 @@
 #include "spark.h"
 #include "structur.h"
 #include "trig.h"
+#include "split.h"
+#include "seat.h"
 #include "utility.h"
+#include "view.h"
 #include "world.h"
 #include <stdlib.h>
 #include <time.h>
@@ -176,9 +179,9 @@ br_scalar gPed_scale_factor;
 int gTotal_peds;
 
 // GLOBAL: CARM95 0x00550aa0
-int gPedestrian_harvest;
+SEAT_VAR int gPedestrian_harvest;
 
-br_vector3 gPed_pos_camera;
+SEAT_VAR br_vector3 gPed_pos_camera;
 
 // GLOBAL: CARM95 0x00550aa4
 int gMin_respawn_time;
@@ -246,10 +249,10 @@ br_pixelmap* gProx_ray_shade_table;
 tPedestrian_data* gPedestrian_array;
 
 // GLOBAL: CARM95 0x00536b34
-tU32 gLast_ped_splat_time;
+SEAT_VAR tU32 gLast_ped_splat_time;
 
 // GLOBAL: CARM95 0x00537918
-int gCurrent_ped_multiplier;
+SEAT_VAR int gCurrent_ped_multiplier;
 
 // IDA: void __usercall PedModelUpdate(br_model *pModel@<EAX>, br_scalar x0, br_scalar y0, br_scalar x1, br_scalar y1, br_scalar x2, br_scalar y2, br_scalar x3, br_scalar y3)
 // FUNCTION: CARM95 0x00455fcd
@@ -1266,6 +1269,66 @@ void MungePedModel(tPedestrian_data* pPedestrian) {
     gCurrent_lollipop_index = AddToLollipopQueue(pPedestrian->actor, gCurrent_lollipop_index);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// The pictures that show the pedestrian from where this view's camera is, and turned towards it. Only for drawing: View_End undoes it.
+static void TurnPedestrianToView(tPedestrian_data* pPedestrian) {
+    tPedestrian_action* the_action;
+    tPedestrian_sequence* before;
+    tPedestrian_sequence* now;
+    float bearing;
+    float angle;
+    int frame;
+    int i;
+
+    the_action = &pPedestrian->action_list[pPedestrian->current_action];
+    if (pPedestrian->ref_number < 100) {
+        angle = FastScalarArcTan2(pPedestrian->direction.v[X], pPedestrian->direction.v[Z]);
+        bearing = FastScalarArcTan2(pPedestrian->pos.v[X] - gCamera_to_world.m[3][X], pPedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]);
+        if (angle < bearing) {
+            angle += 360.f;
+        }
+        bearing = angle - bearing;
+    } else {
+        bearing = gCamera_to_horiz_angle;
+    }
+    for (i = 0; i < the_action->number_of_bearings; i++) {
+        if (bearing <= the_action->sequences[i].max_bearing) {
+            break;
+        }
+    }
+    if (i < the_action->number_of_bearings && the_action->sequences[i].sequence_index != pPedestrian->current_sequence) {
+        // as far into the movement as it is now
+        before = &pPedestrian->sequences[pPedestrian->current_sequence];
+        now = &pPedestrian->sequences[the_action->sequences[i].sequence_index];
+        frame = MAX(pPedestrian->current_frame, 0);
+        if (frame >= before->looping_frame_start) {
+            frame += now->looping_frame_start - before->looping_frame_start;
+        }
+        frame = MIN(frame, now->number_of_frames - 1);
+        pPedestrian->current_sequence = the_action->sequences[i].sequence_index;
+        pPedestrian->current_frame = MAX(frame, 0);
+        pPedestrian->colour_map = now->frames[pPedestrian->current_frame].pixelmap;
+    }
+    MungePedModel(pPedestrian);
+}
+
+void TurnPedestriansToView(void) {
+    int old_index;
+    int i;
+    br_actor* actor;
+
+    old_index = gCurrent_lollipop_index;
+    for (i = 0; i < gNumber_of_lollipops; i++) {
+        actor = gLollipops[i];
+        View_Keep(&actor->t, sizeof(actor->t));
+        View_Keep(actor->type_data, sizeof(tPedestrian_data));
+        gCurrent_lollipop_index = i; // its own place in the queue, not another one
+        TurnPedestrianToView(ActorToPedestrianData(actor));
+    }
+    gCurrent_lollipop_index = old_index;
+}
+#endif
+
 // IDA: void __usercall ChangeActionTo(tPedestrian_data *pPedestrian@<EAX>, int pAction_index@<EDX>, int pRedo_frames_etc@<EBX>)
 // FUNCTION: CARM95 0x0045654d
 void ChangeActionTo(tPedestrian_data* pPedestrian, int pAction_index, int pRedo_frames_etc) {
@@ -1792,6 +1855,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
     int proximity_rayed;
     int fated;
     int billiards_shot;
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+#endif
     int credits_value;
     br_vector3* car_pos;
     br_vector3* ped_pos;
@@ -2035,6 +2101,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                         the_car = (tCollision_info*)the_car->who_last_hit_me;
                         billiards_shot = 1;
                     }
+#ifdef DETHRACE_FIX_BUGS
+                    seat = Split_SwitchToCar(the_car); // who gets the points
+#endif
                     pPedestrian->hit_points -= impact_speed * 35000.0;
                     if (pPedestrian->hit_points <= -100) {
                         pPedestrian->hit_points = -99;
@@ -2199,9 +2268,8 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
 #ifdef DETHRACE_FIX_BUGS
                         // dethrace-wide: a light tap in the controller when the player's own car hits a pedestrian (not for power-ups, the
                         // electric ray, or a pedestrian hit by something the player pushed)
-                        if (the_car->driver == eDriver_local_human && !proximity_rayed && !billiards_shot && pPedestrian->ref_number < 100
-                            && gGamepad_connected) {
-                            Vibrate_Pedestrian();
+                        if (the_car->driver == eDriver_local_human && !proximity_rayed && !billiards_shot && pPedestrian->ref_number < 100) {
+                            SeatInput_VibratePedestrian(the_car);
                         }
 #endif
                         if (the_car->driver == eDriver_local_human && gProgram_state.cockpit_on) {
@@ -2213,6 +2281,9 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                             CheckLastPed();
                         }
                     }
+#ifdef DETHRACE_FIX_BUGS
+                    Seat_Switch(seat);
+#endif
                     pPedestrian->collided_last_time = 1;
                     return;
                 }
@@ -2612,8 +2683,8 @@ void MungePedestrians(tU32 pFrame_period) {
     if (gAction_replay_mode) {
         for (i = 0, the_pedestrian = gPedestrian_array; i < gPed_count; i++, the_pedestrian++) {
             if (the_pedestrian->actor->parent == gDont_render_actor
-                && (fabs(the_pedestrian->pos.v[X] - gCamera_to_world.m[3][X]) > max_distance
-                    || fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]) > max_distance)) {
+                && (fabs(the_pedestrian->pos.v[X] - Split_NearestCamera(&the_pedestrian->pos)->m[3][X]) > max_distance
+                    || fabs(the_pedestrian->pos.v[Z] - Split_NearestCamera(&the_pedestrian->pos)->m[3][Z]) > max_distance)) {
                 continue;
             }
             if ((gPedestrians_on || the_pedestrian->ref_number >= 100)
@@ -2625,8 +2696,8 @@ void MungePedestrians(tU32 pFrame_period) {
     } else {
         for (i = 0, the_pedestrian = gPedestrian_array; i < gPed_count; i++, the_pedestrian++) {
             if (the_pedestrian->actor->parent == gDont_render_actor
-                && (fabs(the_pedestrian->pos.v[X] - gCamera_to_world.m[3][X]) > max_distance
-                    || fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]) > max_distance)) {
+                && (fabs(the_pedestrian->pos.v[X] - Split_NearestCamera(&the_pedestrian->pos)->m[3][X]) > max_distance
+                    || fabs(the_pedestrian->pos.v[Z] - Split_NearestCamera(&the_pedestrian->pos)->m[3][Z]) > max_distance)) {
                 the_pedestrian->active = 0;
                 continue;
             }
@@ -2687,8 +2758,8 @@ void RespawnPedestrians(void) {
             br_scalar x_delta;
             br_scalar z_delta;
             int ped_respawn_animate;
-            x_delta = fabs(the_pedestrian->pos.v[X] - gCamera_to_world.m[3][X]);
-            z_delta = fabs(the_pedestrian->pos.v[Z] - gCamera_to_world.m[3][Z]);
+            x_delta = fabs(the_pedestrian->pos.v[X] - Split_NearestCamera(&the_pedestrian->pos)->m[3][X]);
+            z_delta = fabs(the_pedestrian->pos.v[Z] - Split_NearestCamera(&the_pedestrian->pos)->m[3][Z]);
             ped_respawn_animate = x_delta <= ACTIVE_PED_DXDZ && z_delta <= ACTIVE_PED_DXDZ;
 #else
 #define ped_respawn_animate 1
@@ -4016,6 +4087,30 @@ void DoPedReport(void) {
     fclose(f);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: ends and records the rays, once per frame. RenderProximityRays draws them, once for every view.
+void UpdateProximityRays(void) {
+    int i;
+    tU32 the_time;
+
+    the_time = GetTotalTime();
+    StartPipingSession(ePipe_chunk_prox_ray);
+    for (i = 0; i < COUNT_OF(gProximity_rays); i++) {
+        if (gProximity_rays[i].start_time != 0) {
+            if (the_time - gProximity_rays[i].start_time >= 500) {
+                gProximity_rays[i].start_time = 0;
+            } else {
+                AddProxRayToPipingSession(i,
+                    gProximity_rays[i].car,
+                    GET_PEDESTRIAN_INDEX(gProximity_rays[i].ped),
+                    gProximity_rays[i].start_time);
+            }
+        }
+    }
+    EndPipingSession();
+}
+#endif
+
 // IDA: void __usercall RenderProximityRays(br_pixelmap *pRender_screen@<EAX>, br_pixelmap *pDepth_buffer@<EDX>, br_actor *pCamera@<EBX>, br_matrix34 *pCamera_to_world@<ECX>, tU32 pTime)
 // FUNCTION: CARM95 0x00460696
 void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
@@ -4038,16 +4133,22 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
     br_scalar t;
 
     the_time = GetTotalTime();
+#ifndef DETHRACE_FIX_BUGS
     StartPipingSession(ePipe_chunk_prox_ray);
+#endif
     for (i = 0; i < COUNT_OF(gProximity_rays); i++) {
         if (gProximity_rays[i].start_time != 0) {
             if (the_time - gProximity_rays[i].start_time >= 500) {
+#ifndef DETHRACE_FIX_BUGS
                 gProximity_rays[i].start_time = 0;
+#endif
             } else {
+#ifndef DETHRACE_FIX_BUGS
                 AddProxRayToPipingSession(i,
                     gProximity_rays[i].car,
                     GET_PEDESTRIAN_INDEX(gProximity_rays[i].ped),
                     gProximity_rays[i].start_time);
+#endif
                 car_model = gProximity_rays[i].car->car_model_actors[gProximity_rays[i].car->principal_car_actor].actor->model;
 
                 BrVector3Set(&car_add, 0.f, (car_model->bounds.max.v[Y] - car_model->bounds.min.v[Y]) / -5.f, 0.f);
@@ -4069,7 +4170,7 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
 #ifdef DETHRACE_FIX_BUGS
                 // avoid punning
                 memcpy(&pTime, &seed, sizeof(seed));
-                srand(the_time + pTime);
+                PictureSeed(the_time + pTime);
 #else
                 srand(the_time + *(int*)&seed);
 #endif
@@ -4078,9 +4179,9 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
                 do {
                     BrVector3Scale(&r1, &ray, t);
                     BrVector3Add(&to_pos, &r1, &car_pos_cam);
-                    to_pos.v[X] += SRandomPosNeg(0.1f);
-                    to_pos.v[Y] += SRandomPosNeg(0.1f);
-                    to_pos.v[Z] += SRandomPosNeg(0.1f);
+                    to_pos.v[X] += SPictureBetween(-0.1f, 0.1f);
+                    to_pos.v[Y] += SPictureBetween(-0.1f, 0.1f);
+                    to_pos.v[Z] += SPictureBetween(-0.1f, 0.1f);
                     DrawLine3D(&to_pos, &from_pos, pRender_screen, pDepth_buffer, gProx_ray_shade_table);
                     BrVector3Copy(&from_pos, &to_pos);
                     t += 0.05f;
@@ -4089,7 +4190,9 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
             }
         }
     }
+#ifndef DETHRACE_FIX_BUGS
     EndPipingSession();
+#endif
 }
 
 // IDA: void __usercall AdjustProxRay(int pRay_index@<EAX>, tU16 pCar_ID@<EDX>, tU16 pPed_index@<EBX>, tU32 pTime@<ECX>)

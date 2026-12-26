@@ -38,8 +38,10 @@
 #include "replay.h"
 #include "s3/s3.h"
 #include "sound.h"
+#include "split.h"
 #include "spark.h"
 #include "structur.h"
+#include "seat.h"
 #include "utility.h"
 #include "world.h"
 #include <stdlib.h>
@@ -92,13 +94,13 @@ tToggle_element gToggle_array[] = {
 };
 
 // GLOBAL: CARM95 0x0051b5c8
-int gRepair_last_time;
+SEAT_VAR int gRepair_last_time;
 
 // GLOBAL: CARM95 0x0051b5cc
-int gHad_auto_recover;
+SEAT_VAR int gHad_auto_recover;
 
 // GLOBAL: CARM95 0x0051b5d0
-tU32 gLast_repair_time;
+SEAT_VAR tU32 gLast_repair_time;
 
 // GLOBAL: CARM95 0x0051b5d4
 tEdit_mode gWhich_edit_mode = eEdit_mode_options;
@@ -554,31 +556,31 @@ tCheat gKev_keys[43] = {
 int gAllow_car_flying;
 
 // GLOBAL: CARM95 0x0051cf34
-int gEntering_message;
+SEAT_VAR int gEntering_message;
 
 // GLOBAL: CARM95 0x0051cf38
-tU32 gPalette_fade_time; // was gRecover_timer
+SEAT_VAR tU32 gPalette_fade_time; // was gRecover_timer
 
 // GLOBAL: CARM95 0x0053d608
 char* gAbuse_text[10];
 
 // GLOBAL: CARM95 0x0053d648
-char gString[84];
+SEAT_VAR char gString[84];
 
 // GLOBAL: CARM95 0x0053d5f8
-int gToo_late;
+SEAT_VAR int gToo_late;
 
 // GLOBAL: CARM95 0x0053d5fc
-int gRecover_timer;
+SEAT_VAR int gRecover_timer;
 
 // GLOBAL: CARM95 0x0053d63c
-int gRecovery_voucher_count;
+SEAT_VAR int gRecovery_voucher_count;
 
 // GLOBAL: CARM95 0x00550550
-int gInstant_handbrake;
+SEAT_VAR int gInstant_handbrake;
 
 // GLOBAL: CARM95 0x00550554
-int gAuto_repair;
+SEAT_VAR int gAuto_repair;
 
 // IDA: void __cdecl AbortRace()
 // FUNCTION: CARM95 0x004a0c70
@@ -1097,6 +1099,9 @@ void TiltBonnetUpZ(void) {
 void ToggleCockpit(void) {
     br_scalar ts;
 
+    if (Split_On()) {
+        return; // every player sees their car from outside
+    }
     if (&gProgram_state.current_car != gCar_to_view && !gProgram_state.cockpit_on) {
         return;
     }
@@ -1125,6 +1130,9 @@ void ToggleCockpit(void) {
 // FUNCTION: CARM95 0x004a1895
 void ToggleMirror(void) {
 
+    if (Split_On()) {
+        return;
+    }
     gProgram_state.mirror_on = !gProgram_state.mirror_on;
     ReinitialiseRearviewCamera();
     if (gProgram_state.mirror_on) {
@@ -1272,9 +1280,9 @@ int HasCarFallenOffWorld(tCar_spec* pCar) {
 // FUNCTION: CARM95 0x004a3328
 void CheckForBeingOutOfThisWorld(void) {
     // GLOBAL: CARM95 0x53d638
-    static tU32 the_time;
+    SEAT_VAR static tU32 the_time;
     // GLOBAL: CARM95 0x51cf3c
-    static tU32 sLast_check;
+    SEAT_VAR static tU32 sLast_check;
     int time_step;
 
     time_step = PDGetTotalTime() - the_time;
@@ -1349,6 +1357,23 @@ void CheckHorn3D(tCar_spec* pCar) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// A player at this computer in split screen: as loud as in single player for as long as it is held, every car at its own pitch,
+// and letting go stops only this one, not the horns of the others
+static void CheckHornSplit(tCar_spec* pCar) {
+    static const tS3_pitch pitch[MAX_SEATS] = { 0x10000, 0xd000, 0x13000, 0xb000 };
+
+    if (pCar->keys.horn && pCar->horn_sound_tag == 0) {
+        pCar->horn_sound_tag = DRS3StartSound2(gEffects_outlet, 5209, 0, 255, 255, pitch[Seat_OfCar(pCar)], 0x10000);
+    } else if (!pCar->keys.horn && pCar->horn_sound_tag != 0) {
+        if (DRS3SoundStillPlaying(pCar->horn_sound_tag)) {
+            DRS3StopSound(pCar->horn_sound_tag);
+        }
+        pCar->horn_sound_tag = 0;
+    }
+}
+#endif
+
 // IDA: void __cdecl CheckHorns()
 // FUNCTION: CARM95 0x004a343d
 void CheckHorns(void) {
@@ -1358,6 +1383,12 @@ void CheckHorns(void) {
         CheckHornLocal(&gProgram_state.current_car);
     } else {
         for (i = 0; i < gNumber_of_net_players; i++) {
+#ifdef DETHRACE_FIX_BUGS
+            if (Split_On() && Seat_OfCar(gNet_players[i].car) >= 0) {
+                CheckHornSplit(gNet_players[i].car);
+                continue;
+            }
+#endif
             CheckHorn3D(gNet_players[i].car);
         }
     }
@@ -1410,6 +1441,12 @@ void SetRecovery(void) {
 // FUNCTION: CARM95 0x004a20b0
 void RecoverCar(void) {
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Seat_IsGone(gSeat_active)) {
+        return;
+    }
+#endif
+
     if (gNet_mode == eNet_mode_none || !gPalette_fade_time) {
         gRecover_car = 1;
     }
@@ -1434,7 +1471,7 @@ void CheckMapRenderMove(void) {
     if (gMap_mode) {
 #ifdef DETHRACE_FIX_BUGS
         {
-            static tU32 rest; // whole pixels: what is left is kept, or the map does not move at all in short frames
+            SEAT_VAR static tU32 rest; // whole pixels: what is left is kept, or the map does not move at all in short frames
 
             rest += gFrame_period;
             amount = rest / 10;
@@ -1533,7 +1570,7 @@ void CheckRecoveryOfCars(tU32 pEndFrameTime) {
     }
     if (gNet_mode) {
         for (i = 0; i < gNumber_of_net_players; i++) {
-            if (gThis_net_player_index != i && gNet_players[i].car->time_to_recover && gNet_players[i].car->time_to_recover <= pEndFrameTime) {
+            if (gThis_net_player_index != i && !Split_IsPlayersCar(gNet_players[i].car) && gNet_players[i].car->time_to_recover && gNet_players[i].car->time_to_recover <= pEndFrameTime) {
                 gNet_players[i].player_status = ePlayer_status_recovering;
                 gNet_players[i].car->message.type = 32;
                 gNet_players[i].car->message.time = pEndFrameTime;
@@ -1580,17 +1617,17 @@ void CheckOtherRacingKeys(void) {
     tCar_spec* car;
     float bodywork_repair_amount;
     // GLOBAL: CARM95 0x51cf40
-    static tU32 total_repair_cost;
+    SEAT_VAR static tU32 total_repair_cost;
     // GLOBAL: CARM95 0x51cf44
-    static tS3_sound_tag sound_tag;
+    SEAT_VAR static tS3_sound_tag sound_tag;
     // GLOBAL: CARM95 0x53d640
-    static br_scalar amount;
+    SEAT_VAR static br_scalar amount;
     // GLOBAL: CARM95 0x51cf48
-    static int NeedToExpandBoundingBox;
+    SEAT_VAR static int NeedToExpandBoundingBox;
     // GLOBAL: CARM95 0x53d600
-    static int total_difference;
+    SEAT_VAR static int total_difference;
     // GLOBAL: CARM95 0x51cf4c
-    static int stopped_repairing;
+    SEAT_VAR static int stopped_repairing;
 
     flip_up_flag = 0;
     car = GetCarSpec(eVehicle_self, 0);
@@ -1624,7 +1661,7 @@ void CheckOtherRacingKeys(void) {
                 gAuto_repair = 0;
                 stopped_repairing = 1;
             } else {
-                bodywork_repair_amount = RepairCar(gProgram_state.current_car.car_ID, REPAIR_PERIOD, &amount);
+                bodywork_repair_amount = RepairCar(0, REPAIR_PERIOD, &amount);
                 NeedToExpandBoundingBox = bodywork_repair_amount > 0;
                 cost = 0;
                 for (i = 0; i < COUNT_OF(gProgram_state.current_car.damage_units); i++) {
@@ -1750,7 +1787,7 @@ void SortOutRecover(tCar_spec* pCar) {
     int the_time;
     int val;
     // GLOBAL: CARM95 0x51cf50
-    static int old_time;
+    SEAT_VAR static int old_time;
 
     the_time = GetRaceTime() - gPalette_fade_time;
     if (the_time < 0) {
@@ -1774,7 +1811,9 @@ void SortOutRecover(tCar_spec* pCar) {
         val = 256 - (the_time * 256) / 500;
     }
     val = val > 0 ? val : 0;
-    SetFadedPalette(val);
+    if (!Split_On()) { // else only their own view, see Split_DrawHud
+        SetFadedPalette(val);
+    }
     old_time = the_time;
 }
 
@@ -1786,9 +1825,20 @@ void SetFlipUpCar(tCar_spec* pCar) {
         FlipUpCar(pCar);
         return;
     }
+#ifdef DETHRACE_FIX_BUGS
+    {
+        int seat = Split_SwitchToCar(pCar);
+
+        DisableCar(pCar);
+        gPalette_fade_time = GetRaceTime();
+        NetPlayerStatusChanged(ePlayer_status_recovering);
+        Seat_Switch(seat);
+    }
+#else
     DisableCar(pCar);
     gPalette_fade_time = GetRaceTime();
     NetPlayerStatusChanged(ePlayer_status_recovering);
+#endif
 }
 
 // IDA: void __usercall FlipUpCar(tCar_spec *car@<EAX>)
@@ -1893,8 +1943,18 @@ void FlipUpCar(tCar_spec* car) {
     car->auto_special_volume = 0;
     if (car->driver == eDriver_local_human) {
         CAM_WHY("car repositioned (race start or reset)");
+#ifdef DETHRACE_FIX_BUGS
+        {
+            int seat = Split_SwitchToCar(car);
+
+            InitialiseExternalCamera();
+            PositionExternalCamera(car, 100u);
+            Seat_Switch(seat);
+        }
+#else
         InitialiseExternalCamera();
         PositionExternalCamera(car, 100u);
+#endif
     }
 }
 
@@ -1903,6 +1963,35 @@ void FlipUpCar(tCar_spec* car) {
 void GetPowerup(int pNum) {
     GotPowerup(&gProgram_state.current_car, pNum);
 }
+
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
+void CheckPlayersKeys(void) {
+    SEAT_VAR static int down[6];
+    static const struct {
+        int key;
+        void (*action)(void);
+    } keys[] = {
+        { KEYMAP_RECOVERY, SetRecovery },
+        { KEYMAP_BUY_ARMOUR, BuyArmour },
+        { KEYMAP_BUY_POWER, BuyPower },
+        { KEYMAP_BUY_OFFENSE, BuyOffense },
+        { KEYMAP_MAP, ToggleMap },
+        { KEYMAP_REPLAYMODE, ToggleReplay }, // which says that there is none
+    };
+    int now;
+    int i;
+
+    for (i = 0; i < COUNT_OF(keys); i++) {
+        now = KeyIsDown(keys[i].key) != 0;
+        if (now && !down[i]) {
+            keys[i].action();
+        }
+        down[i] = now;
+    }
+    CheckOtherRacingKeys();
+}
+#endif
 
 // IDA: void __usercall CheckSystemKeys(int pRacing@<EAX>)
 // FUNCTION: CARM95 0x004a293f
@@ -2477,14 +2566,14 @@ void PollCarControls(tU32 pTime_difference) {
 
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: milliseconds since the controller last moved the camera
-static float gYaw_idle_ms;
-static float gPitch_idle_ms;
+SEAT_VAR static float gYaw_idle_ms;
+SEAT_VAR static float gPitch_idle_ms;
 #endif
 
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: the right stick, sideways. Right swings the camera the way the right key does.
 static void PollStickYaw(tU32 pTime_difference, int pSwirl_mode) {
-    static double rest; // the part of an angle unit left from the last poll, so slow movements are not rounded away
+    SEAT_VAR static double rest; // the part of an angle unit left from the last poll, so slow movements are not rounded away
     double step = CamStick_Step(eCamStick_yaw, gGamepad_camera_yaw, pTime_difference);
     double limit = gCamTune.stick_yaw_max_deg;
     double offset = (short)gCamera_yaw * 360.0 / 65536.0;
@@ -2514,7 +2603,7 @@ static void PollStickYaw(tU32 pTime_difference, int pSwirl_mode) {
 
 // dethrace-wide: the right stick, up and down, and the way back
 static void PollStickPitch(tU32 pTime_difference) {
-    static float return_ms;
+    SEAT_VAR static float return_ms;
     float deg = gCamera_pitch * 57.29578f;
     float off = fabsf(deg);
     float step = (float)CamStick_Step(eCamStick_pitch, gGamepad_camera_tilt, pTime_difference);
@@ -2570,10 +2659,10 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
     int going_up;
     br_angle key_step;
 #ifdef DETHRACE_FIX_BUGS
-    static float key_rest;
+    SEAT_VAR static float key_rest;
 #endif
     // GLOBAL: CARM95 0x51cf54
-    static int last_swirl_mode = 0;
+    SEAT_VAR static int last_swirl_mode = 0;
 
     flag = 0;
     swirl_mode = gRace_finished && !gAction_replay_mode && (&gProgram_state.current_car == gCar_to_view || gCar_to_view->knackered);
@@ -2669,10 +2758,10 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
         {
             // The correction: waits a moment after the stick is released, then takes the shortest way back to the wanted heading, one gentle
             // movement that eases in, slows down towards the end (so it never passes the target) and follows the car's speed.
-            static int correcting = 0;
-            static int reported = 0;
-            static float correct_ms = 0.0f;
-            static float step_rest = 0.0f; // the part of an angle unit left from the last frame
+            SEAT_VAR static int correcting = 0;
+            SEAT_VAR static int reported = 0;
+            SEAT_VAR static float correct_ms = 0.0f;
+            SEAT_VAR static float step_rest = 0.0f; // the part of an angle unit left from the last frame
             int run = gGamepad_connected && !flag && !left && !right && !CamStick_Moving(eCamStick_yaw) && gCamTune.yaw_return_deg_per_ms > 0.0 && gCamera_yaw != 0 && gYaw_idle_ms >= gCamTune.override_idle_ms
                 && fabs(gProgram_state.current_car.speedo_speed) > gCamTune.yaw_return_min_speed
                 && !(gCamTune.keep_view != 0.0 && gCamTelemetry.spinning) // not during a slide
@@ -2796,7 +2885,7 @@ static void SaveCameraZoom(void) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: looking back from the cockpit borrows the outside camera while the right stick is pressed, then the cockpit comes back
 static void LookBackFromCockpit(void) {
-    static int borrowed = 0;
+    SEAT_VAR static int borrowed = 0;
 
     if (gMap_mode || gAction_replay_mode) {
         return; // the switch does not work there: later
@@ -2814,9 +2903,9 @@ static void LookBackFromCockpit(void) {
 #endif
 
 void PollCameraControls(tU32 pTime_difference) {
-    static int zoom_loaded = 0;
-    static int zoom_dirty = 0;
-    static tU32 zoom_still_ms = 0;
+    SEAT_VAR static int zoom_loaded = 0;
+    SEAT_VAR static int zoom_dirty = 0;
+    SEAT_VAR static tU32 zoom_still_ms = 0;
     float zoom_before;
     int swirl;
 
@@ -2930,10 +3019,14 @@ void LoseDosh(void) {
 // FUNCTION: CARM95 0x004a47f7
 void ToggleMap(void) {
     // GLOBAL: CARM95 0x53d6a0
-    static int old_indent;
+    SEAT_VAR static int old_indent;
     // GLOBAL: CARM95 0x53d634
-    static int was_in_cockpit;
+    SEAT_VAR static int was_in_cockpit;
 
+    if (Split_On()) {
+        Split_ToggleMap();
+        return;
+    }
     if (gMap_mode != 0) {
         gMap_mode = 0;
         gRender_indent = old_indent;
@@ -2969,7 +3062,7 @@ int HornBlowing(void) {
 // FUNCTION: CARM95 0x004a4947
 void ToggleArrow(void) {
     // GLOBAL: CARM95 0x53d630
-    static br_actor* old_actor;
+    SEAT_VAR static br_actor* old_actor;
 
     return;
 
@@ -3261,11 +3354,11 @@ void UserSendMessage(void) {
 // FUNCTION: CARM95 0x004a50cf
 void EnterUserMessage(void) {
     // GLOBAL: CARM95 0x51cf58
-    static int last_key = -1;
+    SEAT_VAR static int last_key = -1;
     // GLOBAL: CARM95 0x51cf5c
-    static int about_to_die;
+    SEAT_VAR static int about_to_die;
     // GLOBAL: CARM95 0x53d69c
-    static tU32 next_time;
+    SEAT_VAR static tU32 next_time;
     char* the_message;
     char* p;
     int len;

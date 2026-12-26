@@ -7,6 +7,7 @@ extern int gPowerup_cost[4];
 extern int gGame_scores[6];
 extern int gPed_target;
 extern int gNot_shown_race_type_headup;
+extern int gHost_has_paused;
 extern tU32 gLast_it_change;
 extern tU32 gTime_for_punishment;
 extern tNet_game_player_info* gLast_lepper;
@@ -51,7 +52,19 @@ int SortNetHeadDescending(void* pFirst_one, void* pSecond_one);
 
 void ClipName(char* pName, tDR_font* pFont, int pMax_width);
 
+void NetScoreText(int pIndex, int pFlash, char* pText);
+
 void DoNetScores2(int pOnly_sort_scores);
+
+// dethrace-wide: who won the race of now (index in gNet_players), and the points a player got for it. For the computer that decides
+enum {
+    eRace_undecided = -2,
+    eRace_nobody_won = -1
+};
+// dethrace-wide: a player at this computer gives up and the others go on, by the rules of the game; the last one who is left has won
+void Net_PlayerLeaves(int pIndex);
+int Net_RaceWinner(void);
+int Net_RacePoints(int pIndex);
 
 void DoNetScores(void);
 

@@ -26,7 +26,10 @@
 #include "skidmark.h"
 #include "spark.h"
 #include "trig.h"
+#include "seat.h"
+#include "split.h"
 #include "utility.h"
+#include "view.h"
 
 #include <ctype.h>
 #include <float.h>
@@ -3335,6 +3338,15 @@ void FunkThoseTronics(void) {
             if (the_funk->owner != NO_OWNER) {
                 if (the_funk->mode == eFunk_mode_distance && the_funk->proximity_array != NULL) {
                     for (j = 0, the_proximity = the_funk->proximity_array; j < the_funk->proximity_count; j++, the_proximity++) {
+#ifdef DETHRACE_FIX_BUGS
+                        if (Split_On()) {
+                            if (Split_NearestCarSquared(the_proximity) <= gSight_distance_squared) {
+                                j = -1;
+                                break;
+                            }
+                            continue;
+                        }
+#endif
                         if (((the_proximity->v[0] - gOur_pos->v[0]) * (the_proximity->v[0] - gOur_pos->v[0])
                                 + ((the_proximity->v[2] - gOur_pos->v[2]) * (the_proximity->v[2] - gOur_pos->v[2])
                                     + (the_proximity[0].v[1] - gOur_pos->v[1]) * (the_proximity[0].v[1] - gOur_pos->v[1])))
@@ -3639,7 +3651,33 @@ void CalcActorGlobalPos(br_vector3* pResult, br_actor* pActor) {
 
 // IDA: int __usercall PointOutOfSight@<EAX>(br_vector3 *pPoint@<EAX>, br_scalar pMax_distance)
 // FUNCTION: CARM95 0x0043f744
+static int PointOutOfThisSight(br_vector3* pPoint, br_scalar pMax_distance);
+
 int PointOutOfSight(br_vector3* pPoint, br_scalar pMax_distance) {
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+    int i;
+
+    if (Split_On()) {
+        // what any player at this computer sees
+        for (i = 0; i < gSeat_count; i++) {
+            if (Seat_IsGone(i)) {
+                continue;
+            }
+            seat = Seat_Switch(i);
+            if (!PointOutOfThisSight(pPoint, pMax_distance)) {
+                Seat_Switch(seat);
+                return 0;
+            }
+            Seat_Switch(seat);
+        }
+        return 1;
+    }
+#endif
+    return PointOutOfThisSight(pPoint, pMax_distance);
+}
+
+static int PointOutOfThisSight(br_vector3* pPoint, br_scalar pMax_distance) {
     br_vector3 distance_vector;
 
     if (gMirror_on__graphics) {
@@ -4031,6 +4069,10 @@ void GrooveThisDelic(tGroovidelic_spec* pGroove, tU32 pTime, int pInterrupt_it) 
         the_mat->m[3][1] += pGroove->object_position.v[1] + pGroove->object_centre.v[1];
         the_mat->m[3][2] += pGroove->object_position.v[2] + pGroove->object_centre.v[2];
         if (pGroove->lollipop_mode != eLollipop_none) {
+#ifdef DETHRACE_FIX_BUGS
+            pGroove->unturned = *the_mat;
+            pGroove->turned = 1;
+#endif
             LollipopizeActor(pGroove->actor, &gCamera_to_world, pGroove->lollipop_mode);
         }
     }
@@ -4092,7 +4134,25 @@ void SetGrooveInterrupt(int pGroove_index, br_matrix34* pMatrix, int pPath_inter
     the_groove->path_resumption_value = pPath_resumption;
     the_groove->object_resumption_value = pObject_resumption;
     BrMatrix34Copy(&the_groove->actor->t.t.mat, pMatrix);
+#ifdef DETHRACE_FIX_BUGS
+    the_groove->turned = 0;
+#endif
 }
+
+#ifdef DETHRACE_FIX_BUGS
+void TurnGroovesToView(void) {
+    int i;
+    tGroovidelic_spec* the_groove;
+
+    for (i = 0, the_groove = gGroovidelics_array; i < gGroovidelics_array_size; i++, the_groove++) {
+        if (the_groove->owner != NO_OWNER && the_groove->lollipop_mode != eLollipop_none && the_groove->turned) {
+            View_Keep(&the_groove->actor->t, sizeof(the_groove->actor->t));
+            the_groove->actor->t.t.mat = the_groove->unturned;
+            LollipopizeActor(the_groove->actor, &gCamera_to_world, the_groove->lollipop_mode);
+        }
+    }
+}
+#endif
 
 // IDA: void __cdecl ResetGrooveFlags()
 // FUNCTION: CARM95 0x0044325f

@@ -35,6 +35,10 @@ void CloseDownPowerUps(void);
 
 void DrawPowerups(tU32 pTime);
 
+#ifdef DETHRACE_FIX_BUGS
+void UpdatePowerupIcons(tU32 pTime);
+#endif
+
 void DoPowerupPeriodics(tU32 pFrame_period);
 
 void GotPowerupN(int pN);

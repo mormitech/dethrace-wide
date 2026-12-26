@@ -8,6 +8,7 @@
 #include "harness/hooks.h"
 #include "harness/trace.h"
 #include "pd/sys.h"
+#include "seatinput.h"
 #include "utility.h"
 #include <stdlib.h>
 
@@ -15,7 +16,7 @@
 int gEdge_trigger_mode;
 
 // GLOBAL: CARM95 0x00514c74
-tU32 gLast_poll_keys;
+SEAT_VAR tU32 gLast_poll_keys;
 
 // GLOBAL: CARM95 0x00514c78
 int gInsert_mode;
@@ -24,13 +25,13 @@ int gInsert_mode;
 int gGo_ahead_keys[3] = { 51, 52, 106 }; // enter, return, space
 
 // GLOBAL: CARM95 0x005507c0
-tJoy_array gJoy_array;
+SEAT_VAR tJoy_array gJoy_array;
 
 // GLOBAL: CARM95 0x0053a250
-tKey_array gKey_array;
+SEAT_VAR tKey_array gKey_array;
 
 // GLOBAL: CARM95 0x0053a248
-int gKey_poll_counter;
+SEAT_VAR int gKey_poll_counter;
 
 // GLOBAL: CARM95 0x0053a1f8
 tRolling_letter* gRolling_letters;
@@ -53,27 +54,27 @@ int gLetter_y_coords[15];
 int gThe_key;
 
 // GLOBAL: CARM95 0x0053a444
-tU32 gLast_key_down_time;
+SEAT_VAR tU32 gLast_key_down_time;
 
 // GLOBAL: CARM95 0x0053a1f4
 int gThe_length;
 
 // GLOBAL: CARM95 0x0053a448
-tU32 gLast_roll;
+SEAT_VAR tU32 gLast_roll;
 
 // GLOBAL: CARM95 0x0053a244
-int gLast_key_down;
+SEAT_VAR int gLast_key_down;
 
 // GLOBAL: CARM95 0x005507e0
-int gKey_mapping[67];
-int gGamepad_connected;
-float gGamepad_steer;
-float gGamepad_acc;
-float gGamepad_raw_rt, gGamepad_raw_lt;
-float gGamepad_dec;
-float gGamepad_camera_yaw;
-int gGamepad_look_back;
-int gGamepad_go_ahead;
+SEAT_VAR int gKey_mapping[67];
+SEAT_VAR int gGamepad_connected;
+SEAT_VAR float gGamepad_steer;
+SEAT_VAR float gGamepad_acc;
+SEAT_VAR float gGamepad_raw_rt, gGamepad_raw_lt;
+SEAT_VAR float gGamepad_dec;
+SEAT_VAR float gGamepad_camera_yaw;
+SEAT_VAR int gGamepad_look_back;
+SEAT_VAR int gGamepad_go_ahead;
 
 // GLOBAL: CARM95 0x0053a450
 char gCurrent_typing[110];
@@ -87,13 +88,13 @@ void SetJoystickArrays(int* pKeys, int pMark) {
     tS32 joyX;
     tS32 joyY;
     // GLOBAL: CARM95 0x53a1b4
-    static tS32 old_joy1X;
+    SEAT_VAR static tS32 old_joy1X;
     // GLOBAL: CARM95 0x53a43c
-    static tS32 old_joy1Y;
+    SEAT_VAR static tS32 old_joy1Y;
     // GLOBAL: CARM95 0x53a1b0
-    static tS32 old_joy2X;
+    SEAT_VAR static tS32 old_joy2X;
     // GLOBAL: CARM95 0x53a23c
-    static tS32 old_joy2Y;
+    SEAT_VAR static tS32 old_joy2Y;
 }
 
 // IDA: void __cdecl PollKeys()
@@ -327,7 +328,11 @@ int OldKeyIsDown(int pKey_index) {
         }
         return 0;
     default:
+#ifdef DETHRACE_FIX_BUGS
+        return PDKeyDown(SeatInput_KeyFor(pKey_index));
+#else
         return PDKeyDown(gKey_mapping[pKey_index]);
+#endif
     }
 }
 
@@ -347,7 +352,11 @@ int KeyIsDown(int pKey_index) {
         }
         return 0;
     } else {
+#ifdef DETHRACE_FIX_BUGS
+        return gKey_array[SeatInput_KeyFor(pKey_index)];
+#else
         return gKey_array[gKey_mapping[pKey_index]];
+#endif
     }
 }
 

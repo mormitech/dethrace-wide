@@ -5,7 +5,7 @@
 int gTyping;
 
 // GLOBAL: CARM95 0x005212f4
-int gArrow_mode;
+SEAT_VAR int gArrow_mode;
 
 // GLOBAL: CARM95 0x005212f8
 int gInfo_on;
@@ -14,7 +14,7 @@ int gInfo_on;
 int gHost_abandon_game;
 
 // GLOBAL: CARM95 0x00521300
-int gRecover_car;
+SEAT_VAR int gRecover_car;
 
 // GLOBAL: CARM95 0x00521304
 int gDisallow_abandon_race;
@@ -44,7 +44,7 @@ int gAustere_override;
 int gSound_override;
 
 // GLOBAL: CARM95 0x0052132c
-int gKey_map_index;
+SEAT_VAR int gKey_map_index;
 
 // GLOBAL: CARM95 0x00521330
 int gInterface_within_race_mode;
@@ -59,7 +59,7 @@ int gGame_to_load = -1;
 int gCD_is_in_drive;
 
 // GLOBAL: CARM95 0x00521340
-br_pixelmap* gRearview_screen;
+SEAT_VAR br_pixelmap* gRearview_screen;
 
 // GLOBAL: CARM95 0x00521344
 br_scalar gCut_delay_1;
@@ -88,16 +88,16 @@ br_vector3 gDisabled_vector = { { 1000.f, 1000.f, 1000.f } };
 tU32 gI_am_cheating;
 
 // GLOBAL: CARM95 0x0054b220
-char gNet_player_name[32];
+SEAT_VAR char gNet_player_name[32];
 
 // GLOBAL: CARM95 0x00545440
-br_matrix34 gRearview_camera_to_world;
+SEAT_VAR br_matrix34 gRearview_camera_to_world;
 
 // GLOBAL: CARM95 0x00549eb0
 tSpecial_volume gDefault_default_water_spec_vol;
 
 // GLOBAL: CARM95 0x00545400
-br_matrix34 gCamera_to_world;
+SEAT_VAR br_matrix34 gCamera_to_world;
 
 // GLOBAL: CARM95 0x005454d0
 tRace_list_spec gRace_list[100];
@@ -121,7 +121,7 @@ float gNet_recovery_cost[7];
 float gCar_crush_softness;
 
 // GLOBAL: CARM95 0x0054b248
-br_vector3* gOur_pos;
+SEAT_VAR br_vector3* gOur_pos;
 
 // GLOBAL: CARM95 0x00545368
 float gCar_crush_max_fold;
@@ -160,7 +160,7 @@ float gCop_speed_factor;
 float gDefault_gravity;
 
 // GLOBAL: CARM95 0x00545334
-tU32 gKeys_pressed;
+SEAT_VAR tU32 gKeys_pressed;
 
 // GLOBAL: CARM95 0x0054a054
 tSpecial_volume* gDefault_water_spec_vol;
@@ -180,7 +180,7 @@ tU32 gTag_start_time;
 // GLOBAL: CARM95 0x0054b254
 tOpponent* gOpponents;
 
-tU32 gLast_credit_tick;
+SEAT_VAR tU32 gLast_credit_tick;
 
 // GLOBAL: CARM95 0x00549f80
 tBrender_storage gTheir_cars_storage_space;
@@ -189,13 +189,18 @@ tBrender_storage gTheir_cars_storage_space;
 br_font* gHeadup_font;
 
 // GLOBAL: CARM95 0x005454b8
-tU32 gRace_finished;
+SEAT_VAR tU32 gRace_finished;
 
 // GLOBAL: CARM95 0x0054B244
 tU32 gFrame_start_time;
 
 // GLOBAL: CARM95 0x00546930
+#ifdef DETHRACE_FIX_BUGS
+tCar_spec gSeat_cars[MAX_SEATS];
+SEAT_VAR tProgram_state gProgram_state = { .own_car = &gSeat_cars[0] };
+#else
 tProgram_state gProgram_state;
+#endif
 
 // GLOBAL: CARM95 0x00545370
 tU32 gCredit_period_single[3];
@@ -216,7 +221,7 @@ tU32 gCredit_period;
 tU32 gCredit_period_network[7];
 
 // GLOBAL: CARM95 0x005467c0
-tBrender_storage gOur_car_storage_space;
+SEAT_VAR tBrender_storage gOur_car_storage_space;
 
 // GLOBAL: CARM95 0x0054531c
 tU32 gFox_start_time;
@@ -231,19 +236,19 @@ tBrender_storage gPedestrians_storage_space;
 tRace_info gCurrent_race;
 
 // GLOBAL: CARM95 0x0054b26c
-br_actor* gSelf;
+SEAT_VAR br_actor* gSelf;
 
 // GLOBAL: CARM95 0x00549fb4
-br_actor* gDont_render_actor;
+SEAT_VAR br_actor* gDont_render_actor;
 
 // GLOBAL: CARM95 0x005453ac
 br_pixelmap* gScreen;
 
 // GLOBAL: CARM95 0x0054a06c
-br_pixelmap* gRender_screen;
+SEAT_VAR br_pixelmap* gRender_screen;
 
 // GLOBAL: CARM95 0x005467b4
-br_actor* gRearview_camera;
+SEAT_VAR br_actor* gRearview_camera;
 
 // GLOBAL: CARM95 0x005453b4
 br_scalar gCamera_hither;
@@ -261,7 +266,7 @@ br_pixelmap* gDigits_pix;
 br_pixelmap* gRender_shade_table;
 
 // GLOBAL: CARM95 0x005467b0
-br_pixelmap* gRearview_depth_buffer;
+SEAT_VAR br_pixelmap* gRearview_depth_buffer;
 
 br_pixelmap* gWhole_screen;
 
@@ -272,7 +277,7 @@ br_pixelmap* gIcons_pix;
 br_scalar gCamera_yon;
 
 // GLOBAL: CARM95 0x0054533c
-br_actor* gCamera;
+SEAT_VAR br_actor* gCamera;
 
 // GLOBAL: CARM95 0x00545360
 br_actor* gArrow_actor;
@@ -328,7 +333,7 @@ br_actor* gUniverse_actor;
 br_actor* gTrack_actor;
 
 // GLOBAL: CARM95 0x005467f4
-int gMap_mode;
+SEAT_VAR int gMap_mode;
 
 // GLOBAL: CARM95 0x0054b290
 int gPed_time_value[3];
@@ -337,16 +342,16 @@ int gPed_time_value[3];
 int gAbandon_game;
 
 // GLOBAL: CARM95 0x005467b8
-int gLap;
+SEAT_VAR int gLap;
 
 // GLOBAL: CARM95 0x0054b274
-int gShow_opponents;
+SEAT_VAR int gShow_opponents;
 
 // GLOBAL: CARM95 0x0054680c
 int gTotal_laps;
 
 // GLOBAL: CARM95 0x00546794
-int gFree_repairs;
+SEAT_VAR int gFree_repairs;
 
 // GLOBAL: CARM95 0x00546924
 int gFreeze_timer;
@@ -355,22 +360,22 @@ int gFreeze_timer;
 int gRoll_over_creds[3];
 
 // GLOBAL: CARM95 0x00545320
-int gShow_peds_on_map;
+SEAT_VAR int gShow_peds_on_map;
 
 // GLOBAL: CARM95 0x005453f4
-int gOn_drugs;
+SEAT_VAR int gOn_drugs;
 
 // GLOBAL: CARM95 0x0054b280
-int gWasted_time[3];
+SEAT_VAR int gWasted_time[3];
 
 // GLOBAL: CARM95 0x0054a008
-int gCheckpoint;
+SEAT_VAR int gCheckpoint;
 
 // GLOBAL: CARM95 0x00546800
 int gRoll_over_time[3];
 
 // GLOBAL: CARM95 0x00545350
-int gWasted_creds[3];
+SEAT_VAR int gWasted_creds[3];
 
 // GLOBAL: CARM95 0x0054a004
 int gTimer;

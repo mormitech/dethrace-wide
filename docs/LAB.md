@@ -17,7 +17,33 @@ tools/lab/measure.py turn.csv
 | `LAB_FPS` | drawn frames per second | 120 |
 | `LAB_JITTER` | the game starts each frame up to this many ms late | 0 |
 | `LAB_RACE`, `LAB_CAR` | numbers of the race and the car | 0, 0 |
+| `LAB_DRIVE_2` to `LAB_DRIVE_4` | the same for the other players of `--local-players`, who each have a controller | stands still |
+| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `cockpit`, `mirror`, `map`, `record_<seconds>` (a gif), `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `check_<player>` (through the checkpoint they need next), `target_<number>` (kills, or milliseconds, to win), `press<a, b, x, y, m = map, l = the developer wheel for 2.5 s, or s = Start>_<player>`, `pull_<player>` (their controller is gone), `abandon` and `leave` | |
+| `LAB_SOUND` | a file for the sounds: every start, stop and change of volume with its time, channel and number. Nothing is heard | no sound |
+| `LAB_DRAWS` | 1 to 4: draws every frame that often and tells at the end how many of the pictures differed from the real one; it must be none | 1 |
+| `LAB_SHOW` | 1: prints the pixels that differed | |
+| `LAB_PICTURE` | adds a checksum of every picture to the file; with `LAB_PICTURE_EVERY=<seconds>` also saves pictures, with names that start with this | |
+| `LAB_SPEED` | 1: tells at the end what an average frame cost this computer, by parts (game, world, weather, instruments). Run one at a time. The colours for the window and the display itself are not in it | |
 | `LAB_BIN` | another build to run (for `run.sh`) | `build-lab/dethrace` |
+
+## Several players
+
+Add `--local-players=2` (1 to 4) and `--game-type=0` to `6` instead of `--quickstart` to the command of the program: a multiplayer game without a network
+(docs/MULTIPLAYER.md, "Session"). The lab then prints a line for a player whenever their state changes: seat, car, wrecked, score, games won. After the end
+of a race the lab presses A in the table, and the next one starts; with `LAB_MENU_RACE` it waits for the buttons given there. At the end it says how many views were drawn, and in how many something was drawn outside the player's part of the
+screen: it must be none. `--split=side` and `--split=stacked` place two players side by side or one above the other.
+
+## Menus
+
+Without `--quickstart` and `--local-players` the program starts in the main menu, and these press the buttons:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `LAB_MENU` | list of `second:what` from the start of the program on, each for a tenth of a second: `a_1` is A on the controller of player 2 (from 0; also `b`, `x`, `y`, `s` = Start, `u`, `d`, `l`, `r` = up, down, left, right), `key_57` the key with that scan code, `pull_1` pulls that controller out | |
+| `LAB_MENU_RACE` | the same with the seconds since the first race began, for the menus in it and after it | |
+| `LAB_MENU_PICTURE` | start of the names of the pictures, one every `LAB_MENU_EVERY` seconds | 1 |
+| `LAB_MENU_SECONDS` | when to stop if no race began | 1000 |
+| `LAB_PADS` | how many controllers there are | 1 |
 
 ## Replaying a player's drive
 
@@ -49,9 +75,16 @@ tools/lab/run.sh <game folder> play.csv LAB_REPLAY=drive.csv    # drives it agai
 | `LAB_FROM` | start this many seconds into it | 0 |
 | `LAB_RESYNC` | put the car back on the recorded path every so many ms; 0 = never, to try a change of the physics | 40 |
 | `LAB_SAVE` | write the lab's own drive to this file; `telemetry` = where Save telemetry puts it | |
+| `LAB_SEATS` | 2 to 4: visits that many seats before every frame and changes things in the others; the drive must stay the same | 1 |
 
 The physics makes random choices when tyres slip, so without `LAB_RESYNC` a slide does not go the same way twice. Pedestrians, knocked over
 objects and the start countdown are not part of the scene. A drive from another version may lack columns; they count as 0.
 
 `measure.py` compares the turning speed of every frame with that of its neighbours, for the car, the camera and the car as seen on the screen.
-Several drives can run at the same time. Everything but the picture on a screen, the sound and a real controller is the game's own code.
+Several drives can run at the same time.
+
+A drive is not perfectly repeatable: about one in ten differs in the last digits from some moment on (seen at a collision with another car), always in
+the same few ways. The cause is not found. It is not the clock, a thread, an unset local variable or the place of the program in memory. Compare several
+drives before calling a small difference a change.
+
+`same.sh` compares two builds in six races, frame by frame, for changes that must not change the game; it runs one drive at a time. Everything but the picture on a screen, the sound and a real controller is the game's own code.

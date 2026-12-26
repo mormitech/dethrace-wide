@@ -19,6 +19,7 @@
 #include "sound.h"
 #include "structur.h"
 #include "utility.h"
+#include "joinscreen.h"
 #include <stdlib.h>
 
 // GLOBAL: CARM95 0x00536264
@@ -596,6 +597,11 @@ tMM_result DoMainMenu(tU32 pTime_out, int pSave_allowed, int pContinue_allowed) 
     if (gProgram_state.racing) {
         FadePaletteDown();
     }
+#ifdef DETHRACE_FIX_BUGS
+    else if (JoinScreen_StartPending()) {
+        return eMM_n_start;
+    }
+#endif
     the_result = GetMainMenuOption(pTime_out, pContinue_allowed);
     switch (the_result) {
     case eMM_quit:
@@ -620,10 +626,23 @@ tMM_result DoMainMenu(tU32 pTime_out, int pSave_allowed, int pContinue_allowed) 
         }
         break;
     case eMM_n_start:
+#ifdef DETHRACE_FIX_BUGS
+        switch (DoMultiPlayerStart()) {
+        case 0:
+            // back in the menu of a running network game its own list of races is needed
+            LoadRaces(gRace_list, &gNumber_of_races, gNet_mode != eNet_mode_none && gCurrent_net_game != NULL ? (int)gCurrent_net_game->type : -1);
+            the_result = eMM_none;
+            break;
+        case eJoin_later:
+            the_result = eMM_end_game; // the race that is running
+            break;
+        }
+#else
         if (!DoMultiPlayerStart()) {
             LoadRaces(gRace_list, &gNumber_of_races, -1);
             the_result = eMM_none;
         }
+#endif
         break;
     case eMM_loaded:
         if (!DoLoadGame()) {

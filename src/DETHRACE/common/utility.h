@@ -34,6 +34,17 @@ br_scalar SRandomBetween(br_scalar pA, br_scalar pB);
 
 br_scalar SRandomPosNeg(br_scalar pN);
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: random numbers for drawing only. The picture may be drawn several times per frame, so it must leave the game's own sequence alone.
+void PictureSeed(tU32 pSeed);
+int IPictureBetween(int pA, int pB);
+br_scalar SPictureBetween(br_scalar pA, br_scalar pB);
+#else
+#define PictureSeed srand
+#define IPictureBetween IRandomBetween
+#define SPictureBetween SRandomBetween
+#endif
+
 char* GetALineWithNoPossibleService(FILE* pF, unsigned char* pS);
 
 char* GetALineAndDontArgue(FILE* pF, char* pS);

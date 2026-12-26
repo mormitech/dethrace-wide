@@ -22,7 +22,7 @@
 #include "harness/camflip.h"
 #include "harness/camstick.h"
 #include "harness/camtune.h"
-#include "harness/vibrate.h"
+#include "seatinput.h"
 #include "harness/wide_tuning.h"
 #include "netgame.h"
 #include "network.h"
@@ -39,7 +39,11 @@
 #include "spark.h"
 #include "structur.h"
 #include "trig.h"
+#include "split.h"
+#include "seat.h"
+#include "session.h"
 #include "utility.h"
+#include "view.h"
 #include "world.h"
 #include <math.h>
 #include <stdlib.h>
@@ -75,13 +79,13 @@ int gControl__car = 3; // suffix added to avoid duplicate symbol
 int gFace_num__car = 1; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00514cf0
-br_angle gOld_yaw__car = 0; // suffix added to avoid duplicate symbol
+SEAT_VAR br_angle gOld_yaw__car = 0; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00514cf4
-br_angle gOld_zoom = 0;
+SEAT_VAR br_angle gOld_zoom = 0;
 
 // GLOBAL: CARM95 0x00514cf8
-br_vector3 gCamera_pos_before_collide = { { 0 } };
+SEAT_VAR br_vector3 gCamera_pos_before_collide = { { 0 } };
 
 // GLOBAL: CARM95 0x00514d08
 int gMetal_crunch_sound_id__car[5] = {
@@ -108,28 +112,28 @@ int gCar_car_collisions = 1;
 int gFreeze_mechanics = 0;
 
 // GLOBAL: CARM95 0x00514d34
-tU32 gLast_cunning_stunt = 0;
+SEAT_VAR tU32 gLast_cunning_stunt = 0;
 
 // GLOBAL: CARM95 0x00514d38
-tU32 gWild_start = 0;
+SEAT_VAR tU32 gWild_start = 0;
 
 // GLOBAL: CARM95 0x00514d3c
-tU32 gQuite_wild_start = 0;
+SEAT_VAR tU32 gQuite_wild_start = 0;
 
 // GLOBAL: CARM95 0x00514d40
-tU32 gQuite_wild_end = 0;
+SEAT_VAR tU32 gQuite_wild_end = 0;
 
 // GLOBAL: CARM95 0x00514d44
-tU32 gOn_me_wheels_start = 0;
+SEAT_VAR tU32 gOn_me_wheels_start = 0;
 
 // GLOBAL: CARM95 0x00514d48
-int gWoz_upside_down_at_all = 0;
+SEAT_VAR int gWoz_upside_down_at_all = 0;
 
 // GLOBAL: CARM95 0x00514d50
-tS3_sound_tag gSkid_tag[2] = { 0, 0 };
+SEAT_VAR tS3_sound_tag gSkid_tag[2] = { 0, 0 };
 
 // GLOBAL: CARM95 0x00514d58
-tCar_spec* gLast_car_to_skid[2] = { NULL, NULL };
+SEAT_VAR tCar_spec* gLast_car_to_skid[2] = { NULL, NULL };
 
 // GLOBAL: CARM95 0x00514d60
 int gEliminate_faces = 0;
@@ -138,22 +142,22 @@ int gEliminate_faces = 0;
 br_vector3 gZero_v__car = { { 0 } }; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x00514d74
-tU32 gSwitch_time = 0;
+SEAT_VAR tU32 gSwitch_time = 0;
 
 // GLOBAL: CARM95 0x00514d78
-tSave_camera gSave_camera[2];
+SEAT_VAR tSave_camera gSave_camera[2];
 
 // GLOBAL: CARM95 0x00514d90
 tU32 gLast_mechanics_time;
 
 // GLOBAL: CARM95 0x00514d94
-int gOpponent_viewing_mode;
+SEAT_VAR int gOpponent_viewing_mode;
 
 // GLOBAL: CARM95 0x00514d98
-int gNet_player_to_view_index = -1;
+SEAT_VAR int gNet_player_to_view_index = -1;
 
 // GLOBAL: CARM95 0x00514d9c
-int gDouble_pling_water = 0;
+SEAT_VAR int gDouble_pling_water = 0;
 
 // GLOBAL: CARM95 0x00514da0
 int gStop_opponents_moving = 0;
@@ -168,10 +172,10 @@ float gOffensive_powerup_factor[6] = { 1.0f, 1.5f, 2.0f, 3.0f, 5.0f, 10.0f };
 float gEngine_powerup_factor[6] = { 1.3f, 1.9f, 2.5f, 3.2f, 4.0f, 10.0f };
 
 // GLOBAL: CARM95 0x00514df0
-br_angle gPanning_camera_angle;
+SEAT_VAR br_angle gPanning_camera_angle;
 
 // GLOBAL: CARM95 0x00514df2
-br_scalar gPanning_camera_height;
+SEAT_VAR br_scalar gPanning_camera_height;
 
 // GLOBAL: CARM95 0x00514cec
 int gFace_count;
@@ -189,7 +193,7 @@ int gCar_simplification_level = 0;
 int gNum_active_non_cars = 0;
 
 // GLOBAL: CARM95 0x00514e30
-int gCamera_has_collided = 0;
+SEAT_VAR int gCamera_has_collided = 0;
 
 // GLOBAL: CARM95 0x0053a5b8
 tFace_ref gFace_list__car[150]; // suffix added to avoid duplicate symbol
@@ -208,23 +212,23 @@ br_scalar gAccel;
 br_vector3 gAverage_grid_position;
 
 // GLOBAL: CARM95 0x0053cfe8
-br_actor* gPed_actor;
+SEAT_VAR br_actor* gPed_actor;
 int gCollision_count;
 
 // GLOBAL: CARM95 0x0053d000
-int gCamera_frozen;
+SEAT_VAR int gCamera_frozen;
 
 // GLOBAL: CARM95 0x0053a584
 int gMaterial_index;
 
 // GLOBAL: CARM95 0x0053a578
-int gInTheSea;
+SEAT_VAR int gInTheSea;
 
 // GLOBAL: CARM95 0x0053a524
-int gCamera_mode;
+SEAT_VAR int gCamera_mode;
 
 // GLOBAL: CARM95 0x0053a514
-br_scalar gOur_yaw__car; // suffix added to avoid duplicate symbol
+SEAT_VAR br_scalar gOur_yaw__car; // suffix added to avoid duplicate symbol
 br_scalar gGravity__car; // suffix added to avoid duplicate symbol
 
 // GLOBAL: CARM95 0x0053a530
@@ -380,6 +384,16 @@ void SwitchCarActor(tCar_spec* pCar_spec, int pModel_index) {
 
 // IDA: void __usercall InitialiseCar2(tCar_spec *pCar@<EAX>, int pClear_disabled_flag@<EDX>)
 // FUNCTION: CARM95 0x0047544b
+static int DriverForID(const tCar_spec* pCar) {
+#ifdef DETHRACE_FIX_BUGS
+    // 0 is the first player here; the others are counted with those at other computers
+    if (Split_IsPlayersCar(pCar) && Seat_OfCar(pCar) > 0) {
+        return eDriver_net_human;
+    }
+#endif
+    return pCar->driver;
+}
+
 void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
     int index;
     int j;
@@ -424,7 +438,14 @@ void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
         BrMaterialUpdate(pCar->screen_material, BR_MATU_ALL);
     }
     if (pCar->driver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+        int seat = Split_SwitchToCar(pCar);
+
         ResetRecoveryVouchers();
+        Seat_Switch(seat);
+#else
+        ResetRecoveryVouchers();
+#endif
     }
     BrVector3SetFloat(&pCar->v, 0.0f, 0.0f, 0.0f);
     BrVector3SetFloat(&pCar->omega, 0.0f, 0.0f, 0.0f);
@@ -457,7 +478,7 @@ void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
     pCar->time_to_recover = 0;
     pCar->repair_time = 0;
 
-    switch (pCar->driver) {
+    switch (DriverForID(pCar)) {
 
     case eDriver_oppo:
         index = 0;
@@ -475,7 +496,7 @@ void InitialiseCar2(tCar_spec* pCar, int pClear_disabled_flag) {
         index = 0;
         for (j = 0; j < gCurrent_race.number_of_racers; j++) {
             if (gCurrent_race.opponent_list[j].car_spec
-                && gCurrent_race.opponent_list[j].car_spec->driver == eDriver_net_human) {
+                && DriverForID(gCurrent_race.opponent_list[j].car_spec) == eDriver_net_human) {
                 if (gCurrent_race.opponent_list[j].car_spec == pCar) {
                     pCar->car_ID = index + 256;
                 }
@@ -863,7 +884,7 @@ int IsCarInTheSea(void) {
 // FUNCTION: CARM95 0x004771a2
 void RememberSafePosition(tCar_spec* car, tU32 pTime) {
     // GLOBAL: CARM95 0x514e34
-    static tU32 time_count;
+    SEAT_VAR static tU32 time_count;
     int j;
     br_vector3 r;
     br_scalar ts;
@@ -919,7 +940,7 @@ void ControlOurCar(tU32 pTime_difference) {
     br_scalar ts;
     br_vector3 minus_k;
     tCar_spec* car;
-    static int steering_locked;
+    SEAT_VAR static int steering_locked;
     int i;
     tU32 time;
 
@@ -996,28 +1017,30 @@ void ControlOurCar(tU32 pTime_difference) {
 
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide, gas pedal: how far the controller's trigger is pulled (0..1), 0 = not at all, or fully, which is the original full power
-float gGas_pull;
-float gReverse_pull; // the same for the brake trigger, which is the gas in reverse
-static int gGas_gentle; // the last physics step was a GentleGas one
+SEAT_VAR float gGas_pull;
+SEAT_VAR float gReverse_pull; // the same for the brake trigger, which is the gas in reverse
+SEAT_VAR static int gGas_gentle; // the last physics step was a GentleGas one
 
 // A partly pulled trigger pushes the car directly, a part of what engine and tyres can do, and less and less close to the speed it asks for.
 // The original way is through the flywheel: it revs up in neutral, then lets go of all of it at once and spins the wheels, however small the
 // pull, and holding a speed with it was full power and nothing in turns, several times a second.
 static int GentleGas(tCar_spec* c) {
+    int seat = Seat_OfCar(c); // the physics goes through all cars, whoever is up
 
-    if (c != &gProgram_state.current_car) {
+    if (seat < 0) {
         return 0;
     }
     if (c->joystick.acc <= 0 || c->joystick.dec > 0 || c->keys.acc || c->keys.dec || c->keys.brake || gCountdown) {
         return 0;
     }
     // in reverse the game has already swapped the two triggers
-    return c->keys.backwards ? gReverse_pull > 0.0f && c->gear <= 0 : gGas_pull > 0.0f && !c->keys.change_down && c->gear >= 0;
+    return c->keys.backwards ? SEAT_VALUE(float, seat, gReverse_pull) > 0.0f && c->gear <= 0 : SEAT_VALUE(float, seat, gGas_pull) > 0.0f && !c->keys.change_down && c->gear >= 0;
 }
 
 static void GentleGasForce(tCar_spec* c) {
     float way = c->gear < 0 ? -1.0f : 1.0f;
-    float pull = c->gear < 0 ? gReverse_pull : gGas_pull;
+    int seat = Seat_OfCar(c);
+    float pull = c->gear < 0 ? SEAT_VALUE(float, seat, gReverse_pull) : SEAT_VALUE(float, seat, gGas_pull);
     float speed = -c->velocity_car_space.v[2] * (float)WIDE_MPH_PER_MS * way;
     float target = pull * (c->max_speed > 0 ? (float)c->max_speed : (float)WIDE_GAS_TOP_DEFAULT);
     float ease = MIN(target, MAX(WIDE_GAS_EASE_MPH, WIDE_GAS_EASE * target));
@@ -1045,6 +1068,7 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     tS32 temp_for_swap;
 #ifdef DETHRACE_FIX_BUGS
     int gentle;
+    int seat;
 #endif
 
     c->acc_force = 0.0f;
@@ -1077,11 +1101,12 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
     if (gentle && c->gear == 0) {
         c->gear = c->keys.backwards ? -1 : 1;
     }
-    if (c == &gProgram_state.current_car) {
-        if (gGas_gentle && !gentle && c->gear != 0) {
+    seat = Seat_OfCar(c);
+    if (seat >= 0) {
+        if (SEAT_VALUE(int, seat, gGas_gentle) && !gentle && c->gear != 0) {
             c->revs = MAX(c->target_revs, 1.0f); // nothing stored up to let go of
         }
-        gGas_gentle = gentle;
+        SEAT_VALUE(int, seat, gGas_gentle) = gentle;
     }
 #endif
     c->torque = -(c->revs * c->revs / 100000000.0f) - 0.2;
@@ -1090,7 +1115,7 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
             ts = 0.7f;
 #ifdef DETHRACE_FIX_BUGS
             // dethrace-wide: a small pull stays small in a tight turn too
-            if (c == &gProgram_state.current_car && !gentle && c->joystick.acc >= 0 && c->joystick.acc / 54613.0 < ts) {
+            if (seat >= 0 && !gentle && c->joystick.acc >= 0 && c->joystick.acc / 54613.0 < ts) {
                 ts = c->joystick.acc / 54613.0;
             }
         } else if (gentle) {
@@ -1224,7 +1249,7 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         car->speed = BR_LENGTH2(car->v.v[0], car->v.v[2]) / (WORLD_SCALE * 1000.0f);
         BrVector3Negate(&minus_k, (br_vector3*)car->car_master_actor->t.t.mat.m[2]);
         if (car->speed > 0.0001f) {
-            if (gLast_mechanics_time > pLast_frame_time && gCar_to_view == car) {
+            if (gLast_mechanics_time > pLast_frame_time && (gCar_to_view == car || Split_IsPlayersCar(car))) {
 #ifdef DETHRACE_FIX_BUGS
                 // dethrace-wide: old_v stays the velocity before the step. The original writes the mix back into it, so with more than one drawn
                 // frame per step every frame mixed the last mix again: the direction, and the camera with it, ran ahead and stopped in every step.
@@ -1437,12 +1462,15 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
     int old_num_cars;
     int step_number;
     int dam_index;
-    static int steering_locked;
+    SEAT_VAR static int steering_locked;
     tCar_spec* car;
     tCollision_info* car_info;
     tNon_car_spec* non_car;
     tU32 time_step;
     tU32 frame_end_time;
+#ifdef DETHRACE_FIX_BUGS
+    int seat;
+#endif
 
     step_number = 0;
     frame_end_time = pTime_difference + last_frame_time;
@@ -1489,6 +1517,11 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
         if (&gProgram_state.current_car != gCar_to_view) {
             BrVector3Copy(&gCar_to_view->old_v, &gCar_to_view->v);
         }
+#ifdef DETHRACE_FIX_BUGS
+        for (i = 1; Split_On() && i < gSeat_count; i++) {
+            BrVector3Copy(&gSeat_cars[i].old_v, &gSeat_cars[i].v);
+        }
+#endif
         for (i = 0; i < gNum_active_cars; i++) {
             car = gActive_car_list[i];
             car_info = (tCollision_info*)car;
@@ -1515,10 +1548,16 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
                     GetNetPos(car);
                 }
             }
+#ifdef DETHRACE_FIX_BUGS
+            seat = Split_SwitchToCar(car);
+#endif
             if (car->disabled
                 || (car->doing_nothing_flag
                     && (car->driver < eDriver_net_human
                         || (gPalette_fade_time && car->driver == eDriver_local_human)))) {
+#ifdef DETHRACE_FIX_BUGS
+                Seat_Switch(seat);
+#endif
                 continue;
             }
             if (car->box_face_ref != gFace_num__car
@@ -1528,6 +1567,9 @@ void ApplyPhysicsToCars(tU32 last_frame_time, tU32 pTime_difference) {
             if (car->dt != 0.f) {
                 MoveAndCollideCar(car, gDt);
             }
+#ifdef DETHRACE_FIX_BUGS
+            Seat_Switch(seat);
+#endif
         }
         for (i = 0; i < gNum_active_non_cars; i++) {
             non_car = gActive_non_car_list[i];
@@ -2921,7 +2963,9 @@ void DoRevs(tCar_spec* c, br_scalar dt) {
             c->revs = 0.0f;
         }
 #ifdef DETHRACE_FIX_BUGS
-        if (c == &gProgram_state.current_car && gGas_gentle && c->gear != 0) {
+        int seat = Seat_OfCar(c);
+
+        if (seat >= 0 && SEAT_VALUE(int, seat, gGas_gentle) && c->gear != 0) {
             c->revs = MAX(c->target_revs, WIDE_GAS_IDLE_REVS);
         }
 #endif
@@ -3282,8 +3326,8 @@ int CollCheck(tCollision_info* c, br_scalar dt) {
             BrVector3Add(&a, &friction_force, &normal_force);
             BrMatrix34ApplyV(&norm, &a, mat);
 #ifdef DETHRACE_FIX_BUGS
-            if (c->driver == eDriver_local_human && gGamepad_connected) {
-                Vibrate_Crash(BrVector3Length(&a) * WIDE_MPH_PER_MS); // the change of speed the wall gave the player's car
+            if (c->driver == eDriver_local_human) {
+                SeatInput_VibrateCrash(c, BrVector3Length(&a) * WIDE_MPH_PER_MS); // the change of speed the wall gave the player's car
             }
 #endif
             min_acc = dt * 90.0f / 10.0f;
@@ -3489,9 +3533,9 @@ void AddFrictionCarToCar(tCollision_info* car1, tCollision_info* car2, br_vector
 void ScrapeNoise(br_scalar vel, br_vector3* position, int material) {
     tS3_volume vol;
     // GLOBAL: CARM95 0x514e54
-    static tS3_sound_tag scrape_tag;
+    SEAT_VAR static tS3_sound_tag scrape_tag;
     // GLOBAL: CARM95 0x53a53c
-    static tS3_volume last_scrape_vol;
+    SEAT_VAR static tS3_volume last_scrape_vol;
     br_vector3 velocity;
     br_vector3 position_in_br;
 
@@ -3526,7 +3570,7 @@ void SkidNoise(tCar_spec* pC, int pWheel_num, br_scalar pV, int material) {
     br_vector3 wvw;
     br_scalar ts;
     // GLOBAL: CARM95 0x00514E58
-    static tS3_volume last_skid_vol[2];
+    SEAT_VAR static tS3_volume last_skid_vol[2];
     int i;
 
     i = IRandomBetween(0, 1);
@@ -3590,9 +3634,9 @@ void StopSkid(tCar_spec* pC) {
 // FUNCTION: CARM95 0x0048249d
 void CrashNoise(br_vector3* pForce, br_vector3* position, int material) {
     // GLOBAL: CARM95 0x514e60
-    static tS3_sound_tag crunch_tag;
+    SEAT_VAR static tS3_sound_tag crunch_tag;
     // GLOBAL: CARM95 0x53a540
-    static tS3_volume last_crunch_vol;
+    SEAT_VAR static tS3_volume last_crunch_vol;
     tS3_volume vol;
     br_vector3 velocity;
 
@@ -3616,7 +3660,20 @@ void CrashNoise(br_vector3* pForce, br_vector3* position, int material) {
 
 // IDA: void __usercall CrushAndDamageCar(tCar_spec *c@<EAX>, br_vector3 *pPosition@<EDX>, br_vector3 *pForce_car_space@<EBX>, tCar_spec *car2@<ECX>)
 // FUNCTION: CARM95 0x004825a8
+#ifdef DETHRACE_FIX_BUGS
+static void CrushAndDamagePlayersCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2);
+
 void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2) {
+    int seat = Split_SwitchToCar(c); // whose picture shakes
+
+    CrushAndDamagePlayersCar(c, pPosition, pForce_car_space, car2);
+    Seat_Switch(seat);
+}
+
+static void CrushAndDamagePlayersCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2) {
+#else
+void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_car_space, tCar_spec* car2) {
+#endif
     br_vector3 force;
     br_vector3 force2;
     br_vector3 position;
@@ -4536,7 +4593,7 @@ void SetAmbientPratCam(tCar_spec* pCar) {
     br_scalar abs_omega_z;
     tU32 the_time;
     // GLOBAL: CARM95 0x53a598
-    static tU32 last_time_on_ground;
+    SEAT_VAR static tU32 last_time_on_ground;
 
     if (gRace_finished) {
         return;
@@ -4588,6 +4645,65 @@ void SetAmbientPratCam(tCar_spec* pCar) {
     }
 }
 
+// How detailed the car is drawn, by its distance to the camera
+static void ChooseCarDetail(tCar_spec* the_car) {
+    int j;
+    br_scalar distance_from_camera;
+
+    distance_from_camera = Vector3DistanceSquared(&the_car->car_master_actor->t.t.translate.t, (br_vector3*)gCamera_to_world.m[3]);
+    distance_from_camera /= gCar_simplification_factor[gGraf_spec_index][gCar_simplification_level * 1];
+#ifdef DETHRACE_FIX_BUGS
+// This avoids out-of-bounds access when having lots of cars
+#define CAR_IS_IT_OR_FOX(CAR) (gIt_or_fox >= 0 && gNet_players[gIt_or_fox].car == (CAR))
+#else
+#define CAR_IS_IT_OR_FOX(CAR) gNet_players[gIt_or_fox].car == (CAR)
+#endif
+    if (gNet_mode != eNet_mode_none && CAR_IS_IT_OR_FOX(the_car)) {
+        distance_from_camera = 0.f;
+    }
+#ifdef DETHRACE_FIX_BUGS
+#undef CAR_IS_IT_OR_FOX
+#endif
+    for (j = 0; j < the_car->car_actor_count; j++) {
+        if (the_car->car_model_actors[j].min_distance_squared <= distance_from_camera) {
+            SwitchCarActor(the_car, j);
+            break;
+        }
+    }
+}
+
+#ifdef DETHRACE_FIX_BUGS
+// Which cars this view's camera sees, and in how much detail (as in MungeCarGraphics)
+void ChooseCarsForView(void) {
+    int cat;
+    int i;
+    int j;
+    tCar_spec* the_car;
+
+    for (cat = eVehicle_net_player; cat <= eVehicle_rozzer; cat++) {
+        for (i = 0; i < GetCarCount(cat); i++) {
+            the_car = GetCarSpec(cat, i);
+            if (the_car->driver == eDriver_local_human || Split_IsPlayersCar(the_car)) {
+                continue;
+            }
+            View_Keep(&the_car->car_master_actor->render_style, sizeof(the_car->car_master_actor->render_style));
+            if (PointOutOfSight(&the_car->pos, gYon_squared)) {
+                the_car->car_master_actor->render_style = BR_RSTYLE_NONE;
+                continue;
+            }
+            the_car->car_master_actor->render_style = BR_RSTYLE_DEFAULT;
+            if (the_car->car_model_variable) {
+                View_Keep(&the_car->current_car_actor, sizeof(the_car->current_car_actor));
+                for (j = 0; j < the_car->car_actor_count; j++) {
+                    View_Keep(&the_car->car_model_actors[j].actor->render_style, sizeof(the_car->car_model_actors[j].actor->render_style));
+                }
+                ChooseCarDetail(the_car);
+            }
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall MungeCarGraphics(tU32 pFrame_period@<EAX>)
 // FUNCTION: CARM95 0x00485dee
 void MungeCarGraphics(tU32 pFrame_period) {
@@ -4602,7 +4718,6 @@ void MungeCarGraphics(tU32 pFrame_period) {
     int cat;
     int new_special_screen;
     tCar_spec* the_car;
-    br_scalar distance_from_camera;
     br_scalar car_x;
     br_scalar car_z;
     br_scalar oily_size;
@@ -4626,12 +4741,27 @@ void MungeCarGraphics(tU32 pFrame_period) {
             || (gCurrent_net_game->type == eNet_game_type_tag && gThis_net_player_index != gIt_or_fox))) {
         gProgram_state.current_car.power_up_levels[1] = 0;
     }
+#ifdef DETHRACE_FIX_BUGS
+    for (i = 1; Split_On() && i < gSeat_count; i++) {
+        if ((gCurrent_net_game->type == eNet_game_type_foxy && Session_PlayerOfSeat(i) == gIt_or_fox)
+            || (gCurrent_net_game->type == eNet_game_type_tag && Session_PlayerOfSeat(i) != gIt_or_fox)) {
+            gSeat_cars[i].power_up_levels[1] = 0;
+        }
+    }
+#endif
     SetAmbientPratCam(&gProgram_state.current_car);
     if (gProgram_state.cockpit_on) {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
     } else {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 2);
     }
+
+#ifdef DETHRACE_FIX_BUGS
+    for (i = 1; Split_On() && i < gSeat_count; i++) {
+        // loaded without a bonnet of its own: the last one is the best
+        SwitchCarActor(&gSeat_cars[i], gSeat_cars[i].car_actor_count - 1);
+    }
+#endif
 
     the_time = PDGetTotalTime();
     for (cat = eVehicle_self; cat <= eVehicle_rozzer; cat++) {
@@ -4646,7 +4776,7 @@ void MungeCarGraphics(tU32 pFrame_period) {
             } else {
                 the_car = GetCarSpec(cat, i);
             }
-            if (the_car->driver == eDriver_local_human || !PointOutOfSight(&the_car->pos, gYon_squared)) {
+            if (the_car->driver == eDriver_local_human || Split_IsPlayersCar(the_car) || !PointOutOfSight(&the_car->pos, gYon_squared)) {
                 the_car->car_master_actor->render_style = BR_RSTYLE_DEFAULT;
             } else {
                 the_car->car_master_actor->render_style = BR_RSTYLE_NONE;
@@ -4743,6 +4873,9 @@ void MungeCarGraphics(tU32 pFrame_period) {
         }
         if (!gAction_replay_mode) {
             if (the_car->driver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+                int seat = Split_SwitchToCar(the_car);
+#endif
                 abs_omega_x = (fabs(the_car->I.v[0]) + 3.3) / 2.0 * fabs(the_car->omega.v[0]);
                 abs_omega_y = (fabs(the_car->I.v[1]) + 3.57) / 2.0 * fabs(the_car->omega.v[1]);
                 abs_omega_z = (fabs(the_car->I.v[2]) + 0.44) / 2.0 * fabs(the_car->omega.v[2]);
@@ -4807,32 +4940,16 @@ void MungeCarGraphics(tU32 pFrame_period) {
                         }
                     }
                 }
+#ifdef DETHRACE_FIX_BUGS
+                Seat_Switch(seat);
+#endif
             }
         } else {
             MungeSpecialVolume((tCollision_info*)the_car);
         }
 
-        if (the_car->driver != eDriver_local_human && the_car->car_model_variable) {
-            distance_from_camera = Vector3DistanceSquared(&the_car->car_master_actor->t.t.translate.t, (br_vector3*)gCamera_to_world.m[3]);
-            distance_from_camera /= gCar_simplification_factor[gGraf_spec_index][gCar_simplification_level * 1];
-#ifdef DETHRACE_FIX_BUGS
-// This avoids out-of-bounds access when having lots of cars
-#define CAR_IS_IT_OR_FOX(CAR) (gIt_or_fox >= 0 && gNet_players[gIt_or_fox].car == (CAR))
-#else
-#define CAR_IS_IT_OR_FOX(CAR) gNet_players[gIt_or_fox].car == (CAR)
-#endif
-            if (gNet_mode != eNet_mode_none && CAR_IS_IT_OR_FOX(the_car)) {
-                distance_from_camera = 0.f;
-            }
-#ifdef DETHRACE_FIX_BUGS
-#undef CAR_IS_IT_OR_FOX
-#endif
-            for (j = 0; j < the_car->car_actor_count; j++) {
-                if (the_car->car_model_actors[j].min_distance_squared <= distance_from_camera) {
-                    SwitchCarActor(the_car, j);
-                    break;
-                }
-            }
+        if (the_car->driver != eDriver_local_human && the_car->car_model_variable && !Split_IsPlayersCar(the_car)) {
+            ChooseCarDetail(the_car);
         }
         if (the_car->screen_material != NULL) {
             car_x = the_car->car_master_actor->t.t.translate.t.v[0];
@@ -4930,9 +5047,9 @@ tCar_spec* GetRaceLeader(void) {
 // FUNCTION: CARM95 0x004876f1
 void AmIGettingBoredWatchingCameraSpin(void) {
     // GLOBAL: CARM95 0x53a528
-    static tU32 time_of_death;
+    SEAT_VAR static tU32 time_of_death;
     // GLOBAL: CARM95 0x514e64
-    static tU32 headup_timer;
+    SEAT_VAR static tU32 headup_timer;
     tCar_spec* car;
     char s[256];
 
@@ -5016,7 +5133,7 @@ void ViewNetPlayer(void) {
 // FUNCTION: CARM95 0x00487248
 void ViewOpponent(void) {
     // GLOBAL: CARM95 0x514e68
-    static int n = -1;
+    SEAT_VAR static int n = -1;
 
     n++;
     if (gNet_mode != eNet_mode_none) {
@@ -5139,7 +5256,7 @@ void CheckDisablePlingMaterials(tCar_spec* pCar) {
 // FUNCTION: CARM95 0x0048754a
 void PositionExternalCamera(tCar_spec* c, tU32 pTime) {
     // GLOBAL: CARM95 0x514e6c
-    static int old_camera_mode = -1;
+    SEAT_VAR static int old_camera_mode = -1;
     br_camera* camera_ptr;
 
     camera_ptr = (br_camera*)gCamera->type_data;
@@ -5244,17 +5361,17 @@ int IncidentCam(tCar_spec* c, tU32 pTime) {
     br_scalar ts;
     tCar_spec* car2;
     // GLOBAL: CARM95 0x514e70
-    static tU32 next_incident_time = 0;
+    SEAT_VAR static tU32 next_incident_time = 0;
     // GLOBAL: CARM95 0x514e74
-    static tIncident_type type = eNo_incident;
+    SEAT_VAR static tIncident_type type = eNo_incident;
     // GLOBAL: CARM95 0x53a5b0
-    static float severity;
+    SEAT_VAR static float severity;
     // GLOBAL: CARM95 0x53a588
-    static tIncident_info info;
+    SEAT_VAR static tIncident_info info;
     // GLOBAL: CARM95 0x514e78
-    static int random = 1;
+    SEAT_VAR static int random = 1;
     // GLOBAL: CARM95 0x514e7c
-    static int count = 0;
+    SEAT_VAR static int count = 0;
     br_scalar temp;
     br_vector3 old_cam_pos;
     int removed;
@@ -5461,7 +5578,7 @@ void PanningExternalCamera(tCar_spec* c, tU32 pTime) {
     br_vector3 tv;
     br_scalar ts;
     // GLOBAL: CARM95 0x514e80
-    static int inside_camera_zone = 1;
+    SEAT_VAR static int inside_camera_zone = 1;
 
     m2 = &gCamera->t.t.mat;
     m1 = &c->car_master_actor->t.t.mat;
@@ -5607,12 +5724,12 @@ void RestoreCameraPosition(int i) {
 // dethrace-wide, game controller: the camera heading may only turn so fast. The original follows the car's velocity
 // direction straight away, so when a sliding car's velocity swings suddenly the camera jumped with it.
 // dethrace-wide: set when the crash camera ended, so the next SwingCamera keeps the camera's real view
-static int gCamera_rebase = 0;
+SEAT_VAR static int gCamera_rebase = 0;
 // an automatic swing round was stopped part-way (car stopped, or the player took the camera): what is left of it only counts while the car
 // still goes that way
-static int gCamera_swing_cut = 0;
+SEAT_VAR static int gCamera_swing_cut = 0;
 // the car now drives away from the side that such an unfinished swing was heading for: nothing may move the camera on towards that side
-int gCamera_swing_stale = 0;
+SEAT_VAR int gCamera_swing_stale = 0;
 
 #ifdef DETHRACE_FIX_BUGS
 // heading of a level direction, degrees: forward = (-sin h, -cos h), the same as the drive tool
@@ -5657,8 +5774,8 @@ static void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double 
 #endif
 
 #ifdef DETHRACE_FIX_BUGS
-double gCamera_slip; // the evened out angle, degrees
-static tCar_spec* gCamera_slip_car;
+SEAT_VAR double gCamera_slip; // the evened out angle, degrees
+SEAT_VAR static tCar_spec* gCamera_slip_car;
 
 // dethrace-wide: the camera follows the way the car goes. When a wheel hits a kerb that direction flickers by a degree or two from one step of
 // the physics to the next, and the whole picture shook with it. So the camera turns with the car itself, without any delay, and only the
@@ -5724,17 +5841,17 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
     // dethrace-wide: telemetry for every frame. v_start is where the view was when this frame began; anything that moved it since the end of the
     // last frame (the camera was initialised or repositioned elsewhere) is reported as external.
     double v_start = gView_direction.v[0] != 0.0f || gView_direction.v[2] != 0.0f ? CamHeading(gView_direction.v[0], gView_direction.v[2]) : 0.0;
-    static double prev_s1 = 0.0;
-    static double prev_final = 0.0;
-    static double prev_ov = 0.0;
+    SEAT_VAR static double prev_s1 = 0.0;
+    SEAT_VAR static double prev_final = 0.0;
+    SEAT_VAR static double prev_ov = 0.0;
     float ps;
     float pc;
-    static double prev_push = 0.0;
+    SEAT_VAR static double prev_push = 0.0;
     // look back (right stick pressed): the camera is only shown from the other side; everything it follows and remembers stays as it was
-    static int looked_back = 0;
-    static br_vector3 followed_pos;
+    SEAT_VAR static int looked_back = 0;
+    SEAT_VAR static br_vector3 followed_pos;
     int look_back = gGamepad_look_back && !gProgram_state.cockpit_on;
-    static int prev_valid = 0;
+    SEAT_VAR static int prev_valid = 0;
     double s1_h = v_start;
     int turn_capped = 0;
 
@@ -6051,7 +6168,7 @@ void MoveWithWheels(tCar_spec* c, br_vector3* vn, int manual_swing) {
     br_angle yaw;
     br_angle theta;
     // GLOBAL: CARM95 0x514e84
-    static int move_with_wheels = 1;
+    SEAT_VAR static int move_with_wheels = 1;
 
 #ifdef DETHRACE_FIX_BUGS
     // dethrace-wide: with the controller as the active device the camera stays put while the wheels turn at a standstill, like GTA.
@@ -6145,28 +6262,28 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     br_scalar sign;
     int manual_swing;
     // GLOBAL: CARM95 0x514e88
-    static br_angle omega = 0;
+    SEAT_VAR static br_angle omega = 0;
     // GLOBAL: CARM95 0x514e8c
-    static int elapsed_time = -1;
+    SEAT_VAR static int elapsed_time = -1;
     // GLOBAL: CARM95 0x514e90
-    static br_vector3 old_vn;
+    SEAT_VAR static br_vector3 old_vn;
 #ifdef DETHRACE_FIX_BUGS
     // dethrace-wide, controller: how long the car has been going the other way, and whether a slow turn round is under way
-    static int pad_flip_ms;
-    static int flip_swing;
+    SEAT_VAR static int pad_flip_ms;
+    SEAT_VAR static int flip_swing;
     // dethrace-wide, spinning car: the camera keeps its last heading instead of chasing it
-    static int spinning;
-    static int spin_calm_ms;
-    static br_vector3 hold_vn;
+    SEAT_VAR static int spinning;
+    SEAT_VAR static int spin_calm_ms;
+    SEAT_VAR static br_vector3 hold_vn;
     // dethrace-wide, keeping the player's view: last frame's automatic heading and state
-    static br_vector3 prev_base;
-    static int prev_base_valid;
-    static int prev_sign;
-    static int prev_spin;
-    static int crash_hold;
-    static int spin_reason;
-    static int crash_only;           // the hold is because of a crash, the car did not slide or spin
-    static double other_way_metres;  // how far the car has gone the other way
+    SEAT_VAR static br_vector3 prev_base;
+    SEAT_VAR static int prev_base_valid;
+    SEAT_VAR static int prev_sign;
+    SEAT_VAR static int prev_spin;
+    SEAT_VAR static int crash_hold;
+    SEAT_VAR static int spin_reason;
+    SEAT_VAR static int crash_only;           // the hold is because of a crash, the car did not slide or spin
+    SEAT_VAR static double other_way_metres;  // how far the car has gone the other way
     int two_stage = gGamepad_connected && gCamTune.flip_two_stage != 0.0 && BrVector3Length(&gView_direction) > 0.5f;
     double metres = fabs(c->speedo_speed) * (WIDE_MPH_PER_SPEEDO / WIDE_MPH_PER_MS) * pTime / 1000.0;
     int spin_hold;
@@ -6533,7 +6650,7 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     gCamTelemetry.crash_hold = crash_hold;
     gCamTelemetry.spin_reason = spin_hold ? spin_reason : 0;
     if (gCamFlip.stage) {
-        static int was_paused;
+        SEAT_VAR static int was_paused;
         int was = gCamFlip.stage;
         int paused = dir_waits || fabs(c->speedo_speed) < (gCamFlip.paused ? gCamTune.flip_start_speed : gCamTune.flip_pause_speed);
         double view = CamHeading(gView_direction.v[0], gView_direction.v[2]);
@@ -6566,9 +6683,9 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
 #endif
 #ifdef DETHRACE_FIX_BUGS
             {
-                static double burst;    // degrees per WIDE_CAM_FRAME_MS: a swing that starts because the view is too far off starts fast
-                static double burst_ms; // for this long, two of the original's frames
-                static double rest;     // of the speed, less than one angle unit
+                SEAT_VAR static double burst;    // degrees per WIDE_CAM_FRAME_MS: a swing that starts because the view is too far off starts fast
+                SEAT_VAR static double burst_ms; // for this long, two of the original's frames
+                SEAT_VAR static double rest;     // of the speed, less than one angle unit
                 double top = WIDE_CAM_FRAME_MS * t_max * swing_scale;
                 double speed;
                 double turn = 0.0;
@@ -6952,7 +7069,7 @@ void FlyCar(tCar_spec* c, br_scalar dt) {
     br_matrix34* mat;
     br_angle theta;
     // GLOBAL: CARM95 0x514e9c
-    static br_scalar vel = 0.f;
+    SEAT_VAR static br_scalar vel = 0.f;
     tFace_ref faces[20];
     tBounds bnds;
 
@@ -8209,8 +8326,11 @@ int DoCollide(tCollision_info* car1, tCollision_info* car2, br_vector3* r, br_ve
     BrMatrix34ApplyP(&tv, &pos1, mat1);
     BrVector3InvScale(&tv, &tv, WORLD_SCALE);
 #ifdef DETHRACE_FIX_BUGS
-    if (gGamepad_connected && (car1->driver == eDriver_local_human || car2->driver == eDriver_local_human)) {
-        Vibrate_Crash(BrVector3Length(car1->driver == eDriver_local_human ? &f1 : &f2) * WIDE_MPH_PER_MS);
+    if (car1->driver == eDriver_local_human) {
+        SeatInput_VibrateCrash(car1, BrVector3Length(&f1) * WIDE_MPH_PER_MS);
+    }
+    if (car2->driver == eDriver_local_human) {
+        SeatInput_VibrateCrash(car2, BrVector3Length(&f2) * WIDE_MPH_PER_MS);
     }
 #endif
     BrVector3Scale(&f1, &f1, 5.0f);
@@ -8348,7 +8468,7 @@ int TestForNan(float* f) {
 void CheckCameraHither(void) {
     br_camera* cam;
     // GLOBAL: CARM95 0x514ea4
-    static int old_hither;
+    SEAT_VAR static int old_hither;
 
     cam = (br_camera*)gCamera->type_data;
     if (TestForNan(&cam->hither_z)) {

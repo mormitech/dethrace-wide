@@ -32,9 +32,12 @@
 #include "pratcam.h"
 #include "raycast.h"
 #include "replay.h"
+#include "seat.h"
+#include "session.h"
 #include "skidmark.h"
 #include "sound.h"
 #include "spark.h"
+#include "split.h"
 #include "trig.h"
 #include "utility.h"
 #include "world.h"
@@ -265,6 +268,14 @@ void ReinitialiseRenderStuff(void) {
     int x_diff;
     int y_diff;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        gProgram_state.current_render_left = 0;
+        gProgram_state.current_render_top = 0;
+        Split_RenderSize(&gProgram_state.current_render_right, &gProgram_state.current_render_bottom);
+        return;
+    }
+#endif
     if (gProgram_state.cockpit_on) {
         gProgram_state.current_render_left = gProgram_state.current_car.render_left[gProgram_state.cockpit_image_index];
         gProgram_state.current_render_top = gProgram_state.current_car.render_top[gProgram_state.cockpit_image_index];
@@ -760,6 +771,7 @@ void InitGame(int pStart_race) {
     // added by dethrace to support --game-completed arg
     gProgram_state.game_completed = harness_game_config.game_completed;
     // -
+    Session_GameBegins();
 #endif
 }
 
@@ -936,6 +948,7 @@ void InitRace(void) {
         gProgram_state.credits_earned = gInitial_net_credits[gCurrent_net_game->options.starting_money_index];
         InitNetGameplayStuff();
     }
+    Session_RaceBegins();
     gInitialised_grid = 0;
     SwitchToLoresMode();
 }
@@ -948,6 +961,17 @@ void DisposeRace(void) {
     DisposePiping();
     PossibleService();
     CloseDownPowerUps();
+#ifdef DETHRACE_FIX_BUGS
+    if (Split_On()) {
+        int i;
+
+        for (i = 1; i < gSeat_count; i++) {
+            Seat_Enter(i);
+            CloseDownPowerUps();
+            Seat_Leave();
+        }
+    }
+#endif
     PossibleService();
     if (!TranslationMode()) {
         DisposeFont(1);

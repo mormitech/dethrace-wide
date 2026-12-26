@@ -20,6 +20,8 @@
 #include "piping.h"
 #include "pratcam.h"
 #include "sound.h"
+#include "seat.h"
+#include "split.h"
 #include "utility.h"
 #include <stdlib.h>
 #include <string.h>
@@ -151,7 +153,7 @@ br_vector3 gZero_v__powerup; // suffix added to avoid duplicate symbol
 int gPed_harvest_sounds[4] = { 4010, 4012, 4030, 4032 };
 
 // GLOBAL: CARM95 0x005320a0
-tHeadup_icon gIcon_list[20];
+SEAT_VAR tHeadup_icon gIcon_list[20];
 
 // GLOBAL: CARM95 0x005321f0
 br_pixelmap* gFizzle_in[3];
@@ -163,10 +165,10 @@ int gNumber_of_powerups;
 int gFizzle_height;
 
 // GLOBAL: CARM95 0x005321e0
-int gNumber_of_icons;
+SEAT_VAR int gNumber_of_icons;
 
 // GLOBAL: CARM95 0x005321e8
-tPowerup* gPowerup_array;
+SEAT_VAR tPowerup* gPowerup_array;
 
 #define GET_POWERUP_INDEX(POWERUP) ((POWERUP) - gPowerup_array)
 
@@ -336,8 +338,16 @@ int GotPowerupX(tCar_spec* pCar, int pIndex, int pTell_net_players, int pDisplay
 // IDA: int __usercall GotPowerup@<EAX>(tCar_spec *pCar@<EAX>, int pIndex@<EDX>)
 // FUNCTION: CARM95 0x0042d121
 int GotPowerup(tCar_spec* pCar, int pIndex) {
+#ifdef DETHRACE_FIX_BUGS
+    int seat = Split_SwitchToCar(pCar);
+    int got = GotPowerupX(pCar, pIndex, 1, 1, 0);
+
+    Seat_Switch(seat);
+    return got;
+#else
 
     return GotPowerupX(pCar, pIndex, 1, 1, 0);
+#endif
 }
 
 // IDA: void __cdecl LoadPowerups()
@@ -440,6 +450,36 @@ void CloseDownPowerUps(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the icons appear and go, once per frame. DrawPowerups only draws them.
+void UpdatePowerupIcons(tU32 pTime) {
+    int i;
+    int shown;
+    tHeadup_icon* the_icon;
+
+    shown = 0;
+    for (i = 0; i < gNumber_of_icons && shown < 5;) {
+        the_icon = &gIcon_list[i];
+        if (the_icon->powerup->icon != NULL && the_icon->fizzle_stage < 4) {
+            if (the_icon->fizzle_direction < 0) {
+                the_icon->fizzle_stage = 3 - (pTime - the_icon->fizzle_start) / 100;
+            } else {
+                the_icon->fizzle_stage = (pTime - the_icon->fizzle_start) / 100;
+            }
+            if (the_icon->fizzle_stage > 4) {
+                the_icon->fizzle_stage = 4;
+            } else if (the_icon->fizzle_stage < 0) {
+                memmove(the_icon, the_icon + 1, sizeof(tHeadup_icon) * (gNumber_of_icons - i - 1));
+                gNumber_of_icons--;
+                continue; // the next one is in its place now
+            }
+        }
+        shown++;
+        i++;
+    }
+}
+#endif
+
 // IDA: void __usercall DrawPowerups(tU32 pTime@<EAX>)
 // FUNCTION: CARM95 0x0042d5ec
 void DrawPowerups(tU32 pTime) {
@@ -461,6 +501,7 @@ void DrawPowerups(tU32 pTime) {
             continue;
         }
         y += gCurrent_graf_data->power_up_icon_y_pitch;
+#ifndef DETHRACE_FIX_BUGS
         if (the_icon->fizzle_stage < 4) {
             if (the_icon->fizzle_direction < 0) {
                 the_icon->fizzle_stage = 3 - (pTime - the_icon->fizzle_start) / 100;
@@ -470,15 +511,12 @@ void DrawPowerups(tU32 pTime) {
             if (the_icon->fizzle_stage > 4) {
                 the_icon->fizzle_stage = 4;
             } else if (the_icon->fizzle_stage < 0) {
-#ifdef DETHRACE_FIX_BUGS
-                memmove(the_icon, the_icon + 1, sizeof(tHeadup_icon) * (gNumber_of_icons - i - 1));
-#else
                 memcpy(the_icon, the_icon + 1, sizeof(tHeadup_icon) * (gNumber_of_icons - i - 1));
-#endif
                 gNumber_of_icons--;
                 continue;
             }
         }
+#endif
 
         if (the_icon->fizzle_stage >= 4) {
             DRPixelmapRectangleMaskedCopy(gBack_screen,
@@ -1292,7 +1330,8 @@ void ReceivedPowerup(tNet_contents* pContents) {
                     pContents->data.powerup.event == ePowerup_gained, pContents->data.powerup.time_left);
             } else if (powerup->net_type == eNet_powerup_local && pContents->data.powerup.player != gLocal_net_ID && powerup->got_proc != NULL) {
                 car = NetCarFromPlayerID(pContents->data.powerup.player);
-                if (car != NULL) {
+                // the car of another player at this computer has it already
+                if (car != NULL && !Split_IsPlayersCar(car)) {
                     powerup->got_proc(powerup, car);
                     switch (powerup->type) {
                     case ePowerup_instantaneous:
@@ -1312,7 +1351,7 @@ void ReceivedPowerup(tNet_contents* pContents) {
             }
         } else if (powerup->net_type == eNet_powerup_local && powerup->lose_proc != NULL) {
             car = NetCarFromPlayerID(pContents->data.powerup.player);
-            if (car != NULL) {
+            if (car != NULL && !Split_IsPlayersCar(car)) {
                 powerup->lose_proc(powerup, car);
                 car->powerups[pContents->data.powerup.powerup_index] = 0;
             }
@@ -1371,11 +1410,17 @@ void LoseAllLocalPowerups(tCar_spec* pCar) {
     int i;
 
     if (pCar->driver == eDriver_local_human) {
+#ifdef DETHRACE_FIX_BUGS
+        int seat = Split_SwitchToCar(pCar);
+#endif
         for (i = 0; i < gNumber_of_powerups; i++) {
             if (pCar->powerups[i] != 0 && gPowerup_array[i].net_type == eNet_powerup_local) {
                 LosePowerup(&gPowerup_array[i]);
             }
         }
+#ifdef DETHRACE_FIX_BUGS
+        Seat_Switch(seat);
+#endif
     }
 }
 

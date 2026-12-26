@@ -30,15 +30,20 @@ typedef struct {
     int player_override; /* the player's own input took the place of part of the command */
 } tDrive_telemetry;
 
+/* These belong to the active player; the functions below take any */
 extern tDrive_command gDrive_command;
 extern tDrive_telemetry gDrive_telemetry;
 
+/* How many players sit at this computer; the first one is 0 */
+int Drive_Players(void);
+const tDrive_telemetry* Drive_Telemetry(int pSeat);
 /* Sets a command that lasts pSeconds (the current one is replaced) */
-void Drive_Set(double pThrottle, double pBrake, double pSteer, int pRecover, double pSeconds);
+void Drive_Set(int pSeat, double pThrottle, double pBrake, double pSteer, int pRecover, double pSeconds);
 /* Stops the command */
 void Drive_Clear(void);
 /* 1 if a command is in force; lapses it when its time is up */
 int Drive_Active(void);
+int Drive_ActiveFor(int pSeat);
 /* 1 once after a recover request, then 0 */
 int Drive_TakeRecover(void);
 

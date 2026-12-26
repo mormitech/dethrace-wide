@@ -12,6 +12,7 @@
 #include "harness/hooks.h"
 #include "harness/trace.h"
 #include "init.h"
+#include "joinscreen.h"
 #include "input.h"
 #include "intrface.h"
 #include "loading.h"
@@ -404,22 +405,33 @@ int SelectSkillLevel(void) {
 int DoOnePlayerStart(void) {
     int merrily_looping;
     tProgram_state saved_state;
+#ifdef DETHRACE_FIX_BUGS
+    tCar_spec saved_car; // not a part of the state any more
+#endif
 
     if (!OriginalCarmaCDinDrive()) {
         DoErrorInterface(kMiscString_PLEASE_INSERT_THE_CARMAGEDDON_CD);
         return 0;
     }
     memcpy(&saved_state, &gProgram_state, sizeof(tProgram_state));
+#ifdef DETHRACE_FIX_BUGS
+    saved_car = gProgram_state.current_car;
+#endif
     do {
         merrily_looping = 1;
         if (!FrankieOrAnnie()) {
             memcpy(&gProgram_state, &saved_state, sizeof(tProgram_state));
+#ifdef DETHRACE_FIX_BUGS
+            gProgram_state.current_car = saved_car;
+#endif
             return 0;
         }
 #ifdef DETHRACE_FIX_BUGS
         if ((harness_game_info.mode == eGame_carmageddon_demo || harness_game_info.mode == eGame_splatpack_demo || harness_game_info.mode == eGame_splatpack_xmas_demo) && gProgram_state.frank_or_anniness != eFrankie) {
             DoFeatureUnavailableInDemo();
             memset(&gProgram_state, 0, sizeof(gProgram_state));
+            gProgram_state.own_car = saved_state.own_car;
+            memset(gProgram_state.own_car, 0, sizeof(tCar_spec));
             return 0;
         }
 #endif
@@ -1810,6 +1822,9 @@ int DoMultiPlayerStart(void) {
     int start_rank;
     int car_index;
     int race_index; // added by dethrace
+#ifdef DETHRACE_FIX_BUGS
+    int i;
+#endif
 
     if (harness_game_info.mode == eGame_carmageddon_demo || harness_game_info.mode == eGame_splatpack_demo || harness_game_info.mode == eGame_splatpack_xmas_demo) {
         SuspendPendingFlic();
@@ -1821,6 +1836,13 @@ int DoMultiPlayerStart(void) {
         NetFullScreenMessage(kMiscString_NOT_ENOUGH_MEMORY, 0);
         return 0;
     }
+#ifdef DETHRACE_FIX_BUGS
+    SuspendPendingFlic();
+    i = JoinScreen_Do();
+    if (i != eJoin_network) {
+        return i;
+    }
+#endif
     if (NetInitialise()) {
         SuspendPendingFlic();
         DoErrorInterface(kMiscString_NetworkPlayIsNotAvailable);

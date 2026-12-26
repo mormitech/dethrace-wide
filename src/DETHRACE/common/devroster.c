@@ -18,14 +18,20 @@
 #include "harness/os.h"
 #include "init.h"
 #include "loading.h"
+#include "netlink.h"
+#include "network.h"
 #include "newgame.h"
 #include "pd/sys.h"
 #include "racestrt.h"
+#include "seat.h"
+#include "session.h"
 #include "sound.h"
+#include "split.h"
 #include "structur.h"
 #include "utility.h"
 #include "weather.h"
 #include "world.h"
+#include "joinscreen.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -33,6 +39,7 @@
 #include <time.h>
 
 int gDev_roster_open = 0;
+int gDev_roster_seat = 0;
 int gQuickstart_pending = 0;
 int gQuickstart_active = 0;
 int gQuickstart_instant = 0;
@@ -79,6 +86,7 @@ static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "
 
 static void RosterRunItem(int pIndex) {
     char msg[300];
+    int seat;
 
     switch (pIndex) {
     case ROSTER_ITEM_WEATHER:
@@ -113,7 +121,9 @@ static void RosterRunItem(int pIndex) {
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, gCamTune.vsync >= 0.5 ? "Vsync on" : "Vsync off");
         break;
     case ROSTER_ITEM_DRIVE:
+        seat = Seat_Switch(0); // the first player's drive is the one that is remembered
         DriveLog_Save(msg, sizeof(msg));
+        Seat_Switch(seat);
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_ORANGHED, msg);
         break;
     }
@@ -123,8 +133,16 @@ void DevRosterClose(void) {
 
     // Called at the top of every pad poll; the wheel is opened again by DevRosterInput while LB is held, so the
     // session (and with it the opening animation) must survive this call.
+    if (gDev_roster_seat >= gSeat_count || Seat_IsGone(gDev_roster_seat)) { // the last game had more players, or this one has left
+        gDev_roster_seat = 0;
+        gRoster_session = 0;
+        gRoster_lb_down = 0;
+    }
+    if (gDev_roster_seat != gSeat_active) {
+        return;
+    }
     gDev_roster_open = 0;
-    if (++gRoster_missed >= 2 && gRoster_session) {
+    if (++gRoster_missed >= 2) {
         // the poll after the last one skipped DevRosterInput (menu, pad inactive): the wheel is cancelled, nothing runs
         gRoster_session = 0;
         gRoster_lb_down = 0;
@@ -135,6 +153,14 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
     float mag;
     tU32 now = PDGetTotalTime();
 
+    if (gDev_roster_seat != gSeat_active) {
+        // one wheel for all: whoever holds LB first has it until it is gone from their screen
+        if (!pLB || gRoster_lb_down || gRoster_alpha > 0.0f || gRoster_pending >= 0) {
+            return;
+        }
+        gDev_roster_seat = gSeat_active;
+        gRoster_prev_rb = pRB;
+    }
     gRoster_missed = 0;
     // the roster only exists in developer mode (--developer)
     if (!harness_game_config.developer) {
@@ -904,7 +930,8 @@ static int Bayer8(int pX, int pY) {
 static void DrawRosterFaded(void) {
     static tU8* saved = NULL;
     static size_t saved_size = 0;
-    size_t size = (size_t)gBack_screen->row_bytes * gBack_screen->height;
+    // one player's part of the screen ends before the last row does
+    size_t size = (size_t)gBack_screen->row_bytes * (gBack_screen->height - 1) + gBack_screen->width;
     int threshold;
     int x;
     int y;
@@ -947,6 +974,19 @@ static void DrawFps(void) {
     DrawText(kFont_ORANGHED, gBack_screen->width - margin - TextWidth(kFont_ORANGHED, text), margin, text);
 }
 
+static void ShowRoster(void) {
+
+    if (gRoster_alpha > 0.0f) {
+        DrawRosterFaded();
+    } else if (gRoster_pending >= 0) {
+        // the wheel is gone: now the chosen item runs (so a screenshot or recording does not show the wheel)
+        int item = gRoster_pending;
+
+        gRoster_pending = -1;
+        RosterRunItem(item);
+    }
+}
+
 void DevRosterDraw(void) {
     static tU32 last_time = 0;
     tU32 now = PDGetTotalTime();
@@ -976,14 +1016,18 @@ void DevRosterDraw(void) {
             gRoster_alpha = 0.0f;
         }
     }
-    if (gRoster_alpha > 0.0f) {
-        DrawRosterFaded();
-    } else if (gRoster_pending >= 0) {
-        // the wheel is gone: now the chosen item runs (so a screenshot or recording does not show the wheel)
-        int item = gRoster_pending;
-
-        gRoster_pending = -1;
-        RosterRunItem(item);
+    if (gRoster_alpha <= 0.0f && gRoster_pending < 0) {
+        return;
+    }
+    if (Split_On() && Seat_IsGone(gDev_roster_seat)) {
+        return;
+    }
+    if (Split_On() && gDev_roster_seat < gSeat_count) {
+        Split_BeginOver(gDev_roster_seat); // only on the screen of the player who opened it
+        ShowRoster();
+        Split_End();
+    } else {
+        ShowRoster();
     }
 }
 
@@ -1001,6 +1045,54 @@ static unsigned QuickRandom(unsigned pRange) {
     return (seed >> 8) % pRange;
 }
 
+static int QuickCar(void) {
+    int i;
+
+    for (i = 0; i < 100; i++) {
+        int c = (int)QuickRandom((unsigned)gNumber_of_racers);
+
+        if (gOpponents[c].car_file_name[0] != '\0') {
+            return c;
+        }
+    }
+    return -1;
+}
+
+// --local-players=N: a split screen game without the join screen
+static int QuickStartLocalGame(int pPlayers) {
+    tNet_game_type type;
+    tNet_game_options options;
+    int cars[MAX_SEATS];
+    int race;
+    int i;
+
+    if (harness_game_config.game_type >= 0 && harness_game_config.game_type < eNet_game_type_count) {
+        gLast_game_type = harness_game_config.game_type;
+    }
+    LoadRaces(gRace_list, &gNumber_of_races, gLast_game_type);
+    ReadNetGameChoices(&type, &options, &race);
+#ifdef DETHRACE_PLATFORM_LAB
+    race = Lab_Pick("LAB_RACE", gNumber_of_races);
+#endif
+    gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+    SetNetAvailability(&options);
+    for (i = 0; i < pPlayers; i++) {
+        cars[i] = PickARandomCar();
+#ifdef DETHRACE_PLATFORM_LAB
+        if (i == 0) {
+            cars[i] = Lab_Pick("LAB_CAR", gNumber_of_racers);
+        }
+#endif
+        gCar_details[cars[i]].ownership = eCar_owner_someone;
+    }
+    if (!JoinScreen_StartGame(type, &options, race, pPlayers, cars, NULL)) {
+        return 0;
+    }
+    gQuickstart_active = 1;
+    gQuickstart_instant = 1;
+    return 1;
+}
+
 int QuickStartNewGame(void) {
     int car_index = -1;
     int i;
@@ -1008,13 +1100,10 @@ int QuickStartNewGame(void) {
     if (gNumber_of_racers <= 0 || gNumber_of_races <= 0) {
         return 0;
     }
-    for (i = 0; i < 100 && car_index < 0; i++) {
-        int c = (int)QuickRandom((unsigned)gNumber_of_racers);
-
-        if (gOpponents[c].car_file_name[0] != '\0') {
-            car_index = c;
-        }
+    if (harness_game_config.local_players > 1) {
+        return QuickStartLocalGame(harness_game_config.local_players);
     }
+    car_index = QuickCar();
 #ifdef DETHRACE_PLATFORM_LAB
     car_index = Lab_Pick("LAB_CAR", gNumber_of_racers);
 #endif

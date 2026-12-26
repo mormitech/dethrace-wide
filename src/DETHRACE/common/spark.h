@@ -174,6 +174,14 @@ void MungeSplash(tU32 pTime);
 
 void RenderSplashes(void);
 
+#ifdef DETHRACE_FIX_BUGS
+// Once per frame, before anything is drawn
+void UpdateSmoke(tU32 pTime);
+void UpdateSparks(tU32 pTime);
+// Flames and splashes face the camera of the view that is drawn next
+void TurnEffectsToView(void);
+#endif
+
 void GetSmokeShadeTables(FILE* f);
 
 void FreeSmokeShadeTables(void);
@@ -191,6 +199,9 @@ void DoModelThing(br_actor* actor, br_model* pModel, br_material* material, void
 void SetModelShade(br_actor* pActor, br_pixelmap* pShade);
 
 void MakeCarIt(tCar_spec* pCar);
+
+// dethrace-wide: the shimmer of the car that is "it", once per frame
+void MungeItCars(void);
 
 void StopCarBeingIt(tCar_spec* pCar);
 

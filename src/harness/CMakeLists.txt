@@ -55,6 +55,7 @@ target_sources(harness PRIVATE
     camtune.c
     capture.c
     crashreports.c
+    devices.c
     drive.c
     gamestate.c
     mcp.c
@@ -64,6 +65,7 @@ target_sources(harness PRIVATE
     include/harness/perf.h
     include/harness/camtune.h
     include/harness/capture.h
+    include/harness/devices.h
     include/harness/drive.h
     include/harness/gamestate.h
     include/harness/mcp.h
@@ -77,6 +79,8 @@ target_sources(harness PRIVATE
 if(DETHRACE_SOUND_ENABLED)
     target_sources(harness PRIVATE audio/miniaudio.c)
     target_link_libraries(harness PRIVATE miniaudio stb)
+elseif(DETHRACE_PLATFORM_LAB)
+    target_sources(harness PRIVATE audio/lab.c)
 else()
     target_sources(harness PRIVATE audio/null.c)
 endif()

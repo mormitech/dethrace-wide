@@ -1817,10 +1817,10 @@ void ProcessThisOpponent(tOpponent_spec* pOpponent_spec) {
 
     ChooseNewObjective(pOpponent_spec, pOpponent_spec->new_objective_required);
     pOpponent_spec->new_objective_required = 0;
-    if (gCountdown || gRace_finished) {
+    if (gCountdown || RaceIsOver()) {
         pOpponent_spec->car_spec->brake_force = pOpponent_spec->car_spec->M * 10.f;
     }
-    if (!pOpponent_spec->finished_for_this_race && !gStop_opponents_moving && !gRace_finished && pOpponent_spec->stun_time_ends < gTime_stamp_for_this_munging) {
+    if (!pOpponent_spec->finished_for_this_race && !gStop_opponents_moving && !RaceIsOver() && pOpponent_spec->stun_time_ends < gTime_stamp_for_this_munging) {
         ProcessCurrentObjective(pOpponent_spec, ePOC_run);
     }
     if (pOpponent_spec->cheating) {
@@ -3890,7 +3890,8 @@ int ConsistencyCheck(void) {
     sections_referenced_by_nodes_array = NULL;
     if (gProgram_state.AI_vehicles.number_of_path_nodes == 0 || gProgram_state.AI_vehicles.number_of_path_sections == 0) {
         // Fix -Wmaybe-uninitialized warning (nodes_referenced_by_sections_array and sections_referenced_by_nodes_array might be reference uninitialized)
-        failed = 1;
+        // dethrace-wide: the arenas of the network game have no opponents, so no paths either. That is not a failure (the game stopped here)
+        failed = gProgram_state.AI_vehicles.number_of_path_nodes != gProgram_state.AI_vehicles.number_of_path_sections;
         goto cleanup;
     }
 #endif

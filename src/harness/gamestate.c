@@ -11,6 +11,7 @@
 
 tGame_state gGame_state;
 tGame_map gGame_map;
+void (*gGame_phase)(tGame_phase* pPhase);
 char* (*gGame_tool)(const char* pTool, const tGame_tool_args* pArgs, int* pError);
 
 typedef struct {
@@ -42,9 +43,17 @@ static void Put(tBuf* b, const char* fmt, ...) {
     b->d[b->n] = 0;
 }
 
-static int Fresh(void) {
+static int Fresh(tGame_phase* pPhase) {
 
-    return gGame_state.valid && gGame_state.racing && (int)(CamTune_Now() - gGame_state.updated_ms) < 500;
+    memset(pPhase, 0, sizeof(*pPhase));
+    if (gGame_phase != NULL) {
+        gGame_phase(pPhase);
+    }
+    if (!gGame_state.valid || !gGame_state.racing) {
+        return 0;
+    }
+    // While the race is paused nothing renews the snapshot, but it is still right
+    return (int)(CamTune_Now() - gGame_state.updated_ms) < 500 || (pPhase->race && pPhase->stopped != NULL);
 }
 
 /* "25R" / "170L" / "0" */
@@ -66,8 +75,9 @@ char* GameState_Brief(void) {
     int worst = 0;
     int worst_i = 0;
     char alerts[400];
+    tGame_phase phase;
 
-    if (!Fresh()) {
+    if (!Fresh(&phase)) {
         return NULL;
     }
     alerts[0] = 0;
@@ -77,7 +87,19 @@ char* GameState_Brief(void) {
             worst_i = i;
         }
     }
-    Put(&b, "race: %s%s, lap %d/%d, next cp %d/%d", s->finished ? "finished" : "running", "", s->lap, s->laps, s->checkpoint, s->checkpoints);
+    if (phase.stopped != NULL && phase.goes_on) {
+        Put(&b, "MENU OPEN: the race goes on for the others; the values are from when it was opened\n");
+    } else if (phase.stopped != NULL) {
+        Put(&b, "PAUSED (%s): the values are from when it was paused\n", phase.stopped);
+    }
+    if (phase.game != NULL) {
+        Put(&b, "game: %s", phase.game);
+        if (phase.type != NULL) {
+            Put(&b, ", %s, %d players, %d at this computer", phase.type, phase.players, phase.players_here);
+        }
+        Put(&b, "\n");
+    }
+    Put(&b, "race: %s, lap %d/%d, next cp %d/%d", s->finished ? "finished" : phase.stopped != NULL && !phase.goes_on ? "paused" : "running", s->lap, s->laps, s->checkpoint, s->checkpoints);
     if (s->checkpoints > 0) {
         Bearing(bear, sizeof(bear), s->cp_bearing);
         Put(&b, ": %.0fu %s", s->cp_dist, bear);
@@ -150,11 +172,21 @@ char* GameState_Json(void) {
     const tGame_state* s = &gGame_state;
     tBuf b = { NULL, 0, 0 };
     int i;
+    tGame_phase phase;
 
-    if (!Fresh()) {
+    if (!Fresh(&phase)) {
         return NULL;
     }
-    Put(&b, "{\"t\":%u,\"race\":{\"id\":%d,\"track\":\"%s\",\"finished\":%s,\"lap\":%d,\"laps\":%d,\"cp\":%d,\"cps\":%d,\"cp_dist\":%.1f,\"cp_bearing\":%.1f,\"time_left_s\":%.1f,\"credits\":%d,\"kills\":%d},",
+    Put(&b, "{\"paused\":%s,\"stopped_by\":", phase.stopped != NULL && !phase.goes_on ? "true" : "false");
+    Put(&b, phase.stopped != NULL ? "\"%s\"" : "null", phase.stopped);
+    Put(&b, ",\"race_goes_on_for_others\":%s,\"values_age_ms\":%u,", phase.goes_on ? "true" : "false", CamTune_Now() - s->updated_ms);
+    if (phase.game != NULL) {
+        Put(&b, "\"game\":\"%s\",", phase.game);
+        if (phase.type != NULL) {
+            Put(&b, "\"game_type\":\"%s\",\"players\":%d,\"players_here\":%d,", phase.type, phase.players, phase.players_here);
+        }
+    }
+    Put(&b, "\"t\":%u,\"race\":{\"id\":%d,\"track\":\"%s\",\"finished\":%s,\"lap\":%d,\"laps\":%d,\"cp\":%d,\"cps\":%d,\"cp_dist\":%.1f,\"cp_bearing\":%.1f,\"time_left_s\":%.1f,\"credits\":%d,\"kills\":%d},",
         s->updated_ms, s->race_id, s->track, s->finished ? "true" : "false", s->lap, s->laps, s->checkpoint, s->checkpoints, s->cp_dist, s->cp_bearing, s->time_left_s, s->credits,
         s->peds_killed);
     Put(&b, "\"me\":{\"pos\":[%.2f,%.2f,%.2f],\"heading\":%.1f,\"mph\":%.1f,\"gear\":%d,\"yaw_rate\":%.2f,\"upside_down\":%s,\"wrecked\":%s,\"damage\":[", s->x, s->y, s->z, s->heading_deg,
@@ -197,8 +229,9 @@ char* GameState_MapJson(int pFirst_node, int pMax_nodes) {
     tBuf b = { NULL, 0, 0 };
     int i;
     int end;
+    tGame_phase phase;
 
-    if (!m->valid || !Fresh()) {
+    if (!m->valid || !Fresh(&phase)) {
         return NULL;
     }
     if (pFirst_node < 0) {

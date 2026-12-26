@@ -1707,7 +1707,11 @@ typedef struct tProgram_state {         // size: 0x356c
     tProg_status prog_status;           // @0xa4
     tFrank_anne frank_or_anniness;      // @0xa8
     tAuto_parts_reply auto_parts_reply; // @0xac
+#ifdef DETHRACE_FIX_BUGS
+    tCar_spec* own_car; // dethrace-wide: the car of the active seat (docs/MULTIPLAYER.md); a car never moves in memory
+#else
     tCar_spec current_car;              // @0xb0
+#endif
     char player_name[2][14];            // @0x1b4c
     char track_file_name[14];           // @0x1b68
     char car_name[14];                  // @0x1b76
@@ -1728,6 +1732,10 @@ typedef struct tProgram_state {         // size: 0x356c
     tNon_car_spec* non_cars;            // @0x3564
     int num_non_car_spaces;             // @0x3568
 } tProgram_state;
+#ifdef DETHRACE_FIX_BUGS
+// gProgram_state.current_car is still written everywhere, and is the car itself, not a pointer
+#define current_car own_car[0]
+#endif
 
 typedef struct tDR_font {
     br_pixelmap* images;
@@ -3378,6 +3386,10 @@ typedef struct tGroovidelic_spec {             // size: 0x80
             float z_magnitude;                 // @0x14
         } shear_info;                          // @0x0
     } object_data;                             // @0x68
+#ifdef DETHRACE_FIX_BUGS
+    br_matrix34 unturned; // before it was turned to the camera, if "turned"
+    int turned;
+#endif
 } tGroovidelic_spec;
 
 typedef struct tMem_info {
