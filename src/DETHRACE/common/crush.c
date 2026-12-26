@@ -10,6 +10,8 @@
 #include "loading.h"
 #include "mainloop.h"
 #include "netgame.h"
+#include "gametype.h"
+#include "netopponents.h"
 #include "network.h"
 #include "oil.h"
 #include "opponent.h"
@@ -41,7 +43,6 @@ tU8 gSmoke_damage_step[12] = { 20u, 20u, 0u, 10u, 10u, 10u, 10u, 10u, 10u, 10u, 
 // GLOBAL: CARM95 0x005213c4
 int gSteal_ranks[5] = { 89, 72, 55, 38, 21 };
 
-#define BIGAPC_OPPONENT_INDEX 4
 
 // IDA: int __usercall ReadCrushData@<EAX>(FILE *pF@<EAX>, tCrush_data *pCrush_data@<EDX>)
 // FUNCTION: CARM95 0x004bca50
@@ -566,6 +567,8 @@ void SetKnackeredFlag(tCar_spec* pCar) {
                 }
             }
             CreateSmokeColumn(pCar, 0, IRandomBetween(0, 11), 180000);
+        } else if (pCar->driver == eDriver_oppo) {
+            CreateSmokeColumn(pCar, 0, IRandomBetween(0, 11), 180000);
         }
     }
 }
@@ -646,6 +649,8 @@ void DoDamage(tCar_spec* pCar, tDamage_type pDamage_type, float pMagnitude, floa
         } else if (PercentageChance(pNastiness * pMagnitude * 1500.0f)) {
             DamageUnit2(pCar, pDamage_type, pNastiness * pMagnitude * 30.0f);
         }
+    } else if (GameType_IsKing(pCar)) {
+        DamageUnit2(pCar, pDamage_type, GameType_KingsArmour(pDamage_type, pNastiness * pMagnitude * 10.0f));
     } else {
         DamageUnit2(pCar, pDamage_type, pNastiness * pMagnitude * 10.0f * ((gCurrent_race.suggested_rank < 10 ? 0.5 : gCurrent_race.suggested_rank) / 20.0 + 1.0));
     }
@@ -1221,13 +1226,15 @@ int DoCrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
                 if (victim->knackered && !victim->pre_car_col_knackered) {
                     victim->pre_car_col_knackered = 1;
                     credits = 100 * (int)((sqr(0.7 / victim->car_model_actors[victim->principal_car_actor].crush_data.softness_factor) * gWasted_creds[gProgram_state.skill_level] + 50.0f) / 100.0);
-                    if (gNet_mode != eNet_mode_none) {
+                    if (gNet_mode != eNet_mode_none && NetPlayerFromCar(victim) == NULL) {
+                        NetOpponents_Wrecked(victim, culprit); // dethrace-wide: an opponent or a cop
+                    } else if (gNet_mode != eNet_mode_none) {
                         message = NetBuildMessage(NETMSGID_WASTED, 0);
                         message->contents.data.wasted.victim = NetPlayerFromCar(victim)->ID;
                         if (NetPlayerFromCar(culprit)) {
                             message->contents.data.wasted.culprit = NetPlayerFromCar(culprit)->ID;
                         } else {
-                            message->contents.data.wasted.culprit = -2;
+                            message->contents.data.wasted.culprit = NetOpponents_IDOfCar(culprit);
                         }
                         NetGuaranteedSendMessageToEverybody(gCurrent_net_game, message, NULL);
                         NetEarnCredits(NetPlayerFromCar(culprit), credits);

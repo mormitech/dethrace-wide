@@ -1,5 +1,6 @@
 #include "netgame.h"
 #include "gametype.h"
+#include "netopponents.h"
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -158,6 +159,9 @@ void SendCarData(tU32 pNext_frame_time) {
             BrVector3Copy(&contents->data.non_car.v, &ncar->v);
             contents->data.non_car.flags = ncar->car_master_actor->identifier[3] == 2 * ncar->doing_nothing_flag + '!';
         }
+#ifdef DETHRACE_FIX_BUGS
+        NetOpponents_Send(pNext_frame_time);
+#else
         for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
             if (!gProgram_state.AI_vehicles.cops[i].finished_for_this_race) {
                 contents = NetGetBroadcastContents(NETMSGID_COPINFO, 0);
@@ -171,14 +175,11 @@ void SendCarData(tU32 pNext_frame_time) {
                     contents->data.cop_info.damage[j] = car->damage_units[j].damage_level;
                 }
                 for (j = 0; j < COUNT_OF(contents->data.cop_info.d); j++) {
-#ifdef DETHRACE_FIX_BUGS
-                    contents->data.cop_info.d[j] = (int)(car->oldd[j] / car->susp_height[j >> 1] * 255.0f); // as it is read
-#else
                     contents->data.cop_info.d[j] = car->oldd[j];
-#endif
                 }
             }
         }
+#endif
     } else if (gNet_mode == eNet_mode_client) {
 #ifdef DETHRACE_FIX_BUGS
         for (i = 0; i < gNumber_of_net_players; i++) { // dethrace-wide: everybody at this computer
@@ -359,6 +360,12 @@ void ReceivedMechanics(tNet_contents* pContents) {
 
 // IDA: void __usercall ReceivedCopInfo(tNet_contents *pContents@<EAX>)
 // FUNCTION: CARM95 0x004302c5
+#ifdef DETHRACE_FIX_BUGS
+void ReceivedCopInfo(tNet_contents* pContents) {
+
+    NetOpponents_Received(&pContents->data.cop_info);
+}
+#else
 void ReceivedCopInfo(tNet_contents* pContents) {
     tCar_spec* c;
     int i;
@@ -366,11 +373,6 @@ void ReceivedCopInfo(tNet_contents* pContents) {
     if (gNet_mode != eNet_mode_client) {
         return;
     }
-#ifdef DETHRACE_FIX_BUGS
-    if (pContents->data.cop_info.ID >> 8 != eVehicle_rozzer || (int)(pContents->data.cop_info.ID & 0xff) >= GetCarCount(eVehicle_rozzer)) {
-        return;
-    }
-#endif
     if (pContents->data.cop_info.ID >> 8 == 0) {
         c = &gProgram_state.current_car;
     } else {
@@ -404,6 +406,7 @@ void ReceivedCopInfo(tNet_contents* pContents) {
         }
     }
 }
+#endif
 
 // IDA: void __cdecl SendAllNonCarPositions()
 // FUNCTION: CARM95 0x00433d2b
@@ -553,6 +556,7 @@ void SignalToStartRace2(int pIndex) {
                 gCurrent_net_game->options.race_sequence_type);
         }
         the_message->contents.data.start_race.next_race = gPending_race;
+        NetOpponents_Tell(&the_message->contents.data.start_race);
 
     } else {
         gNet_players[pIndex].last_waste_message = 0;
@@ -638,6 +642,9 @@ void SetUpNetCarPositions(void) {
         }
     }
     gCurrent_race.number_of_racers = racer_count;
+    if (!gInitialised_grid) {
+        NetOpponents_Choose();
+    }
     gInitialised_grid = 1;
     ReenableNetService();
 }
@@ -1590,6 +1597,9 @@ void CalcPlayerScores(void) {
                 break;
             case eNet_game_type_race:
             case eNet_game_type_clean_streets:
+            case eNet_game_type_wreck_opponents:
+            case eNet_game_type_against_cops:
+            case eNet_game_type_police_king:
                 gNet_players[i].reposition_time = GameType_NewCar() ? GetTotalTime() + 5000 : 0;
                 break;
             case eNet_game_type_car_crusher:
@@ -1756,6 +1766,9 @@ void SendPlayerScores(void) {
         break;
 
     case eNet_game_type_clean_streets:
+    case eNet_game_type_wreck_opponents:
+    case eNet_game_type_against_cops:
+    case eNet_game_type_police_king:
         the_contents->data.scores.general_score = GameType_TeamStatus();
         break;
 
@@ -1811,6 +1824,9 @@ void InitialisePlayerScore(tNet_game_player_info* pPlayer) {
     case eNet_game_type_sudden_death:
     case eNet_game_type_race:
     case eNet_game_type_clean_streets:
+    case eNet_game_type_wreck_opponents:
+    case eNet_game_type_against_cops:
+    case eNet_game_type_police_king:
         pPlayer->score = 0;
         break;
 
@@ -1926,6 +1942,9 @@ void UseGeneralScore(int pScore) {
         break;
 
     case eNet_game_type_clean_streets:
+    case eNet_game_type_wreck_opponents:
+    case eNet_game_type_against_cops:
+    case eNet_game_type_police_king:
         GameType_SetTeamStatus(pScore);
         break;
 
@@ -2146,6 +2165,9 @@ void NetSendDent(tCar_spec* pCar, int pModel_index, int pCrush_point_index, br_v
             SendDent(gNet_players[i].ID, (gNet_mode == eNet_mode_client ? DENT_OF_DRIVER : 0) | pModel_index << DENT_MODEL_SHIFT | pCrush_point_index, pEnergy_vector);
             return;
         }
+    }
+    if (gNet_mode == eNet_mode_host && pCar->driver == eDriver_oppo) {
+        SendDent(NetOpponents_IDOfCar(pCar), pModel_index << DENT_MODEL_SHIFT | pCrush_point_index, pEnergy_vector);
     }
 }
 

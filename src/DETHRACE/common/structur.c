@@ -24,6 +24,7 @@
 #include "mainloop.h"
 #include "mainmenu.h"
 #include "netgame.h"
+#include "netopponents.h"
 #include "network.h"
 #include "opponent.h"
 #include "piping.h"
@@ -641,6 +642,9 @@ void DoGame(void) {
                         }
                     } else {
                         SwitchToRealResolution();
+                        if (gNet_mode != eNet_mode_none) {
+                            NetOpponents_Load();
+                        }
                         InitOpponents(&gCurrent_race);
                         InitialiseCarsEtc(&gCurrent_race);
                         SetInitialCopPositions();
@@ -682,6 +686,7 @@ void DoGame(void) {
                         if (gNet_mode == eNet_mode_none) {
                             DisposeOpponentsCars(&gCurrent_race);
                         } else {
+                            NetOpponents_Dispose();
                             if (gCurrent_net_game->options.random_car_choice
                                 && (gCurrent_net_game->options.car_choice == eNet_car_all
                                     || gCurrent_net_game->options.car_choice == eNet_car_both)

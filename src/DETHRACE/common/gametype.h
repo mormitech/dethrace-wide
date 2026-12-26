@@ -17,7 +17,15 @@ int GameType_Is(tNet_game_type pType);
 int GameType_InOrder(void);       // the checkpoints have to be passed one after the other; a player's score counts them
 int GameType_IsTeam(void);        // all players together: they win or lose as one
 int GameType_WithOpponents(void); // the computer's opponents take part
-int GameType_WithCops(void);
+int GameType_WithCops(void);      // how many cops at a time
+int GameType_Hunt(void);          // the computer's cars are after the players from the beginning to the end
+int GameType_ScoreForWrecks(void);
+
+// The police king
+#define KINGS_FORCE 1.5f // the damage it does, times that of another cop
+int GameType_IsKing(const tCar_spec* pCar);
+int GameType_KingsArmour(int pUnit, float pDamage); // what is left of it, or 0 and it is kept for the next time
+int GameType_KingsStrength(void);                   // 0 to 100
 
 // The race with laps
 void GameType_ChooseLaps(int pLaps); // 0: as many as the track has

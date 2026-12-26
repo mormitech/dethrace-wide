@@ -5,6 +5,7 @@
 #include "globvrpb.h"
 #include "harness/trace.h"
 #include "loading.h"
+#include "netopponents.h"
 #include "network.h"
 #include "piping.h"
 #include "utility.h"
@@ -344,7 +345,7 @@ void ProcessOilSpills(tU32 pFrame_period) {
                         SetInitialOilStuff(&gOily_spills[i], the_model);
                         if (gNet_mode != eNet_mode_none) {
                             message = NetBuildMessage(NETMSGID_OILSPILL, 0);
-                            message->contents.data.oil_spill.player = NetPlayerFromCar(gOily_spills[i].car)->ID;
+                            message->contents.data.oil_spill.player = NetOpponents_IDOfCar(gOily_spills[i].car);
                             message->contents.data.oil_spill.full_size = gOily_spills[i].full_size;
                             message->contents.data.oil_spill.grow_rate = gOily_spills[i].grow_rate;
                             message->contents.data.oil_spill.current_size = gOily_spills[i].current_size;

@@ -399,6 +399,7 @@ static void Cop(tCodec* c, tNet_message_cop_info* p) {
         Half(c, &p->d[i]);
     }
     Damage(c, p->damage);
+    Codec_U8(c, &p->flags);
 }
 
 static void Pedestrian(tCodec* c, tNet_message_pedestrian* p) {
@@ -433,6 +434,11 @@ static void StartRace(tCodec* c, tNet_message_start_race* p) {
         Codec_Int(c, &p->car_list[i].index, 0, COUNT_OF(gNet_players) - 1);
         Codec_Int(c, &p->car_list[i].next_car_index, -1, LastCar());
         Matrix(c, &p->car_list[i].mat);
+    }
+    Codec_Int(c, &p->opponent_count, 0, COUNT_OF(p->opponents));
+    for (i = 0; !c->bad && i < p->opponent_count; i++) {
+        Codec_Int(c, &p->opponents[i].index, 0, LastCar());
+        Matrix(c, &p->opponents[i].mat);
     }
 }
 

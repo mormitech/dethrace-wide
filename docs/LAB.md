@@ -28,10 +28,16 @@ tools/lab/measure.py turn.csv
 
 ## Several players
 
-Add `--local-players=2` (1 to 4) and `--game-type=0` to `6` instead of `--quickstart` to the command of the program: a multiplayer game without a network
+Add `--local-players=2` (1 to 4) and `--game-type=0` to `11` instead of `--quickstart` to the command of the program: a multiplayer game without a network
 (docs/MULTIPLAYER.md, "Session"). The lab then prints a line for a player whenever their state changes: seat, car, wrecked, score, games won. After the end
 of a race the lab presses A in the table, and the next one starts; with `LAB_MENU_RACE` it waits for the buttons given there. At the end it says how many views were drawn, and in how many something was drawn outside the player's part of the
 screen: it must be none. `--split=side` and `--split=stacked` place two players side by side or one above the other.
+
+`LAB_DO` can do things, `second:what_number`: `check_0` (player 0 passes the next checkpoint), `wreck_1` (player 1), `smash_2` (the third of the computer's cars,
+opponents first, then cops), `peds_3` (only 3 pedestrians are left).
+
+In every game with several players there is `<LAB_OUT>.cars`: the computer's cars, where they are, what they do (`does`) and after which player (`after`), every
+`LAB_CARS_EVERY` ms (500).
 
 ## Network
 
@@ -43,7 +49,7 @@ network of this computer, in real time. The first one is the host.
 | `LAG`, `JITTER` | ms between the host and each other copy, there and back; ms of chance per packet. Between two clients it is twice as much | 0 |
 | `LOSS` | percent of lost packets, each way | 0 |
 | `PLAYERS` | how many play at each copy, `"2 1 1"` | 1 each |
-| `TYPE` | the game type, 0 to 6 | 0 |
+| `TYPE` | the game type, 0 to 11 | 0 |
 | `SECONDS_OF_RACE`, `SECONDS_OF_1` | how long; for copy 1 only | 20 |
 | `LAB_DRIVE_OF_1`, `LAB_DO_OF_1` | `LAB_DRIVE`, `LAB_DO` for copy 1 only | |
 | `LAB_CHASE_OF_1` | copy 1 steers at the car of this player; the pedals are still those of `LAB_DRIVE` | |

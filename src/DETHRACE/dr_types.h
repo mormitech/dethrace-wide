@@ -207,6 +207,9 @@ typedef enum tNet_game_type {
     eNet_game_type_foxy = 6,
     eNet_game_type_race = 7, // from here on dethrace-wide's own, see gametype.h
     eNet_game_type_clean_streets = 8,
+    eNet_game_type_wreck_opponents = 9,
+    eNet_game_type_against_cops = 10,
+    eNet_game_type_police_king = 11,
     eNet_game_type_count
 } tNet_game_type;
 
@@ -1172,6 +1175,11 @@ typedef struct tNet_message_start_race {
     int racing;
     int next_race;
     tGrid_spec car_list[6];
+#if _MSC_VER != 1020
+    // dethrace-wide: the computer's opponents (netopponents.c)
+    int opponent_count;
+    tGrid_spec opponents[5];
+#endif
 } tNet_message_start_race;
 
 typedef struct tNet_message_guarantee_reply {
@@ -1210,6 +1218,9 @@ typedef struct tNet_message_cop_info {
     br_scalar curvature;
     br_scalar d[4];
     tU8 damage[12];
+#if _MSC_VER != 1020
+    tU8 flags; // dethrace-wide: netopponents.c
+#endif
 } tNet_message_cop_info;
 
 typedef struct tNet_message_non_car_info {

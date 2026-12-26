@@ -2518,7 +2518,9 @@ static void DrawHud(tU32 the_time) {
                 }
             }
         }
-        if (gShow_opponents) {
+        if (GameType_WithCops() > 0) {
+            cat = eVehicle_rozzer;
+        } else if (gShow_opponents || GameType_WithOpponents()) {
             cat = eVehicle_opponent;
         } else {
             cat = eVehicle_self;
@@ -2535,7 +2537,7 @@ static void DrawHud(tU32 the_time) {
                 } else {
                     car = GetCarSpec(cat, i);
                 }
-                if (gNet_mode == eNet_mode_none || (!car->knackered && !NetPlayerFromCar(car)->wasted)) {
+                if (gNet_mode == eNet_mode_none || (!car->knackered && (cat >= eVehicle_opponent || !NetPlayerFromCar(car)->wasted))) {
                     if (cat == eVehicle_self) {
                         car_pos = &gSelf->t.t.euler.t;
                     } else {
@@ -2546,7 +2548,7 @@ static void DrawHud(tU32 the_time) {
                         the_time,
                         &car->car_master_actor->t.t.mat,
                         car_pos,
-                        gNet_mode
+                        gNet_mode && cat < eVehicle_opponent
                             ? DR_FF(car->shrapnel_material[0]->index_base) + car->shrapnel_material[0]->index_range - 1
                             : (car->knackered ? 0 : gMap_colours[cat]));
                 }

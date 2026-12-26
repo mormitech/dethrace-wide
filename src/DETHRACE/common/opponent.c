@@ -11,6 +11,8 @@
 #include "globvrkm.h"
 #include "globvrme.h"
 #include "globvrpb.h"
+#include "gametype.h"
+#include "netopponents.h"
 #include "harness/trace.h"
 #include "loading.h"
 #include "oppoproc.h"
@@ -213,6 +215,173 @@ tU32 gTime_stamp_for_this_munging;
 
 // GLOBAL: CARM95 0x00530c90
 tS16 gMobile_section;
+
+// dethrace-wide: the original's opponents know one player. Here it is one of all of them, for whichever opponent or cop is being dealt with
+static tCar_spec* gPrey; // in a game of one always the car of the player
+static tCar_spec* gOpponents_prey[COUNT_OF(gProgram_state.AI_vehicles.opponents)];
+static tCar_spec* gCops_prey[COUNT_OF(gProgram_state.AI_vehicles.cops)];
+
+// In a game against the police the cops do not wait at the side of the road, and do not turn back: they drive like opponents
+static int ActsAsCop(const tOpponent_spec* pOpponent_spec) {
+
+    return CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) && !GameType_Hunt();
+}
+
+static float FarFrom(const br_vector3* pPlace, const tCar_spec* pCar) {
+    br_vector3 difference;
+
+    BrVector3Sub(&difference, (br_vector3*)pPlace, &pCar->car_master_actor->t.t.translate.t);
+    return BrVector3Length(&difference);
+}
+
+static int SeenByOthers(const br_vector3* pPlace) {
+    int i;
+
+    for (i = 0; gNet_mode != eNet_mode_none && i < gNumber_of_net_players; i++) {
+        if (FarFrom(pPlace, gNet_players[i].car) < gIn_view_distance) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+#define STAYS_WITH_PREY 1.5f // as long as nobody else is so many times nearer
+
+static void ChoosePrey(tOpponent_spec* pOpponent_spec, tCar_spec** pPrey) {
+    br_vector3* here = &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t;
+    int pursues = pOpponent_spec->current_objective == eOOT_pursue_and_twat;
+    tCar_spec* hit_by = pOpponent_spec->car_spec->last_person_to_hit_us;
+    tCar_spec* before;
+    tCar_spec* nearest = NULL;
+    float d;
+    float nearest_d = 0.0f;
+    float before_d = -1.0f;
+    int i;
+
+    if (gNet_mode == eNet_mode_none) {
+        gPrey = &gProgram_state.current_car;
+        return;
+    }
+    before = pursues ? pOpponent_spec->pursue_car_data.pursuee : *pPrey;
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        tCar_spec* car = gNet_players[i].car;
+
+        if (car->disabled || car->knackered) {
+            continue;
+        }
+        d = FarFrom(here, car);
+        if (car == before) {
+            before_d = d;
+        }
+        if (car == hit_by) {
+            d *= 0.3f; // that is who it is angry with
+        }
+        if (nearest == NULL || d < nearest_d) {
+            nearest = car;
+            nearest_d = d;
+        }
+    }
+    if (nearest == NULL) {
+        // everybody is wrecked, and waits for a new car
+        gPrey = before != NULL ? before : gNet_players[0].car;
+    } else if (before_d >= 0.0f && before_d <= nearest_d * STAYS_WITH_PREY + 5.0f) {
+        gPrey = before;
+    } else {
+        gPrey = nearest;
+    }
+    if (pursues && gPrey != pOpponent_spec->pursue_car_data.pursuee) {
+        NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
+    } else if (pursues && nearest == NULL) {
+        ObjectiveComplete(pOpponent_spec);
+    }
+    *pPrey = gPrey;
+}
+
+static void RecordTrails(void) {
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        tCar_spec* car = gNet_players[i].car;
+
+        if (car->disabled) {
+            continue;
+        }
+        if (car->no_of_processes_recording_my_trail != 0) {
+            RecordNextTrailNode(car);
+        } else {
+            StartRecordingTrail(car);
+        }
+    }
+}
+
+// The track has as many as it has. Every computer has to come to the same number, and to the same cars
+static void CopsOfGameType(void) {
+    tIntelligent_vehicles* ai = &gProgram_state.AI_vehicles;
+    int wanted = GameType_WithCops();
+    int missing = wanted - ai->number_of_cops;
+    int i;
+
+    for (i = 0; i < missing && ai->number_of_path_sections > 0; i++) {
+        tPath_section* section = &ai->path_sections[(i * 2 + 1) * ai->number_of_path_sections / (missing * 2)];
+        br_vector3* from = &ai->path_nodes[section->node_indices[0]].p;
+        br_vector3* to = &ai->path_nodes[section->node_indices[1]].p;
+
+        BrVector3Add(&ai->cop_start_points[ai->number_of_cops], from, to);
+        BrVector3Scale(&ai->cop_start_points[ai->number_of_cops], &ai->cop_start_points[ai->number_of_cops], 0.5f);
+        BrVector3Sub(&ai->cop_start_vectors[ai->number_of_cops], to, from);
+        ai->number_of_cops++;
+    }
+    if (ai->number_of_cops > wanted) {
+        ai->number_of_cops = wanted;
+    }
+    gBIG_APC_index = GameType_Is(eNet_game_type_police_king) ? KING : -1;
+}
+
+static void InitCop(int i);
+
+// A wrecked one goes, and another comes, where none of the players sees it
+int Cops_Renew(int pCop) {
+    tIntelligent_vehicles* ai = &gProgram_state.AI_vehicles;
+    tOpponent_spec* cop = &ai->cops[pCop];
+    float far_off;
+    float best = -1.0f;
+    int start = 0;
+    int i;
+    int j;
+
+    for (i = 0; i < ai->number_of_cops; i++) {
+        far_off = 1e9f;
+        for (j = 0; j < gNumber_of_net_players; j++) {
+            far_off = MIN(far_off, FarFrom(&ai->cop_start_points[i], gNet_players[j].car));
+        }
+        for (j = 0; j < ai->number_of_cops; j++) {
+            if (j != pCop && FarFrom(&ai->cop_start_points[i], ai->cops[j].car_spec) < 3.0f) {
+                far_off = 0.0f;
+            }
+        }
+        if (far_off > best) {
+            best = far_off;
+            start = i;
+        }
+    }
+    if (best < 15.0f) {
+        return 0;
+    }
+    BrVector3Copy(&cop->car_spec->car_master_actor->t.t.translate.t, &ai->cop_start_points[start]);
+    PointActorAlongThisBloodyVector(cop->car_spec->car_master_actor, &ai->cop_start_vectors[start]);
+    InitialiseCar(cop->car_spec);
+    InitCop(pCop);
+    UnStunTheBugger(cop);
+    BrVector3Copy(&cop->car_spec->car_master_actor->t.t.translate.t, &ai->cop_start_points[start]);
+    PointActorAlongThisBloodyVector(cop->car_spec->car_master_actor, &ai->cop_start_vectors[start]);
+    cop->physics_me = 0;
+    RematerialiseOpponent(cop, 0.0f);
+    gCops_prey[pCop] = NULL;
+    gActive_car_list_rebuild_required = 1;
+    RebuildActiveCarList();
+    NetOpponents_Renewed(cop->car_spec);
+    return 1;
+}
 
 // IDA: void __usercall PointActorAlongThisBloodyVector(br_actor *pThe_actor@<EAX>, br_vector3 *pThe_vector@<EDX>)
 // FUNCTION: CARM95 0x00402390
@@ -1091,7 +1260,7 @@ void ProcessPursueAndTwat(tOpponent_spec* pOpponent_spec, tProcess_objective_com
 
     case ePOC_run:
 
-        if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) && pOpponent_spec->distance_from_home > 75.0f) {
+        if (ActsAsCop(pOpponent_spec) && pOpponent_spec->distance_from_home > 75.0f) {
             dr_dprintf("%s: Completing pursuit objective because I'm out of my precinct", pOpponent_spec->car_spec->driver_name);
             NewObjective(pOpponent_spec, eOOT_return_to_start);
             return;
@@ -1101,7 +1270,7 @@ void ProcessPursueAndTwat(tOpponent_spec* pOpponent_spec, tProcess_objective_com
         if (pOpponent_spec->player_to_oppo_d > 3.0f) {
             data->time_last_away_from_pursuee = gTime_stamp_for_this_munging;
         }
-        if (gOpponents[pOpponent_spec->index].psyche.grudge_against_player < 15) {
+        if (gOpponents[pOpponent_spec->index].psyche.grudge_against_player < 15 && !GameType_Hunt()) {
             dr_dprintf("%s: Completing pursuit objective because I'm happy now", pOpponent_spec->car_spec->driver_name);
             ObjectiveComplete(pOpponent_spec);
             return;
@@ -1444,12 +1613,12 @@ void ProcessGetNearPlayer(tOpponent_spec* pOpponent_spec, tProcess_objective_com
     case ePOC_start:
         dr_dprintf("%s: ProcessGetNearPlayer() - new objective started", pOpponent_spec->car_spec->driver_name);
         ClearOpponentsProjectedRoute(pOpponent_spec);
-        CalcGetNearPlayerRoute(pOpponent_spec, &gProgram_state.current_car);
+        CalcGetNearPlayerRoute(pOpponent_spec, gPrey);
         ProcessFollowPath(pOpponent_spec, ePOC_start, 0, 0, 0);
         break;
 
     case ePOC_run:
-        if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) && pOpponent_spec->distance_from_home > 75.0f) {
+        if (ActsAsCop(pOpponent_spec) && pOpponent_spec->distance_from_home > 75.0f) {
             dr_dprintf("%s: Completing get_near objective because I'm out of my precinct", pOpponent_spec->car_spec->driver_name);
             NewObjective(pOpponent_spec, eOOT_return_to_start);
             return;
@@ -1464,20 +1633,20 @@ void ProcessGetNearPlayer(tOpponent_spec* pOpponent_spec, tProcess_objective_com
             pOpponent_spec->follow_path_data.section_no = 20000;
         }
         if (pOpponent_spec->nnext_sections <= 4) {
-            CalcGetNearPlayerRoute(pOpponent_spec, &gProgram_state.current_car);
+            CalcGetNearPlayerRoute(pOpponent_spec, gPrey);
         }
         res = ProcessFollowPath(pOpponent_spec, ePOC_run, 0, 0, 0);
         sprintf(str, "Get near: %d", GetOpponentsRealSection(pOpponent_spec, pOpponent_spec->follow_path_data.section_no));
 
         if (res == eFPR_given_up || res == eFPR_end_of_path) {
             if (res == eFPR_given_up) {
-                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
                 return;
             } else {
                 dr_dprintf("%s: Restarting get_near_player route because ran out of path!", pOpponent_spec->car_spec->driver_name);
             }
             ClearOpponentsProjectedRoute(pOpponent_spec);
-            CalcGetNearPlayerRoute(pOpponent_spec, &gProgram_state.current_car);
+            CalcGetNearPlayerRoute(pOpponent_spec, gPrey);
             ProcessFollowPath(pOpponent_spec, ePOC_start, 0, 0, 0);
         }
 
@@ -1512,16 +1681,16 @@ void ProcessFrozen(tOpponent_spec* pOpponent_spec, tProcess_objective_command pC
 int HeadOnWithPlayerPossible(tOpponent_spec* pOpponent_spec) {
     br_vector3 oppo_to_player_norm;
 
-    oppo_to_player_norm.v[0] = gProgram_state.current_car.car_master_actor->t.t.mat.m[3][0]
+    oppo_to_player_norm.v[0] = gPrey->car_master_actor->t.t.mat.m[3][0]
         - pOpponent_spec->car_spec->car_master_actor->t.t.mat.m[3][0];
-    oppo_to_player_norm.v[1] = gProgram_state.current_car.car_master_actor->t.t.mat.m[3][1]
+    oppo_to_player_norm.v[1] = gPrey->car_master_actor->t.t.mat.m[3][1]
         - pOpponent_spec->car_spec->car_master_actor->t.t.mat.m[3][1];
-    oppo_to_player_norm.v[2] = gProgram_state.current_car.car_master_actor->t.t.mat.m[3][2]
+    oppo_to_player_norm.v[2] = gPrey->car_master_actor->t.t.mat.m[3][2]
         - pOpponent_spec->car_spec->car_master_actor->t.t.mat.m[3][2];
 
     BrVector3Normalise(&oppo_to_player_norm, &oppo_to_player_norm);
     if (gHead_on_cos_value < BrVector3Dot(&pOpponent_spec->car_spec->direction, &oppo_to_player_norm)
-        && -gHead_on_cos_value > BrVector3Dot(&gProgram_state.current_car.direction, &oppo_to_player_norm)) {
+        && -gHead_on_cos_value > BrVector3Dot(&gPrey->direction, &oppo_to_player_norm)) {
 
         dr_dprintf("HOORAY! Head-on imminent");
         return 1;
@@ -1540,14 +1709,14 @@ int AlreadyPursuingCar(tOpponent_spec* pOpponent_spec, tCar_spec* pPursuee) {
 // FUNCTION: CARM95 0x00409e64
 int LastTwatteeAPlayer(tOpponent_spec* pOpponent_spec) {
 
-    return pOpponent_spec->car_spec->last_person_we_hit && pOpponent_spec->car_spec->last_person_we_hit->driver == eDriver_local_human;
+    return pOpponent_spec->car_spec->last_person_we_hit && pOpponent_spec->car_spec->last_person_we_hit->driver >= eDriver_net_human;
 }
 
 // IDA: int __usercall LastTwatterAPlayer@<EAX>(tOpponent_spec *pOpponent_spec@<EAX>)
 // FUNCTION: CARM95 0x00409ea9
 int LastTwatterAPlayer(tOpponent_spec* pOpponent_spec) {
 
-    return pOpponent_spec->car_spec->last_person_to_hit_us && pOpponent_spec->car_spec->last_person_to_hit_us->driver == eDriver_local_human;
+    return pOpponent_spec->car_spec->last_person_to_hit_us && pOpponent_spec->car_spec->last_person_to_hit_us->driver >= eDriver_net_human;
 }
 
 // IDA: void __usercall ObjectiveComplete(tOpponent_spec *pOpponent_spec@<EAX>)
@@ -1581,8 +1750,10 @@ void TeleportOpponentToNearestSafeLocation(tOpponent_spec* pOpponent_spec) {
     br_vector3 intersect;
     int section_counter;
     int found_safe_place;
+    int tries;
 
     found_safe_place = 0;
+    tries = 0;
     section_no = FindNearestPathSection(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &direction_v, &intersect, &distance);
     if (section_no < 0) {
         return;
@@ -1597,7 +1768,9 @@ void TeleportOpponentToNearestSafeLocation(tOpponent_spec* pOpponent_spec) {
     while (!found_safe_place) {
         BrVector3Copy(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &gProgram_state.AI_vehicles.path_nodes[gProgram_state.AI_vehicles.path_sections[pOpponent_spec->next_sections[section_counter].section_no].node_indices[pOpponent_spec->next_sections[section_counter].direction]].p);
         CalcOpponentConspicuousnessWithAViewToCheatingLikeFuck(pOpponent_spec);
-        if (pOpponent_spec->player_to_oppo_d > gIn_view_distance) {
+        // dethrace-wide: with players all over a small track there may be no place that nobody sees
+        if ((pOpponent_spec->player_to_oppo_d > gIn_view_distance && !SeenByOthers(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t))
+            || (gNet_mode != eNet_mode_none && ++tries > 100)) {
             found_safe_place = 1;
         }
         section_counter++;
@@ -1661,7 +1834,7 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
         if (CAR_SPEC_GET_SPEED_FACTOR(pOpponent_spec->car_spec) != 0.0f) {
             dr_dprintf("%s: Time to unfreeze", pOpponent_spec->car_spec->driver_name);
             if (pOpponent_spec->pursuing_player_before_freeze == 1) {
-                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
             } else {
                 NewObjective(pOpponent_spec, eOOT_get_near_player);
             }
@@ -1669,7 +1842,7 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
     } else {
         if (CAR_SPEC_GET_SPEED_FACTOR(pOpponent_spec->car_spec) == 0.0f) {
             dr_dprintf("%s: Decided to freeze", pOpponent_spec->car_spec->driver_name);
-            if (pOpponent_spec->current_objective == eOOT_pursue_and_twat && pOpponent_spec->pursue_car_data.pursuee == &gProgram_state.current_car) {
+            if (pOpponent_spec->current_objective == eOOT_pursue_and_twat && pOpponent_spec->pursue_car_data.pursuee == gPrey) {
                 pOpponent_spec->pursuing_player_before_freeze = 1;
             } else {
                 pOpponent_spec->pursuing_player_before_freeze = 0;
@@ -1679,13 +1852,13 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
         }
         if (!gFirst_frame) {
             general_grudge_increase = (pOpponent_spec->nastiness * 40.0f + 10.0f);
-            if (pOpponent_spec->car_spec->scary_bang && pOpponent_spec->player_to_oppo_d < 10.0f) {
+            if (pOpponent_spec->car_spec->scary_bang && !GameType_Hunt() && pOpponent_spec->player_to_oppo_d < 10.0f) {
                 if (pOpponent_spec->current_objective == eOOT_pursue_and_twat) {
                     pursuit_percentage = 40;
                 } else {
                     pursuit_percentage = 0;
                 }
-                if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+                if (ActsAsCop(pOpponent_spec)) {
                     if (PercentageChance(20)) {
                         dr_dprintf("%s: Decided to run away", pOpponent_spec->car_spec->driver_name);
                         NewObjective(pOpponent_spec, eOOT_run_away);
@@ -1698,11 +1871,11 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                 }
             }
             if (!gMellow_opponents && (pOpponent_spec->current_objective != eOOT_run_away || pOpponent_spec->time_this_objective_started + 15000 <= gTime_stamp_for_this_munging)) {
-                if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) && pOpponent_spec->murder_reported && pOpponent_spec->player_to_oppo_d < 20.0f && !AlreadyPursuingCar(pOpponent_spec, &gProgram_state.current_car)) {
+                if (ActsAsCop(pOpponent_spec) && pOpponent_spec->murder_reported && pOpponent_spec->player_to_oppo_d < 20.0f && !AlreadyPursuingCar(pOpponent_spec, gPrey)) {
                     gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
                     sprintf(str, "%s: Furderous melon!", pOpponent_spec->car_spec->driver_name);
                     dr_dprintf("%s: Decided to pursue after MURDER", pOpponent_spec->car_spec->driver_name);
-                    NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                    NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
                     return;
                 }
                 if (pOpponent_spec->car_spec->big_bang && LastTwatterAPlayer(pOpponent_spec) && !AlreadyPursuingCar(pOpponent_spec, pOpponent_spec->car_spec->last_person_to_hit_us)) {
@@ -1716,15 +1889,15 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                     gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
                     sprintf(str, "%s: Ha! Bet you weren't expecting that!", pOpponent_spec->car_spec->driver_name);
                     dr_dprintf("%s: Decided to pursue %s after accidentally hitting them", pOpponent_spec->car_spec->driver_name, pOpponent_spec->car_spec->last_person_we_hit->driver_name);
-                    NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                    NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
                     return;
                 }
-                if (!AlreadyPursuingCar(pOpponent_spec, &gProgram_state.current_car)) {
-                    if (pOpponent_spec->car_spec->grudge_raised_recently && (!CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec) || pOpponent_spec->player_to_oppo_d <= 20.f) && LastTwatterAPlayer(pOpponent_spec) && gOpponents[pOpponent_spec->index].psyche.grudge_against_player > 20) {
+                if (!AlreadyPursuingCar(pOpponent_spec, gPrey)) {
+                    if (pOpponent_spec->car_spec->grudge_raised_recently && (!ActsAsCop(pOpponent_spec) || pOpponent_spec->player_to_oppo_d <= 20.f) && LastTwatterAPlayer(pOpponent_spec) && gOpponents[pOpponent_spec->index].psyche.grudge_against_player > 20) {
                         gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
-                        sprintf(str, "%s: Right! That's enough, %s!", pOpponent_spec->car_spec->driver_name, gProgram_state.current_car.driver_name);
+                        sprintf(str, "%s: Right! That's enough, %s!", pOpponent_spec->car_spec->driver_name, gPrey->driver_name);
                         dr_dprintf("%s: Decided to pursue after grudginess raised; last person to twat us was %s", pOpponent_spec->car_spec->driver_name, pOpponent_spec->car_spec->last_person_to_hit_us->driver_name);
-                        NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                        NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
                         return;
                     }
 
@@ -1733,8 +1906,8 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                         if (pOpponent_spec->acknowledged_piv == 0) {
 
                             pOpponent_spec->acknowledged_piv = 1;
-                            if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
-                                percentage = (BrVector3Length(&gProgram_state.current_car.v) - gDefinite_no_cop_pursuit_speed) * gCop_pursuit_speed_percentage_multiplier;
+                            if (ActsAsCop(pOpponent_spec)) {
+                                percentage = (BrVector3Length(&gPrey->v) - gDefinite_no_cop_pursuit_speed) * gCop_pursuit_speed_percentage_multiplier;
                             } else if (gProgram_state.skill_level + 3 > gNum_of_opponents_pursuing) {
                                 percentage = gOpponents[pOpponent_spec->index].psyche.grudge_against_player - 20 + pOpponent_spec->nastiness * 30.f;
                             } else {
@@ -1742,12 +1915,15 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                             }
 
                             percentage += 50 * HeadOnWithPlayerPossible(pOpponent_spec);
+                            if (GameType_Hunt()) {
+                                percentage = 100;
+                            }
                             do_it = PercentageChance(percentage);
                             dr_dprintf("%s: Spotted player; chance of pursuing %d%%: %s", pOpponent_spec->car_spec->driver_name, percentage, do_it ? "YES, Decided to pursue" : "NO, Decided NOT to pursue");
                             if (do_it) {
                                 gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100, MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + general_grudge_increase);
                                 sprintf(str, "%s: I've decided to kill you for the fun of it", pOpponent_spec->car_spec->driver_name);
-                                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
                                 return;
                             }
                         }
@@ -1757,8 +1933,12 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
         }
         if (pMust_choose_one) {
             dr_dprintf("%s: Choosing new objective because we have to...", pOpponent_spec->car_spec->driver_name, pOpponent_spec->car_spec->last_person_to_hit_us);
+            if (GameType_Hunt()) {
+                NewObjective(pOpponent_spec, eOOT_get_near_player);
+                return;
+            }
             if (pOpponent_spec->has_moved_at_some_point) {
-                if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+                if (ActsAsCop(pOpponent_spec)) {
                     NewObjective(pOpponent_spec, eOOT_return_to_start);
                     return;
                 } else {
@@ -1785,12 +1965,12 @@ void ChooseNewObjective(tOpponent_spec* pOpponent_spec, int pMust_choose_one) {
                     }
                 }
 
-            } else if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+            } else if (ActsAsCop(pOpponent_spec)) {
                 NewObjective(pOpponent_spec, eOOT_wait_for_some_hapless_sod);
                 return;
             } else if (pOpponent_spec->pursue_from_start && !gMellow_opponents) {
                 gOpponents[pOpponent_spec->index].psyche.grudge_against_player = MIN(100.f, pOpponent_spec->nastiness * 40.f + (MAX(20, gOpponents[pOpponent_spec->index].psyche.grudge_against_player) + 20));
-                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, &gProgram_state.current_car);
+                NewObjective(pOpponent_spec, eOOT_pursue_and_twat, gPrey);
                 return;
 
             } else {
@@ -1937,7 +2117,7 @@ void StartToCheat(tOpponent_spec* pOpponent_spec) {
 
     dr_dprintf("%s: StartToCheat() - Starting to cheat", pOpponent_spec->car_spec->driver_name);
     pOpponent_spec->cheating = 1;
-    if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+    if (ActsAsCop(pOpponent_spec)) {
         dr_dprintf("%s: StartToCheat() - Turning physics OFF", pOpponent_spec->car_spec->driver_name);
         TurnOpponentPhysicsOff(pOpponent_spec);
         RebuildActiveCarList();
@@ -1950,7 +2130,7 @@ void OiStopCheating(tOpponent_spec* pOpponent_spec) {
 
     dr_dprintf("%s: OiStopCheating() - End of cheating sesh", pOpponent_spec->car_spec->driver_name);
     pOpponent_spec->cheating = 0;
-    if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+    if (ActsAsCop(pOpponent_spec)) {
         dr_dprintf("%s: OiStopCheating() - Turning physics ON", pOpponent_spec->car_spec->driver_name);
         TurnOpponentPhysicsOn(pOpponent_spec);
         RebuildActiveCarList();
@@ -1962,11 +2142,11 @@ void OiStopCheating(tOpponent_spec* pOpponent_spec) {
 int TeleportCopToStart(tOpponent_spec* pOpponent_spec) {
     br_vector3 wank;
 
-    if (!pOpponent_spec->cheating || !CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+    if (!pOpponent_spec->cheating || !ActsAsCop(pOpponent_spec)) {
         return 0;
     }
-    BrVector3Sub(&wank, &gProgram_state.current_car.car_master_actor->t.t.translate.t, &pOpponent_spec->start_pos);
-    if (BrVector3Length(&wank) > gIn_view_distance) {
+    BrVector3Sub(&wank, &gPrey->car_master_actor->t.t.translate.t, &pOpponent_spec->start_pos);
+    if (BrVector3Length(&wank) > gIn_view_distance && !SeenByOthers(&pOpponent_spec->start_pos)) {
         BrVector3Copy(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &pOpponent_spec->start_pos);
         PointActorAlongThisBloodyVector(pOpponent_spec->car_spec->car_master_actor, &pOpponent_spec->start_direction);
         pOpponent_spec->physics_me = 0;
@@ -2259,12 +2439,12 @@ void CalcPlayerConspicuousness(tOpponent_spec* pOpponent_spec) {
 
     if (pOpponent_spec->next_player_visibility_check < gTime_stamp_for_this_munging) {
         pOpponent_spec->player_in_view_now = 0;
-        if (CAR_SPEC_IS_ROZZER(pOpponent_spec->car_spec)) {
+        if (ActsAsCop(pOpponent_spec)) {
             pOpponent_spec->next_player_visibility_check = gTime_stamp_for_this_munging + IRandomBetween(0, 900) + 100;
             if (pOpponent_spec->player_to_oppo_d < 20.f) {
                 BrMatrix34LPInverse(&inverse_transform, &pOpponent_spec->car_spec->car_master_actor->t.t.mat);
-                BrMatrix34ApplyP(&pos_in_cop_space, &gProgram_state.current_car.car_master_actor->t.t.translate.t, &inverse_transform);
-                if (pos_in_cop_space.v[2] < 0.f && PointVisibleFromHere(&gProgram_state.current_car.car_master_actor->t.t.translate.t, &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t)) {
+                BrMatrix34ApplyP(&pos_in_cop_space, &gPrey->car_master_actor->t.t.translate.t, &inverse_transform);
+                if (pos_in_cop_space.v[2] < 0.f && PointVisibleFromHere(&gPrey->car_master_actor->t.t.translate.t, &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t)) {
                     pOpponent_spec->player_in_view_now = 1;
                     pOpponent_spec->acknowledged_piv = 0;
                 }
@@ -2272,7 +2452,7 @@ void CalcPlayerConspicuousness(tOpponent_spec* pOpponent_spec) {
         } else {
             pOpponent_spec->next_player_visibility_check = gTime_stamp_for_this_munging + IRandomBetween(0, 900) + 6000;
             dr_dprintf("%s: Time now: %9.2f; next vis check at %9.2f", pOpponent_spec->car_spec->driver_name, gTime_stamp_for_this_munging / 1000.0, pOpponent_spec->next_player_visibility_check / 1000.0);
-            if (pOpponent_spec->player_to_oppo_d < 50.f && PointVisibleFromHere(&gProgram_state.current_car.car_master_actor->t.t.translate.t, &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t)) {
+            if (pOpponent_spec->player_to_oppo_d < 50.f && PointVisibleFromHere(&gPrey->car_master_actor->t.t.translate.t, &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t)) {
                 pOpponent_spec->player_in_view_now = 1;
                 pOpponent_spec->acknowledged_piv = 0;
             }
@@ -2284,9 +2464,9 @@ void CalcPlayerConspicuousness(tOpponent_spec* pOpponent_spec) {
 // FUNCTION: CARM95 0x00404a0e
 void CalcOpponentConspicuousnessWithAViewToCheatingLikeFuck(tOpponent_spec* pOpponent_spec) {
 
-    BrVector3Sub(&pOpponent_spec->player_to_oppo_v, &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &gProgram_state.current_car.car_master_actor->t.t.translate.t);
+    BrVector3Sub(&pOpponent_spec->player_to_oppo_v, &pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &gPrey->car_master_actor->t.t.translate.t);
     pOpponent_spec->player_to_oppo_d = BrVector3Length(&pOpponent_spec->player_to_oppo_v);
-    if (pOpponent_spec->player_to_oppo_d < gIn_view_distance) {
+    if (pOpponent_spec->player_to_oppo_d < gIn_view_distance || SeenByOthers(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t)) {
         pOpponent_spec->last_in_view = gTime_stamp_for_this_munging;
     }
 }
@@ -2445,7 +2625,7 @@ void LoadInOppoPaths(FILE* pF) {
                 gOppo_path_filename);
             PDFatalError(s);
         }
-        if (gAusterity_mode || gNet_mode != eNet_mode_none) {
+        if (gAusterity_mode || (gNet_mode != eNet_mode_none && !GameType_WithCops())) {
             gProgram_state.AI_vehicles.number_of_cops = GetAnInt(pF);
             for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
                 GetALineAndDontArgue(pF, s);
@@ -2472,6 +2652,9 @@ void LoadInOppoPaths(FILE* pF) {
                     }
                 }
             }
+        }
+        if (GameType_WithCops()) {
+            CopsOfGameType();
         }
         do {
             GetALineAndDontArgue(pF, s);
@@ -2530,7 +2713,12 @@ void MungeOpponents(tU32 pFrame_period) {
             un_stun_flag = 1;
         }
     }
-    if (gProgram_state.current_car.no_of_processes_recording_my_trail != 0) {
+    if (gNet_mode == eNet_mode_client) {
+        return; // the host drives them
+    }
+    if (gNet_mode != eNet_mode_none) {
+        RecordTrails();
+    } else if (gProgram_state.current_car.no_of_processes_recording_my_trail != 0) {
         RecordNextTrailNode(&gProgram_state.current_car);
     } else {
         StartRecordingTrail(&gProgram_state.current_car);
@@ -2560,6 +2748,7 @@ void MungeOpponents(tU32 pFrame_period) {
             if (un_stun_flag) {
                 UnStunTheBugger(&gProgram_state.AI_vehicles.opponents[i]);
             }
+            ChoosePrey(&gProgram_state.AI_vehicles.opponents[i], &gOpponents_prey[i]);
             CalcOpponentConspicuousnessWithAViewToCheatingLikeFuck(&gProgram_state.AI_vehicles.opponents[i]);
             CalcPlayerConspicuousness(&gProgram_state.AI_vehicles.opponents[i]);
             ProcessThisOpponent(&gProgram_state.AI_vehicles.opponents[i]);
@@ -2572,6 +2761,7 @@ void MungeOpponents(tU32 pFrame_period) {
                 UnStunTheBugger(&gProgram_state.AI_vehicles.cops[i]);
             }
             CalcDistanceFromHome(&gProgram_state.AI_vehicles.cops[i]);
+            ChoosePrey(&gProgram_state.AI_vehicles.cops[i], &gCops_prey[i]);
             CalcOpponentConspicuousnessWithAViewToCheatingLikeFuck(&gProgram_state.AI_vehicles.cops[i]);
             CalcPlayerConspicuousness(&gProgram_state.AI_vehicles.cops[i]);
             ProcessThisOpponent(&gProgram_state.AI_vehicles.cops[i]);
@@ -2606,6 +2796,54 @@ void SetInitialCopPositions(void) {
     }
 }
 
+// dethrace-wide: was a part of InitOpponents
+static void InitCop(int i) {
+
+    gProgram_state.AI_vehicles.cops[i].car_spec->car_ID = i + 0x300;
+    gProgram_state.AI_vehicles.cops[i].index = 3;
+    gProgram_state.AI_vehicles.cops[i].time_last_processed = gTime_stamp_for_this_munging;
+    gProgram_state.AI_vehicles.cops[i].time_this_objective_started = gTime_stamp_for_this_munging;
+    gProgram_state.AI_vehicles.cops[i].last_moved_ok = gTime_stamp_for_this_munging;
+    gProgram_state.AI_vehicles.cops[i].last_in_view = 0;
+    gProgram_state.AI_vehicles.cops[i].stun_time_ends = 0;
+    gProgram_state.AI_vehicles.cops[i].next_player_visibility_check = gTime_stamp_for_this_munging + IRandomBetween(0, 900) + 5000;
+    gProgram_state.AI_vehicles.cops[i].next_out_of_world_check = gTime_stamp_for_this_munging + 500;
+    gProgram_state.AI_vehicles.cops[i].cunting_buttfuck_timer = 0;
+    gProgram_state.AI_vehicles.cops[i].finished_for_this_race = 0;
+    gProgram_state.AI_vehicles.cops[i].physics_me = 1;
+    gProgram_state.AI_vehicles.cops[i].pursue_from_start = 0;
+    gProgram_state.AI_vehicles.cops[i].cheating = 0;
+    gProgram_state.AI_vehicles.cops[i].murder_reported = 0;
+    gProgram_state.AI_vehicles.cops[i].knackeredness_detected = 0;
+    gProgram_state.AI_vehicles.cops[i].players_section_when_last_calced_full_path = -1;
+    gProgram_state.AI_vehicles.cops[i].nnext_sections = 0;
+    gProgram_state.AI_vehicles.cops[i].new_objective_required = 1;
+    gProgram_state.AI_vehicles.cops[i].current_objective = eOOT_none;
+    gProgram_state.AI_vehicles.cops[i].has_moved_at_some_point = 0;
+    gProgram_state.AI_vehicles.cops[i].player_in_view_now = 0;
+    gProgram_state.AI_vehicles.cops[i].acknowledged_piv = 0;
+#ifdef DETHRACE_FIX_BUGS
+    gProgram_state.AI_vehicles.cops[i].nastiness =
+#else
+    gProgram_state.AI_vehicles.opponents[i].nastiness =
+#endif
+        ((99.0 - (gCurrent_race.suggested_rank < 10 ? 0.5 : gCurrent_race.suggested_rank)) / 98.0
+            + gProgram_state.skill_level / 2.0 + 2.25)
+        / 3.f * gOpponent_nastyness_frigger;
+
+    BrVector3Copy(&gProgram_state.AI_vehicles.cops[i].start_pos, &gProgram_state.AI_vehicles.cop_start_points[i]);
+    BrVector3Copy(&gProgram_state.AI_vehicles.cops[i].start_direction, &gProgram_state.AI_vehicles.cop_start_vectors[i]);
+    BrVector3Set(&gProgram_state.AI_vehicles.cops[i].pos_last_frame, 0.f, 0.f, 0.f);
+    gProgram_state.AI_vehicles.cops[i].car_spec->last_person_to_hit_us = NULL;
+    gProgram_state.AI_vehicles.cops[i].car_spec->last_person_we_hit = NULL;
+    gProgram_state.AI_vehicles.cops[i].car_spec->last_collision_time = 0;
+    gProgram_state.AI_vehicles.cops[i].car_spec->last_time_we_touched_a_player = 0;
+    gProgram_state.AI_vehicles.cops[i].car_spec->no_of_processes_recording_my_trail = 0;
+    gProgram_state.AI_vehicles.cops[i].car_spec->grudge_raised_recently = 1;
+    gOpponents[gProgram_state.AI_vehicles.cops[i].index].psyche.grudge_against_player = 10;
+    StunTheBugger(&gProgram_state.AI_vehicles.cops[i], 10000);
+}
+
 // IDA: void __usercall InitOpponents(tRace_info *pRace_info@<EAX>)
 // FUNCTION: CARM95 0x0040a4ce
 void InitOpponents(tRace_info* pRace_info) {
@@ -2632,6 +2870,12 @@ void InitOpponents(tRace_info* pRace_info) {
     gHead_on_cos_value = cos(0.5235668420791626f);
     gAcme_frame_count = 0;
     gProgram_state.current_car.no_of_processes_recording_my_trail = 0;
+    gPrey = &gProgram_state.current_car;
+    memset(gOpponents_prey, 0, sizeof(gOpponents_prey));
+    memset(gCops_prey, 0, sizeof(gCops_prey));
+    for (i = 0; gNet_mode != eNet_mode_none && i < gNumber_of_net_players; i++) {
+        gNet_players[i].car->no_of_processes_recording_my_trail = 0;
+    }
     rank_dependent_difficulty = (101.0 - (gCurrent_race.suggested_rank < 10 ? 0.5 : gCurrent_race.suggested_rank)) / 10.0;
     skill_dependent_difficulty = gProgram_state.skill_level * 5;
     gBig_bang = 70.f - (2 * skill_dependent_difficulty + 3 * rank_dependent_difficulty) * gOpponent_nastyness_frigger;
@@ -2640,22 +2884,29 @@ void InitOpponents(tRace_info* pRace_info) {
     gFrame_period_for_this_munging = 1;
     gFrame_period_for_this_munging_in_secs = gFrame_period_for_this_munging / 1000.f;
     if (gNet_mode != eNet_mode_none) {
-        gProgram_state.AI_vehicles.number_of_opponents = 0;
+        gProgram_state.AI_vehicles.number_of_opponents = NetOpponents_Count();
+        NetOpponents_RaceBegins();
     } else {
         gProgram_state.AI_vehicles.number_of_opponents = pRace_info->number_of_racers - 1;
     }
     gNumber_of_cops_before_faffage = gProgram_state.AI_vehicles.number_of_cops;
     for (i = 0, opponent_number = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++, opponent_number++) {
         PossibleService();
-        if (pRace_info->opponent_list[opponent_number].index < 0) {
-            opponent_number++;
+        if (gNet_mode != eNet_mode_none) {
+            // dethrace-wide: there that list has the players
+            gProgram_state.AI_vehicles.opponents[i].car_spec = NetOpponents_Car(i);
+            gProgram_state.AI_vehicles.opponents[i].index = NetOpponents_Index(i);
+        } else {
+            if (pRace_info->opponent_list[opponent_number].index < 0) {
+                opponent_number++;
+            }
+            gProgram_state.AI_vehicles.opponents[i].car_spec = pRace_info->opponent_list[opponent_number].car_spec;
+            gProgram_state.AI_vehicles.opponents[i].index = pRace_info->opponent_list[opponent_number].index;
         }
-        gProgram_state.AI_vehicles.opponents[i].car_spec = pRace_info->opponent_list[opponent_number].car_spec;
         gProgram_state.AI_vehicles.opponents[i].car_spec->car_ID = i + 0x200;
         dr_dprintf("Car '%s', car_ID %x",
             gProgram_state.AI_vehicles.opponents[i].car_spec->driver_name,
             gProgram_state.AI_vehicles.opponents[i].car_spec->car_ID);
-        gProgram_state.AI_vehicles.opponents[i].index = pRace_info->opponent_list[opponent_number].index;
         gProgram_state.AI_vehicles.opponents[i].time_last_processed = gTime_stamp_for_this_munging;
         gProgram_state.AI_vehicles.opponents[i].time_this_objective_started = gTime_stamp_for_this_munging;
         gProgram_state.AI_vehicles.opponents[i].last_moved_ok = gTime_stamp_for_this_munging;
@@ -2707,51 +2958,9 @@ void InitOpponents(tRace_info* pRace_info) {
     }
     for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
         PossibleService();
-        gProgram_state.AI_vehicles.cops[i].car_spec->car_ID = i + 0x300;
-        gProgram_state.AI_vehicles.cops[i].index = 3;
-        gProgram_state.AI_vehicles.cops[i].time_last_processed = gTime_stamp_for_this_munging;
-        gProgram_state.AI_vehicles.cops[i].time_this_objective_started = gTime_stamp_for_this_munging;
-        gProgram_state.AI_vehicles.cops[i].last_moved_ok = gTime_stamp_for_this_munging;
-        gProgram_state.AI_vehicles.cops[i].last_in_view = 0;
-        gProgram_state.AI_vehicles.cops[i].stun_time_ends = 0;
-        gProgram_state.AI_vehicles.cops[i].next_player_visibility_check = gTime_stamp_for_this_munging + IRandomBetween(0, 900) + 5000;
-        gProgram_state.AI_vehicles.cops[i].next_out_of_world_check = gTime_stamp_for_this_munging + 500;
-        gProgram_state.AI_vehicles.cops[i].cunting_buttfuck_timer = 0;
-        gProgram_state.AI_vehicles.cops[i].finished_for_this_race = 0;
-        gProgram_state.AI_vehicles.cops[i].physics_me = 1;
-        gProgram_state.AI_vehicles.cops[i].pursue_from_start = 0;
-        gProgram_state.AI_vehicles.cops[i].cheating = 0;
-        gProgram_state.AI_vehicles.cops[i].murder_reported = 0;
-        gProgram_state.AI_vehicles.cops[i].knackeredness_detected = 0;
-        gProgram_state.AI_vehicles.cops[i].players_section_when_last_calced_full_path = -1;
-        gProgram_state.AI_vehicles.cops[i].nnext_sections = 0;
-        gProgram_state.AI_vehicles.cops[i].new_objective_required = 1;
-        gProgram_state.AI_vehicles.cops[i].current_objective = eOOT_none;
-        gProgram_state.AI_vehicles.cops[i].has_moved_at_some_point = 0;
-        gProgram_state.AI_vehicles.cops[i].player_in_view_now = 0;
-        gProgram_state.AI_vehicles.cops[i].acknowledged_piv = 0;
-#ifdef DETHRACE_FIX_BUGS
-        gProgram_state.AI_vehicles.cops[i].nastiness =
-#else
-        gProgram_state.AI_vehicles.opponents[i].nastiness =
-#endif
-            ((99.0 - (gCurrent_race.suggested_rank < 10 ? 0.5 : gCurrent_race.suggested_rank)) / 98.0
-                + gProgram_state.skill_level / 2.0 + 2.25)
-            / 3.f * gOpponent_nastyness_frigger;
-
-        BrVector3Copy(&gProgram_state.AI_vehicles.cops[i].start_pos, &gProgram_state.AI_vehicles.cop_start_points[i]);
-        BrVector3Copy(&gProgram_state.AI_vehicles.cops[i].start_direction, &gProgram_state.AI_vehicles.cop_start_vectors[i]);
-        BrVector3Set(&gProgram_state.AI_vehicles.cops[i].pos_last_frame, 0.f, 0.f, 0.f);
+        InitCop(i);
         gViewable_car_list[gNum_viewable_cars] = gProgram_state.AI_vehicles.cops[i].car_spec;
         gNum_viewable_cars++;
-        gProgram_state.AI_vehicles.cops[i].car_spec->last_person_to_hit_us = NULL;
-        gProgram_state.AI_vehicles.cops[i].car_spec->last_person_we_hit = NULL;
-        gProgram_state.AI_vehicles.cops[i].car_spec->last_collision_time = 0;
-        gProgram_state.AI_vehicles.cops[i].car_spec->last_time_we_touched_a_player = 0;
-        gProgram_state.AI_vehicles.cops[i].car_spec->no_of_processes_recording_my_trail = 0;
-        gProgram_state.AI_vehicles.cops[i].car_spec->grudge_raised_recently = 1;
-        gOpponents[gProgram_state.AI_vehicles.cops[i].index].psyche.grudge_against_player = 10;
-        StunTheBugger(&gProgram_state.AI_vehicles.cops[i], 10000);
     }
     gActive_car_list_rebuild_required = 1;
     RebuildActiveCarList();
@@ -2766,6 +2975,9 @@ void DisposeOpponents(void) {
             DisposeCar(gProgram_state.AI_vehicles.cops[i].car_spec, (i - gBIG_APC_index != 0) ? 3 : 4);
             BrMemFree(gProgram_state.AI_vehicles.cops[i].car_spec);
         }
+    }
+    if (gNet_mode != eNet_mode_none) {
+        gNumber_of_cops_before_faffage = 0; // a message about them can still come
     }
 }
 
@@ -2791,7 +3003,7 @@ void WakeUpOpponentsToTheFactThatTheStartHasBeenJumped(int pWhat_the_countdown_w
 void ReportMurderToPoliceDepartment(tCar_spec* pCar_spec) {
     int i;
 
-    if (pCar_spec == &gProgram_state.current_car) {
+    if (pCar_spec == &gProgram_state.current_car || (gNet_mode != eNet_mode_none && pCar_spec->driver >= eDriver_net_human)) {
         for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
             gProgram_state.AI_vehicles.cops[i].murder_reported = 1;
         }
@@ -3105,10 +3317,10 @@ void ClearTwattageOccurrenceVariables(tOpponent_spec* pOpponent_spec) {
 // FUNCTION: CARM95 0x0040bfdf
 void TwoCarsHitEachOther(tCar_spec* pA_car, tCar_spec* pAnother_car) {
 
-    if (pA_car->driver == eDriver_local_human) {
+    if (pA_car->driver >= eDriver_net_human) {
         pAnother_car->last_time_we_touched_a_player = gTime_stamp_for_this_munging;
     }
-    if (pAnother_car->driver == eDriver_local_human) {
+    if (pAnother_car->driver >= eDriver_net_human) {
         pA_car->last_time_we_touched_a_player = gTime_stamp_for_this_munging;
     }
 }
@@ -3163,7 +3375,7 @@ void RecordOpponentTwattageOccurrence(tCar_spec* pTwatter, tCar_spec* pTwattee) 
     if (bangness >= 80) {
         pTwattee->scary_bang = 1;
     }
-    if (pTwatter->driver == eDriver_local_human) {
+    if (pTwatter->driver >= eDriver_net_human) {
         twattee_opponent_spec = GetOpponentSpecFromCarSpec(pTwattee);
         if (pTwattee->scary_bang) {
             StunTheBugger(twattee_opponent_spec, 30 * MIN(bangness, 100) + 1000);
@@ -3174,7 +3386,7 @@ void RecordOpponentTwattageOccurrence(tCar_spec* pTwatter, tCar_spec* pTwattee) 
             new_grudge_value = 100;
         }
         gOpponents[twattee_index].psyche.grudge_against_player = new_grudge_value;
-    } else if (pTwattee->driver == eDriver_local_human) {
+    } else if (pTwattee->driver >= eDriver_net_human) {
         twatter_opponent_spec = GetOpponentSpecFromCarSpec(pTwatter);
         if (twatter_opponent_spec->current_objective == eOOT_pursue_and_twat && twatter_opponent_spec->pursue_car_data.pursuee == pTwattee) {
             twatter_opponent_spec->pursue_car_data.time_last_twatted_em = gTime_stamp_for_this_munging;

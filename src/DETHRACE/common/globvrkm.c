@@ -33,7 +33,7 @@ tCar_spec* gCar_to_view = &gProgram_state.current_car;
 SEAT_VAR br_actor* gCamera_list[2];
 
 // GLOBAL: CARM95 0x00551450
-tCar_spec* gActive_car_list[25];
+tCar_spec* gActive_car_list[25 + 50]; // dethrace-wide: GetNonCars puts all of gActive_non_car_list behind the cars
 
 // GLOBAL: CARM95 0x005514cc
 int gNum_active_cars;

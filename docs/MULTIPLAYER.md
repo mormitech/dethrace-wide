@@ -118,11 +118,39 @@ no connection: rules, scores, respawning and the waiting room before a race are 
   `Session_CarLoaded` (`DisposeCar` turns it back). `Split_IsPlayersCar(car)` tells the cars of this computer from the others.
 - **Pause.** Without a connection the race stops while the menu is open, see "Pause and leaving".
 
-To try it: `--local-players=2` (1 to 4) starts such a game at once, `--game-type=0` to `6` chooses the rules (fight to the death, car crusher, carnage,
-checkpoint, sudden death, tag, fox). It is for development. The lab program knows both options too, see LAB.md.
+To try it: `--local-players=2` (1 to 4) starts such a game at once, `--game-type=0` to `11` chooses the rules (fight to the death, car crusher, carnage,
+checkpoint, sudden death, tag, fox; then the new ones, see "New game types"). It is for development. The lab program knows both options too, see LAB.md.
 
 The original's waiting room (`NetSynchRaceStart2` in `racestrt.c`: all players with car and state, the host starts) comes before every race. The join
 screen and the lobby are to be built on it.
+
+## New game types (`common/gametype.c`)
+
+On the second page of the game type menu, in beta versions only (`NewGameTypes` under `[Features]`). A table gives each its name, its description and the
+type of the original whose list of races and options it uses; what is different is asked with `GameType_...()` at the places where the original has its rules.
+
+| Number | Name | Rules |
+|---|---|---|
+| 7 | Lap race | checkpoints in their order, `--laps=N`, places 1 to 6 |
+| 8 | Clean the streets | together: until no pedestrian is left |
+| 9 | Wreck them all | together against five of the computer's opponents |
+| 10 | Against the law | together against the police: 10 cops at a time, 8 + 4 for each player to be wrecked |
+| 11 | The police king | together against one big truck, with 4 cops around him who are replaced without end |
+
+In 8 to 11 players hurt each other a tenth as much. In 9 to 11 the team has 3 spare cars for each player, and has lost when none is left and everybody is
+wrecked. The numbers are at the beginning of `gametype.c`.
+
+## The computer's cars in a game with several players (`common/netopponents.c`, `opponent.c`)
+
+- **The host drives them all.** `MungeOpponents` does nothing at the others. They get `COPINFO` messages and treat such a car like that of a far player
+  (`netcars.c`). A car that stands still is told about twice a second. A flag says that it is a wreck, and a counter that a wreck has become another car.
+- **Which ones.** The host picks opponents when it gives out the places on the grid, and the message that starts the race names them, also to somebody who
+  joins later. The cops need no message: every computer adds the same ones, at the same places of the track's paths.
+- **Whom they are after.** The original knows one player. Here `gPrey` is set for each opponent and cop before its turn (`ChoosePrey`): the nearest player,
+  sooner the one who hit it last, and it stays with that one unless another is much nearer. Alone it is always the player, and nothing has changed.
+- **Out of sight** a car goes along its path without physics, as in the original; out of sight means here: of all players.
+- **Cops who hunt** (`GameType_Hunt`): in 10 and 11 they behave like opponents that are angry from the start: no waiting at the side of the road, no precinct.
+- **Names in messages.** Where a message has a player's ID, a car of the computer has a number below zero: `NetOpponents_IDOfCar`, `NetOpponents_CarFromID`.
 
 ## Several players in the main loop
 

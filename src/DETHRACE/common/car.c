@@ -2,6 +2,7 @@
 
 #include "car.h"
 #include "gametype.h"
+#include "netopponents.h"
 #include "brender.h"
 #include "brucetrk.h"
 #include "car.h"
@@ -3735,7 +3736,7 @@ void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_c
     }
     if (c->driver == eDriver_oppo) {
         BrVector3Sub(&car_to_cam, &c->pos, (br_vector3*)gCamera_to_world.m[3]);
-        if (BrVector3LengthSquared(&car_to_cam) > 200.0f) {
+        if (gNet_mode != eNet_mode_none ? !NetOpponents_PlayerNear(&c->pos, 200.0f) : BrVector3LengthSquared(&car_to_cam) > 200.0f) {
             return;
         }
     }
@@ -3756,6 +3757,9 @@ void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_c
         }
         if (c->driver >= eDriver_net_human && car2->driver >= eDriver_net_human) {
             fudge_multiplier *= GameType_FriendlyFire();
+        }
+        if (c->driver >= eDriver_net_human && GameType_IsKing(car2)) {
+            fudge_multiplier *= KINGS_FORCE;
         }
         if (c->driver == eDriver_oppo && car2->driver == eDriver_oppo) {
             fudge_multiplier = fudge_multiplier * 0.2f;

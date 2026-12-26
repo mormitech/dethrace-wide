@@ -3,6 +3,17 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 12**
+- **Five new game types** for split screen and network, on the second page of the list:
+  - *Lap race*: first through all checkpoints, as many laps as you like.
+  - *Clean the streets*: all together, until no pedestrian is left.
+  - *Wreck them all*: all together against five of the computer's opponents.
+  - *Against the law*: all together against the police, who send new cars for a long time.
+  - *The police king*: all together against one big police truck that takes a lot, and gives a lot.
+- **Opponents and cops in games with several players**, for the first time. They choose whom they are after, and are on the map.
+- When you play together, you hurt each other only a little. The team has three spare cars for each player.
+- All computers in a network game need this version.
+
 **New in beta 11**
 - **Split screen and network together, from the menu**: *New network game*, *Split screen and network*. 2 to 4 players at one computer say who plays, then host or join a game, up to 6 players in all. Everybody chooses a car, unless the game type has random cars.
 - **Every player says "ready"** in the waiting room, and can take it back: A on the controller, Space or Enter. The race starts when all are ready. The host can still press *Start now*.

@@ -4,6 +4,8 @@
 #include "globvars.h"
 #include "harness/features.h"
 #include "netgame.h"
+#include "netopponents.h"
+#include "network.h"
 #include "newgame.h"
 #include "opponent.h"
 #include "pedestrn.h"
@@ -27,6 +29,9 @@ static const struct {
 } gNew_types[eNet_game_type_count - FIRST_NEW] = {
     { "RACE", "THE FIRST ONE TO FINISH ALL LAPS WINS. CHOOSE IT AGAIN FOR ANOTHER NUMBER OF LAPS.", eNet_game_type_sudden_death },
     { "CLEAN THE STREETS", "ALL PLAYERS TOGETHER. YOU WIN WHEN NO PEDESTRIAN IS LEFT.", eNet_game_type_carnage },
+    { "WRECK THEM ALL", "ALL PLAYERS TOGETHER AGAINST THE COMPUTER'S OPPONENTS. YOU WIN WHEN ALL OF THEM ARE WRECKED.", eNet_game_type_sudden_death },
+    { "AGAINST THE LAW", "ALL PLAYERS TOGETHER AGAINST THE POLICE, AND THERE ARE MANY OF THEM.", eNet_game_type_sudden_death },
+    { "THE POLICE KING", "ALL PLAYERS TOGETHER AGAINST ONE BIG POLICE TRUCK THAT TAKES A LOT, AND GIVES A LOT.", eNet_game_type_sudden_death },
 };
 
 int gTeam_left;
@@ -37,6 +42,22 @@ static int gPlace_known[COUNT_OF(gNet_players)];
 static int gPlace_wanted[COUNT_OF(gNet_players)];
 static int gLeft_before;
 static tU32 gLast_success;
+
+// Against the police
+#define COPS_TO_WRECK 8          // and
+#define COPS_PER_PLAYER 4        // more for each player
+#define NEXT_COP 6000            // ms after a wreck, until another one comes
+#define KINGS_COPS 4             // cops with him
+#define KINGS_ARMOUR 1.0f        // times as much as another car, and
+#define KINGS_ARMOUR_PER_PLAYER 1.0f
+#define KING_COMES 12000         // ms after the start
+static int gCops_wrecked;
+static int gCops_come;
+static int gCop_counted[COUNT_OF(gProgram_state.AI_vehicles.cops)];
+static tU32 gCop_wrecked_at[COUNT_OF(gProgram_state.AI_vehicles.cops)];
+static float gKings_bruises[COUNT_OF(gProgram_state.current_car.damage_units)];
+static tU32 gStarted;
+static int gKing_is_here;
 
 int GameType_Count(void) {
 
@@ -75,6 +96,17 @@ int GameType_Is(tNet_game_type pType) {
     return gNet_mode != eNet_mode_none && gCurrent_net_game != NULL && gCurrent_net_game->type == pType;
 }
 
+// The players as a team against the computer's cars
+static int Fight(void) {
+
+    return GameType_Is(eNet_game_type_wreck_opponents) || GameType_Is(eNet_game_type_against_cops) || GameType_Is(eNet_game_type_police_king);
+}
+
+static int CopsToWreck(void) {
+
+    return COPS_TO_WRECK + COPS_PER_PLAYER * gNumber_of_net_players;
+}
+
 int GameType_InOrder(void) {
 
     return GameType_Is(eNet_game_type_sudden_death) || GameType_Is(eNet_game_type_race);
@@ -82,17 +114,67 @@ int GameType_InOrder(void) {
 
 int GameType_IsTeam(void) {
 
-    return GameType_Is(eNet_game_type_clean_streets);
+    return GameType_Is(eNet_game_type_clean_streets) || Fight();
 }
 
 int GameType_WithOpponents(void) {
 
-    return 0;
+    return GameType_Is(eNet_game_type_wreck_opponents);
 }
 
 int GameType_WithCops(void) {
 
-    return 0;
+    return GameType_Is(eNet_game_type_against_cops) ? COUNT_OF(gProgram_state.AI_vehicles.cops) : GameType_Is(eNet_game_type_police_king) ? 1 + KINGS_COPS : 0;
+}
+
+int GameType_Hunt(void) {
+
+    return GameType_Is(eNet_game_type_against_cops) || GameType_Is(eNet_game_type_police_king);
+}
+
+int GameType_ScoreForWrecks(void) {
+
+    return Fight() ? 1 : 0;
+}
+
+int GameType_IsKing(const tCar_spec* pCar) {
+
+    return GameType_Is(eNet_game_type_police_king) && GetCarCount(eVehicle_rozzer) > KING && GetCarSpec(eVehicle_rozzer, KING) == pCar;
+}
+
+// A small hit does nothing in the original, and one below 10 cannot be the last one: they are added up
+int GameType_KingsArmour(int pUnit, float pDamage) {
+    int amount;
+
+    if (pUnit < 0 || pUnit >= COUNT_OF(gKings_bruises)) {
+        return 0;
+    }
+    gKings_bruises[pUnit] += pDamage / (KINGS_ARMOUR + KINGS_ARMOUR_PER_PLAYER * gNumber_of_net_players);
+    if (gKings_bruises[pUnit] < 10.0f) {
+        return 0;
+    }
+    amount = (int)gKings_bruises[pUnit];
+    gKings_bruises[pUnit] -= amount;
+    return amount;
+}
+
+int GameType_KingsStrength(void) {
+    const tDamage_unit* unit;
+    int worst;
+    int wheels = 99;
+    int i;
+
+    if (GetCarCount(eVehicle_rozzer) <= KING || GetCarSpec(eVehicle_rozzer, KING)->knackered) {
+        return 0;
+    }
+    // as SetKnackeredFlag looks at it
+    unit = GetCarSpec(eVehicle_rozzer, KING)->damage_units;
+    worst = MAX(MAX(unit[eDamage_engine].damage_level, unit[eDamage_transmission].damage_level), unit[eDamage_driver].damage_level);
+    for (i = eDamage_lf_wheel; i <= eDamage_rr_wheel; i++) {
+        wheels = MIN(wheels, unit[i].damage_level);
+    }
+    worst = MAX(worst, wheels);
+    return worst >= 99 ? 1 : 100 - worst;
 }
 
 void GameType_ChooseLaps(int pLaps) {
@@ -162,6 +244,16 @@ void GameType_RaceBegins(void) {
     gTeam_lives = -1;
     gTeam_left = 0;
     gLeft_before = -1;
+    gCops_wrecked = 0;
+    gCops_come = 0;
+    gStarted = 0;
+    gKing_is_here = 0;
+    memset(gCop_counted, 0, sizeof(gCop_counted));
+    memset(gKings_bruises, 0, sizeof(gKings_bruises));
+    if (Fight()) {
+        gTeam_lives = TEAM_LIVES * gNumber_of_net_players;
+        gTeam_left = GameType_WithOpponents() ? NetOpponents_Count() : GameType_Is(eNet_game_type_against_cops) ? CopsToWreck() : 1;
+    }
     if (GameType_Is(eNet_game_type_race)) {
         gTotal_laps = GameType_Laps();
     }
@@ -191,10 +283,73 @@ static void CleanStreets(void) {
     }
 }
 
+// Counts the wrecks, and lets new ones come: no more than there are to be wrecked, but without an end around the king
+static void Cops(void) {
+    tU32 now = GetTotalTime();
+    int cops = GetCarCount(eVehicle_rozzer);
+    int i;
+
+    gCops_come = MAX(gCops_come, cops);
+    for (i = GameType_Is(eNet_game_type_police_king) ? KING + 1 : 0; i < cops; i++) {
+        if (!GetCarSpec(eVehicle_rozzer, i)->knackered) {
+            gCop_counted[i] = 0;
+        } else if (!gCop_counted[i]) {
+            gCop_counted[i] = 1;
+            gCop_wrecked_at[i] = now;
+            gCops_wrecked++;
+        } else if (now - gCop_wrecked_at[i] > NEXT_COP && (GameType_Is(eNet_game_type_police_king) || gCops_come < CopsToWreck())) {
+            if (Cops_Renew(i)) {
+                gCop_counted[i] = 0;
+                gCops_come++;
+            } else {
+                gCop_wrecked_at[i] = now - NEXT_COP + 1000;
+            }
+        }
+    }
+}
+
+static void King(void) {
+    tU32 now = GetTotalTime();
+
+    if (gStarted == 0) {
+        gStarted = now;
+        StunTheBugger(&gProgram_state.AI_vehicles.cops[KING], KING_COMES);
+    }
+    if (!gKing_is_here && now - gStarted > KING_COMES) {
+        gKing_is_here = 1;
+        NetSendHeadupToEverybody("THE POLICE KING IS COMING FOR YOU");
+    }
+}
+
+// The last new car is used up, and nobody drives any more
+static int AllAreOut(void) {
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (!Net_IsGone(i) && (!gNet_players[i].wasted || gNet_players[i].reposition_time != 0)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 void GameType_Rules(void) {
 
-    if (gCurrent_net_game->type == eNet_game_type_clean_streets) {
+    switch (gCurrent_net_game->type) {
+    case eNet_game_type_clean_streets:
         gTeam_left = PedestriansLeft();
+        break;
+    case eNet_game_type_wreck_opponents:
+        gTeam_left = NumberOfOpponentsLeft();
+        break;
+    case eNet_game_type_against_cops:
+        gTeam_left = MAX(0, CopsToWreck() - gCops_wrecked);
+        break;
+    case eNet_game_type_police_king:
+        gTeam_left = GameType_KingsStrength() > 0;
+        break;
+    default:
+        break;
     }
     if (Net_RaceWinner() != eRace_undecided || gCountdown || RaceIsOver()) {
         return;
@@ -205,6 +360,19 @@ void GameType_Rules(void) {
         break;
     case eNet_game_type_clean_streets:
         CleanStreets();
+        break;
+    case eNet_game_type_police_king:
+        King();
+        // fall through
+    case eNet_game_type_against_cops:
+        Cops();
+        // fall through
+    case eNet_game_type_wreck_opponents:
+        if (gTeam_left == 0) {
+            DeclareTeamWin();
+        } else if (AllAreOut()) {
+            EverybodysLost();
+        }
         break;
     default:
         break;
@@ -249,6 +417,13 @@ void GameType_Headups(char* pText) {
         if (gTeam_left > 0 && gTeam_left < SHOW_LAST_PEDS) {
             gShow_peds_on_map = 1;
         }
+        break;
+    case eNet_game_type_wreck_opponents:
+    case eNet_game_type_against_cops:
+        sprintf(pText, "LEFT \xf8%d\xfa CARS \xf8%d\xfa", gTeam_left, MAX(0, gTeam_lives));
+        break;
+    case eNet_game_type_police_king:
+        sprintf(pText, "KING \xf8%d%%\xfa CARS \xf8%d\xfa", GameType_KingsStrength(), MAX(0, gTeam_lives));
         break;
     default:
         break;

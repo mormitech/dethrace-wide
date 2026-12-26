@@ -24,6 +24,7 @@
 #include "netgame.h"
 #include "netonline.h"
 #include "network.h"
+#include "opponent.h"
 #include "controls.h"
 #include "pedestrn.h"
 #include "powerup.h"
@@ -223,6 +224,12 @@ static void DoThings(void) {
                 GotPowerup(&gProgram_state.current_car, number);
             } else if (strcmp(what, "smoke") == 0) {
                 CreateSmokeColumn(&gProgram_state.current_car, number, 0, 10000);
+            } else if (strcmp(what, "smash") == 0 && number >= 0 && number < GetCarCount(eVehicle_opponent) + GetCarCount(eVehicle_rozzer)) {
+                int opponents = GetCarCount(eVehicle_opponent);
+                tCar_spec* car = number < opponents ? GetCarSpec(eVehicle_opponent, number) : GetCarSpec(eVehicle_rozzer, number - opponents); // one of the computer's
+
+                car->damage_units[eDamage_engine].damage_level = 99;
+                SetKnackeredFlag(car);
             } else if (strcmp(what, "wreck") == 0 && number < gNumber_of_net_players) {
                 KnackerThisCar(gNet_players[number].car);
             } else if (strcmp(what, "win") == 0 && number < gNumber_of_net_players) {
@@ -730,6 +737,48 @@ static void WriteNet(void) {
     fflush(f);
 }
 
+// Games with several players: <LAB_OUT>.cars, the computer's cars as this copy has them, every LAB_CARS_EVERY ms (500)
+static void WriteOpponents(void) {
+    static FILE* f;
+    static int next;
+    char name[500];
+    int now = (int)(gLast_tick_count - gRace_start);
+    int cat;
+    int i;
+
+    if (gNet_mode == eNet_mode_none || getenv("LAB_OUT") == NULL || now < next) {
+        return;
+    }
+    next = now + (int)Setting("LAB_CARS_EVERY", 500.0);
+    if (f == NULL) {
+        snprintf(name, sizeof(name), "%s.cars", getenv("LAB_OUT"));
+        f = fopen(name, "w");
+        if (f == NULL) {
+            return;
+        }
+        fprintf(f, "race_ms,car,file,x,y,z,mph,does,after,physics,wreck,worst,jumps,corrected,seen,actor\n");
+    }
+    for (cat = eVehicle_opponent; cat <= eVehicle_rozzer; cat++) {
+        for (i = 0; i < GetCarCount(cat); i++) {
+            const tOpponent_spec* o = cat == eVehicle_opponent ? &gProgram_state.AI_vehicles.opponents[i] : &gProgram_state.AI_vehicles.cops[i];
+            tCar_spec* c = GetCarSpec(cat, i);
+            tNet_game_player_info* after = o->current_objective == eOOT_pursue_and_twat ? NetPlayerFromCar(o->pursue_car_data.pursuee) : NULL;
+            br_matrix34* m = &c->car_master_actor->t.t.mat;
+            tNet_car_stats stats;
+            int worst = 0;
+            int j;
+
+            for (j = 0; j < COUNT_OF(c->damage_units); j++) {
+                worst = c->damage_units[j].damage_level > worst ? c->damage_units[j].damage_level : worst;
+            }
+            NetCars_Stats((tCollision_info*)c, &stats);
+            fprintf(f, "%d,%x,%s,%.2f,%.2f,%.2f,%.1f,%d,%d,%d,%d,%d,%d,%.3f,%d,%d\n", now, c->car_ID, c->name, m->m[3][0], m->m[3][1], m->m[3][2], c->speedo_speed * 2236.94,
+                (int)o->current_objective, after == NULL ? -1 : (int)(after - gNet_players), o->physics_me, c->knackered, worst, stats.jumps, stats.worst, !o->cheating, c->car_master_actor->render_style);
+        }
+    }
+    fflush(f);
+}
+
 static void Swap(br_pixelmap* pBack_buffer) {
     double fps = Setting("LAB_FPS", 120.0);
     double jitter = Setting("LAB_JITTER", 0.0);
@@ -782,6 +831,7 @@ static void Swap(br_pixelmap* pBack_buffer) {
             fprintf(gLab_out, "\n");
         }
         WriteNet();
+        WriteOpponents();
         Script(seconds);
         if (Replaying()) {
             if (gRow < 1) {

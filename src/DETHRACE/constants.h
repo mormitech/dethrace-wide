@@ -904,6 +904,7 @@ enum kEngineNoiseTypes {
 #define TIME_CONV_THING 0.0005f
 
 #define OPPONENT_COUNT 5
+#define BIGAPC_OPPONENT_INDEX 4
 
 #define WORLD_SCALE 6.9f
 #define WORLD_SCALE_D 6.9

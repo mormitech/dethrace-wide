@@ -3,6 +3,7 @@
 #endif
 #include "harness/camtune.h"
 #include "network.h"
+#include "netopponents.h"
 #include "brender.h"
 #include "car.h"
 #include "controls.h"
@@ -1865,6 +1866,7 @@ void ReceivedStartRace(tNet_contents* pContents) {
             }
             gPending_race = pContents->data.start_race.next_race;
             gCurrent_race.number_of_racers = pContents->data.start_race.car_count;
+            NetOpponents_Told(&pContents->data.start_race);
             gSynch_race_start = 1;
             if (!pContents->data.start_race.racing || gProgram_state.racing) {
                 gWait_for_it = 0;
@@ -2124,7 +2126,7 @@ void ReceivedWasted(tNet_contents* pContents) {
         if (victim == last_culprit && culprit == last_victim && victim != NULL && culprit != NULL && PDGetTotalTime() - last_wasty_message_time < 1000) {
             sprintf(s, "%s %s %s %s", victim->player_name, GetMiscString(kMiscString_AND), culprit->player_name, GetMiscString(kMiscString_WASTED_EACH_OTHER));
         } else {
-            sprintf(s, "%s %s %s", victim->player_name, GetMiscString(kMiscString_WastedBy), culprit ? culprit->player_name : GetMiscString(kMiscString_COP));
+            sprintf(s, "%s %s %s", victim->player_name, GetMiscString(kMiscString_WastedBy), culprit ? culprit->player_name : NetOpponents_Name(pContents->data.wasted.culprit));
         }
         NewTextHeadupSlot2(eHeadupSlot_misc, 0, 3000, -kFont_MEDIUMHD, s, 0);
         last_wasty_message_time = PDGetTotalTime();
@@ -2713,7 +2715,7 @@ tCar_spec* NetCarFromPlayerID(tPlayer_ID pPlayer) {
     if (player) {
         return player->car;
     } else {
-        return NULL;
+        return NetOpponents_CarFromID(pPlayer);
     }
 }
 
