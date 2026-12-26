@@ -31,6 +31,7 @@
 #include "spark.h"
 #include "structur.h"
 #include "utility.h"
+#include "weather.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -105,6 +106,9 @@ void SendCarData(tU32 pNext_frame_time) {
     {
         contents = NetGetBroadcastContents(NETMSGID_TIMESYNC, 0);
         contents->data.time_sync.race_start_time = gRace_start;
+#ifdef DETHRACE_FIX_BUGS
+        contents->data.time_sync.weather = gWeather;
+#endif
     }
 
     if (gNet_mode == eNet_mode_host) {

@@ -3,6 +3,7 @@
 #include "globvrpb.h"
 #include "graphics.h"
 #include "seat.h"
+#include "weather.h"
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
@@ -486,6 +487,15 @@ static void StartRace(tCodec* c, tNet_message_start_race* p) {
     }
 }
 
+static void Weather(tCodec* c, tU8* pWeather) {
+
+    Codec_U8(c, pWeather);
+    if (*pWeather > eWeather_rain) {
+        *pWeather = eWeather_none;
+        c->bad = 1;
+    }
+}
+
 void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
     tNet_message_type type = pContents->header.type;
     int value;
@@ -572,6 +582,10 @@ void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
         break;
     case NETMSGID_TIMESYNC:
         Any(c, &pContents->data.time_sync.race_start_time);
+        Weather(c, &pContents->data.time_sync.weather);
+        break;
+    case NETMSGID_WEATHER:
+        Weather(c, &pContents->data.weather.weather);
         break;
     case NETMSGID_CONFIRM:
     case NETMSGID_DISABLECAR:
@@ -653,6 +667,7 @@ int Codec_ClientMaySay(const tNet_contents* pContents, tPlayer_ID* pWho) {
     case NETMSGID_HEADUP:
     case NETMSGID_WASTED: // whoever sees it first says it, also about others
     case NETMSGID_PEDESTRIAN:
+    case NETMSGID_WEATHER:
         return 1;
     case NETMSGID_CRUSHPOINT:
         *pWho = pContents->data.crush.id;

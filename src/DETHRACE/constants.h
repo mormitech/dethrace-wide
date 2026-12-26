@@ -849,7 +849,8 @@ enum {
     NETMSGID_OILSPILL = 0x1e,
     NETMSGID_CRUSHPOINT = 0x1f,
     NETMSGID_CHAT = 0x20, // dethrace-wide
-    NETMSGID_NONE = 0x21,
+    NETMSGID_WEATHER = 0x21,
+    NETMSGID_NONE = 0x22,
 };
 
 // Introduced with 3DFX patch

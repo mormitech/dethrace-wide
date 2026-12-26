@@ -98,6 +98,8 @@ one player they do nothing.
 
 The weather belongs to the race: `WeatherFall` lets the same snow or rain fall for all players. Per seat there is only what the camera decides:
 its speed, for the streaks, and the roofs around it (`WeatherSeatMoved`, `WeatherUpdate`).
+In a network game the host has it: `NETMSGID_TIMESYNC`, which goes to everybody at every step of the physics, carries it, so somebody who joins late or loses packets gets it too.
+A client that wants another one asks the host (`NETMSGID_WEATHER`, `WeatherSet`) and changes only when the host says so (`WeatherIs`). Where the flakes are is up to each computer.
 
 To test it, set `draw_times` (MCP `camera_set_params`, developer mode) to 2, 3 or 4: every frame is drawn that often, also once from another
 place, and must look and play the same, only slower. The lab compares the pictures to the pixel (`LAB_DRAWS`, see LAB.md).

@@ -1247,6 +1247,9 @@ typedef struct tNet_message_time_sync {
     tU8 contents_size;
     tNet_message_type type;
     int race_start_time;
+#ifdef DETHRACE_FIX_BUGS
+    tU8 weather; // of the whole race, eWeather_
+#endif
 } tNet_message_time_sync;
 
 typedef struct tNet_message_players_confirm {
@@ -1376,6 +1379,13 @@ typedef struct tNet_message_chat {
     char text[64];
 } tNet_message_chat;
 
+// To the host: somebody at this computer wants another weather
+typedef struct tNet_message_weather {
+    tU8 contents_size;
+    tNet_message_type type;
+    tU8 weather;
+} tNet_message_weather;
+
 typedef union tNet_contents {                           // size: 0x160
     struct {                                            // size: 0x2
         tU8 contents_size;                              // @0x0
@@ -1394,6 +1404,7 @@ typedef union tNet_contents {                           // size: 0x160
         tNet_message_guarantee_reply reply;             // @0x0
         tNet_message_headup headup;                     // @0x0
         tNet_message_chat chat;
+        tNet_message_weather weather;
         tNet_message_host_query where_we_at;            // @0x0
         tNet_message_host_reply heres_where_we_at;      // @0x0
         tNet_message_mechanics_info mech;               // @0x0

@@ -212,6 +212,8 @@ static void DoThings(void) {
                 WeatherSet(eWeather_snow);
             } else if (strcmp(what, "rain") == 0) {
                 WeatherSet(eWeather_rain);
+            } else if (strcmp(what, "clear") == 0) {
+                WeatherSet(eWeather_none);
             } else if (strcmp(what, "cover") == 0) {
                 WeatherCoverReport();
             } else if (strcmp(what, "record") == 0) { // for so many seconds

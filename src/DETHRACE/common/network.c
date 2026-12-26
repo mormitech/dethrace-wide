@@ -36,6 +36,7 @@
 #include "spark.h"
 #include "structur.h"
 #include "utility.h"
+#include "weather.h"
 #include "world.h"
 #include <stdlib.h>
 
@@ -1110,6 +1111,9 @@ tU32 NetGetContentsSize(tNet_message_type pType, tS32 pSize_decider) {
     case NETMSGID_CHAT:
         the_size = sizeof(tNet_message_chat);
         break;
+    case NETMSGID_WEATHER:
+        the_size = sizeof(tNet_message_weather);
+        break;
     default:
         the_size = 4;
         break;
@@ -2026,6 +2030,7 @@ void ReceivedTimeSync(tNet_contents* pContents, tNet_message* pMessage, tU32 pRe
     if (gNet_mode != eNet_mode_client) {
         return;
     }
+    WeatherIs(pContents->data.time_sync.weather);
     if (ahead > 200.0f || ahead < -200.0f) {
         gRace_start -= (int)ahead;
         average = 0.0f;
@@ -2355,6 +2360,11 @@ void ReceivedMessage(tNet_message* pMessage, void* pSender_address, tU32 pReceiv
                 break;
             case NETMSGID_CHAT:
                 Chat_Received(&contents->data.chat);
+                break;
+            case NETMSGID_WEATHER:
+                if (gNet_mode == eNet_mode_host) {
+                    WeatherSet(contents->data.weather.weather);
+                }
                 break;
             }
         }

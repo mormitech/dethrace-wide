@@ -265,7 +265,12 @@ void CheckCheckpoints(void) {
     }
     // in single-player mode (=eNet_mode_none), only the player will be checked,
     // in multi-player, the host + clients will be tested, there are no drone opponents there
+#ifdef DETHRACE_FIX_BUGS
+    // dethrace-wide: there can be opponents now. They drive along, and pass no checkpoints
+    for (cat = 0; cat <= (gNet_mode != eNet_mode_none ? eVehicle_net_player : eVehicle_self); cat++) {
+#else
     for (cat = 0; cat <= gNet_mode; cat++) {
+#endif
         if (cat == eVehicle_self) {
             car_count = 1;
         } else {
@@ -296,6 +301,11 @@ void CheckCheckpoints(void) {
                             &dir)) {
                         if (gNet_mode != eNet_mode_none) {
                             net_player = NetPlayerFromCar(car);
+#ifdef DETHRACE_FIX_BUGS
+                            if (net_player == NULL) { // has just left
+                                break;
+                            }
+#endif
                             if (gCurrent_net_game->type == eNet_game_type_checkpoint) {
                                 if (net_player->score & (1 << i)) {
                                     net_player->score &= ~(1 << i);

@@ -6,11 +6,13 @@
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "network.h"
 #include "pd/sys.h"
 #include "raycast.h"
 #include "spark.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -138,7 +140,27 @@ static void InitFlakes(void) {
 }
 
 void WeatherSet(int pWeather) {
+    tNet_message* message;
 
+    if (gNet_mode == eNet_mode_client) { // the host has the weather, and sends it to everybody with its clock
+        message = NetBuildMessage(NETMSGID_WEATHER, 0);
+        if (message != NULL) {
+            message->contents.data.weather.weather = pWeather;
+            NetGuaranteedSendMessageToHost(gCurrent_net_game, message, NULL);
+        }
+        return;
+    }
+    WeatherIs(pWeather);
+}
+
+void WeatherIs(int pWeather) {
+
+    if (pWeather == gWeather) {
+        return;
+    }
+#ifdef DETHRACE_PLATFORM_LAB
+    printf("weather %d at %.1f s\n", pWeather, (PDGetTotalTime() - gRace_start) / 1000.0);
+#endif
     gWeather = pWeather;
     gWeather_falling = 0;
     gWeather_count++;

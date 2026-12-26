@@ -18,7 +18,7 @@ tools/lab/measure.py turn.csv
 | `LAB_JITTER` | the game starts each frame up to this many ms late | 0 |
 | `LAB_RACE`, `LAB_CAR` | numbers of the race and the car | 0, 0 |
 | `LAB_DRIVE_2` to `LAB_DRIVE_4` | the same for the other players of `--local-players`, who each have a controller | stands still |
-| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `cockpit`, `mirror`, `map`, `record_<seconds>` (a gif), `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `check_<player>` (through the checkpoint they need next), `target_<number>` (kills, or milliseconds, to win), `press<a, b, x, y, m = map, l = the developer wheel for 2.5 s, or s = Start>_<player>`, `pull_<player>` (their controller is gone), `abandon` and `leave` | |
+| `LAB_DO` | list of `second:what`, done once: `snow`, `rain`, `clear`, `cockpit`, `mirror`, `map`, `record_<seconds>` (a gif), `smoke_<colour>`, `power_<number of the power-up>`; in a game with several players also `wreck_<player>`, `win_<player>` (from 0), `check_<player>` (through the checkpoint they need next), `target_<number>` (kills, or milliseconds, to win), `press<a, b, x, y, m = map, l = the developer wheel for 2.5 s, or s = Start>_<player>`, `pull_<player>` (their controller is gone), `abandon` and `leave` | |
 | `LAB_SOUND` | a file for the sounds: every start, stop and change of volume with its time, channel and number. Nothing is heard | no sound |
 | `LAB_DRAWS` | 1 to 4: draws every frame that often and tells at the end how many of the pictures differed from the real one; it must be none | 1 |
 | `LAB_SHOW` | 1: prints the pixels that differed | |

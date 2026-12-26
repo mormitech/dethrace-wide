@@ -14,6 +14,9 @@ extern int gWeather; // what falls now
 // Changes the weather, for the whole race: every player sees the same.
 void WeatherSet(int pWeather);
 
+// From the host: this is the weather
+void WeatherIs(int pWeather);
+
 // Looks for roofs, bridges and tunnels around the camera, a few rays per frame. Call it once per frame and
 // player, outside the scene rendering.
 void WeatherUpdate(br_matrix34* pCamera_to_world);

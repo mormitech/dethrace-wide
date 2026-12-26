@@ -3,6 +3,11 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 13**
+- **Network: the weather is the same for everybody.** Snow and rain only fell for the players at the computer where somebody switched them on. Now the host has the weather for the whole race, whoever changes it, and players who join late get it too.
+- **Fixed: the *Race* game type crashed at the host** when one of the computer's opponents drove through a checkpoint.
+- All computers in a network game need this version.
+
 **New in beta 12**
 - **Five new game types** for split screen and network, on the second page of the list:
   - *Race*: the first one to finish all laps wins. You choose how many, and the computer's opponents are on the road too.

@@ -726,7 +726,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
             if (contents[i].header.type == NETMSGID_CHAT && !Chat_HostPassesOn(who)) {
                 return;
             }
-            if (contents[i].header.type == NETMSGID_HEADUP && !Within(&from->headups, 1.0, HEADUPS_PER_SECOND, HEADUPS_AT_ONCE)) {
+            if ((contents[i].header.type == NETMSGID_HEADUP || contents[i].header.type == NETMSGID_WEATHER) && !Within(&from->headups, 1.0, HEADUPS_PER_SECOND, HEADUPS_AT_ONCE)) {
                 return;
             }
             if (contents[i].header.type == NETMSGID_JOIN && HasPlayer(pComputer)) {
