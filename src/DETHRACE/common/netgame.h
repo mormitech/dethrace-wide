@@ -7,6 +7,7 @@ extern int gPowerup_cost[4];
 extern int gGame_scores[6];
 extern int gPed_target;
 extern int gNot_shown_race_type_headup;
+extern int gHost_has_paused;
 extern tU32 gLast_it_change;
 extern tU32 gTime_for_punishment;
 extern tNet_game_player_info* gLast_lepper;

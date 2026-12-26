@@ -12,6 +12,7 @@
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "harness/mcp.h"
 #include "harness/trace.h"
 #include "loading.h"
 #include "netonline.h"
@@ -1912,6 +1913,10 @@ void UpdateEnvironments(void) {
     }
 }
 
+// The static pause_semaphore of ReceivedGameplay: this client waits for the host. Outside for the MCP tools
+// GLOBAL: CARM95 0x50c61c
+int gHost_has_paused;
+
 // IDA: void __usercall ReceivedGameplay(tNet_contents *pContents@<EAX>, tNet_message *pMessage@<EDX>, tU32 pReceive_time@<EBX>)
 // FUNCTION: CARM95 0x00433eac
 void ReceivedGameplay(tNet_contents* pContents, tNet_message* pMessage, tU32 pReceive_time) {
@@ -1919,20 +1924,20 @@ void ReceivedGameplay(tNet_contents* pContents, tNet_message* pMessage, tU32 pRe
     int gPixel_buffer_size;
     char* gPixels_copy;
     char* gPalette_copy;
-    // GLOBAL: CARM95 0x50c61c
-    static int pause_semaphore;
-
     if (pContents->data.gameplay.mess == eNet_gameplay_host_paused) {
-        if (!pause_semaphore) {
+        if (!gHost_has_paused) {
             gPixel_buffer_size = gBack_screen->row_bytes * gBack_screen->height;
             gPixels_copy = BrMemAllocate(gPixel_buffer_size, kMem_quit_vfy_pixels);
             gPalette_copy = BrMemAllocate(1024, kMem_quit_vfy_pal);
             memcpy(gPixels_copy, gBack_screen->pixels, gPixel_buffer_size);
             memcpy(gPalette_copy, gCurrent_palette_pixels, 1024);
-            pause_semaphore = 1;
+            gHost_has_paused = 1;
             NetFullScreenMessage(kMiscString_PLEASE_WAIT_HOST_HAS_PAUSED, 1);
             must_revert_reentrancy = PermitNetServiceReentrancy();
             do {
+#ifdef DETHRACE_FIX_BUGS
+                Harness_McpPoll(); // no picture is drawn here, which is when it is asked otherwise
+#endif
                 NetService(0);
                 if (CheckQuit()) {
                     NetFullScreenMessage(kMiscString_PLEASE_WAIT_HOST_HAS_PAUSED, 1);
@@ -1954,7 +1959,7 @@ void ReceivedGameplay(tNet_contents* pContents, tNet_message* pMessage, tU32 pRe
             BrMemFree(gPalette_copy);
             PDScreenBufferSwap(0);
             FadePaletteUp();
-            pause_semaphore = 0;
+            gHost_has_paused = 0;
         }
     } else if (pContents->data.gameplay.mess == eNet_gameplay_earn_credits) {
         EarnCredits(pContents->data.gameplay.param_1);

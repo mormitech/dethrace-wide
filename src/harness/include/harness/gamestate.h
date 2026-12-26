@@ -73,10 +73,23 @@ typedef struct {
     double cp[10][5]; /* x, y, z of the centre, then the size */
 } tGame_map;
 
+/* What is going on, also while the race stands still and the snapshot above is not renewed */
+typedef struct {
+    int race;              /* there is a race, running or not */
+    const char* stopped;   /* "menu", "action replay", "host" (a client waits for the host); NULL = it runs */
+    int goes_on;           /* the menu is open here, but the race goes on for the others */
+    const char* game;      /* "single player", "split screen" or "network" */
+    const char* type;      /* of a multiplayer game, else NULL */
+    int players_here, players;
+} tGame_phase;
+
+/* The game fills it in; NULL until a race has run */
+extern void (*gGame_phase)(tGame_phase* pPhase);
+
 extern tGame_state gGame_state;
 extern tGame_map gGame_map;
 
-/* malloc'd text, or NULL when no race is running */
+/* malloc'd text, or NULL when there is no race. A paused race is one: the text says so, and has the values of the moment it was paused */
 char* GameState_Brief(void);
 char* GameState_Json(void);
 char* GameState_MapJson(int pFirst_node, int pMax_nodes);
