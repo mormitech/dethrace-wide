@@ -105,14 +105,19 @@ FOREACH_SDLX_SYM(X_STATIC_SYMBOL)
 
 static int STR_JOIN(SYMBOL_PREFIX,LoadSymbols)(void) {
 #ifdef DETHRACE_SDL_DYNAMIC
+    char why[512] = "";
     for (size_t i = 0; i < BR_ASIZE(possible_locations); i++) {
         OBJECT_NAME = Harness_LoadObject(possible_locations[i]);
         if (OBJECT_NAME != NULL) {
             break;
         }
+        if (i == 0) { // the place where the package has it
+            const char* error = Harness_LoadError();
+            snprintf(why, sizeof(why), "%s", error != NULL ? error : "");
+        }
     }
     if (OBJECT_NAME == NULL) {
-        fputs("Could not find " SDL_NAME " library\n", stderr);
+        fprintf(stderr, "Could not load the " SDL_NAME " library: %s\n", why);
         return 1;
     }
 #endif

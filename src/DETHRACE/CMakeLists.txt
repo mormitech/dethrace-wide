@@ -292,7 +292,7 @@ endif()
 if(DETHRACE_INSTALL)
     if(CMAKE_SYSTEM_NAME MATCHES "Linux" AND DETHRACE_USE_LSB_GAMES)
         install(TARGETS dethrace RUNTIME DESTINATION games)
-    else()
+    elseif(NOT APPLE) # there it must become a bundle first, below; installed here too, a second app without its libraries ends up in bin
         install(TARGETS dethrace
             BUNDLE DESTINATION . COMPONENT Runtime
             RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime
@@ -316,12 +316,9 @@ if(DETHRACE_INSTALL)
         )
     endif()
 
-    install(TARGETS dethrace
-        BUNDLE DESTINATION . COMPONENT Runtime
-        RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}" COMPONENT Runtime
-    )
-
     if(APPLE)
+        install(TARGETS dethrace BUNDLE DESTINATION . COMPONENT Runtime)
+
         if(DETHRACE_PLATFORM_SDL_DYNAMIC)
             if(DETHRACE_PLATFORM_SDL2)
                 install(CODE "
@@ -335,6 +332,11 @@ if(DETHRACE_INSTALL)
                         TYPE FILE
                         FOLLOW_SYMLINK_CHAIN
                         FILES \"$<TARGET_FILE:SDL2::SDL2>\"
+                    )
+                    file(CREATE_LINK
+                        \"libSDL2-2.0.0.dylib\"
+                        \"\${app}/Contents/MacOS/libSDL2.dylib\"
+                        SYMBOLIC
                     )
                     "
                     COMPONENT Runtime
