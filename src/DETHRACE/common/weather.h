@@ -27,4 +27,8 @@ void WeatherSeatMoved(br_matrix34* pCamera_to_world);
 // Draws the weather into the 3D view, tested against the depth buffer. Call it after RenderSparks (it uses gCameraToScreen).
 void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world);
 
+#ifdef DETHRACE_PLATFORM_LAB
+void WeatherCoverReport(void); // LAB_DO=1:cover_0
+#endif
+
 #endif
