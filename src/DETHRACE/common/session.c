@@ -99,6 +99,21 @@ int Session_Delivering(void) {
     return gDelivering;
 }
 
+int Session_IsReady(int pSeat) {
+    int i = Session_PlayerOfSeat(pSeat);
+
+    return i >= 0 && gNet_players[i].player_status == ePlayer_status_ready;
+}
+
+void Session_SetReady(int pSeat, int pReady) {
+    int i = Session_PlayerOfSeat(pSeat);
+
+    if (i >= 0 && Session_IsReady(pSeat) != pReady) {
+        gNet_players[i].player_status = pReady ? ePlayer_status_ready : ePlayer_status_unknown;
+        BroadcastStatus();
+    }
+}
+
 #ifdef DETHRACE_FIX_BUGS
 
 int Session_SeatOfID(tPlayer_ID pID) {

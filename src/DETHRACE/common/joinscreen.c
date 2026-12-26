@@ -71,6 +71,8 @@ static tJoin_player gJoin[MAX_SEATS];
 static int gJoin_loaded;
 static int gJoin_again;  // the same players set up another game
 static int gJoin_played; // the race before
+static int gJoin_shared; // these players play together with others at other computers
+static int gJoin_network_pending; // the same, chosen while a race was running
 static int gJoin_frame; // of this screen: in the first one everything that is down was down before
 
 // What is chosen, until the game starts
@@ -836,41 +838,47 @@ static int CarsScreen(void) {
 
 // The first question, in the original's own way of asking
 
+#define KINDS 3
+#define KIND_HEIGHT 44
+#define KIND_AREA(i)                                                                                                                  \
+    {                                                                                                                                 \
+        { INSIDE_LEFT, 2 * INSIDE_LEFT }, { INSIDE_TOP + 1 + (i) * (KIND_HEIGHT + 1), (INSIDE_TOP + 1 + (i) * (KIND_HEIGHT + 1)) * 12 / 5 }, \
+            { INSIDE_RIGHT, 2 * INSIDE_RIGHT }, { INSIDE_TOP + (i + 1) * (KIND_HEIGHT + 1) - 1, (INSIDE_TOP + (i + 1) * (KIND_HEIGHT + 1) - 1) * 12 / 5 }, i, 0, 0, NULL \
+    }
+
 static void DrawKind(int pCurrent_choice, int pCurrent_mode) {
-    static const char* const lines[2][2] = {
+    static const char* const lines[KINDS][2] = {
         { "SPLIT SCREEN", "2 TO 4 PLAYERS AT THIS COMPUTER" },
-        { "NETWORK", "PLAYERS AT OTHER COMPUTERS" },
+        { "NETWORK", "YOU, AND PLAYERS AT OTHER COMPUTERS" },
+        { "SPLIT SCREEN AND NETWORK", "2 TO 4 PLAYERS HERE, AND OTHERS AT OTHER COMPUTERS" },
     };
     int i, y;
 
     DrawBackground("GAME WITH OTHERS");
-    for (i = 0; i < 2; i++) {
-        y = INSIDE_TOP + 1 + i * (BOX_HEIGHT + 1);
-        Frame(INSIDE_LEFT + 2, y + 1, INSIDE_RIGHT - 2, y + BOX_HEIGHT - 1, i == pCurrent_choice ? Split_PlayersColour(0, gCurrent_palette) : GREY);
+    for (i = 0; i < KINDS; i++) {
+        y = INSIDE_TOP + 1 + i * (KIND_HEIGHT + 1);
+        Frame(INSIDE_LEFT + 2, y + 1, INSIDE_RIGHT - 2, y + KIND_HEIGHT - 1, i == pCurrent_choice ? Split_PlayersColour(0, gCurrent_palette) : GREY);
         if (i == pCurrent_choice) {
-            Frame(INSIDE_LEFT + 3, y + 2, INSIDE_RIGHT - 3, y + BOX_HEIGHT - 2, Split_PlayersColour(0, gCurrent_palette));
+            Frame(INSIDE_LEFT + 3, y + 2, INSIDE_RIGHT - 3, y + KIND_HEIGHT - 2, Split_PlayersColour(0, gCurrent_palette));
         }
-        Centred(INSIDE_LEFT, INSIDE_RIGHT, y + 22, i == pCurrent_choice ? WHITE : GREY, lines[i][0]);
-        Centred(INSIDE_LEFT, INSIDE_RIGHT, y + 38, GREY, lines[i][1]);
+        Centred(INSIDE_LEFT, INSIDE_RIGHT, y + 12, i == pCurrent_choice ? WHITE : GREY, lines[i][0]);
+        Centred(INSIDE_LEFT, INSIDE_RIGHT, y + 26, GREY, lines[i][1]);
     }
     DrawHelp("", "");
 }
 
 static int KindScreen(void) {
     static tFlicette none[1] = { { -1, { 0, 0 }, { 0, 0 } } };
-    static tMouse_area mouse_areas[2] = {
-        { { INSIDE_LEFT, 2 * INSIDE_LEFT }, { INSIDE_TOP, 67 }, { INSIDE_RIGHT, 2 * INSIDE_RIGHT }, { INSIDE_TOP + BOX_HEIGHT, 228 }, 0, 0, 0, NULL },
-        { { INSIDE_LEFT, 2 * INSIDE_LEFT }, { INSIDE_TOP + BOX_HEIGHT + 2, 233 }, { INSIDE_RIGHT, 2 * INSIDE_RIGHT }, { INSIDE_BOTTOM, 396 }, 1, 0, 0, NULL },
-    };
+    static tMouse_area mouse_areas[KINDS] = { KIND_AREA(0), KIND_AREA(1), KIND_AREA(2) };
     static tInterface_spec spec = {
         0, BACKGROUND_FLIC, 0, -1, -1, -1, -1,
-        { -1, 0 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { NULL, NULL },
-        { -1, 0 }, { 1, 0 }, { 0, 0 }, { 1, 0 }, { NULL, NULL },
-        { -1, 0 }, { -1, 0 }, { 0, 0 }, { 1, 0 }, { NULL, NULL },
-        { -1, 0 }, { 1, 0 }, { 0, 0 }, { 1, 0 }, { NULL, NULL },
+        { -1, 0 }, { -1, 0 }, { 0, 0 }, { KINDS - 1, 0 }, { NULL, NULL },
+        { -1, 0 }, { 1, 0 }, { 0, 0 }, { KINDS - 1, 0 }, { NULL, NULL },
+        { -1, 0 }, { -1, 0 }, { 0, 0 }, { KINDS - 1, 0 }, { NULL, NULL },
+        { -1, 0 }, { 1, 0 }, { 0, 0 }, { KINDS - 1, 0 }, { NULL, NULL },
         { 1, 1 }, { NULL, NULL }, { 1, 1 }, { NULL, NULL },
         NULL, DrawKind, 0, NULL, NULL, NULL, 0, { 0, 0 },
-        NULL, 2, 1,
+        NULL, KINDS, 1,
         0, none, none, none,
         COUNT_OF(mouse_areas), mouse_areas, 0, NULL
     };
@@ -880,10 +888,93 @@ static int KindScreen(void) {
     FadePaletteDown(); // the frame has other colours than the main menu
     result = DoInterfaceScreen(&spec, 0, last);
 
-    if (result < 2) {
+    if (result < KINDS) {
         last = result;
     }
-    return result == 0 ? eJoin_started : result == 1 ? eJoin_network : eJoin_cancelled;
+    gJoin_shared = result == 2;
+    return result == 0 ? eJoin_started : result == 1 || result == 2 ? eJoin_network : eJoin_cancelled;
+}
+
+// Several players here, and others at other computers. The original's network menus do the rest; they ask here for what belongs to the players
+
+int JoinScreen_Shared(void) {
+
+    return gJoin_shared;
+}
+
+int JoinScreen_ChooseCars(tNet_game_options* pOptions, int pHost) {
+    int i;
+
+    SeatInput_MenuDevice(0);
+    if (pOptions->random_car_choice) {
+        for (i = 0; i < MAX_SEATS; i++) {
+            gJoin[i].car = -1; // the host picks one for each
+            if (pHost && gJoin[i].device != 0) {
+                gJoin[i].car = PickARandomCar();
+                gCar_details[gJoin[i].car].ownership = eCar_owner_someone;
+            }
+        }
+        return 1;
+    }
+    SuspendPendingFlic(); // the end of the list of games would play in the next screen, with its own colours
+    FadePaletteDown();
+    if (CarsScreen() != 1) {
+        return 0;
+    }
+    for (i = 0; pHost && i < MAX_SEATS; i++) {
+        if (gJoin[i].device != 0) {
+            gCar_details[gJoin[i].car].ownership = eCar_owner_someone;
+        }
+    }
+    return 1;
+}
+
+int JoinScreen_FirstCar(void) {
+
+    return gJoin[0].car;
+}
+
+char* JoinScreen_FirstName(void) {
+
+    return gJoin[0].name;
+}
+
+int JoinScreen_SeatAll(void) {
+    char names[MAX_SEATS][32];
+    int cars[MAX_SEATS];
+    int count = 0;
+    int i;
+
+    for (i = 0; i < MAX_SEATS; i++) { // without gaps, see PlayersScreen
+        if (gJoin[i].device != 0) {
+            strcpy(names[count], gJoin[i].name);
+            cars[count++] = gJoin[i].car;
+        }
+    }
+    if (!Session_SeatPlayers(count, cars)) {
+        return 0;
+    }
+    Session_NamePlayers(names);
+    return 1;
+}
+
+void JoinScreen_AllSeated(void) {
+    int i;
+
+    for (i = 0; i < gSeat_count; i++) {
+        SeatInput_Release(i);
+    }
+    for (i = 0; i < gSeat_count; i++) {
+        SeatInput_Give(i, gJoin[i].device, gJoin[i].keys);
+        if (Session_PlayerOfSeat(i) >= 0) {
+            SEAT_VALUE(int, i, gProgram_state.current_car_index) = gNet_players[Session_PlayerOfSeat(i)].car_index;
+        }
+    }
+}
+
+int JoinScreen_NetworkPending(void) {
+
+    return gJoin_network_pending;
 }
 
 int JoinScreen_StartGame(tNet_game_type pType, tNet_game_options* pOptions, int pRace, int pCount, const int* pCars, char (*pNames)[32], int pOnline) {
@@ -1472,6 +1563,12 @@ int JoinScreen_Pause(int pSeat) {
 int JoinScreen_Do(void) {
     int result;
 
+    if (gJoin_network_pending) { // everybody has said already that they play
+        gJoin_network_pending = 0;
+        SeatInput_MenuDevice(gJoin[0].device);
+        return eJoin_network;
+    }
+    gJoin_shared = 0;
     for (;;) {
         if (Feature_On(eFeature_network_play)) {
             result = KindScreen();
@@ -1479,12 +1576,28 @@ int JoinScreen_Do(void) {
             FadePaletteDown(); // nothing to ask; the frame has other colours than the main menu
             result = eJoin_started;
         }
-        if (result != eJoin_started) {
+        if (result != eJoin_started && !gJoin_shared) {
             return result;
         }
         if (harness_game_config.opengl_3dfx_mode) {
             DoErrorInterface(kMiscString_NetworkPlayIsNotAvailable);
             return eJoin_cancelled;
+        }
+        if (gJoin_shared) {
+            LoadPlayers();
+            if (PlayersScreen()) {
+                if (gProgram_state.racing || gNet_mode != eNet_mode_none) {
+                    gJoin_network_pending = 1;
+                    return eJoin_later;
+                }
+                SeatInput_MenuDevice(gJoin[0].device);
+                return eJoin_network;
+            }
+            gJoin_shared = 0;
+            if (gProgram_state.prog_status == eProg_quit) {
+                return eJoin_cancelled;
+            }
+            continue;
         }
         if (SetUpGame(0) != eJoin_cancelled) {
             break;

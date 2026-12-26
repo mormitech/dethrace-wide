@@ -68,7 +68,8 @@ Play the original's multiplayer games on one screen: *New network game*, and *Sp
 
 ### Network play
 Up to 6 players at several computers in the same local network. **Not finished: on in beta versions, off in final ones.** To switch it on in a final version, start with `--feature=NetworkPlay`, or put `NetworkPlay = 1` under `[Features]` in [dethrace.ini](docs/CONFIGURATION.md).
-- **Host**: *New network game*, *Network*, *Host game*; choose the game type and the race, and press *Start now* when all are ready. **Join**: choose the game in the list at the same place.
+- **Host**: *New network game*, *Network*, *Host game*; choose the game type and the race. **Join**: choose the game in the list at the same place. With *Split screen and network* 2 to 4 players at your computer take part together.
+- In the waiting room every player says "ready", or takes it back, with A, Space or Enter. The race starts when all are ready, or when the host presses *Start now*.
 - Everybody needs the same version of the game. Windows may ask whether the game may use the network. The host uses UDP port 12286, or the next free one.
 - If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.
 - By command line: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there). With `--local-players=2` to `4` several players at one computer take part, with a split screen.

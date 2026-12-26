@@ -18,6 +18,9 @@
 #include "loading.h"
 #include "netonline.h"
 #include "network.h"
+#include "seat.h"
+#include "seatinput.h"
+#include "session.h"
 #include "pd/sys.h"
 #include "racestrt.h"
 #include "sound.h"
@@ -1746,6 +1749,11 @@ int ChooseNetCar(tNet_game_details* pNet_game, tNet_game_options* pOptions, int*
     int car_index;
     int the_car_index;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (JoinScreen_Shared() && pOptions->random_car_choice && !pIm_the_host_so_fuck_off) {
+        return JoinScreen_ChooseCars(pOptions, 0);
+    }
+#endif
     if (pOptions->random_car_choice && !pIm_the_host_so_fuck_off) {
         return 1;
     }
@@ -1763,6 +1771,17 @@ int ChooseNetCar(tNet_game_details* pNet_game, tNet_game_options* pOptions, int*
     } else {
         SetNetAvailability(pOptions);
     }
+#ifdef DETHRACE_FIX_BUGS
+    if (JoinScreen_Shared()) {
+        if (!pIm_the_host_so_fuck_off) {
+            gNet_mode = eNet_mode_thinking_about_it; // keeps the connection to the host alive
+        }
+        result = JoinScreen_ChooseCars(pOptions, pIm_the_host_so_fuck_off);
+        gNet_mode = eNet_mode_none;
+        *pCar_index = JoinScreen_FirstCar();
+        return result;
+    }
+#endif
     if (pOptions->random_car_choice) {
         *pCar_index = PickARandomCar();
         if (pIm_the_host_so_fuck_off && *pCar_index >= 0) {
@@ -1854,7 +1873,20 @@ int DoMultiPlayerStart(void) {
     gCurrent_race.number_of_racers = 0;
     gAsk_time = 0;
     AboutToLoadFirstCar();
+#ifdef DETHRACE_FIX_BUGS
+    if (JoinScreen_Shared()) {
+        snprintf(gNet_player_name, sizeof(gNet_player_name), "%.10s", JoinScreen_FirstName());
+    }
+#endif
     result = JoinOrHostGame(&game_to_join);
+#ifdef DETHRACE_FIX_BUGS
+    if (JoinScreen_Shared() && gNet_player_name[0] != '\0') {
+        strcpy(JoinScreen_FirstName(), gNet_player_name);
+    }
+    if (result == eJoin_or_host_cancel) {
+        SeatInput_MenuDevice(0);
+    }
+#endif
     switch (result) {
     case eJoin_or_host_cancel:
         return 0;
@@ -1879,8 +1911,20 @@ int DoMultiPlayerStart(void) {
             }
             StartLoadingScreen();
             InitNetStorageSpace();
+#ifdef DETHRACE_FIX_BUGS
+            if (JoinScreen_Shared() && !JoinScreen_SeatAll()) {
+                DisposeNetStorageSpace();
+                start_rank = 0;
+                continue;
+            }
+#endif
             start_rank = NetJoinGame(game_to_join, gProgram_state.player_name[0], car_index);
             if (start_rank == 0) {
+#ifdef DETHRACE_FIX_BUGS
+                if (JoinScreen_Shared()) {
+                    JoinScreen_AllSeated();
+                }
+#endif
                 LoadRaces(gRace_list, &gNumber_of_races, gCurrent_net_game->type);
                 SetUpOtherNetThings(game_to_join);
                 ReenableNetService();
@@ -1888,12 +1932,19 @@ int DoMultiPlayerStart(void) {
                 strcat(s, " ");
                 strcat(s, GetMiscString(kMiscString_HasJoinedTheGame));
                 NetSendHeadupToAllPlayers(s);
+#ifdef DETHRACE_FIX_BUGS
+                for (i = 1; i < gSeat_count; i++) {
+                    snprintf(s, sizeof(s), "%s %s", gNet_players[Session_PlayerOfSeat(i)].player_name, GetMiscString(kMiscString_HasJoinedTheGame));
+                    NetSendHeadupToAllPlayers(s);
+                }
+#endif
                 start_rank = 1;
             } else {
 #ifdef DETHRACE_FIX_BUGS
                 if (start_rank != -4) { // the car is taken: choose another one
                     Net_SayWhyNot();
                 }
+                Session_Ended();
 #endif
                 DisposeNetStorageSpace();
             }
@@ -1930,11 +1981,26 @@ int DoMultiPlayerStart(void) {
             && ChooseNetCar(gCurrent_net_game, &new_game_options, &car_index, 1) != 0) {
             StartLoadingScreen();
             InitNetStorageSpace();
+#ifdef DETHRACE_FIX_BUGS
+            if (JoinScreen_Shared() && !JoinScreen_SeatAll()) {
+                DisposeNetStorageSpace();
+                ReenableNetService();
+                return 0;
+            }
+#endif
             if (NetHostGame(new_game_type, &new_game_options, start_rank, gProgram_state.player_name[0], car_index) != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+                if (JoinScreen_Shared()) {
+                    JoinScreen_AllSeated();
+                }
+#endif
                 SetUpOtherNetThings(gCurrent_net_game);
                 ReenableNetService();
                 return 1;
             } else {
+#ifdef DETHRACE_FIX_BUGS
+                Session_Ended();
+#endif
                 DisposeNetStorageSpace();
                 ReenableNetService();
                 NetLeaveGame(gCurrent_net_game);

@@ -878,7 +878,17 @@ static int Lab_ShowCursor(int pShow) {
     return 0;
 }
 
+static void (*gLab_key_handler)(void);
+
 static void Lab_SetKeyHandler(void (*pHandler)(void)) {
+    gLab_key_handler = pHandler;
+}
+
+// Tells the menus about the keys of LAB_MENU, as a window would when one is pressed
+static void Lab_ProcessWindowMessages(void) {
+    if (gLab_key_handler != NULL && (getenv("LAB_MENU") != NULL || getenv("LAB_MENU_RACE") != NULL)) {
+        gLab_key_handler();
+    }
 }
 
 static void Lab_GetKeyboardState(br_uint_32* pBuffer) {
@@ -920,7 +930,7 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     static char name[20];
     int i;
 
-    pPlatform->ProcessWindowMessages = Nothing;
+    pPlatform->ProcessWindowMessages = Lab_ProcessWindowMessages;
     pPlatform->Sleep = Lab_Sleep;
     pPlatform->GetTicks = Lab_GetTicks;
     pPlatform->ShowCursor = Lab_ShowCursor;

@@ -33,6 +33,10 @@ void Session_CarLoaded(int pPlayer_index);
 void Session_GameBegins(void);
 void Session_RaceBegins(void);
 void Session_StatusChanged(tPlayer_status pNew_status);
+
+// In the waiting room before a race every player says for themselves whether they are ready
+int Session_IsReady(int pSeat);
+void Session_SetReady(int pSeat, int pReady);
 void Session_Ended(void);
 
 // For the other players at this computer: a line of text, or a message that says something to one player

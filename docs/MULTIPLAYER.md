@@ -240,7 +240,18 @@ connection must offer; `gLink_network` is the one over UDP, `gLink_nothing` the 
 
 Options: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there),
 `--local-players=<1 to 4>`, and for testing `--net-lag=` and `--net-jitter=` in ms, `--net-loss=` in percent. The menus have the original's list of games
-and its waiting room, for one player per computer; several players at a computer need `--local-players` until the new lobby is there.
+and its waiting room.
+
+### In the menus
+
+*New network game* asks: split screen, network, or both. With both, `JoinScreen_Do` shows "Who plays?" first and returns `eJoin_network`; `DoMultiPlayerStart` then goes
+the original's way for hosting and joining and asks `joinscreen.c` for what belongs to the players: `JoinScreen_ChooseCars` (everybody at once; with random
+cars it is skipped), `JoinScreen_SeatAll` before `NetHostGame` or `NetJoinGame`, `JoinScreen_AllSeated` after it, which gives out the devices.
+
+In the waiting room every player says "ready", and can take it back (`PollReady` in `racestrt.c`, `Session_SetReady`): A, Space or Enter, each player at a computer
+with their own device. B takes it back too, then leaves. The status "unknown" of the original stands for "not ready", so the messages are the same. The race starts
+when all are ready and somebody is there from another computer; the host's *Start now* does not wait for that. The buttons of the screen belong to player 1.
+Before every race all start as not ready. A game started with `--host` or `--connect` says "ready" by itself, as the original did.
 
 ### The messages
 

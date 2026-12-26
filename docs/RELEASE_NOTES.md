@@ -4,6 +4,8 @@
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
 **New in beta 11**
+- **Split screen and network together, from the menu**: *New network game*, *Split screen and network*. 2 to 4 players at one computer say who plays, then host or join a game, up to 6 players in all. Everybody chooses a car, unless the game type has random cars.
+- **Every player says "ready"** in the waiting room, and can take it back: A on the controller, Space or Enter. The race starts when all are ready. The host can still press *Start now*.
 - **Network: smoke and dents are the same on every computer.** A damaged car could smoke and hang in pieces on its player's screen and look new on the others'. One computer now decides each dent, and all the others show it.
 - With a split screen, too, some hits raised the damage without starting the smoke.
 - All computers in a network game need this version.
@@ -23,11 +25,11 @@
 - Unfinished features are on in beta versions and off in final ones. The first one is network play: the final 1.2.0 comes from the same code, with network play switched off. To choose yourself: `--feature=NetworkPlay` or `--no-feature=NetworkPlay`, or `NetworkPlay = 1` or `0` under `[Features]` in `dethrace.ini`.
 
 **New in beta 7**
-- **Play with other computers** in the same local network, up to 6 players in one game, all seven game types. One computer hosts: *New network game*, *Network*, *Host game*; the others find it in the list there. The host presses *Start now* when all are ready.
+- **Play with other computers** in the same local network, up to 6 players in one game, all seven game types. One computer hosts: *New network game*, *Network*, *Host game*; the others find it in the list there. The race starts when every player has said "ready", or when the host presses *Start now*.
 - Everybody needs this same version. Windows may ask whether the game may use the network: allow it on private networks. The host uses UDP port 12286, or the next free one.
 - Your own car reacts at once, however slow the connection is. In the simulator it plays well up to a ping of about 300 ms. Please tell us how it goes.
 - If a connection breaks, the others see who is missing for 5 to 15 seconds; whoever comes back in that time keeps their car and score.
-- Several players at one computer can join a network game too, for now only with options: `--connect=<address> --local-players=2`. The host's options are `--host --wait-for=<players>`.
+- Several players at one computer can take part too: *Split screen and network*, or the options `--connect=<address> --local-players=2`. The host's options are `--host --wait-for=<players>`.
 - Not there yet: playing over the internet, chat, a button for throwing somebody out. It does not work together with the original game.
 - No more snow and rain in tunnels and mines whose roof can only be seen from inside.
 - Over MCP, the state of the race can be read while it is paused, and says so. In developer mode, *Toggle FPS* also shows the connection in a network game.

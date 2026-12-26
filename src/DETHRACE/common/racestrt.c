@@ -17,6 +17,8 @@
 #include "loading.h"
 #include "netgame.h"
 #include "network.h"
+#include "harness/devices.h"
+#include "seatinput.h"
 #include "newgame.h"
 #include "opponent.h"
 #include "pd/sys.h"
@@ -2687,6 +2689,125 @@ void DrawAnItem__racestrt(int pX, int pY_index, int pFont_index, char* pText) {
         pText);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// dethrace-wide: the original said "ready" for everybody as soon as they were here. Now each player does it, and can take it back. A, Space or Enter
+// is "ready" as long as neither of the screen's buttons is chosen; left, right and down go to the buttons, up goes back.
+// A game that was started with options (--host, --connect) goes on by itself, as before; so does one without a network.
+static unsigned gReady_down[MAX_SEATS];
+
+static int PlayersSayReady(void) {
+
+    return Session_IsOnline() && !harness_game_config.net_host && harness_game_config.net_connect[0] == '\0';
+}
+
+static unsigned ReadyButtons(int pSeat) {
+    int keys;
+    int device = SeatInput_Device(pSeat, &keys);
+
+    return device != 0 ? SeatInput_MenuButtons(device, keys) : 0;
+}
+
+// With several players here each one has their own buttons. A single one uses the menu's
+static void PollReady(int pCurrent_choice) {
+    const tDevice* d;
+    unsigned down, pressed;
+    int i;
+
+    for (i = 0; gSeat_count > 1 && i < gSeat_count; i++) {
+        down = ReadyButtons(i);
+        pressed = down & ~gReady_down[i];
+        gReady_down[i] = down;
+        if ((pressed & eMenu_ok) && (i > 0 || pCurrent_choice < 0)) {
+            Session_SetReady(i, !Session_IsReady(i));
+            if (i > 0) {
+                DRS3StartSound(gEffects_outlet, 3004);
+            }
+        } else if (pressed & eMenu_back) {
+            d = Devices_Get(SeatInput_Device(i, NULL));
+            if (i > 0 || d == NULL || d->kind != eDevice_gamepad) { // the first player's B is the menu's Escape, see ReadyEscape
+                Session_SetReady(i, 0);
+            }
+        }
+    }
+}
+
+static int ReadyEscape(int* pCurrent_choice, int* pCurrent_mode) {
+
+    if (Session_IsReady(0)) {
+        Session_SetReady(0, 0);
+        return 0;
+    }
+    return 1;
+}
+
+static int ReadyLeft(int* pCurrent_choice, int* pCurrent_mode) {
+
+    DRS3StartSound(gEffects_outlet, 3000);
+    *pCurrent_choice = gNet_mode == eNet_mode_host ? 1 : 0;
+    return 1;
+}
+
+static int ReadyRight(int* pCurrent_choice, int* pCurrent_mode) {
+
+    DRS3StartSound(gEffects_outlet, 3000);
+    *pCurrent_choice = 0;
+    return 1;
+}
+
+static int ReadyUp(int* pCurrent_choice, int* pCurrent_mode) {
+
+    DRS3StartSound(gEffects_outlet, 3000);
+    *pCurrent_choice = -1;
+    return 1;
+}
+
+static int ReadyClick(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+
+    DRS3StartSound(gEffects_outlet, 3004);
+    *pCurrent_choice = -1;
+    Session_SetReady(0, !Session_IsReady(0));
+    return 0;
+}
+
+static void DrawReadyHelp(void) {
+    static const char* const lines[2] = { "A, SPACE OR ENTER:", "READY, NOT READY" };
+    int i;
+
+    BrPixelmapRectangleFill(gBack_screen, 106, 172, 108, 21, 0);
+    for (i = 0; i < 2; i++) {
+        TransBrPixelmapText(gBack_screen, 160 - BrPixelmapTextWidth(gBack_screen, gFont_7, (char*)lines[i]) / 2, 175 + 9 * i, 83, gFont_7, (char*)lines[i]);
+    }
+}
+
+// The original's screen with these buttons
+static int ReadyScreen(const tInterface_spec* pSpec) {
+    static tMouse_area areas[3];
+    tInterface_spec spec = *pSpec;
+    int result, i;
+
+    for (i = 0; i < 2; i++) {
+        spec.move_left_new_mode[i] = spec.move_right_new_mode[i] = spec.move_up_new_mode[i] = spec.move_down_new_mode[i] = -1;
+        spec.move_left_delta[i] = spec.move_right_delta[i] = spec.move_up_delta[i] = spec.move_down_delta[i] = 0;
+        spec.move_left_proc[i] = ReadyLeft;
+        spec.move_right_proc[i] = ReadyRight;
+        spec.move_up_proc[i] = ReadyUp;
+        spec.move_down_proc[i] = ReadyLeft;
+        spec.escape_proc[i] = ReadyEscape;
+    }
+    memcpy(areas, pSpec->mouse_areas, pSpec->number_of_mouse_areas * sizeof(areas[0]));
+    memset(&areas[pSpec->number_of_mouse_areas], 0, sizeof(areas[0]));
+    areas[pSpec->number_of_mouse_areas] = (tMouse_area) { { 36, 72 }, { 28, 67 }, { 288, 576 }, { 165, 396 }, -1, -1, 0, ReadyClick };
+    spec.mouse_areas = areas;
+    spec.number_of_mouse_areas++;
+    memset(gReady_down, 0xff, sizeof(gReady_down));
+    NetPlayerStatusChanged(ePlayer_status_unknown);
+    SeatInput_MenuDevice(gSeat_count > 1 ? SeatInput_Device(0, NULL) : 0);
+    result = DoInterfaceScreen(&spec, 0, -1);
+    SeatInput_MenuDevice(0);
+    return result;
+}
+#endif
+
 // IDA: void __usercall NetSynchStartDraw(int pCurrent_choice@<EAX>, int pCurrent_mode@<EDX>)
 // FUNCTION: CARM95 0x00453c5b
 void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
@@ -2696,6 +2817,12 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
 
     number_ready = 0;
     CheckPlayersAreResponding();
+#ifdef DETHRACE_FIX_BUGS
+    if (PlayersSayReady()) {
+        PollReady(pCurrent_choice);
+        DrawReadyHelp();
+    } else
+#endif
     NetPlayerStatusChanged(ePlayer_status_ready);
     for (i = 0; i < COUNT_OF(gNet_players); i++) {
         BrPixelmapRectangleFill(gBack_screen,
@@ -2738,6 +2865,9 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
         DrawAnItem__racestrt(gCurrent_graf_data->start_synch_x_2,
             i,
             (gNet_players[i].player_status == ePlayer_status_ready) ? 83 : ((gNet_players[i].player_status == ePlayer_status_not_responding) ? 247 : 4),
+#ifdef DETHRACE_FIX_BUGS
+            gNet_players[i].player_status == ePlayer_status_unknown ? "NOT READY" :
+#endif
             GetMiscString(kMiscString_NetworkPlayerStatus_START + gNet_players[i].player_status));
 #ifdef DETHRACE_FIX_BUGS
         if (gNet_players[i].player_status == ePlayer_status_ready || (gNet_mode == eNet_mode_host && Net_IsGone(i))) {
@@ -2747,7 +2877,11 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
             number_ready++;
         }
     }
-    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1 && (!gNo_races_yet || gNumber_of_net_players == 6 || !Session_IsOnline() || (harness_game_config.net_wait > 0 && gNumber_of_net_players >= harness_game_config.net_wait))) {
+    if (gNet_mode == eNet_mode_host && gNumber_of_net_players == number_ready && gNumber_of_net_players > 1
+#ifdef DETHRACE_FIX_BUGS
+        && (!PlayersSayReady() || Session_HasRemotePlayers()) // the players here don't start without the others, except with "Start now"
+#endif
+        && (!gNo_races_yet || gNumber_of_net_players == 6 || !Session_IsOnline() || PlayersSayReady() || (harness_game_config.net_wait > 0 && gNumber_of_net_players >= harness_game_config.net_wait))) {
         SignalToStartRace();
         gSynch_race_start = 1;
         gNo_races_yet = 0;
@@ -2771,6 +2905,20 @@ int NetSynchStartDone(int pCurrent_choice, int pCurrent_mode, int pGo_ahead, int
 // IDA: int __usercall NetSynchStartGoAhead@<EAX>(int *pCurrent_choice@<EAX>, int *pCurrent_mode@<EDX>)
 // FUNCTION: CARM95 0x00454047
 int NetSynchStartGoAhead(int* pCurrent_choice, int* pCurrent_mode) {
+
+#ifdef DETHRACE_FIX_BUGS
+    if (PlayersSayReady()) {
+        if (*pCurrent_choice < 0) {
+            if (gSeat_count < 2) {
+                Session_SetReady(0, !Session_IsReady(0));
+            }
+            return 0;
+        }
+        if (gSeat_count > 1 && !EitherMouseButtonDown() && !(ReadyButtons(0) & eMenu_ok)) {
+            return 0; // another player's key; the buttons are the first one's
+        }
+    }
+#endif
 
     if (*pCurrent_choice != 0 && (gNet_mode != eNet_mode_host || *pCurrent_choice < 0)) {
         DRS3StartSound(gEffects_outlet, 3100);
@@ -2946,6 +3094,11 @@ tSO_result NetSynchRaceStart2(tNet_synch_mode pMode) {
     }
     TurnOnPaletteConversion();
 
+#ifdef DETHRACE_FIX_BUGS
+    if (PlayersSayReady()) {
+        result = ReadyScreen(pMode == eNet_synch_client ? &interface_spec_c : &interface_spec_hf); // the host can always start
+    } else
+#endif
     switch (pMode) {
     case eNet_synch_host_first:
         result = DoInterfaceScreen(&interface_spec_hf, 0, 1);

@@ -15,6 +15,14 @@ enum {
 
 // "New network game" in the main menu: the question which kind, and all the rest
 int JoinScreen_Do(void);
+// Several players here and others at other computers. The original's menus for network games ask for what differs:
+int JoinScreen_Shared(void);
+int JoinScreen_ChooseCars(tNet_game_options* pOptions, int pHost); // 0 = gone back
+int JoinScreen_FirstCar(void);
+char* JoinScreen_FirstName(void); // 32 characters; the list of games lets the first player change it
+int JoinScreen_SeatAll(void);      // before the game is hosted or joined
+void JoinScreen_AllSeated(void);   // after that
+int JoinScreen_NetworkPending(void); // chosen while a race was running: call DoMultiPlayerStart
 // Starts what was chosen while another game was running. 0 = nothing was
 int JoinScreen_StartPending(void);
 

@@ -1678,7 +1678,7 @@ static int Repairing(int pPlayer) {
 }
 
 static const char* PlayerStatus(int pPlayer) {
-    static const char* names[] = { "unknown", "ready", "loading", "wrecks gallery", "summary", "not responding", "racing", "menu", "recovering", "action replay" };
+    static const char* names[] = { "not ready", "ready", "loading", "wrecks gallery", "summary", "not responding", "racing", "menu", "recovering", "action replay" };
     const tNet_game_player_info* p = &gNet_players[pPlayer];
 
     if (Net_IsGone(pPlayer)) {

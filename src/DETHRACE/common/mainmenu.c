@@ -600,6 +600,8 @@ tMM_result DoMainMenu(tU32 pTime_out, int pSave_allowed, int pContinue_allowed) 
 #ifdef DETHRACE_FIX_BUGS
     else if (JoinScreen_StartPending()) {
         return eMM_n_start;
+    } else if (JoinScreen_NetworkPending() && DoMultiPlayerStart() == 1) {
+        return eMM_n_start;
     }
 #endif
     the_result = GetMainMenuOption(pTime_out, pContinue_allowed);
