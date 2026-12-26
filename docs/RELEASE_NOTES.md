@@ -3,6 +3,9 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 8**
+- Unfinished features are on in beta versions and off in final ones. The first one is network play: the final 1.2.0 comes from the same code, with network play switched off. To choose yourself: `--feature=NetworkPlay` or `--no-feature=NetworkPlay`, or `NetworkPlay = 1` or `0` under `[Features]` in `dethrace.ini`.
+
 **New in beta 7**
 - **Play with other computers** in the same local network, up to 6 players in one game, all seven game types. One computer hosts: *New network game*, *Network*, *Host game*; the others find it in the list there. The host presses *Start now* when all are ready.
 - Everybody needs this same version. Windows may ask whether the game may use the network: allow it on private networks. The host uses UDP port 12286, or the next free one.

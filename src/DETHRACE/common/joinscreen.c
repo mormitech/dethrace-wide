@@ -9,6 +9,7 @@
 #include "graphics.h"
 #include "harness/config.h"
 #include "harness/devices.h"
+#include "harness/features.h"
 #include "harness/os.h"
 #include "harness/trace.h"
 #include "init.h"
@@ -1472,7 +1473,12 @@ int JoinScreen_Do(void) {
     int result;
 
     for (;;) {
-        result = KindScreen();
+        if (Feature_On(eFeature_network_play)) {
+            result = KindScreen();
+        } else {
+            FadePaletteDown(); // nothing to ask; the frame has other colours than the main menu
+            result = eJoin_started;
+        }
         if (result != eJoin_started) {
             return result;
         }
@@ -1483,7 +1489,7 @@ int JoinScreen_Do(void) {
         if (SetUpGame(0) != eJoin_cancelled) {
             break;
         }
-        if (gProgram_state.prog_status == eProg_quit) {
+        if (gProgram_state.prog_status == eProg_quit || !Feature_On(eFeature_network_play)) {
             return eJoin_cancelled;
         }
     }

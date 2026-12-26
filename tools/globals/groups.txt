@@ -39,6 +39,7 @@ seat input gLast_poll_keys gKey_poll_counter gLast_key_down_time gLast_key_down
 seat globvars gKeys_pressed
 machine vibrate
 machine devices
+machine features
 machine seatinput
 seat weather gCover* gSnow_camera_speed gSnow_have_camera gSnow_last_camera gWeather_count_seen WeatherUpdate.last_columns
 seat network ReceivedWasted.*

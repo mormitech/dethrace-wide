@@ -1,6 +1,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
 #include "seat.h"
+#include "harness/features.h"
 #include "seatinput.h"
 #include "session.h"
 #include <stdio.h>
@@ -71,6 +72,10 @@ int Seat_Test(void) {
     Expect(RaceIsOver(), "over when all are done");
     gRace_finished = 0;
     Expect(Seat_SetCount(1) && gLap == 20 && !RaceIsOver() && !Seat_Enter(1), "one seat again");
+    Expect(Feature_IsFinalVersion("v1.2.0") && Feature_IsFinalVersion("v1.10.12"), "final versions");
+    Expect(!Feature_IsFinalVersion("v1.2.0-beta.8") && !Feature_IsFinalVersion("v1.2.0-3-gabc1234") && !Feature_IsFinalVersion("unknown")
+            && !Feature_IsFinalVersion("v1.2") && !Feature_IsFinalVersion("") && !Feature_IsFinalVersion("v1.2.0+dirty"),
+        "everything else is a beta");
     Expect(SeatInput_Test(), "each player has their own device");
     Expect(Session_Test(), "several players without a network");
     printf("seat test: %s\n", gFailed ? "FAILED" : "ok");

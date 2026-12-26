@@ -57,7 +57,7 @@ In the cockpit, pushing the left stick hard also looks into the corner. Keyboard
 Only in developer mode (`--developer`, or `--dev`): hold **LB** for half a second in a race and a translucent wheel of developer items fades in (a shorter LB press does nothing, it is kept free for another action). Move the right stick and a bloody hand (the game's own cursor) points at a slot on the ring, in the direction of the stick, like the GTA and RDR wheels; pushing it past 15% of its way is enough. The hand is only there while you push the stick further than that: let go of the stick and nothing is selected. **Let go of LB with the pointer on an item to run it** (no hand, an empty slot, or letting go in a menu: nothing happens). While the wheel is open, the right stick does not move the camera and A does not handbrake. Items: **Weather** (*snow* or *rain*, on and off: flakes or drops in the 3D world around the camera, so they come towards you as you drive, are hidden by what is in front of them, and do not fall under bridges or in tunnels; their number is fixed, whatever the size of the map, see `weather.c`), **Record** and **Toggle FPS** (shows or hides the frames per second in the top right corner, only that number, in the font of the I key's display). **RB** changes the highlighted item's option: Weather is *snow* (default) or *rain*, Record is *video* (default), *gif* or *screenshot*; while a recording runs the item reads **STOP**. The wheel is gone before a screenshot or recording starts.
 
 ### Split screen for 2 to 4 players
-Play the original's multiplayer games on one screen: *New network game*, then *Split screen*.
+Play the original's multiplayer games on one screen: *New network game*, and *Split screen* if the game asks.
 - **Who plays?** Everybody presses A on their controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. Up and down choose the name, left and right the place on the screen; with two players, X or Tab switches between side by side and stacked.
 - **Player 1 chooses** the game, the options and the track; then everybody chooses a car at the same time.
 - **All seven games**: fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox. After every race a table shows the points and what comes next.
@@ -67,7 +67,7 @@ Play the original's multiplayer games on one screen: *New network game*, then *S
 - Only the outside view, and no computer opponents, police or action replay.
 
 ### Network play
-Up to 6 players at several computers in the same local network (beta).
+Up to 6 players at several computers in the same local network. **Not finished: on in beta versions, off in final ones.** To switch it on in a final version, start with `--feature=NetworkPlay`, or put `NetworkPlay = 1` under `[Features]` in [dethrace.ini](docs/CONFIGURATION.md).
 - **Host**: *New network game*, *Network*, *Host game*; choose the game type and the race, and press *Start now* when all are ready. **Join**: choose the game in the list at the same place.
 - Everybody needs the same version of the game. Windows may ask whether the game may use the network. The host uses UDP port 12286, or the next free one.
 - If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.

@@ -6,6 +6,7 @@
 #include "include/harness/os.h"
 #include "ini.h"
 #include "harness/camtune.h"
+#include "harness/features.h"
 #include "harness/udp.h"
 #include "harness/mcp.h"
 #include "harness/perf.h"
@@ -275,6 +276,9 @@ const char* Harness_CrashVersion(void) {
     return DETHRACE_VERSION;
 }
 
+static char gNo_network_play[] = "Playing with other computers is not finished and is switched off in this version. "
+                                 "A beta version has it, or start with --feature=NetworkPlay.";
+
 int Harness_Init(int* argc, char* argv[]) {
 
     printf("Dethrace version: %s\n", DETHRACE_VERSION);
@@ -330,6 +334,14 @@ int Harness_Init(int* argc, char* argv[]) {
 #endif
     // now resolve the platform
     if (Harness_InitPlatform() != 0) {
+        return 1;
+    }
+
+    if ((harness_game_config.net_host || harness_game_config.net_connect[0] != '\0') && !Feature_On(eFeature_network_play)) {
+        fprintf(stderr, "%s\n", gNo_network_play);
+        if (gHarness_platform.ShowErrorMessage != NULL) {
+            gHarness_platform.ShowErrorMessage("Dethrace Wide", gNo_network_play);
+        }
         return 1;
     }
 
@@ -533,6 +545,12 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
         } else if (strcasecmp(argv[i], "--game-completed") == 0) {
             harness_game_config.game_completed = 1;
             consumed = 1;
+        } else if (strstr(argv[i], "--feature=") == argv[i] || strstr(argv[i], "--no-feature=") == argv[i]) {
+            // features.c: what is unfinished is off in a final version
+            if (!Feature_Set(strchr(argv[i], '=') + 1, argv[i][2] == 'f')) {
+                LOG_WARN2("Unknown feature: %s", argv[i]);
+            }
+            consumed = 1;
         } else if (strcasecmp(argv[i], "--host") == 0) {
             harness_game_config.net_host = 1;
             harness_game_config.quickstart = 1;
@@ -657,6 +675,12 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
     } else if (MATCH("Sound", "VolumeMultiplier")) {
         f = atof(value);
         harness_game_config.volume_multiplier = f;
+    }
+
+    else if (strcmp(section, "Features") == 0) {
+        if (!Feature_Set(name, value[0] == '1')) {
+            LOG_WARN2("Unknown feature in dethrace.ini: %s", name);
+        }
     }
 
     else if (MATCH("Network", "AdapterName")) {

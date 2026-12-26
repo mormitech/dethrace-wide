@@ -57,6 +57,7 @@ target_sources(harness PRIVATE
     crashreports.c
     devices.c
     drive.c
+    features.c
     gamestate.c
     mcp.c
     net/udp.c
@@ -69,6 +70,7 @@ target_sources(harness PRIVATE
     include/harness/capture.h
     include/harness/devices.h
     include/harness/drive.h
+    include/harness/features.h
     include/harness/gamestate.h
     include/harness/mcp.h
     include/harness/udp.h

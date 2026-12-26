@@ -65,6 +65,11 @@ Enabled = 1
 SoundOptionsScreen = 1
 VolumeMultiplier = 1
 
+; Unfinished features: on in a beta version, off in a final one. A line here decides for both. 1 = on, 0 = off
+; (or start with --feature=NetworkPlay, --no-feature=NetworkPlay)
+;[Features]
+;NetworkPlay = 1
+
 [Network]
 AdapterName = ""
 ```

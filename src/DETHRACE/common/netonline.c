@@ -3,6 +3,7 @@
 #include "displays.h"
 #include "globvrpb.h"
 #include "harness/config.h"
+#include "harness/features.h"
 #include "harness/os.h"
 #include "harness/perf.h"
 #include "harness/trace.h"
@@ -162,6 +163,9 @@ static void CloseEnd(void) {
 static int OpenForClient(void) {
     tUdp_error error;
 
+    if (!Feature_On(eFeature_network_play)) {
+        return 0;
+    }
     if (gEnd != NULL && !gHosting) {
         return 1;
     }
@@ -195,6 +199,9 @@ static int Host(tNet_game_details* pGame, char* pHost_name, void** pHost_address
     int i;
 
     CloseEnd();
+    if (!Feature_On(eFeature_network_play)) {
+        return 0;
+    }
     if (harness_game_config.net_port != 0) {
         gEnd = Udp_Open(harness_game_config.net_port, NET_COMPUTERS, &error);
     } else {

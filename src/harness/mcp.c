@@ -5,6 +5,7 @@
 #include "harness/capture.h"
 #include "harness/crashreports.h"
 #include "harness/drive.h"
+#include "harness/features.h"
 #include "harness/gamestate.h"
 #include "harness/gametools.h"
 #include "harness/os.h"
@@ -413,7 +414,7 @@ static const char* kToolsJson =
     "without section the answer lists the sections; offset and length (default 60000) page through it. Other files (the .dmp memory dump) come as base64 chunks with offset and length (default 262144, at most 393216), total size and SHA-256; "
     "call again with next_offset until eof is true. The dump is large: a client on the same PC should read the path from crash_reports instead. Only files in the report folders are served.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"section\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
-    "{\"name\":\"game_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The running game: version, platform, build date, developer mode, MCP port.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"game_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The running game: version, platform, build date, developer mode, MCP port, and which unfinished features are on (they are off in a final version).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
     "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
     "(a guard ends an open recording after 2 minutes for gif, 15 for video, or when the game ends). action=status tells what runs or the last result. "
@@ -1443,7 +1444,12 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
 #else
         SbAppend(&text, ",\"platform\":\"linux\"");
 #endif
-        SbPrintf(&text, ",\"developer_mode\":%s,\"mcp_port\":%d,\"game_clock_ms\":%u}", harness_game_config.developer ? "true" : "false", harness_game_config.mcp_port, CamTune_Now());
+        SbPrintf(&text, ",\"developer_mode\":%s,\"mcp_port\":%d,\"game_clock_ms\":%u", harness_game_config.developer ? "true" : "false", harness_game_config.mcp_port, CamTune_Now());
+        SbPrintf(&text, ",\"final_version\":%s,\"features\":{", Feature_IsFinalVersion(ver) ? "true" : "false");
+        for (int f = 0; f < eFeature_count; f++) {
+            SbPrintf(&text, "%s\"%s\":%s", f > 0 ? "," : "", Feature_Name(f), Feature_On(f) ? "true" : "false");
+        }
+        SbAppend(&text, "}}");
     } else if (strcmp(name, "telemetry_get") == 0) {
         is_error = !TelemetryGet(&text, j, args);
     } else if (strcmp(name, "game_files") == 0) {
