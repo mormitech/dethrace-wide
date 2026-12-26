@@ -373,6 +373,11 @@ static br_uint_32 Lab_GetTicks(void) {
     return (br_uint_32)(gLab_time + gLab_late);
 }
 
+// The game waits for the button to be let go without drawing anything: with the real clock gLab_time stands still then
+static int MenuHolds(void) {
+    return (RealTime() ? Perf_NowMs() - gLab_real : gLab_time) < gLab_menu_until;
+}
+
 static void RealSleep(double pMs) {
 #ifdef _WIN32
     Sleep((DWORD)pMs);
@@ -447,7 +452,7 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
     memset(pState, 0, sizeof(*pState));
     for (i = 0; i < MAX_SEATS; i++) {
         if (pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) {
-            pState->buttons = gLab_time < gLab_menu_until ? gLab_menu_buttons[i] : 0;
+            pState->buttons = MenuHolds() ? gLab_menu_buttons[i] : 0;
         }
         if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
                 || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
@@ -875,7 +880,7 @@ static void Lab_SetKeyHandler(void (*pHandler)(void)) {
 }
 
 static void Lab_GetKeyboardState(br_uint_32* pBuffer) {
-    if (gLab_time < gLab_menu_until) {
+    if (MenuHolds()) {
         memcpy(pBuffer, gLab_menu_keys, 32);
     } else {
         memset(pBuffer, 0, 32);
