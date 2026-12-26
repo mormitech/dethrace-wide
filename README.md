@@ -64,7 +64,15 @@ Play the original's multiplayer games on one screen: *New network game*, then *S
 - **Everyone for themselves**: every player has their own car, damage, credits, repairs, power-ups, map, horn and vibration, and hears what is near their car.
 - **Start or Esc** pauses for everybody. Whoever paused has the menu; one player can leave while the others go on. If a controller is lost, press a button on another one.
 - Four players cost about a quarter more computing time than one (measured on an Apple M4 at 1920x1080).
-- Only the outside view, and no computer opponents, police or action replay. There is no play with other computers yet.
+- Only the outside view, and no computer opponents, police or action replay.
+
+### Network play
+Up to 6 players at several computers in the same local network (beta).
+- **Host**: *New network game*, *Network*, *Host game*; choose the game type and the race, and press *Start now* when all are ready. **Join**: choose the game in the list at the same place.
+- Everybody needs the same version of the game. Windows may ask whether the game may use the network. The host uses UDP port 12286, or the next free one.
+- If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.
+- By command line: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there). With `--local-players=2` to `4` several players at one computer take part, with a split screen.
+- Not over the internet yet, and not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 ### Quick start
 `--quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual. Developer mode does not switch it on: `--developer` alone starts the game normally, with its menus; add `--quickstart` for both.

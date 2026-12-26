@@ -1,7 +1,17 @@
 ## Dethrace Wide
 
-### Beta: split screen for 2 to 4 players
-**This is a test version.** Single player drives exactly as in 1.1.0. Split screen is new and was tested in a simulator only, so expect rough edges and please report them.
+### Beta: split screen for 2 to 4 players, and network play
+**This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
+
+**New in beta 7**
+- **Play with other computers** in the same local network, up to 6 players in one game, all seven game types. One computer hosts: *New network game*, *Network*, *Host game*; the others find it in the list there. The host presses *Start now* when all are ready.
+- Everybody needs this same version. Windows may ask whether the game may use the network: allow it on private networks. The host uses UDP port 12286, or the next free one.
+- Your own car reacts at once, however slow the connection is. In the simulator it plays well up to a ping of about 300 ms. **It was not tried on two real computers yet**: please tell us how it goes.
+- If a connection breaks, the others see who is missing for 5 to 15 seconds; whoever comes back in that time keeps their car and score.
+- Several players at one computer can join a network game too, for now only with options: `--connect=<address> --local-players=2`. The host's options are `--host --wait-for=<players>`.
+- Not there yet: playing over the internet, chat, a button for throwing somebody out. It does not work together with the original game.
+- No more snow and rain in tunnels and mines whose roof can only be seen from inside.
+- Over MCP, the state of the race can be read while it is paused, and says so. In developer mode, *Toggle FPS* also shows the connection in a network game.
 
 **New in beta 6**
 - The picture is drawn a little faster, with one player and with several. It looks exactly the same.
