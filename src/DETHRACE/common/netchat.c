@@ -571,7 +571,7 @@ void Chat_DrawLobby(void) {
             snprintf(text, sizeof(text), "%s ", gLines[i].name);
             LobbyText(left, y, colours[gLines[i].colour], text);
             first = left + BrPixelmapTextWidth(gBack_screen, gFont_7, text);
-            snprintf(text, sizeof(text), "%s", gLines[i].text);
+            snprintf(text, sizeof(text), "%.*s", (int)sizeof(text) - 1, gLines[i].text);
             while (text[0] != '\0' && first + BrPixelmapTextWidth(gBack_screen, gFont_7, text) > left + 244) {
                 text[strlen(text) - 1] = '\0';
             }

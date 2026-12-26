@@ -1038,7 +1038,9 @@ static int Lab_Init(tHarness_platform* pPlatform) {
     pPlatform->GetMousePosition = Lab_GetMouse;
     pPlatform->GetMouseButtons = Lab_GetMouse;
     pPlatform->ReadGamepad = Lab_ReadGamepad;
-    Devices_Plugged(eDevice_gamepad, &gLab_steer, "Lab");
+    if (Setting("LAB_PADS", 1.0) >= 1.0) { // 0: the keyboard alone, with the keys of LAB_MENU_RACE
+        Devices_Plugged(eDevice_gamepad, &gLab_steer, "Lab");
+    }
     for (i = 1; i < MAX_SEATS && (i < harness_game_config.local_players || i < (int)Setting("LAB_PADS", 1.0)); i++) {
         snprintf(name, sizeof(name), "Lab %d", i + 1);
         Devices_Plugged(eDevice_gamepad, &gLab_pads[i], name);

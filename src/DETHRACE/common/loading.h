@@ -104,6 +104,10 @@ void LoadInRegisteeDir(char* pThe_dir_path);
 
 void LoadInRegistees(void);
 
+void ApplyKeyLayout(void);
+
+int KeyForFile(int pAction);
+
 void LoadKeyMapping(void);
 
 void LoadInterfaceStuff(int pWithin_race);

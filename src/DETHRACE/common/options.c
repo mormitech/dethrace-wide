@@ -982,6 +982,9 @@ void SetKeysToDefault(void) {
         fscanf(f, "%d", &gKey_mapping[i]);
     }
     fclose(f);
+#ifdef DETHRACE_FIX_BUGS
+    ApplyKeyLayout();
+#endif
 }
 
 // IDA: void __cdecl SaveKeyMapping()
@@ -999,7 +1002,11 @@ void SaveKeyMapping(void) {
         FatalError(kFatalError_OpenKeyMapFile);
     }
     for (i = 0; i < COUNT_OF(gKey_mapping); i++) {
+#ifdef DETHRACE_FIX_BUGS
+        fprintf(f, "%d", KeyForFile(i));
+#else
         fprintf(f, "%d", gKey_mapping[i]);
+#endif
         fputc('\r', f);
         fputc('\n', f);
     }

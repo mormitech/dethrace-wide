@@ -84,7 +84,7 @@ Without `--quickstart` and `--local-players` the program starts in the main menu
 | `LAB_MENU_RACE` | the same with the seconds since the first race began, for the menus in it and after it | |
 | `LAB_MENU_PICTURE` | start of the names of the pictures, one every `LAB_MENU_EVERY` seconds | 1 |
 | `LAB_MENU_SECONDS` | when to stop if no race began | 1000 |
-| `LAB_PADS` | how many controllers there are | 1 |
+| `LAB_PADS` | how many controllers there are; 0 to drive with keys: `LAB_MENU_RACE=0:key_200+5` holds the arrow key up for 5 seconds | 1 |
 
 ## Replaying a player's drive
 

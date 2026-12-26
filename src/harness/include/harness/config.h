@@ -42,6 +42,8 @@ typedef struct tHarness_game_dir {
     char directory[MAX_PATH];
 } tHarness_game_dir;
 
+enum { eKey_layout_file, eKey_layout_arrows, eKey_layout_wasd };
+
 typedef struct tHarness_game_config {
     int enable_cd_check;
     int physics_per_frame;
@@ -59,6 +61,8 @@ typedef struct tHarness_game_config {
     int verbose;
     int opengl_3dfx_mode;
     int game_completed;
+    // --keys=numpad, arrows or wasd: without it the game's own key file counts, which has the number pad
+    int key_layout; // eKey_layout_*
     // --quickstart: skip the intro and menus, start a race with a random car and track at once (with or without --developer)
     int quickstart;
     // --local-players=N: quickstart with 2 to 4 players at this computer; --game-type=0..8 (tNet_game_type), -1 = as chosen last in the menus

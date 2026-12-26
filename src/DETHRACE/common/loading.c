@@ -811,6 +811,65 @@ void LoadInRegistees(void) {
     LoadInRegisteeDir(gApplication_path);
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// --keys=arrows or --keys=wasd: these keys come on top of the ones in the key file, which keeps its own.
+// Without the option the file counts alone: the original's keys, with the number pad for driving.
+typedef struct tKey_change {
+    int action;
+    int key;
+} tKey_change;
+
+static const tKey_change gArrow_keys[] = {
+    { 46, 70 }, { 47, 71 }, { 48, 72 }, { 49, 73 }, // drive: the arrow keys
+    { KEYMAP_MOVE_UP, 43 }, { KEYMAP_MOVE_DOWN, 39 }, { KEYMAP_MOVE_LEFT, 21 }, { KEYMAP_MOVE_RIGHT, 24 }, // camera: W S A D
+    { KEYMAP_SOUND, 34 }, { KEYMAP_LOOK_FORWARD, 27 }, { KEYMAP_LOOK_LEFT, 37 }, { KEYMAP_LOOK_RIGHT, 25 },
+    { KEYMAP_BUY_OFFENSE, 69 }, { KEYMAP_VIEW_NETPLAYER, 106 }
+};
+static const tKey_change gWasd_keys[] = {
+    { 46, 21 }, { 47, 24 }, { 48, 43 }, { 49, 39 }, // drive: A D W S
+    { KEYMAP_SOUND, 34 }, { KEYMAP_LOOK_FORWARD, 27 }
+};
+static SEAT_VAR int gFile_keys[67]; // what the key file says
+
+static int LayoutKeys(const tKey_change** pKeys) {
+    switch (harness_game_config.key_layout) {
+    case eKey_layout_arrows:
+        *pKeys = gArrow_keys;
+        return COUNT_OF(gArrow_keys);
+    case eKey_layout_wasd:
+        *pKeys = gWasd_keys;
+        return COUNT_OF(gWasd_keys);
+    default:
+        return 0;
+    }
+}
+
+void ApplyKeyLayout(void) {
+    const tKey_change* keys = NULL;
+    int i;
+    int n = LayoutKeys(&keys);
+
+    memcpy(gFile_keys, gKey_mapping, sizeof(gFile_keys));
+    for (i = 0; i < n; i++) {
+        gKey_mapping[keys[i].action] = keys[i].key;
+    }
+}
+
+// The key to write into the file: a key of the layout is not the player's own choice, so the file keeps what it had.
+int KeyForFile(int pAction) {
+    const tKey_change* keys = NULL;
+    int i;
+    int n = LayoutKeys(&keys);
+
+    for (i = 0; i < n; i++) {
+        if (keys[i].action == pAction && keys[i].key == gKey_mapping[pAction]) {
+            return gFile_keys[pAction];
+        }
+    }
+    return gKey_mapping[pAction];
+}
+#endif
+
 // IDA: void __cdecl LoadKeyMapping()
 // FUNCTION: CARM95 0x0041d992
 void LoadKeyMapping(void) {
@@ -830,6 +889,9 @@ void LoadKeyMapping(void) {
     }
 
     fclose(f);
+#ifdef DETHRACE_FIX_BUGS
+    ApplyKeyLayout();
+#endif
 }
 
 // IDA: void __usercall LoadInterfaceStuff(int pWithin_race@<EAX>)

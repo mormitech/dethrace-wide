@@ -80,6 +80,12 @@ Up to 6 players at several computers in the same local network. **Not finished: 
 - Not over the internet yet, and not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 ### Quick start
+`--keys=arrows` or `--keys=wasd` chooses the keys for driving. Without it, or with `--keys=numpad`, the original's keys count: the number pad. With the arrow keys, W A S D move the camera (W and S zoom); with both, the sound key is N and *look forward* is G. The game's own key files are not changed.
+
+```
+dethrace --keys=arrows
+```
+
 `--quickstart` skips the logos, the opening animation, the menus and the grid screen. You land in a race on a random track, in a random car with every upgrade at maximum, on the last slot of the grid, and the race starts at once without the countdown. It is only for the first game: when the race ends, the menus work as usual. Developer mode does not switch it on: `--developer` alone starts the game normally, with its menus; add `--quickstart` for both.
 
 ```

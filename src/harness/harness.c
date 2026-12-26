@@ -488,6 +488,20 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
                 harness_game_config.screen_width = (int)(720 * r + .5f);
             }
             consumed = 1;
+        } else if (strstr(argv[i], "--keys=") == argv[i]) {
+            const char* layout = argv[i] + strlen("--keys=");
+
+            if (strcasecmp(layout, "arrows") == 0) {
+                harness_game_config.key_layout = eKey_layout_arrows;
+            } else if (strcasecmp(layout, "wasd") == 0) {
+                harness_game_config.key_layout = eKey_layout_wasd;
+            } else {
+                harness_game_config.key_layout = eKey_layout_file;
+                if (strcasecmp(layout, "numpad") != 0) {
+                    fprintf(stderr, "--keys=%s is not known. Use --keys=numpad, --keys=arrows or --keys=wasd\n", layout);
+                }
+            }
+            consumed = 1;
         } else if (strcasecmp(argv[i], "-quickstart") == 0 || strcasecmp(argv[i], "--quickstart") == 0) {
             // skip the intro and the menus: random track, random car with maxed-out upgrades, last grid slot, instant start
             harness_game_config.quickstart = 1;
