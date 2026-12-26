@@ -3,7 +3,7 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
-**New since beta 13**
+**New in beta 14**
 - **Split screen: every player sees the pedestrians on their map** when they should be there. Only the first player did.
 - **Split screen: every player sees the damage of their car**, also when the cars change between races, and now in every layout, not only side by side.
 - **Split screen: revs, gear and speed** in every player's view, as in single player but smaller.
