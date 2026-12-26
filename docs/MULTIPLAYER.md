@@ -363,6 +363,12 @@ Two cars pushing each other for ten seconds at 300 ms stay within 0.7 m (95%). A
 With **Toggle FPS** on the developer wheel a network game also shows ping and lost packets, KB per second out and in, and the average correction. Save
 telemetry has the `net_` columns, MCP has `network_info` (connections) and `players_info` (every player: status, score, damage, levels), and crash reports have the state and the last 32 events. None of them contains an address.
 
+### The way in from the internet
+`harness/net/router.c` asks the router for the host's UDP port with UPnP: search (SSDP), description, `AddPortMapping`, `GetExternalIPAddress`, one small step per frame, so nothing waits.
+The permission is for two hours and renewed after one; routers that only know permanent ones (error 725) get such an order. It is removed when the host closes the game or the program ends;
+after a crash it runs out by itself. Only a router that answers from the address in its own description, inside the local network, is believed. No server outside is asked for anything.
+It never happens by itself: X or Tab twice in the waiting room (`DrawWayIn`), or `--open-router`. `DETHRACE_ROUTER=127.0.0.1:<port>` is for tests with a stand-in.
+
 ### Safety: what a changed program or a stranger can do
 Whoever joins may run something else than this game. What holds then:
 - **Everything is read by the codec** (`netcodec.c`): ranges, no infinite numbers, texts that can be drawn, nothing longer than allowed. Places, speeds and dents

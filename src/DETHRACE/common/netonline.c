@@ -6,6 +6,7 @@
 #include "harness/features.h"
 #include "harness/os.h"
 #include "harness/perf.h"
+#include "harness/router.h"
 #include "harness/secret.h"
 #include "harness/trace.h"
 #include "netcodec.h"
@@ -209,6 +210,7 @@ static void Forget(void) {
 
 static void CloseEnd(void) {
 
+    Router_Close();
     Udp_Close(gEnd);
     gEnd = NULL;
     Forget();
@@ -275,6 +277,9 @@ static int Host(tNet_game_details* pGame, char* pHost_name, void** pHost_address
         }
         Secret_Key(harness_game_config.net_password, gSalt, gKey);
         gHas_password = 1;
+    }
+    if (harness_game_config.net_open_router) {
+        Router_Open(Udp_Port(gEnd));
     }
     Note(gHas_password ? "game with a password opened" : "game opened");
     gHosting = 1;
@@ -1284,6 +1289,16 @@ void NetOnline_Service(void) {
     tUdp_stats stats;
     int i;
 
+    {
+        static const char* const words[] = { "off", "asking", "open", "open, but behind another router", "no answer", "refused", "the port is taken" };
+        static tRouter_state before;
+
+        Router_Service();
+        if (Router_State() != before) {
+            before = Router_State();
+            Note("router: %s", words[before]); // no address: this goes into crash reports
+        }
+    }
 #ifdef DETHRACE_PLATFORM_LAB
     if (getenv("LAB_NET_NONSENSE") != NULL && gEnd != NULL && gNumber_of_net_players > 1 && gThis_net_player_index >= 0
         && ((gProgram_state.racing && !gWait_for_it) || getenv("LAB_NET_WORST") != NULL)) {

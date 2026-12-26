@@ -77,7 +77,12 @@ Up to 6 players at several computers in the same local network. **Not finished: 
 - **Action replay** when the race is over: Y on the controller, or the replay key.
 - If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.
 - By command line: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--password=` (the same for all; it is never sent), `--wait-for=<players>` (the race starts by itself when so many are there). With `--local-players=2` to `4` several players at one computer take part, with a split screen.
-- Not over the internet yet, and not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+- **Over the internet**: the host's router must let the game in. In the waiting room, press X on the controller or Tab, and once more to confirm: the game asks the router (UPnP) and shows the address for the others. The way in is closed again when the game ends. `--open-router` does it with `--host`. The others start the game with `--connect=<that address>`; choosing it in the menu is not possible yet. Set a `--password=`: anybody who knows the address can try to join. Nothing is encrypted. If it does not work:
+  - *The router does not answer* or *refuses*: switch on UPnP in the router's settings, or forward the UDP port shown (normally 12286) to this computer by hand. The address of this computer is at the top of the waiting room.
+  - *The port goes to another computer*: start with another one, `--port=12300`.
+  - *The provider shares your address*: several customers have the same address, so nobody can reach you. Let somebody else host, or ask the provider for a public address.
+  - Windows: allow the game in the firewall, for public networks too if yours is one.
+- Not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 ### Quick start
 `--keys=arrows` or `--keys=wasd` chooses the keys for driving. Without it, or with `--keys=numpad`, the original's keys count: the number pad. With the arrow keys, W A S D move the camera (W and S zoom); with both, the sound key is N and *look forward* is G. The game's own key files are not changed.

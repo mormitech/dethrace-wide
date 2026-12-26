@@ -15,6 +15,7 @@
 - **Split screen: the cockpit view**, with mirror and instruments, for every player: X on the controller, C or L on the keyboard.
 - **Action replay in games with several players**, on the whole screen, with the car of any player: from the pause menu, or in a network game when the race is over (Y).
 - **Chat** in network games, in the race and in the waiting room: hold RB for a list of messages, or type with a keyboard. The host can silence somebody.
+- **Hosting over the internet**, a first step: in the waiting room, X or Tab twice asks your router to let the game in, and shows the address for the others. They join with `--connect=<address>`; the README tells what to do when the router says no.
 - **`--keys=arrows` and `--keys=wasd`** choose the keys for driving. Without the option it is the number pad, as in the original. With the arrow keys, W A S D move the camera.
 - With several players at a joined computer, the second one did not learn that they had won or lost.
 - **Network games are safer**: a game can have a password (`--password=`), and a player with a changed program can't crash the others any more; the host throws such a computer out.

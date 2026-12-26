@@ -11,6 +11,7 @@
 #include "grafdata.h"
 #include "graphics.h"
 #include "harness/config.h"
+#include "harness/router.h"
 #include "harness/trace.h"
 #include "input.h"
 #include "intrface.h"
@@ -19,6 +20,7 @@
 #include "controls.h"
 #include "netchat.h"
 #include "network.h"
+#include "netonline.h"
 #include "harness/devices.h"
 #include "seatinput.h"
 #include "newgame.h"
@@ -2771,6 +2773,87 @@ static int ReadyClick(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, i
     return 0;
 }
 
+// Host: where the others find this computer, and the way in from the internet. X or Tab opens it, but only when pressed twice
+static void DrawWayIn(void) {
+    static unsigned down_before = ~0u;
+    static tU32 asked;
+    static int last_frame;
+    tNet_online_state net;
+    const tDevice* d;
+    unsigned down = 0;
+    char text[80];
+    int colour = 83;
+    int i;
+
+    if (gNet_mode != eNet_mode_host || !Session_IsOnline()) {
+        return;
+    }
+    NetOnline_State(&net);
+    for (i = 0; !gEntering_message && i < Devices_Count(); i++) {
+        d = Devices_At(i);
+        down |= d->connected ? SeatInput_MenuButtons(d->id, eKeys_all) : 0;
+    }
+    if (PDGetTotalTime() - last_frame > 1000) { // the screen is new
+        down_before = ~0u;
+        asked = 0;
+    }
+    last_frame = PDGetTotalTime();
+    if (asked != 0 && PDGetTotalTime() - asked > 8000) {
+        asked = 0;
+    }
+    if (down & ~down_before & eMenu_other) {
+        DRS3StartSound(gEffects_outlet, 3004);
+        if (Router_State() == eRouter_open || Router_State() == eRouter_open_inside || Router_State() == eRouter_asking) {
+            Router_Close();
+        } else if (asked != 0) {
+            asked = 0;
+            Router_Open(net.port);
+        } else {
+            asked = PDGetTotalTime() | 1;
+        }
+    }
+    down_before = down;
+    if (asked != 0) {
+        snprintf(text, sizeof(text), "LET THE INTERNET IN AT PORT %d? X, TAB: YES", net.port);
+        colour = 52;
+    } else {
+        switch (Router_State()) {
+        case eRouter_asking:
+            strcpy(text, "ASKING THE ROUTER...");
+            colour = 52;
+            break;
+        case eRouter_open:
+            if (Router_Address()[0] != '\0') {
+                snprintf(text, sizeof(text), "FROM THE INTERNET: %s", Router_Address());
+            } else {
+                snprintf(text, sizeof(text), "PORT %d IS OPEN TO THE INTERNET", net.port);
+            }
+            break;
+        case eRouter_open_inside:
+            strcpy(text, "NO WAY IN: THE PROVIDER SHARES YOUR ADDRESS");
+            colour = 4;
+            break;
+        case eRouter_none:
+            strcpy(text, "THE ROUTER DOES NOT ANSWER, SEE THE README");
+            colour = 4;
+            break;
+        case eRouter_refused:
+            strcpy(text, "THE ROUTER REFUSES, SEE THE README");
+            colour = 4;
+            break;
+        case eRouter_taken:
+            snprintf(text, sizeof(text), "PORT %d GOES TO ANOTHER COMPUTER", net.port);
+            colour = 4;
+            break;
+        default:
+            snprintf(text, sizeof(text), "%s:%d   X, TAB: INTERNET", Router_LocalAddress(), net.port);
+            break;
+        }
+    }
+    BrPixelmapRectangleFill(gBack_screen, 34, 1, 252, 9, 0);
+    TransBrPixelmapText(gBack_screen, 160 - BrPixelmapTextWidth(gBack_screen, gFont_7, text) / 2, 2, colour, gFont_7, text);
+}
+
 static void DrawReadyHelp(void) {
     static const char* const lines[2] = { "A, SPACE OR ENTER:", "READY, NOT READY" };
     int i;
@@ -2820,6 +2903,7 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
     number_ready = 0;
     CheckPlayersAreResponding();
 #ifdef DETHRACE_FIX_BUGS
+    DrawWayIn();
     if (PlayersSayReady()) {
         PollReady(pCurrent_choice);
         DrawReadyHelp();

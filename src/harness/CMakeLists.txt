@@ -64,6 +64,8 @@ target_sources(harness PRIVATE
     features.c
     gamestate.c
     mcp.c
+    net/router.c
+    include/harness/router.h
     net/udp.c
     net/udptest.c
     perf.c
