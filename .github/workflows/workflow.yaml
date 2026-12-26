@@ -96,7 +96,7 @@ jobs:
             ${{ matrix.platform.cmake-args }}
       - name: "Build (CMake)"
         run: |
-          cmake --build build
+          cmake --build build -- -k 0 # all errors at once
       # Several players: the exchange of their variables hangs on the compiler and the linker (src/DETHRACE/common/seattest.c)
       - name: "Seat test"
         run: |
