@@ -1289,6 +1289,86 @@ void ChangeHeadupColour(int pHeadup_index, int pNew_colour) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+// In a player's view: at its right edge, as large as there is room between the armour, power and offence bars and the line with the target
+static void DrawSplitDamage(tCar_spec* pPictures, tU32 pThe_time) {
+    static br_pixelmap* whole;
+    const br_pixelmap* image;
+    const tDamage_unit* unit;
+    int left = 10000;
+    int top = 10000;
+    int right = 0;
+    int bottom = 0;
+    int first = gCurrent_graf_data->offense_headup_y[0] + gCurrent_graf_data->ps_dim_height + 4;
+    int text = gFonts[kFont_NEWHITE].height;
+    int last = gBack_screen->height - text - text / 4 - 4;
+    int width;
+    int height;
+    int step;
+    int pitch;
+    int x;
+    int y;
+    int i;
+
+    // what it all covers, in its own coordinates
+    if (pPictures->damage_background != NULL) {
+        left = pPictures->damage_background_x;
+        top = pPictures->damage_background_y;
+        right = left + pPictures->damage_background->width;
+        bottom = top + pPictures->damage_background->height;
+    }
+    for (i = 0; i < COUNT_OF(pPictures->damage_units); i++) {
+        unit = &pPictures->damage_units[i];
+        if (i != eDamage_driver) {
+            x = pPictures->damage_x_offset + unit->x_coord;
+            y = pPictures->damage_y_offset + unit->y_coord;
+            left = MIN(left, x);
+            top = MIN(top, y);
+            right = MAX(right, x + unit->images->width);
+            bottom = MAX(bottom, y + unit->images->height / 10);
+        }
+    }
+    if (right <= left || bottom <= top || last <= first) {
+        return;
+    }
+    if (whole == NULL || whole->width < right - left || whole->height < bottom - top) {
+        if (whole != NULL) {
+            BrPixelmapFree(whole);
+        }
+        whole = BrPixelmapAllocate(gBack_screen->type, (right - left + 3) & ~3, bottom - top, NULL, BR_PMAF_NORMAL);
+    }
+    BrPixelmapFill(whole, 0);
+    if (pPictures->damage_background != NULL) {
+        DRPixelmapRectangleMaskedCopy(whole, pPictures->damage_background_x - left, pPictures->damage_background_y - top, pPictures->damage_background,
+            0, 0, pPictures->damage_background->width, pPictures->damage_background->height);
+    }
+    for (i = 0; i < COUNT_OF(pPictures->damage_units); i++) {
+        if (i != eDamage_driver) {
+            unit = &pPictures->damage_units[i];
+            image = unit->images;
+            step = 5 * gProgram_state.current_car.damage_units[i].damage_level / 100;
+            pitch = (image->height / 2) / 5;
+            DRPixelmapRectangleMaskedCopy(whole, pPictures->damage_x_offset + unit->x_coord - left, pPictures->damage_y_offset + unit->y_coord - top, (br_pixelmap*)image,
+                0, pitch * (2 * step + ((pThe_time / unit->periods[step]) & 1)), image->width, pitch);
+        }
+    }
+    height = MIN(last - first, bottom - top);
+    width = (right - left) * height / (bottom - top);
+    for (y = 0; y < height; y++) {
+        const tU8* from = (const tU8*)whole->pixels + (2 * y + 1) * (bottom - top) / (2 * height) * whole->row_bytes;
+        tU8* to = (tU8*)gBack_screen->pixels + (last - height + y) * gBack_screen->row_bytes + gBack_screen->width - 2 - width;
+
+        for (x = 0; x < width; x++) {
+            tU8 colour = from[(2 * x + 1) * (right - left) / (2 * width)];
+
+            if (colour != 0) {
+                to[x] = colour;
+            }
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall DoDamageScreen(tU32 pThe_time@<EAX>)
 // FUNCTION: CARM95 0x004c62d8
 void DoDamageScreen(tU32 pThe_time) {
@@ -1302,8 +1382,6 @@ void DoDamageScreen(tU32 pThe_time) {
     tDamage_unit* the_damage;
     tCar_spec* pictures = &gProgram_state.current_car;
     int level;
-    int above = 0;
-    int aside = 0;
 
     if (&gProgram_state.current_car != gCar_to_view) {
         return;
@@ -1318,12 +1396,8 @@ void DoDamageScreen(tU32 pThe_time) {
         if (pictures->damage_units[0].images == NULL) {
             return;
         }
-        above = gFonts[kFont_NEWHITE].height + 4; // the line with the credits and the target
-        if (gBack_screen->height < gGraf_specs[gGraf_spec_index].total_height) {
-            // a low view: from its lower edge, and next to the armour, power and offence bars
-            above += gGraf_specs[gGraf_spec_index].total_height - gBack_screen->height;
-            aside = gGraf_specs[gGraf_spec_index].total_width - gCurrent_graf_data->ps_dim_left + 4;
-        }
+        DrawSplitDamage(pictures, pThe_time);
+        return;
     }
 #endif
     if (gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0) {
@@ -1345,13 +1419,12 @@ void DoDamageScreen(tU32 pThe_time) {
 #endif
     } else {
         the_wobble_x = pictures->damage_x_offset;
-        the_wobble_y = pictures->damage_y_offset - above;
+        the_wobble_y = pictures->damage_y_offset;
         damage_background_x = pictures->damage_background_x;
 #ifdef DETHRACE_FIX_BUGS
         {
-            int ws_offset = (Split_On() ? gBack_screen->width : gGraf_specs[gGraf_spec_index].phys_width) - gGraf_specs[gGraf_spec_index].total_width;
-            if (ws_offset > 0 || Split_On()) {
-                ws_offset -= aside;
+            int ws_offset = gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width;
+            if (ws_offset > 0) {
                 the_wobble_x += ws_offset;
                 if (damage_background_x > gGraf_specs[gGraf_spec_index].total_width / 2) {
                     damage_background_x += ws_offset;
@@ -1363,7 +1436,7 @@ void DoDamageScreen(tU32 pThe_time) {
             DRPixelmapRectangleMaskedCopy(
                 gBack_screen,
                 damage_background_x,
-                pictures->damage_background_y - above,
+                pictures->damage_background_y,
                 pictures->damage_background,
                 0,
                 0,
