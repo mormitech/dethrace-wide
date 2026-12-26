@@ -36,6 +36,7 @@
 #include "racestrt.h"
 #include "sound.h"
 #include "spark.h"
+#include "split.h"
 #include "seat.h"
 #include "utility.h"
 #include "world.h"
@@ -1122,12 +1123,13 @@ void DisposeCar(tCar_spec* pCar_spec, int pOwner) {
 #ifdef DETHRACE_FIX_BUGS
         if (Seat_OfCar(pCar_spec) > 0) {
             pCar_spec->driver = eDriver_net_human; // as it was loaded, see Session_CarLoaded
+            Split_CarGoes(pCar_spec);
         }
 #endif
 
         gFunk_groove_flags[pCar_spec->fg_index] = 0;
         pCar_spec->driver_name[0] = '\0';
-        if (pCar_spec->driver == eDriver_local_human) {
+        if (pCar_spec->driver == eDriver_local_human || Split_NeedsCockpit(pCar_spec)) {
             for (i = 0; i < COUNT_OF(pCar_spec->cockpit_images); i++) {
                 if (pCar_spec->cockpit_images[i] != NULL) {
                     BrMemFree(pCar_spec->cockpit_images[i]);
@@ -1180,7 +1182,9 @@ void DisposeCar(tCar_spec* pCar_spec, int pOwner) {
                     }
                 }
             }
-            gProgram_state.car_name[0] = '\0';
+            if (pCar_spec->driver == eDriver_local_human) {
+                gProgram_state.car_name[0] = '\0';
+            }
         }
         if (pCar_spec->screen_material != NULL) {
             KillWindscreen(pCar_spec->car_model_actors[pCar_spec->principal_car_actor].actor->model,
@@ -2018,7 +2022,7 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
         pCar_spec->power_up_levels[i] = 0;
     }
     GetALineAndDontArgue(f, s);
-    if (pDriver == eDriver_local_human) {
+    if (pDriver == eDriver_local_human || Split_NeedsCockpit(pCar_spec)) {
 #ifdef DETHRACE_FIX_BUGS
         pCar_spec->cockpit_pixel_width = 0;
 #endif
@@ -2306,10 +2310,12 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
             PossibleService();
         }
         fclose(g);
-        AdjustCarCoordinates(&gProgram_state.current_car);
-        AdjustRenderScreenSize();
-        PossibleService();
-        ReinitialiseRearviewCamera();
+        AdjustCarCoordinates(pCar_spec);
+        if (pDriver == eDriver_local_human) {
+            AdjustRenderScreenSize();
+            PossibleService();
+            ReinitialiseRearviewCamera();
+        }
         GetALineAndDontArgue(f, s);
     } else {
         do {
@@ -2413,7 +2419,7 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
         GetALineAndDontArgue(f, s);
         str = strtok(s, "\t ,/");
         sscanf(str, "%f", &temp_float);
-        if (temp_float < 0.f && pDriver != eDriver_local_human) {
+        if (temp_float < 0.f && pDriver != eDriver_local_human && !Split_NeedsCockpit(pCar_spec)) {
             FreeUpBonnetModels(pStorage_space->models + old_model_count, pStorage_space->models_count - old_model_count);
             pCar_spec->car_actor_count--;
             break;
@@ -2556,7 +2562,7 @@ void LoadCar(char* pCar_name, tDriver pDriver, tCar_spec* pCar_spec, int pOwner,
             pCar_spec->car_model_actors[i].undamaged_vertices = NULL;
         }
     }
-    if (pDriver != eDriver_local_human) {
+    if (pDriver != eDriver_local_human && !Split_NeedsCockpit(pCar_spec)) {
         SkipCrushData(f);
     }
     PossibleService();

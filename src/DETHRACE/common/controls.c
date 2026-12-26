@@ -1099,8 +1099,8 @@ void TiltBonnetUpZ(void) {
 void ToggleCockpit(void) {
     br_scalar ts;
 
-    if (Split_On()) {
-        return; // every player sees their car from outside
+    if (Split_On() && !Split_CanSitInside()) {
+        return;
     }
     if (&gProgram_state.current_car != gCar_to_view && !gProgram_state.cockpit_on) {
         return;
@@ -1130,7 +1130,7 @@ void ToggleCockpit(void) {
 // FUNCTION: CARM95 0x004a1895
 void ToggleMirror(void) {
 
-    if (Split_On()) {
+    if (Split_On() && !Split_InCockpit()) {
         return;
     }
     gProgram_state.mirror_on = !gProgram_state.mirror_on;
@@ -1967,7 +1967,7 @@ void GetPowerup(int pNum) {
 #ifdef DETHRACE_FIX_BUGS
 // dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
 void CheckPlayersKeys(void) {
-    SEAT_VAR static int down[6];
+    SEAT_VAR static int down[9];
     static const struct {
         int key;
         void (*action)(void);
@@ -1977,6 +1977,8 @@ void CheckPlayersKeys(void) {
         { KEYMAP_BUY_POWER, BuyPower },
         { KEYMAP_BUY_OFFENSE, BuyOffense },
         { KEYMAP_MAP, ToggleMap },
+        { KEYMAP_COCKPIT, ToggleCockpit },
+        { KEYMAP_MIRROR, ToggleMirror },
         { KEYMAP_REPLAYMODE, ToggleReplay }, // which says that there is none
     };
     int now;

@@ -270,7 +270,7 @@ void ReinitialiseRenderStuff(void) {
     int y_diff;
 
 #ifdef DETHRACE_FIX_BUGS
-    if (Split_On()) {
+    if (Split_On() && !Split_InCockpit()) {
         gProgram_state.current_render_left = 0;
         gProgram_state.current_render_top = 0;
         Split_RenderSize(&gProgram_state.current_render_right, &gProgram_state.current_render_bottom);

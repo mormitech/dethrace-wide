@@ -119,7 +119,7 @@ int GameType_IsTeam(void) {
 
 int GameType_WithOpponents(void) {
 
-    return GameType_Is(eNet_game_type_wreck_opponents);
+    return GameType_Is(eNet_game_type_wreck_opponents) || GameType_Is(eNet_game_type_race);
 }
 
 int GameType_WithCops(void) {

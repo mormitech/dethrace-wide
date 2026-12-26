@@ -131,7 +131,7 @@ type of the original whose list of races and options it uses; what is different 
 
 | Number | Name | Rules |
 |---|---|---|
-| 7 | Lap race | checkpoints in their order, `--laps=N`, places 1 to 6 |
+| 7 | Race | checkpoints in their order, `--laps=N`, places 1 to 6; the computer's opponents drive along, without a place |
 | 8 | Clean the streets | together: until no pedestrian is left |
 | 9 | Wreck them all | together against five of the computer's opponents |
 | 10 | Against the law | together against the police: 10 cops at a time, 8 + 4 for each player to be wrecked |
@@ -177,7 +177,10 @@ Two to four players see the race in one window. `Split_On()` says so: several se
 - **One of each.** The depth buffer is cleared for every view. The palette belongs to the window: an effect on it is seen by all.
 - **The same world for all.** What the original does only near its one camera is done near any: `Split_NearestCamera`, `Split_NearestCarSquared`,
   and `PointOutOfSight` asks all seats. The players' cars are always drawn in full detail.
-- **From outside only.** Cockpits are pictures as large as the screen; cockpit, mirror and Prat Cam are off. `Split_HeadupSlot` says where
+- **From inside** (X, C or L): the cockpits are pictures as large as the screen. So the whole view, with 3D, cockpit, instruments and mirror, is drawn as for
+  one player into a picture of its own (`DrawInside`), and `ShowInside` fits it into the view: up to 1.35 times wider or higher than it should be, and
+  the rest is cut off. In a wide, low view the instruments are cut off. Cars of players 2 to 4 are loaded with cockpit pictures and bonnet for this
+  (`Split_NeedsCockpit`), and carry their cameras. The names over the cars are left out. The Prat Cam is off in both views. `Split_HeadupSlot` says where
   messages go, `Split_DrawScores` lists the scores, as wide as the names need. The damage picture is shown side by side only, where there is room; it uses the
   pictures of the first player's car, because only that one is loaded with them.
 - **Map.** Each player opens their own (Back, Tab) and it fills their view, with the world in a small window at the upper left (`Split_ToggleMap`,

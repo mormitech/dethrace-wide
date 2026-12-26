@@ -5,12 +5,13 @@
 
 **New in beta 12**
 - **Five new game types** for split screen and network, on the second page of the list:
-  - *Lap race*: first through all checkpoints, as many laps as you like.
+  - *Race*: the first one to finish all laps wins. You choose how many, and the computer's opponents are on the road too.
   - *Clean the streets*: all together, until no pedestrian is left.
   - *Wreck them all*: all together against five of the computer's opponents.
   - *Against the law*: all together against the police, who send new cars for a long time.
   - *The police king*: all together against one big police truck that takes a lot, and gives a lot.
 - **Opponents and cops in games with several players**, for the first time. They choose whom they are after, and are on the map.
+- **Split screen: the cockpit view**, with mirror and instruments, for every player: X on the controller, C or L on the keyboard.
 - When you play together, you hurt each other only a little. The team has three spare cars for each player.
 - All computers in a network game need this version.
 

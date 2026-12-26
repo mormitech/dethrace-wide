@@ -200,6 +200,7 @@ void Session_CarLoaded(int pPlayer_index) {
         SEAT_VALUE(br_actor*, seat, gSelf) = gNet_players[pPlayer_index].car->car_master_actor;
         // Loaded as the car of somebody else, without cockpit pictures; from here on a player here drives it (DisposeCar knows)
         gNet_players[pPlayer_index].car->driver = eDriver_local_human;
+        Split_CarComes(gNet_players[pPlayer_index].car);
     }
 }
 

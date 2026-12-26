@@ -4801,7 +4801,7 @@ void MungeCarGraphics(tU32 pFrame_period) {
     }
 #endif
     SetAmbientPratCam(&gProgram_state.current_car);
-    if (gProgram_state.cockpit_on) {
+    if (gProgram_state.cockpit_on && !Split_On()) {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
     } else {
         SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 2);
@@ -4809,8 +4809,8 @@ void MungeCarGraphics(tU32 pFrame_period) {
 
 #ifdef DETHRACE_FIX_BUGS
     for (i = 1; Split_On() && i < gSeat_count; i++) {
-        // loaded without a bonnet of its own: the last one is the best
-        SwitchCarActor(&gSeat_cars[i], gSeat_cars[i].car_actor_count - 1);
+        // the last one is the bonnet, for the view from inside. Split_Begin changes to it
+        SwitchCarActor(&gSeat_cars[i], gSeat_cars[i].car_actor_count - 2);
     }
 #endif
 

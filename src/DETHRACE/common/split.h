@@ -26,6 +26,13 @@ int Split_Layout(int pPlayers, int pWidth, int pHeight, int pDirection, tSplit_v
 
 // 1 in a game with several players at this computer
 int Split_On(void);
+
+// The view from inside. It is drawn as large as for one player, into a picture of its own, and then fitted into the player's view
+int Split_InCockpit(void);
+int Split_CanSitInside(void);                   // not while the map is open
+int Split_NeedsCockpit(const tCar_spec* pCar);  // a car of player 2 to 4 at this computer
+void Split_CarComes(tCar_spec* pCar);           // the cameras inside of it
+void Split_CarGoes(tCar_spec* pCar);
 // Where this seat's view is, for the sound: -1 the left half of the screen, 1 the right half, 0 the whole width
 float Split_Side(int pSeat);
 // The size of the active seat's view

@@ -1281,7 +1281,7 @@ void DoDamageScreen(tU32 pThe_time) {
         return;
     }
 #ifdef DETHRACE_FIX_BUGS
-    if (Split_On()) {
+    if (Split_On() && !Split_InCockpit()) {
         // only the first player's car was loaded with these pictures; they show the same parts for every car
         pictures = &gSeat_cars[0];
         if (pictures->damage_units[0].images == NULL) {

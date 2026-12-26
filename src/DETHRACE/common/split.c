@@ -18,10 +18,12 @@
 #include "harness/camtune.h"
 #include "harness/config.h"
 #include "harness/lab.h"
+#include "init.h"
 #include "loading.h"
 #include "mainloop.h"
 #include "netgame.h"
 #include "network.h"
+#include "opponent.h"
 #include "pedestrn.h"
 #include "powerup.h"
 #include "seat.h"
@@ -52,6 +54,12 @@ static struct {
     float aspect[2];
 } gFirst_seat;
 SEAT_VAR static int gSplit_map; // this player looks at the map
+SEAT_VAR static int gSplit_inside; // and sat inside the car before
+static br_pixelmap* gSplit_cockpit; // where a view from inside is drawn
+static int gSplit_mirror_of = -1;   // whose car's mirror the camera and the buffer are made for
+
+#define STRETCH 1.35f    // so much wider or higher than it should be a view from inside may get; the rest is cut off
+#define CUT_ABOVE 0.45f  // of what is cut off
 SEAT_VAR static struct {
     tU32 at;
     int hidden;
@@ -88,6 +96,47 @@ int Split_Layout(int pPlayers, int pWidth, int pHeight, int pDirection, tSplit_v
 int Split_On(void) {
 
     return gSeat_count > 1 && gNet_mode != eNet_mode_none;
+}
+
+int Split_InCockpit(void) {
+
+    return Split_On() && gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0;
+}
+
+int Split_CanSitInside(void) {
+
+    return !gSplit_map && gProgram_state.current_car.cockpit_images[0] != NULL;
+}
+
+int Split_NeedsCockpit(const tCar_spec* pCar) {
+
+    return Seat_OfCar(pCar) > 0;
+}
+
+// The cameras inside belong to the car, as those of the first player
+static void MoveCameras(const tCar_spec* pCar, br_actor* pParent) {
+    int seat = Seat_OfCar(pCar);
+    int k;
+
+    if (seat <= 0 || gSplit_cameras[seat][0] == NULL || pParent == NULL) {
+        return;
+    }
+    for (k = 0; k <= 2; k += 2) {
+        if (gSplit_cameras[seat][k]->parent != pParent) {
+            BrActorAdd(pParent, BrActorRemove(gSplit_cameras[seat][k]));
+        }
+    }
+}
+
+void Split_CarComes(tCar_spec* pCar) {
+
+    MoveCameras(pCar, pCar->car_master_actor);
+}
+
+void Split_CarGoes(tCar_spec* pCar) {
+
+    MoveCameras(pCar, gUniverse_actor);
+    gSplit_mirror_of = -1;
 }
 
 int Split_SwitchToCar(const void* pCar) {
@@ -191,12 +240,19 @@ void Split_ToggleMap(void) {
 
     if (gSplit_map) {
         gSplit_map = 0;
+        if (gSplit_inside) {
+            ToggleCockpit();
+        }
     } else if (gAction_replay_mode) {
         return;
     } else if (MapForbidden()) {
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 1000, -kFont_MEDIUMHD,
             GetMiscString(gCurrent_net_game->type == eNet_game_type_foxy ? kMiscString_THE_FOX_CANNOT_DO_THAT : kMiscString_ONLY_IT_CAN_DO_THAT));
     } else {
+        gSplit_inside = Split_InCockpit();
+        if (gSplit_inside) {
+            ToggleCockpit();
+        }
         gSplit_map = 1;
     }
 }
@@ -293,9 +349,10 @@ void Split_Prepare(void) {
     }
     for (i = 0; i < gSeat_count; i++) {
         Seat_Enter(i);
-        // Views from outside only: the cockpits are pictures as large as the screen
         gProgram_state.cockpit_on = 0;
-        gProgram_state.mirror_on = 0;
+        gProgram_state.cockpit_image_index = 0;
+        gProgram_state.which_view = gProgram_state.pending_view = eView_forward;
+        gProgram_state.mirror_on = gFirst_seat.mirror_on;
         gProgram_state.prat_cam_on = 0;
         gMap_mode = 0;
         gNasty_kludgey_cockpit_variable = 1; // no change of the view at the start
@@ -320,7 +377,11 @@ void Split_RaceBegins(void) {
         Seat_Enter(i);
         gProgram_state.current_depth_effect = depth;
         gSplit_map = 0;
+        gSplit_inside = 0;
+        MoveCameras(&gSeat_cars[i], gSeat_cars[i].car_master_actor);
         memset(gSplit_sight, 0, sizeof(gSplit_sight));
+        gProgram_state.cockpit_on = 0;
+        gCamera = gCamera_list[1];
         gCar_to_view = &gProgram_state.current_car;
         gOur_pos = &gSelf->t.t.translate.t;
         CAM_WHY("start of a race with a split screen");
@@ -336,6 +397,7 @@ void Split_Finish(void) {
         return;
     }
     gFirst_seat_changed = 0;
+    gSplit_mirror_of = -1;
     gProgram_state.cockpit_on = gFirst_seat.cockpit_on;
     gProgram_state.mirror_on = gFirst_seat.mirror_on;
     gProgram_state.prat_cam_on = gFirst_seat.prat_cam_on;
@@ -387,6 +449,28 @@ static void MarkCheckpoint(const tSplit_view* pMap, int pIndex, tU32 pTime) {
         pMap->x + MIN(cp->map_right[0], map->width) * pMap->width / map->width, pMap->y + MIN(cp->map_bottom[0], map->height) * pMap->height / map->height, 0);
 }
 
+// The computer's cars, where they are to be found
+static void MarkOpponents(const tSplit_view* pMap) {
+    int size = pMap->height > 150 ? 4 : 2;
+    int cat;
+    int i;
+    int x;
+    int y;
+
+    for (cat = eVehicle_opponent; cat <= eVehicle_rozzer; cat++) {
+        for (i = 0; i < GetCarCount(cat); i++) {
+            const tCar_spec* car = GetCarSpec(cat, i);
+
+            if (!car->knackered && OnMap(pMap, &car->car_master_actor->t.t.translate.t, size, &x, &y)) {
+                if (GameType_IsKing(car)) {
+                    BrPixelmapRectangleFill(gBack_screen, x - size, y - size, 2 * size, 2 * size, 0);
+                }
+                BrPixelmapRectangleFill(gBack_screen, x - size / 2, y - size / 2, size, size, cat == eVehicle_rozzer ? 132 : 52);
+            }
+        }
+    }
+}
+
 // The cars, each with a line in the direction it points to. pOwn: the player who looks (theirs blinks, and what only they may know is there too), or -1
 static void MarkMap(const tSplit_view* pMap, int pOwn, tU32 pTime) {
     br_matrix34* car_to_world;
@@ -420,6 +504,7 @@ static void MarkMap(const tSplit_view* pMap, int pOwn, tU32 pTime) {
             }
         }
     }
+    MarkOpponents(pMap);
     for (i = 0; i < gNumber_of_net_players; i++) {
         car = gNet_players[i].car;
         if (car == NULL || car->knackered || gNet_players[i].wasted || car->car_master_actor->t.t.translate.t.v[0] > 500.0f) {
@@ -480,6 +565,73 @@ void Split_BeginOver(int pSeat) {
     Enter(pSeat);
 }
 
+// gBack_screen is the picture for the view from inside, with all that DrawView needs
+static void DrawInside(int pSeat) {
+    br_pixelmap* screen;
+
+    if (gSplit_cockpit != NULL && (gSplit_cockpit->width != gSplit_whole->width || gSplit_cockpit->height != gSplit_whole->height)) {
+        BrPixelmapFree(gSplit_cockpit);
+        gSplit_cockpit = NULL;
+    }
+    if (gSplit_cockpit == NULL) {
+        gSplit_cockpit = BrPixelmapAllocate(gSplit_whole->type, gSplit_whole->width, gSplit_whole->height, NULL, BR_PMAF_NORMAL);
+    }
+    screen = gSplit_back[pSeat];
+    screen->row_bytes = gSplit_cockpit->row_bytes;
+    screen->width = gSplit_cockpit->width;
+    screen->height = gSplit_cockpit->height;
+    screen->pixels = gSplit_cockpit->pixels;
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_View(gSplit_whole, 0, 0, 0, 0, 0);
+#endif
+    AdjustRenderScreenSize();
+    gRender_screen->pixels = screen->pixels;
+    gRender_screen->row_bytes = screen->row_bytes;
+    gRender_screen->flags &= ~(BR_PMF_LINEAR | BR_PMF_ROW_WHOLEPIXELS);
+    if (gProgram_state.mirror_on && gSplit_mirror_of != pSeat) {
+        ReinitialiseRearviewCamera(); // there is one buffer, as large as this car's mirror
+        gSplit_mirror_of = pSeat;
+    }
+    SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 1);
+}
+
+// It is complete: into the view
+static void ShowInside(void) {
+    tSplit_view views[SPLIT_VIEWS];
+    const tSplit_view* v = &views[ViewOf(gSeat_active)];
+    const br_pixelmap* from = gSplit_cockpit;
+    float width = from->width;
+    float height = from->height;
+    int left;
+    int top;
+    int x;
+    int y;
+
+    Layout(views);
+    DrawIn(v);
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_View(gSplit_whole, v->x, v->y, v->width, v->height, 1);
+#endif
+    if (v->width * height > v->height * width) {
+        height = MIN(height, v->height * width / v->width * STRETCH);
+    } else {
+        width = MIN(width, v->width * height / v->height * STRETCH);
+    }
+    left = (int)((from->width - width) / 2.0f);
+    top = (int)((from->height - height) * CUT_ABOVE);
+    for (y = 0; y < v->height; y++) {
+        const tU8* line = (const tU8*)from->pixels + (top + (int)((y + 0.5f) * height / v->height)) * from->row_bytes + left;
+        tU8* to = (tU8*)gBack_screen->pixels + y * gBack_screen->row_bytes;
+        tU32 step = (tU32)(width * 65536.0f / v->width);
+        tU32 at = step / 2;
+
+        for (x = 0; x < v->width; x++, at += step) {
+            to[x] = line[at >> 16];
+        }
+    }
+    SwitchCarActor(&gProgram_state.current_car, gProgram_state.current_car.car_actor_count - 2);
+}
+
 void Split_Begin(int pSeat) {
     tSplit_view views[SPLIT_VIEWS];
     tSplit_view window;
@@ -490,6 +642,10 @@ void Split_Begin(int pSeat) {
 
     Layout(views);
     Enter(pSeat);
+    if (Split_InCockpit()) {
+        DrawInside(pSeat);
+        return;
+    }
     if (MapOpen()) {
         // the map now, the world in a corner of it, and then the marks (Split_DrawHud)
         window.x = window.y = 0;
@@ -676,7 +832,7 @@ static void DrawOthers(tU32 pTime) {
             nearest = distance;
             to = way;
         }
-        if (distance > 60.0f * 60.0f) {
+        if (distance > 60.0f * 60.0f || Split_InCockpit()) { // from inside the picture is cut and stretched
             continue;
         }
         way.v[1] += car->bounds[1].max.v[1] / WORLD_SCALE + 0.15f;
@@ -719,7 +875,14 @@ void Split_DrawHud(tU32 pTime) {
     tSplit_view view;
     tSplit_view map;
     int map_open = MapOpen();
+    int inside = Split_InCockpit();
 
+    if (inside) {
+        DoDamageScreen(pTime);
+        DoInstruments(pTime);
+        DoSteeringWheel(pTime);
+        ShowInside();
+    }
     if (map_open) {
         Layout(views);
         DrawIn(&views[ViewOf(gSeat_active)]);
@@ -745,7 +908,7 @@ void Split_DrawHud(tU32 pTime) {
     }
     if (!map_open) {
         DrawOthers(pTime);
-        if (gBack_screen->height >= gGraf_specs[gGraf_spec_index].total_height) {
+        if (!inside && gBack_screen->height >= gGraf_specs[gGraf_spec_index].total_height) {
             DoDamageScreen(pTime); // side by side there is room for it
         }
         DrawPowerups(pTime);
@@ -867,6 +1030,24 @@ void Split_RaceBegins(void) {
 }
 
 void Split_Finish(void) {
+}
+
+int Split_InCockpit(void) {
+    return 0;
+}
+
+int Split_CanSitInside(void) {
+    return 0;
+}
+
+int Split_NeedsCockpit(const tCar_spec* pCar) {
+    return 0;
+}
+
+void Split_CarComes(tCar_spec* pCar) {
+}
+
+void Split_CarGoes(tCar_spec* pCar) {
 }
 
 #endif
