@@ -919,8 +919,8 @@ void Split_DrawHud(tU32 pTime) {
     }
     if (!map_open) {
         DrawOthers(pTime);
-        if (!inside && gBack_screen->height >= gGraf_specs[gGraf_spec_index].total_height) {
-            DoDamageScreen(pTime); // side by side there is room for it
+        if (!inside) {
+            DoDamageScreen(pTime);
         }
         DrawPowerups(pTime);
     }

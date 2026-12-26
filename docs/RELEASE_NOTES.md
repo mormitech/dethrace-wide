@@ -3,6 +3,13 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New since beta 13**
+- **Split screen: every player sees the pedestrians on their map**, in *Carnage Accumulator* and in *Clean the Streets*. Only the first player did.
+- **Split screen: every player sees the damage of their car**, also when the cars change between races, and now in every layout, not only side by side.
+- **Who leads?** When pedestrians are counted, everybody is told when somebody takes the lead or is tied for it.
+- The new game types are written in the same letters as the old ones in the setup screen.
+- **Armour, power and offence on the developer wheel**: hold LB, point at A, P or O, let go. It costs credits, as with the keys, and works in multiplayer games.
+
 **New in beta 13**
 - **Network: the weather is the same for everybody.** Snow and rain only fell for the players at the computer where somebody switched them on. Now the host has the weather for the whole race, whoever changes it, and players who join late get it too.
 - **Fixed: the *Race* game type crashed at the host** when one of the computer's opponents drove through a checkpoint.

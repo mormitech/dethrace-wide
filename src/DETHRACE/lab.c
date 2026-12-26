@@ -245,6 +245,8 @@ static void DoThings(void) {
                 gCurrent_net_game->options.race_end_target = number;
             } else if (strcmp(what, "peds") == 0) { // only so many are left; the others are run over by player 0
                 PedestriansKeep(number, gNet_players[0].ID);
+            } else if (strcmp(what, "score") == 0 && number < gNumber_of_net_players) {
+                gNet_players[number].score++;
             } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
                 PassCheckpoint(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
@@ -488,6 +490,10 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
         if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
                 || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
             pState->buttons = gLab_buttons[i].buttons;
+            if (pState->buttons == eGamepad_left_shoulder && getenv("LAB_WHEEL") != NULL && gLab_time > gLab_buttons[i].until - 1500.0) { // points at this item
+                pState->right_x = sinf(atoi(getenv("LAB_WHEEL")) * 0.785398f);
+                pState->right_y = -cosf(atoi(getenv("LAB_WHEEL")) * 0.785398f);
+            }
             if (pState->buttons == eGamepad_right_shoulder && gLab_time > gLab_buttons[i].until - 2000.0 && gLab_time < gLab_buttons[i].until - 1200.0) {
                 pState->right_y = 1.0f; // down the list of messages
             }

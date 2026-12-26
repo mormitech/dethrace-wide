@@ -203,6 +203,7 @@ void Session_CarLoaded(int pPlayer_index) {
 
     if (seat > 0) {
         SEAT_VALUE(br_actor*, seat, gSelf) = gNet_players[pPlayer_index].car->car_master_actor;
+        SEAT_VALUE(int, seat, gProgram_state.current_car_index) = gNet_players[pPlayer_index].car_index; // it can be another car in every race
         // Loaded as the car of somebody else, without cockpit pictures; from here on a player here drives it (DisposeCar knows)
         gNet_players[pPlayer_index].car->driver = eDriver_local_human;
         Split_CarComes(gNet_players[pPlayer_index].car);
@@ -248,6 +249,12 @@ void Session_RaceBegins(void) {
         gProgram_state.which_view = eView_forward;
         gProgram_state.new_view = eView_undefined;
         gMap_mode = 0;
+        gShow_opponents = gCurrent_net_game->options.show_players_on_map;
+        gShow_peds_on_map = gCurrent_net_game->options.show_peds_on_map;
+        gOn_drugs = 0;
+        gFree_repairs = 0;
+        gLap = 1;
+        gCheckpoint = 1;
         gRace_finished = 0;
         gRace_over_reason = eRace_not_over_yet;
         Seat_Leave();

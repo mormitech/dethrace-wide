@@ -59,6 +59,10 @@ static float gKings_bruises[COUNT_OF(gProgram_state.current_car.damage_units)];
 static tU32 gStarted;
 static int gKing_is_here;
 
+// Who has the most pedestrians. By ID, because the list can change
+static tPlayer_ID gLeaders[COUNT_OF(gNet_players)];
+static int gLeader_count;
+
 int GameType_Count(void) {
 
     return Feature_On(eFeature_new_game_types) ? eNet_game_type_count : FIRST_NEW;
@@ -248,6 +252,7 @@ void GameType_RaceBegins(void) {
     gCops_come = 0;
     gStarted = 0;
     gKing_is_here = 0;
+    gLeader_count = 0;
     memset(gCop_counted, 0, sizeof(gCop_counted));
     memset(gKings_bruises, 0, sizeof(gKings_bruises));
     if (Fight()) {
@@ -268,6 +273,61 @@ static void Race(void) {
             DeclareWinner(i);
             return;
         }
+    }
+}
+
+static int WasLeader(tPlayer_ID pID) {
+    int i;
+
+    for (i = 0; i < gLeader_count; i++) {
+        if (gLeaders[i] == pID) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// Tells everybody when somebody takes the lead or draws level with whoever has it. Nobody leads with nothing
+static void Lead(void) {
+    tPlayer_ID leaders[COUNT_OF(gNet_players)];
+    char text[80];
+    int count = 0;
+    int best = 0;
+    int who = -1; // is new among the leaders
+    int players = 0;
+    int i;
+
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        int score = gNet_players[i].score;
+
+        if (Net_IsGone(i) || score < 0 || score == 1000000) { // out of the game
+            continue;
+        }
+        players++;
+        if (score > best) {
+            best = score;
+            count = 0;
+            who = -1;
+        }
+        if (score == best && best > 0) {
+            leaders[count++] = gNet_players[i].ID;
+            if (!WasLeader(gNet_players[i].ID)) {
+                who = i;
+            }
+        }
+    }
+    if (count == 1 && gLeader_count != 1 && who < 0) { // was level with others until now
+        for (i = 0; i < gNumber_of_net_players; i++) {
+            if (gNet_players[i].ID == leaders[0]) {
+                who = i;
+            }
+        }
+    }
+    memcpy(gLeaders, leaders, count * sizeof(leaders[0]));
+    gLeader_count = count;
+    if (who >= 0 && players > 1) {
+        snprintf(text, sizeof(text), "%.31s %s", gNet_players[who].player_name, count == 1 ? "TAKES THE LEAD" : "IS TIED FOR THE LEAD");
+        NetSendHeadupToEverybody(text);
     }
 }
 
@@ -358,7 +418,11 @@ void GameType_Rules(void) {
     case eNet_game_type_race:
         Race();
         break;
+    case eNet_game_type_carnage:
+        Lead();
+        break;
     case eNet_game_type_clean_streets:
+        Lead();
         CleanStreets();
         break;
     case eNet_game_type_police_king:

@@ -1406,11 +1406,39 @@ static void KeepTypes(void) {
     BrPixelmapRectangleCopy(gTypes_picture, 0, 0, gBack_screen, x, y, width, height);
 }
 
+// In the letters the original's names have in the picture
+static void WriteType(int pX, int pY, int pChosen, char* pText) {
+    static const tU8 greys[3][3] = { { 99, 99, 99 }, { 115, 115, 107 }, { 123, 115, 115 } }; // the lines of a letter there, from the top: 0, 1, 1, 2, 2
+    int font = pChosen ? kFont_GRYLIT : kFont_GRYDK;
+    int line = 0;
+    int colour;
+    int found;
+    int x, y;
+
+    LoadFont(font);
+    BrPixelmapRectangleFill(gBack_screen, pX, pY, DRTextWidth(&gFonts[font], pText), gFonts[font].height, 0); // the picture's black is another one
+    TransDRPixelmapText(gBack_screen, pX, pY, &gFonts[font], pText, gBack_screen->width);
+    for (y = pY; y < pY + gFonts[font].height && !pChosen; y++) { // the font is a little lighter than the picture
+        const tU8* grey = greys[MIN((line + 1) / 2, 2)];
+
+        colour = Split_NearestColour(grey[0], grey[1], grey[2], gCurrent_palette);
+        found = 0;
+        for (x = pX; x < pX + DRTextWidth(&gFonts[font], pText); x++) {
+            tU8* pixel = (tU8*)gBack_screen->pixels + y * gBack_screen->row_bytes + x;
+
+            if (*pixel != 0) {
+                *pixel = colour;
+                found = 1;
+            }
+        }
+        line += found;
+    }
+}
+
 // The names of the second page, in every frame: the original writes its own there when a line is chosen. pChosen: the line, or -1
 static void WriteTypes(int pChosen) {
     const tFlicette* row;
     char s[64];
-    int grey = Split_NearestColour(120, 120, 120, gCurrent_palette);
     int x, y, width, height, left, type;
     int i;
 
@@ -1430,10 +1458,11 @@ static void WriteTypes(int pChosen) {
         if (type == eNet_game_type_race && GameType_ChosenLaps() > 0) {
             snprintf(s, sizeof(s), "%s, %d %s", GameType_Name(type), GameType_ChosenLaps(), GameType_ChosenLaps() == 1 ? "LAP" : "LAPS");
         }
-        TransBrPixelmapText(gBack_screen, left + 2, row->y[gGraf_data_index] - 2, i == pChosen ? 2 : grey, gFont_7, s);
+        WriteType(left + 2, row->y[gGraf_data_index], i == pChosen, s);
     }
     strcpy(s, gType_page == 0 ? "MORE BELOW" : "MORE ABOVE");
-    TransBrPixelmapText(gBack_screen, x + width - BrPixelmapTextWidth(gBack_screen, gFont_7, s) - 4, y + height - 8, grey, gFont_7, s);
+    LoadFont(kFont_GRYDK);
+    WriteType(x + width - DRTextWidth(&gFonts[kFont_GRYDK], s) - 4, gThe_interface_spec__newgame->pushed_flics[10].y[gGraf_data_index], 0, s);
 }
 
 static void ShowTypes(int pPage) {

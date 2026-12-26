@@ -4,6 +4,7 @@
 #include "devroster.h"
 #include "netonline.h"
 #include "netcars.h"
+#include "netgame.h"
 
 #include "brender.h"
 #include "constants.h"
@@ -52,12 +53,14 @@ int gQuickstart_instant = 0;
 // ---------------------------------------------------------------------------------------------------------------------
 
 #define ROSTER_SLOTS 8
-#define ROSTER_ITEM_COUNT 5
+#define ROSTER_ITEM_COUNT 8
 #define ROSTER_ITEM_WEATHER 0
 #define ROSTER_ITEM_RECORD 1
 #define ROSTER_ITEM_FPS 2
 #define ROSTER_ITEM_VSYNC 3
 #define ROSTER_ITEM_DRIVE 4
+#define ROSTER_ITEM_ARMOUR 5 // and power and offence, in the order of power_up_levels
+#define ROSTER_ITEM_OFFENCE 7
 
 #define ROSTER_PI 3.14159265358979f
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
@@ -84,8 +87,8 @@ static int gFps_shown = 0; // the frames per second in the top right corner
 static const char* gRoster_weather_names[2] = { "SNOW", "RAIN" };
 static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
-static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE TELEMETRY" };
-static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S" };
+static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE TELEMETRY", "ARMOUR", "POWER", "OFFENCE" };
+static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S", "", "", "" };
 
 static void RosterRunItem(int pIndex) {
     char msg[300];
@@ -128,6 +131,15 @@ static void RosterRunItem(int pIndex) {
         DriveLog_Save(msg, sizeof(msg));
         Seat_Switch(seat);
         NewTextHeadupSlot(eHeadupSlot_misc, 0, 3000, -kFont_ORANGHED, msg);
+        break;
+    case ROSTER_ITEM_ARMOUR:
+        BuyArmour();
+        break;
+    case ROSTER_ITEM_ARMOUR + 1:
+        BuyPower();
+        break;
+    case ROSTER_ITEM_OFFENCE:
+        BuyOffense();
         break;
     }
 }
@@ -486,6 +498,23 @@ static void DrawDriveIcon(int pCx, int pCy, int pSize) {
     };
 
     DrawRows(wheel, 13, 13, pCx, pCy, pSize, NearestColour(255, 255, 255), NearestColour(255, 170, 40));
+}
+
+// The letter of the bar at the right edge of the screen, and under it the levels there are, in the bar's colour
+static void DrawPowerIcon(int pCx, int pCy, int pSize, int pIndex) {
+    static const char* const letters[3][7] = {
+        { ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#" },
+        { "####.", "#...#", "#...#", "####.", "#....", "#....", "#...." },
+        { ".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###." },
+    };
+    static const int colours[3] = { 45, 99, 4 }; // as DoPSPowerupHeadups
+    int cell = pSize / 17 > 0 ? pSize / 17 : 1;
+    int i;
+
+    DrawRows(letters[pIndex], 5, 7, pCx, pCy - 2 * cell, pSize * 3 / 2, NearestColour(255, 255, 255), 0);
+    for (i = 0; i < 4; i++) {
+        FillBox(pCx - 8 * cell + i * 4 * cell, pCy + 5 * cell, 3 * cell, 2 * cell, i < gProgram_state.current_car.power_up_levels[pIndex] ? colours[pIndex] : 0);
+    }
 }
 
 static void DrawBadge(int pCx, int pCy, int pRadius, int pThickness, int pFill, int pBorder) {
@@ -853,6 +882,18 @@ static void DrawRoster(void) {
             group = gFps_shown ? "NOW ON" : "NOW OFF";
         } else if (gRoster_selected == ROSTER_ITEM_VSYNC) {
             group = gCamTune.vsync >= 0.5 ? "NOW ON" : "NOW OFF";
+        } else if (gRoster_selected >= ROSTER_ITEM_ARMOUR) {
+            int level = gProgram_state.current_car.power_up_levels[gRoster_selected - ROSTER_ITEM_ARMOUR];
+
+            // what the next level costs
+            if (gNet_mode == eNet_mode_none) {
+                group = "NET GAMES";
+            } else if (level >= 4) {
+                group = "MAXIMUM";
+            } else {
+                snprintf(hint_text, sizeof(hint_text), "%d CR", gPowerup_cost[level]);
+                group = hint_text;
+            }
         }
         nw = TextWidth(kFont_ORANGHED, name);
         gw = TextWidth(kFont_BLUEHEAD, group);
@@ -904,6 +945,8 @@ static void DrawRoster(void) {
             DrawVsyncIcon(bx, by, br * 134 / 100, gCamTune.vsync >= 0.5);
         } else if (i == ROSTER_ITEM_DRIVE) {
             DrawDriveIcon(bx, by, br * 134 / 100);
+        } else if (i >= ROSTER_ITEM_ARMOUR) {
+            DrawPowerIcon(bx, by, br * 134 / 100, i - ROSTER_ITEM_ARMOUR);
         } else if (i == ROSTER_ITEM_RECORD) {
             // a red dot while idle, a red square (stop) while recording
             int red = NearestColour(235, 30, 30);
@@ -1147,6 +1190,10 @@ static int QuickStartLocalGame(int pPlayers) {
     race = Lab_Pick("LAB_RACE", gNumber_of_races);
     if (getenv("LAB_GRID") != NULL) {
         options.grid_start = atoi(getenv("LAB_GRID")); // 1: next to each other
+    }
+    if (getenv("LAB_RANDOM_CARS") != NULL) { // others in every race
+        options.random_car_choice = 1;
+        options.car_choice = eNet_car_all;
     }
 #endif
     gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);

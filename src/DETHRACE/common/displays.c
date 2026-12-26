@@ -1303,6 +1303,7 @@ void DoDamageScreen(tU32 pThe_time) {
     tCar_spec* pictures = &gProgram_state.current_car;
     int level;
     int above = 0;
+    int aside = 0;
 
     if (&gProgram_state.current_car != gCar_to_view) {
         return;
@@ -1318,6 +1319,11 @@ void DoDamageScreen(tU32 pThe_time) {
             return;
         }
         above = gFonts[kFont_NEWHITE].height + 4; // the line with the credits and the target
+        if (gBack_screen->height < gGraf_specs[gGraf_spec_index].total_height) {
+            // a low view: from its lower edge, and next to the armour, power and offence bars
+            above += gGraf_specs[gGraf_spec_index].total_height - gBack_screen->height;
+            aside = gGraf_specs[gGraf_spec_index].total_width - gCurrent_graf_data->ps_dim_left + 4;
+        }
     }
 #endif
     if (gProgram_state.cockpit_on && gProgram_state.cockpit_image_index >= 0) {
@@ -1345,6 +1351,7 @@ void DoDamageScreen(tU32 pThe_time) {
         {
             int ws_offset = (Split_On() ? gBack_screen->width : gGraf_specs[gGraf_spec_index].phys_width) - gGraf_specs[gGraf_spec_index].total_width;
             if (ws_offset > 0 || Split_On()) {
+                ws_offset -= aside;
                 the_wobble_x += ws_offset;
                 if (damage_background_x > gGraf_specs[gGraf_spec_index].total_width / 2) {
                     damage_background_x += ws_offset;
