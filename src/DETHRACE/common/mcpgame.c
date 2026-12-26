@@ -14,6 +14,8 @@
 #include "opponent.h"
 #include "pedestrn.h"
 #include "powerup.h"
+#include "netgame.h"
+#include "session.h"
 #include "structur.h"
 #include "utility.h"
 #include "weather.h"
@@ -156,6 +158,22 @@ static void Slug(char* pOut, size_t pSize, const char* pText) {
 static int RaceRuns(void) {
 
     return gProgram_state.racing && ME->car_master_actor != NULL;
+}
+
+static void Phase(tGame_phase* p) {
+    static const char* types[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy" };
+
+    p->race = RaceRuns();
+    p->stopped = gInterface_within_race_mode ? "menu" : gAction_replay_mode ? "action replay" : gHost_has_paused ? "host" : NULL;
+    p->goes_on = p->stopped != NULL && gNet_mode == eNet_mode_client && !gHost_has_paused; // only the host stops the others
+    p->game = !Session_IsMultiplayer() ? "single player" : Session_IsOnline() ? "network" : "split screen";
+    if (Session_IsMultiplayer() && gCurrent_net_game != NULL) {
+        int type = (int)gCurrent_net_game->type;
+
+        p->type = type >= 0 && type < COUNT_OF(types) ? types[type] : "?";
+        p->players = gNumber_of_net_players;
+        p->players_here = gSeat_count;
+    }
 }
 
 // the cars of the race: 0 = the player, then the opponents, then the cops
@@ -1437,6 +1455,7 @@ static int ToolRaceInfo(tText* t, const tGame_tool_args* a) {
     int cops = 0;
     int i;
     const tRace_info* r = &gCurrent_race;
+    tGame_phase phase = { 0 };
 
     (void)a;
     for (i = 0; i < gTotal_peds && gPedestrian_array != NULL; i++) {
@@ -1450,7 +1469,14 @@ static int ToolRaceInfo(tText* t, const tGame_tool_args* a) {
 
         cops += c != NULL && !c->knackered;
     }
-    Put(t, "{\"race\":");
+    Phase(&phase);
+    Put(t, "{\"paused\":%s,\"stopped_by\":", Bool(phase.stopped != NULL && !phase.goes_on));
+    if (phase.stopped != NULL) {
+        PutString(t, phase.stopped);
+    } else {
+        Put(t, "null");
+    }
+    Put(t, ",\"game\":\"%s\",\n\"race\":", phase.game);
     PutString(t, r->name);
     Put(t, ",\"track_file\":");
     PutString(t, r->track_file_name);
@@ -1660,6 +1686,7 @@ static char* RunTool(const char* pTool, const tGame_tool_args* pArgs, int* pErro
 void McpGameEnter(void) {
 
     gGame_tool = RunTool;
+    gGame_phase = Phase;
     gMcp_in_race = 1;
 }
 
