@@ -515,6 +515,9 @@ void SwapNetCarsDispose(void) {
     DisableNetService();
     for (i = 0; i < gNumber_of_net_players; i++) {
         DisposeCar(gNet_players[i].car, gNet_players[i].car_index);
+#ifdef DETHRACE_FIX_BUGS
+        gNet_players[i].car->car_master_actor = NULL; // a message about this car can come before it has the next one
+#endif
         if (gNet_players[i].car_index >= 0) {
             gCar_details[gNet_players[i].car_index].ownership = eCar_owner_none;
         }

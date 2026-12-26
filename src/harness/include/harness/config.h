@@ -79,6 +79,7 @@ typedef struct tHarness_game_config {
     char net_connect[64];
     int net_wait; // --wait-for=N: the host starts the first race by itself once N players are there
     char net_name[32];
+    char net_password[32]; // --password=: of the game one hosts or joins; "" = none
     int net_port; // --port=N; 0 = the first free one from 12286 on
     char network_adapter_name[256];
     char platform_name[256];

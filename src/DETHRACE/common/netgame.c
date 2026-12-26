@@ -243,7 +243,7 @@ void ReceivedRecover(tNet_contents* pContents) {
         return;
     }
     for (i = 0; i < gNumber_of_net_players; i++) {
-        if (gNet_players[i].ID == pContents->data.recover.ID) {
+        if (gNet_players[i].ID == pContents->data.recover.ID && gNet_players[i].car != NULL) {
             gNet_players[i].car->time_to_recover = pContents->data.recover.time_to_recover;
         }
     }
@@ -261,6 +261,15 @@ void CopyMechanics(tCar_spec* pCar, tNet_contents* pContents) {
             pCar->message.wheel_dam_offset[j] = 0.0f;
         }
     }
+}
+
+// dethrace-wide: three bits can say 7, but the tables of the physics end at 5
+static int Level(unsigned int pBits) {
+#ifdef DETHRACE_FIX_BUGS
+    return MIN((int)(pBits & 7), 5);
+#else
+    return pBits & 7;
+#endif
 }
 
 // IDA: void __usercall ReceivedMechanics(tNet_contents *pContents@<EAX>)
@@ -310,9 +319,9 @@ void ReceivedMechanics(tNet_contents* pContents) {
                 car->curvature = pContents->data.mech.curvature * car->maxcurve / 32767.0f;
             }
 #endif
-            car->power_up_levels[0] = pContents->data.mech.powerups & 7;
-            car->power_up_levels[1] = (pContents->data.mech.powerups >> 3) & 7;
-            car->power_up_levels[2] = (pContents->data.mech.powerups >> 6) & 7;
+            car->power_up_levels[0] = Level(pContents->data.mech.powerups);
+            car->power_up_levels[1] = Level(pContents->data.mech.powerups >> 3);
+            car->power_up_levels[2] = Level(pContents->data.mech.powerups >> 6);
             car->keys = car->message.keys;
             if (car->message.keys.joystick_acc >= 0) {
                 car->joystick.acc = car->message.keys.joystick_acc << 9;
@@ -328,9 +337,9 @@ void ReceivedMechanics(tNet_contents* pContents) {
     } else if (gNet_mode == eNet_mode_client) {
         if (Session_SeatOfPlayer(i) < 0) {
             CopyMechanics(car, pContents);
-            car->power_up_levels[0] = pContents->data.mech.powerups & 7;
-            car->power_up_levels[1] = (pContents->data.mech.powerups >> 3) & 7;
-            car->power_up_levels[2] = (pContents->data.mech.powerups >> 6) & 7;
+            car->power_up_levels[0] = Level(pContents->data.mech.powerups);
+            car->power_up_levels[1] = Level(pContents->data.mech.powerups >> 3);
+            car->power_up_levels[2] = Level(pContents->data.mech.powerups >> 6);
             car->keys = car->message.keys;
             if (car->message.keys.joystick_acc >= 0) {
                 car->joystick.acc = car->message.keys.joystick_acc << 9;
@@ -2033,6 +2042,11 @@ void ReceivedGameplay(tNet_contents* pContents, tNet_message* pMessage, tU32 pRe
     } else if (pContents->data.gameplay.mess == eNet_gameplay_host_unpaused) {
         gWaiting_for_unpause = 0;
     } else if (pContents->data.gameplay.mess == eNet_gameplay_suicide) {
+#ifdef DETHRACE_FIX_BUGS
+        if (NetCarFromPlayerID(pMessage->sender) == NULL) {
+            return; // not loaded yet
+        }
+#endif
         KnackerThisCar(NetCarFromPlayerID(pMessage->sender));
     } else if (pContents->data.gameplay.mess == eNet_gameplay_go_for_it) {
         gWait_for_it = 0;

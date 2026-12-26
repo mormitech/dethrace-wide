@@ -351,4 +351,6 @@ void DeleteCopStartPoint(void);
 
 void CycleCopStartPointType(void);
 
+void Opponents_ForgetCar(tCar_spec* pCar);
+
 #endif

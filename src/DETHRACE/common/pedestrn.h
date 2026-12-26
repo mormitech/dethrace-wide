@@ -279,4 +279,6 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
 
 void SendAllPedestrianPositions(tPlayer_ID pPlayer);
 
+void Peds_ForgetCar(tCar_spec* pCar);
+
 #endif

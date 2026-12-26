@@ -292,7 +292,7 @@ connection must offer; `gLink_network` is the one over UDP, `gLink_nothing` the 
   than the question, so that nobody can misuse a host to flood somebody else.
 - **Data**: about 5 KB per second each way for two computers. Cars are sent 25 times per second.
 
-Options: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there),
+Options: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--password=`, `--wait-for=<players>` (the race starts by itself when so many are there),
 `--local-players=<1 to 4>`, and for testing `--net-lag=` and `--net-jitter=` in ms, `--net-loss=` in percent. The menus have the original's list of games
 and its waiting room.
 
@@ -363,10 +363,25 @@ Two cars pushing each other for ten seconds at 300 ms stay within 0.7 m (95%). A
 With **Toggle FPS** on the developer wheel a network game also shows ping and lost packets, KB per second out and in, and the average correction. Save
 telemetry has the `net_` columns, MCP has `network_info` (connections) and `players_info` (every player: status, score, damage, levels), and crash reports have the state and the last 32 events. None of them contains an address.
 
-### For playing over the internet later
+### Safety: what a changed program or a stranger can do
+Whoever joins may run something else than this game. What holds then:
+- **Everything is read by the codec** (`netcodec.c`): ranges, no infinite numbers, texts that can be drawn, nothing longer than allowed. Places, speeds and dents
+  are cut to what a map and a car can have, and the two directions of a car have to be directions.
+- **The host decides who may say what** (`Codec_ClientMaySay`): a player only speaks for the players at their own computer.
+- **The receivers** do nothing for a player, car, power-up or list that isn't there (any more).
+- **Limits at the host**, all in `netonline.c`: 500 packets a second for one computer (3000 at once, after a gap), 2 texts on the others' screens a second,
+  one join, 50 answers a second to searches, 5 s to say hello. 50 senseless messages, and the computer is out (`ThrowOut`): it hears why, and after a second its
+  place is free, whether it agrees or not.
+- **Password** (`--password=`, `secret.c`): never sent. The host sends a salt and a question of 16 random bytes each; the answer is
+  HMAC-SHA256 of the question with a key made of the password (PBKDF2, 20000 rounds). 10 wrong ones, and the address is not let in again.
+- **Coming back** after a lost connection needs the number the host gave at the first hello. It is from the system's random numbers.
+- **Developer mode** (`--developer`) in a race is announced to all. The MCP server only listens to the computer it runs on.
+- Logs and crash reports have no addresses and no names of other players.
 
-Prepared: one port at the host only, addresses as text, answers never longer than questions, a secret per computer, limits for everything that is read. Missing: a way
-through home routers (a meeting server, or a relay), and encryption.
+What does not hold: **nothing is encrypted**, so who can read the packets on the way can read the chat, and could take over a connection. A player's own computer says where
+their car is, so cheating is possible (a car that is too fast, for instance). And the host can end the race or give out points at will: only join people you trust that far.
+
+It is tested with a copy that attacks: docs/LAB.md, "Attack". Through home routers there is no way yet but opening the port.
 
 ## Which variables belong to whom
 

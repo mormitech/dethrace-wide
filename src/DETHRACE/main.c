@@ -1,4 +1,5 @@
 
+#include "harness/secret.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -60,9 +61,9 @@ int main(int argc, char* argv[]) {
 #if defined(DETHRACE_FIX_BUGS) && defined(DETHRACE_NET)
     if (getenv("DETHRACE_NET_TEST") != NULL) {
         if (strcmp(getenv("DETHRACE_NET_TEST"), "codec") == 0) {
-            return NetCodec_Test() ? 0 : 1;
+            return NetCodec_Test() & Secret_Test() ? 0 : 1;
         }
-        return NetCodec_Test() & Udp_Test() ? 0 : 1; // the same for the network
+        return NetCodec_Test() & Secret_Test() & Udp_Test() ? 0 : 1; // the same for the network
     }
 #endif
 #ifdef DETHRACE_FIX_BUGS

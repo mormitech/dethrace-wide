@@ -16,6 +16,8 @@
 - **Action replay in games with several players**, on the whole screen, with the car of any player: from the pause menu, or in a network game when the race is over (Y).
 - **Chat** in network games, in the race and in the waiting room: hold RB for a list of messages, or type with a keyboard. The host can silence somebody.
 - With several players at a joined computer, the second one did not learn that they had won or lost.
+- **Network games are safer**: a game can have a password (`--password=`), and a player with a changed program can't crash the others any more; the host throws such a computer out.
+- Fixed: the game could crash when a player left while an oil slick came out of their car, or when the race ended in the middle of loading.
 - When you play together, you hurt each other only a little. The team has three spare cars for each player.
 - All computers in a network game need this version.
 

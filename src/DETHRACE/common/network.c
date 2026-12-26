@@ -11,6 +11,7 @@
 #include "errors.h"
 #include "globvars.h"
 #include "globvrbm.h"
+#include "globvrkm.h"
 #include "globvrpb.h"
 #include "graphics.h"
 #include "harness/hooks.h"
@@ -585,6 +586,16 @@ void DisposeCarN(int pIndex) {
     }
     if (gProgram_state.racing) {
         DisposeKevStuffCar(gNet_players[pIndex].car);
+#ifdef DETHRACE_FIX_BUGS
+        Oil_ForgetCar(gNet_players[pIndex].car);
+        Opponents_ForgetCar(gNet_players[pIndex].car);
+        Peds_ForgetCar(gNet_players[pIndex].car);
+        for (i = 0; i < gSeat_count; i++) {
+            if (SEAT_VALUE(tCar_spec*, i, gCar_to_view) == gNet_players[pIndex].car) { // who watches it
+                SEAT_VALUE(tCar_spec*, i, gCar_to_view) = &gSeat_cars[i];
+            }
+        }
+#endif
     }
     DisposeCar(gNet_players[pIndex].car, gNet_players[pIndex].car_index);
 #ifdef DETHRACE_FIX_BUGS
@@ -1774,6 +1785,11 @@ void ReceivedNewPlayerList(tNet_contents* pContents, tNet_message* pM) {
             }
         }
         if (gThis_net_player_index < 0) {
+#ifdef DETHRACE_FIX_BUGS
+            gThis_net_player_index = 0;
+            HostHasBittenTheDust(kMiscString_PANIC_HOST_HAS_DISAPPEARED); // a host that makes no sense is no reason to end the program
+            return;
+#endif
             FatalError(kFatalError_NotInReceivedPlayerList);
         }
         gNet_players[0].last_heard_from_him = PDGetTotalTime();
@@ -1810,6 +1826,12 @@ void ReceivedStatusReport(tNet_contents* pContents, tNet_message* pMessage) {
                 return;
             }
 #endif
+#ifdef DETHRACE_FIX_BUGS
+            if (gNet_players[i].car == NULL) {
+                gNet_players[i].player_status = pContents->data.report.status;
+                return;
+            }
+#endif
             gNet_players[i].player_status = pContents->data.report.status;
             gNet_players[i].last_heard_from_him = PDGetTotalTime();
             if (gNet_players[i].player_status >= ePlayer_status_racing && gNet_players[i].player_status != ePlayer_status_recovering) {
@@ -1837,8 +1859,9 @@ void ReceivedStartRace(tNet_contents* pContents) {
         return;
     }
     for (i = 0; i < (pContents->data.start_race.car_count < 0 ? 1 : pContents->data.start_race.car_count); i++) {
-        if (pContents->data.start_race.car_list[i].index >= gNumber_of_net_players) {
-            return;
+        index = pContents->data.start_race.car_list[i].index;
+        if (index < 0 || index >= gNumber_of_net_players || gNet_players[index].car == NULL || gNet_players[index].car->car_master_actor == NULL) {
+            return; // between two cars
         }
     }
 #endif
@@ -1944,9 +1967,14 @@ void ReceivedHostReply(tNet_contents* pContents) {
         }
         return;
     }
+    if (gNet_mode != eNet_mode_client) {
+        return;
+    }
 #endif
     if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
-        NetLeaveGame(gCurrent_net_game);
+#ifndef DETHRACE_FIX_BUGS
+        NetLeaveGame(gCurrent_net_game); // dethrace-wide: this is in the middle of whatever screen is shown; DoGame does it when that has ended
+#endif
         NetFullScreenMessage(kMiscString_RACE_CHANGED_DURING_LOADING, 0);
         gProgram_state.prog_status = eProg_idling;
         return;
@@ -2179,6 +2207,11 @@ void ReceivedCarDetails(tNet_contents* pContents) {
     int i;
     int j;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gCar_details == NULL || gNet_options == NULL) {
+        return; // nobody is choosing a car
+    }
+#endif
     SetNetAvailability(gNet_options);
     for (i = 0; i < gNumber_of_racers; i++) {
         for (j = 0; j < pContents->data.car_details.count; j++) {

@@ -3461,6 +3461,13 @@ void DisposeKevStuffCar(tCar_spec* pCar) {
             CLEAR_BIT(gSpark_flags, i);
         }
     }
+#ifdef DETHRACE_FIX_BUGS
+    for (i = 0; i < COUNT_OF(gSplash_car); i++) {
+        if (gSplash_car[i] == pCar) {
+            gSplash_car[i] = NULL;
+        }
+    }
+#endif
     if (gCar_to_view == pCar) {
         gCamera_yaw = 0;
         gCar_to_view = &gProgram_state.current_car;

@@ -4354,6 +4354,27 @@ void ReceivedPedestrian(tNet_contents* pContents, tNet_message* pMessage, tU32 p
     }
 }
 
+// dethrace-wide: the car is about to go (its player has left the race)
+void Peds_ForgetCar(tCar_spec* pCar) {
+    br_actor* actor;
+    tNon_car_spec* ncar;
+    int i;
+
+    for (i = 0; i < gPed_count; i++) {
+        if (gPedestrian_array[i].fate == pCar) {
+            gPedestrian_array[i].fate = NULL;
+        }
+    }
+    for (i = 0; i < gProgram_state.track_spec.ampersand_digits; i++) { // whose fault it is when a lamp post falls on somebody
+        actor = gProgram_state.track_spec.non_car_list[i];
+        ncar = actor != NULL ? actor->type_data : NULL;
+        if (ncar != NULL && ncar->collision_info.driver == eDriver_non_car && ncar->collision_info.car_ID == i
+            && ncar->collision_info.who_last_hit_me == pCar) {
+            ncar->collision_info.who_last_hit_me = NULL;
+        }
+    }
+}
+
 // IDA: void __usercall SendAllPedestrianPositions(tPlayer_ID pPlayer@<EAX>)
 // FUNCTION: CARM95 0x0046109c
 void SendAllPedestrianPositions(tPlayer_ID pPlayer) {

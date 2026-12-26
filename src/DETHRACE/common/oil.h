@@ -47,4 +47,6 @@ void AdjustOilSpill(int pIndex, br_matrix34* pMat, br_scalar pFull_size, br_scal
 
 void ReceivedOilSpill(tNet_contents* pContents);
 
+void Oil_ForgetCar(tCar_spec* pCar);
+
 #endif

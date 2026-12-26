@@ -24,6 +24,31 @@ static tU32 Random(void) {
     return gCodec_random;
 }
 
+// Something the codec lets through, of any type
+tU32 NetCodec_RandomContents(tNet_contents* pContents) {
+    static tU8 bytes[4096];
+    tCodec c;
+    int k;
+
+    do {
+        for (k = 0; k < 400; k++) {
+            bytes[k] = (tU8)(Random() % 4 == 0 ? Random() : Random() % 4 == 0);
+        }
+        memset(bytes + 400, 0, sizeof(bytes) - 400);
+        bytes[0] = (tU8)(Random() % 34);
+        Codec_StartReading(&c, bytes, sizeof(bytes));
+        Codec_Contents(&c, pContents, 0);
+        for (k = 0; c.bad && k < 200; k++) {
+            if (c.at > 1) {
+                bytes[c.at - 1] = (tU8)(k % 3 == 0 ? Random() % 8 : 32 + Random() % 95);
+            }
+            Codec_StartReading(&c, bytes, sizeof(bytes));
+            Codec_Contents(&c, pContents, 0);
+        }
+    } while (c.bad);
+    return Random();
+}
+
 int NetCodec_Test(void) {
     static tU8 bytes[4096];
     static tU8 again[4096];

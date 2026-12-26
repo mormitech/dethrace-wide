@@ -565,6 +565,10 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
         } else if (strstr(argv[i], "--name=") == argv[i]) {
             safe_strcpy(harness_game_config.net_name, argv[i] + strlen("--name="));
             consumed = 1;
+        } else if (strstr(argv[i], "--password=") == argv[i]) {
+            safe_strcpy(harness_game_config.net_password, argv[i] + strlen("--password="));
+            memset(argv[i] + strlen("--password="), '*', strlen(harness_game_config.net_password)); // not for a list of programs
+            consumed = 1;
         } else if (strstr(argv[i], "--port=") == argv[i]) {
             harness_game_config.net_port = atoi(argv[i] + strlen("--port="));
             consumed = 1;

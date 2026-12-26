@@ -181,6 +181,20 @@ int HeadupActive(int pIndex) {
     return gHeadups[pIndex].type != eHeadup_unused;
 }
 
+// dethrace-wide: the number of the picture of a character in the font, or -1. The original took what is in the memory behind the font for one that
+// it doesn't have, and in a network game the text can be somebody else's.
+static int Letter(const tDR_font* pFont, unsigned char pCh) {
+    int chr = pCh - pFont->offset;
+
+#ifdef DETHRACE_FIX_BUGS
+    if (chr < 0 || chr >= pFont->num_entries || chr >= COUNT_OF(pFont->width_table) || pFont->images == NULL
+        || (chr + 1) * pFont->height > pFont->images->height || pFont->width_table[chr] > pFont->images->width) {
+        return -1;
+    }
+#endif
+    return chr;
+}
+
 // IDA: void __usercall DRPixelmapText(br_pixelmap *pPixelmap@<EAX>, int pX@<EDX>, int pY@<EBX>, tDR_font *pFont@<ECX>, char *pText, int pRight_edge)
 // FUNCTION: CARM95 0x004c4256
 void DRPixelmapText(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFont, char* pText, int pRight_edge) {
@@ -195,7 +209,10 @@ void DRPixelmapText(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFont, cha
     len = strlen(pText);
     if (pX < 0 || pPixelmap->width < pRight_edge || pY < 0 || (pY + pFont->height) > pPixelmap->height) {
         for (i = 0, ch = (unsigned char*)pText; i < len; i++, ch++) {
-            chr = *ch - pFont->offset;
+            chr = Letter(pFont, *ch);
+            if (chr < 0) {
+                continue;
+            }
             ch_width = pFont->width_table[chr];
             DRPixelmapRectangleMaskedCopy(
                 gBack_screen,
@@ -211,7 +228,10 @@ void DRPixelmapText(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFont, cha
         }
     } else {
         for (i = 0, ch = (unsigned char*)pText; i < len; i++, ch++) {
-            chr = *ch - pFont->offset;
+            chr = Letter(pFont, *ch);
+            if (chr < 0) {
+                continue;
+            }
             ch_width = pFont->width_table[chr];
             DRPixelmapRectangleOnscreenCopy(
                 gBack_screen,
@@ -255,7 +275,10 @@ void DRPixelmapCleverText2(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFo
                 pY -= (new_font->height - pFont->height) / 2;
                 pFont = new_font;
             } else {
-                chr = *ch - pFont->offset;
+                chr = Letter(pFont, *ch);
+                if (chr < 0) {
+                    continue;
+                }
                 ch_width = pFont->width_table[chr];
                 DRPixelmapRectangleMaskedCopy(
                     gBack_screen,
@@ -283,7 +306,10 @@ void DRPixelmapCleverText2(br_pixelmap* pPixelmap, int pX, int pY, tDR_font* pFo
                 pY -= (new_font->height - pFont->height) / 2;
                 pFont = new_font;
             } else {
-                chr = *ch - pFont->offset;
+                chr = Letter(pFont, *ch);
+                if (chr < 0) {
+                    continue;
+                }
                 ch_width = pFont->width_table[chr];
                 DRPixelmapRectangleOnscreenCopy(
                     gBack_screen,
@@ -834,7 +860,9 @@ int DRTextWidth(tDR_font* pFont, char* pText) {
     len = strlen(pText);
 
     for (i = 0, c = pText; i < len; i++, c++) {
-        result += pFont->width_table[*c - pFont->offset];
+        int chr = Letter(pFont, (unsigned char)*c);
+
+        result += chr >= 0 ? pFont->width_table[chr] : 0;
     }
     return result + pFont->spacing * (len - 1);
 }
@@ -859,7 +887,9 @@ int DRTextCleverWidth(tDR_font* pFont, signed char* pText) {
             pFont = &gFonts[256] - *c;
 #endif
         } else {
-            result += pFont->width_table[*c - pFont->offset] + (i < (len - 1) ? pFont->spacing : 0);
+            int chr = Letter(pFont, *c);
+
+            result += (chr >= 0 ? pFont->width_table[chr] : 0) + (i < (len - 1) ? pFont->spacing : 0);
         }
     }
     return result;

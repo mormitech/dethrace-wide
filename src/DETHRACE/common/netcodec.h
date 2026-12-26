@@ -38,5 +38,6 @@ int Codec_ClientMaySay(const tNet_contents* pContents, tPlayer_ID* pWho);
 int Codec_NeedsGuarantee(tNet_message_type pType);
 
 int NetCodec_Test(void);
+tU32 NetCodec_RandomContents(tNet_contents* pContents); // for the attack test in netonline.c
 
 #endif

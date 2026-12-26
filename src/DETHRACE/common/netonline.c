@@ -6,6 +6,7 @@
 #include "harness/features.h"
 #include "harness/os.h"
 #include "harness/perf.h"
+#include "harness/secret.h"
 #include "harness/trace.h"
 #include "netcodec.h"
 #include "netchat.h"
@@ -24,11 +25,20 @@
 
 #ifdef DETHRACE_NET
 
+// The attack test switches them off, to get at what is behind (docs/LAB.md)
+#ifdef DETHRACE_PLATFORM_LAB
+#define LIMITS (getenv("LAB_NO_LIMITS") == NULL)
+#else
+#define LIMITS 1
+#endif
+
 // The first byte of every packet of a connection
 enum {
     ePacket_hello = 1,   // to the host: who we are. The first thing a computer says
     ePacket_welcome = 2, // the answer: your number
     ePacket_refuse = 3,  // or: no, and why. The connection ends then
+    ePacket_question = 5, // host: there is a password; prove that you know it
+    ePacket_proof = 6,
     ePacket_game = 4     // messages of the game: route, sender, their clock, how many, and the messages
 };
 
@@ -43,6 +53,34 @@ enum {
 #define MOST_CONTENTS 200
 #define MOST_WAITING 64
 #define MOST_BAD 50 // so many senseless messages, and the computer is out
+#define OUT_TIME 1000.0 // ms that a refused computer has to hear why
+#define MOST_WRONG 10 // passwords from one address
+// What one computer may send: a player drives with well under 100 packets a second. Whoever comes back from a gap has a lot at once
+#define PACKETS_PER_SECOND 500.0
+#define PACKETS_AT_ONCE 3000.0
+#define BYTES_PER_PACKET 600.0
+#define HEADUPS_PER_SECOND 2.0
+#define HEADUPS_AT_ONCE 12.0
+#define ANSWERS_PER_SECOND 50.0
+
+// So many at once, and so many a second after that
+typedef struct tLimit {
+    double left;
+    double at; // ms, 0 = never asked
+} tLimit;
+
+static int Within(tLimit* p, double pCount, double pPer_second, double pMost) {
+    double now = Perf_NowMs();
+
+    p->left = p->at == 0.0 ? pMost : p->left + (now - p->at) * pPer_second / 1000.0;
+    p->left = p->left > pMost ? pMost : p->left;
+    p->at = now;
+    if (p->left < pCount) {
+        return 0;
+    }
+    p->left -= pCount;
+    return 1;
+}
 
 typedef struct tComputer {
     int connected; // the connection stands
@@ -50,6 +88,10 @@ typedef struct tComputer {
     int known; // host: it said hello and was let in. Client: the host let us in
     double since;
     int bad;
+    double out; // host: since when it is not listened to any more, 0 = it is
+    tLimit packets, bytes, headups;
+    int asked; // for the password
+    tU8 question[SECRET_SALT];
     tU32 secret; // belongs to the number: whoever comes back shows both
     tU32 newest;  // clock of the newest fast packet
     tPD_net_player_info address; // what the game is given as "from where"
@@ -73,6 +115,14 @@ static double gAgain_since;
 static char gHost_address[UDP_ADDRESS_TEXT];
 static char gKicked[16][UDP_ADDRESS_TEXT]; // addresses without port
 static int gKicked_count;
+static struct {
+    char address[UDP_ADDRESS_TEXT];
+    int count;
+} gWrong[16]; // passwords
+static tU8 gSalt[SECRET_SALT]; // of this game
+static tU8 gKey[SECRET_SIZE];
+static int gHas_password;
+static tLimit gAnswers;
 static double gWaited_for[NET_COMPUTERS]; // everybody was told that this one is silent
 
 // What happened, for the crash report and network_info: only numbers of computers, never an address or a name
@@ -108,6 +158,7 @@ static tWaiting gWaiting[MOST_WAITING]; // said before the host let us in
 static int gWaiting_count;
 
 static char gFound[32][UDP_ADDRESS_TEXT]; // addresses of games
+static int gFound_locked[32];
 static int gFound_count;
 static int gSearching;
 static double gLast_search;
@@ -143,6 +194,8 @@ static void Forget(void) {
     memset(gWaited_for, 0, sizeof(gWaited_for));
     gAgain = -1;
     gKicked_count = 0;
+    memset(gWrong, 0, sizeof(gWrong));
+    gHas_password = 0;
     gHosting = 0;
     gMe = -1;
     gReason = eNet_reason_none;
@@ -215,7 +268,15 @@ static int Host(tNet_game_details* pGame, char* pHost_name, void** pHost_address
         gNo_port = error == eUdp_error_port_taken;
         return 0;
     }
-    Note("game opened");
+    if (harness_game_config.net_password[0] != '\0') {
+        if (!Secret_Random(gSalt, sizeof(gSalt))) {
+            CloseEnd();
+            return 0; // open to all is not what was asked for
+        }
+        Secret_Key(harness_game_config.net_password, gSalt, gKey);
+        gHas_password = 1;
+    }
+    Note(gHas_password ? "game with a password opened" : "game opened");
     gHosting = 1;
     gMe = 0;
     memset(&mine, 0, sizeof(mine));
@@ -327,11 +388,12 @@ static void Ask(void) {
 
 static void Answer(const tUdp_event* e) {
     tU8 answer[SEARCH_SIZE];
+    tU8 locked = (tU8)gHas_password;
     tNet_contents contents;
     tCodec c;
 
     if (gCurrent_net_game == NULL || gNet_mode != eNet_mode_host || gDont_allow_joiners || e->size != SEARCH_SIZE || e->data[1] != 'q'
-        || e->data[2] != (MAGIC & 255)) {
+        || e->data[2] != (MAGIC & 255) || !Within(&gAnswers, 1.0, ANSWERS_PER_SECOND, ANSWERS_PER_SECOND)) {
         return;
     }
     memset(answer, 0, sizeof(answer));
@@ -344,6 +406,7 @@ static void Answer(const tUdp_event* e) {
     contents.data.details.details = *gCurrent_net_game;
     Codec_StartWriting(&c, answer + 4, sizeof(answer) - 4);
     Codec_Contents(&c, &contents, 0);
+    Codec_U8(&c, &locked);
     if (!c.bad) {
         Udp_SendLoose(gEnd, e->address, NET_DEFAULT_PORT, answer, 4 + c.at);
     }
@@ -352,6 +415,7 @@ static void Answer(const tUdp_event* e) {
 static int Found(tNet_game_details* pGame) {
     tUdp_event e;
     tNet_contents contents;
+    tU8 locked;
     tCodec c;
 
     if (gEnd == NULL || !gSearching) {
@@ -373,9 +437,11 @@ static int Found(tNet_game_details* pGame) {
         }
         Codec_StartReading(&c, e.data + 4, e.size - 4);
         Codec_Contents(&c, &contents, 0);
+        Codec_U8(&c, &locked);
         if (Codec_Done(&c) && contents.header.type == NETMSGID_DETAILS) {
             *pGame = contents.data.details.details;
             if (SetFound(pGame, e.address)) {
+                gFound_locked[pGame->pd_net_info.addr_in.address] = locked != 0;
                 return 1;
             }
         }
@@ -554,12 +620,22 @@ static int SendToAll(tNet_game_details* pGame, tNet_message* pMessage, int pGuar
 
 /* ---- Receiving ---- */
 
+// Not listened to from now on. It still hears why, and then its place is free, whatever it answers (Receive)
+static void ThrowOut(tComputer* p, tNet_reason pReason) {
+
+    if (p->out == 0.0) {
+        p->out = Perf_NowMs();
+        Udp_Disconnect(gEnd, p->peer, pReason);
+        Udp_Flush(gEnd);
+    }
+}
+
 static void Bad(tComputer* p, const char* pWhat) {
 
     gRefused++;
-    if (gHosting && ++p->bad == MOST_BAD) {
-        LOG_WARN3("computer %d sends nonsense and has to go (%s)", (int)(p - gComputers), pWhat);
-        Udp_Disconnect(gEnd, p->peer, eNet_reason_nonsense);
+    if (gHosting && ++p->bad == MOST_BAD && LIMITS) {
+        Note("computer %d sends nonsense (%s)", (int)(p - gComputers), pWhat);
+        ThrowOut(p, eNet_reason_nonsense);
     }
 }
 
@@ -645,6 +721,12 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
             if (contents[i].header.type == NETMSGID_CHAT && !Chat_HostPassesOn(who)) {
                 return;
             }
+            if (contents[i].header.type == NETMSGID_HEADUP && !Within(&from->headups, 1.0, HEADUPS_PER_SECOND, HEADUPS_AT_ONCE)) {
+                return;
+            }
+            if (contents[i].header.type == NETMSGID_JOIN && HasPlayer(pComputer)) {
+                return; // all of a computer come at once; one computer must not take all places
+            }
         }
         if (to != 0) {
             if (player != NULL) {
@@ -673,7 +755,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
     }
 }
 
-static void Refuse(int pPeer, tNet_reason pReason) {
+static void Refuse(tComputer* p, tNet_reason pReason) {
     tU8 packet[64];
     tCodec c;
     tU8 kind = ePacket_refuse;
@@ -685,8 +767,8 @@ static void Refuse(int pPeer, tNet_reason pReason) {
     Codec_U8(&c, &kind);
     Codec_U8(&c, &reason);
     Codec_Text(&c, version, sizeof(version));
-    Udp_Send(gEnd, pPeer, packet, c.at, 1);
-    Udp_Disconnect(gEnd, pPeer, pReason);
+    Udp_Send(gEnd, p->peer, packet, c.at, 1);
+    ThrowOut(p, pReason);
 }
 
 static void AddressOnly(int pPeer, char* pText) {
@@ -709,6 +791,11 @@ static int IsKicked(int pPeer) {
             return 1;
         }
     }
+    for (i = 0; i < COUNT_OF(gWrong); i++) {
+        if (gWrong[i].count >= MOST_WRONG && strcmp(gWrong[i].address, address) == 0) {
+            return 1;
+        }
+    }
     return 0;
 }
 
@@ -728,6 +815,41 @@ static void BringUpToDate(int pComputer) {
     }
 }
 
+static void Bytes(tCodec* c, tU8* p, int pSize) {
+    int i;
+
+    for (i = 0; i < pSize; i++) {
+        Codec_U8(c, &p[i]);
+    }
+}
+
+static void LetIn(int pComputer, int pAgain) {
+    tComputer* p = &gComputers[pComputer];
+    tU8 kind, number;
+    tU8 packet[64];
+    char version[32];
+    tCodec c;
+
+    p->known = 1;
+    // Only to tell computers apart that come back, not a protection pAgainst somebody who reads the packets
+    if (!pAgain)
+        p->secret = (tU32)(Perf_NowMs() * 1000.0) * 2654435761u ^ Session_IDOfSeat(0);
+    number = (tU8)pComputer;
+    kind = ePacket_welcome;
+    Version(version, sizeof(version));
+    Codec_StartWriting(&c, packet, sizeof(packet));
+    Codec_U8(&c, &kind);
+    Codec_U8(&c, &number);
+    Codec_U32(&c, &p->secret);
+    Codec_Text(&c, version, sizeof(version));
+    Udp_Send(gEnd, p->peer, packet, c.at, 1);
+    Udp_Flush(gEnd);
+    Note("computer %d is connected", pComputer);
+    if (pAgain) {
+        BringUpToDate(pComputer);
+    }
+}
+
 static void ReadHello(int pComputer, const tUdp_event* e) {
     tComputer* p = &gComputers[pComputer];
     tU8 kind, protocol, number;
@@ -742,11 +864,11 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
     Codec_U32(&c, &magic);
     Codec_U8(&c, &protocol);
     if (c.bad || magic != MAGIC || p->known) {
-        Udp_Disconnect(gEnd, p->peer, eNet_reason_nonsense);
+        ThrowOut(p, eNet_reason_nonsense);
         return;
     }
     if (protocol != NET_PROTOCOL) {
-        Refuse(p->peer, eNet_reason_version);
+        Refuse(p, eNet_reason_version);
         return;
     }
     Codec_U32(&c, &data);
@@ -754,21 +876,21 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
     Codec_U8(&c, &number);
     Codec_U32(&c, &secret);
     if (!Codec_Done(&c)) {
-        Udp_Disconnect(gEnd, p->peer, eNet_reason_nonsense);
+        ThrowOut(p, eNet_reason_nonsense);
         return;
     }
     if (data != DataFingerprint()) {
-        Refuse(p->peer, eNet_reason_data);
+        Refuse(p, eNet_reason_data);
         return;
     }
     if (IsKicked(p->peer)) {
-        Refuse(p->peer, eNet_reason_kicked);
+        Refuse(p, eNet_reason_kicked);
         return;
     }
     if (number != 0) {
         // Somebody whose connection broke, or who has another address now
         if (number >= NET_COMPUTERS || !gComputers[number].known || gComputers[number].secret != secret) {
-            Refuse(p->peer, eNet_reason_lost);
+            Refuse(p, eNet_reason_lost);
             return;
         }
         Udp_Drop(gEnd, gComputers[number].peer);
@@ -780,24 +902,68 @@ static void ReadHello(int pComputer, const tUdp_event* e) {
         again = 1;
         Note("computer %d is back with another connection", pComputer);
     }
-    p->known = 1;
-    // Only to tell computers apart that come back, not a protection against somebody who reads the packets
-    if (!again)
-        p->secret = (tU32)(Perf_NowMs() * 1000.0) * 2654435761u ^ Session_IDOfSeat(0);
-    number = (tU8)pComputer;
-    kind = ePacket_welcome;
-    Version(version, sizeof(version));
-    Codec_StartWriting(&c, packet, sizeof(packet));
-    Codec_U8(&c, &kind);
-    Codec_U8(&c, &number);
-    Codec_U32(&c, &p->secret);
-    Codec_Text(&c, version, sizeof(version));
-    Udp_Send(gEnd, p->peer, packet, c.at, 1);
-    Udp_Flush(gEnd);
-    Note("computer %d is connected", pComputer);
-    if (again) {
-        BringUpToDate(pComputer);
+    if (gHas_password && !again) {
+        kind = ePacket_question;
+        if (p->asked || !Secret_Random(p->question, sizeof(p->question))) {
+            ThrowOut(p, eNet_reason_nonsense);
+            return;
+        }
+        p->asked = 1;
+        Codec_StartWriting(&c, packet, sizeof(packet));
+        Codec_U8(&c, &kind);
+        Bytes(&c, gSalt, sizeof(gSalt));
+        Bytes(&c, p->question, sizeof(p->question));
+        Udp_Send(gEnd, p->peer, packet, c.at, 1);
+        Udp_Flush(gEnd);
+        return;
     }
+    LetIn(pComputer, again);
+}
+
+// The answer to the question for the password
+static void ReadProof(int pComputer, const tUdp_event* e) {
+    tComputer* p = &gComputers[pComputer];
+    tU8 proof[SECRET_SIZE];
+    char address[UDP_ADDRESS_TEXT];
+    int i;
+
+    if (!p->asked || p->known || e->size != 1 + SECRET_SIZE) {
+        ThrowOut(p, eNet_reason_nonsense);
+        return;
+    }
+    Secret_Proof(gKey, p->question, proof);
+    p->asked = 0; // one try for each question
+    if (Secret_Same(proof, e->data + 1)) {
+        LetIn(pComputer, 0);
+        return;
+    }
+    Note("computer %d has another password", pComputer);
+    AddressOnly(p->peer, address);
+    for (i = 0; i < COUNT_OF(gWrong) - 1 && gWrong[i].count > 0 && strcmp(gWrong[i].address, address) != 0; i++) {
+    }
+    strcpy(gWrong[i].address, address);
+    gWrong[i].count++;
+    Refuse(p, eNet_reason_password);
+}
+
+// Client: the host has a password
+static void ReadQuestion(const tUdp_event* e) {
+    tU8 packet[1 + SECRET_SIZE];
+    tU8 key[SECRET_SIZE];
+
+    if (e->size != 1 + 2 * SECRET_SALT || gComputers[0].known || gAgain >= 0) {
+        return;
+    }
+    if (harness_game_config.net_password[0] == '\0') {
+        gReason = eNet_reason_password;
+        Udp_Disconnect(gEnd, e->peer, eNet_reason_left);
+        return;
+    }
+    Secret_Key(harness_game_config.net_password, e->data + 1, key);
+    packet[0] = ePacket_proof;
+    Secret_Proof(key, e->data + 1 + SECRET_SALT, packet + 1);
+    Udp_Send(gEnd, e->peer, packet, sizeof(packet), 1);
+    Udp_Flush(gEnd);
 }
 
 static void ReadWelcome(const tUdp_event* e) {
@@ -953,11 +1119,22 @@ static void Handle(const tUdp_event* e) {
         }
         break;
     case eUdp_packet:
-        if (computer < 0) {
+        if (computer < 0 || (gHosting && gComputers[computer].out != 0.0)) {
+            break;
+        }
+        if (gHosting && LIMITS
+            && (!Within(&gComputers[computer].packets, 1.0, PACKETS_PER_SECOND, PACKETS_AT_ONCE)
+                || !Within(&gComputers[computer].bytes, e->size, PACKETS_PER_SECOND * BYTES_PER_PACKET, PACKETS_AT_ONCE * BYTES_PER_PACKET))) {
+            Note("computer %d sends too much", computer);
+            ThrowOut(&gComputers[computer], eNet_reason_nonsense);
             break;
         }
         if (gHosting && e->data[0] == ePacket_hello) {
             ReadHello(computer, e);
+        } else if (gHosting && e->data[0] == ePacket_proof) {
+            ReadProof(computer, e);
+        } else if (!gHosting && e->data[0] == ePacket_question) {
+            ReadQuestion(e);
         } else if (!gHosting && e->data[0] == ePacket_welcome) {
             ReadWelcome(e);
         } else if (!gHosting && e->data[0] == ePacket_refuse) {
@@ -1003,7 +1180,13 @@ static tNet_message* Receive(tNet_game_details* pGame, void** pSender_address) {
     }
     for (i = 1; gHosting && gEnd != NULL && i < NET_COMPUTERS; i++) {
         if (gComputers[i].connected && !gComputers[i].known && Perf_NowMs() - gComputers[i].since > HELLO_TIME) {
-            Udp_Disconnect(gEnd, gComputers[i].peer, eNet_reason_nonsense);
+            ThrowOut(&gComputers[i], eNet_reason_nonsense);
+        }
+        if (gComputers[i].connected && gComputers[i].out != 0.0 && Perf_NowMs() - gComputers[i].out > OUT_TIME) {
+            Udp_Drop(gEnd, gComputers[i].peer); // it need not agree
+            gComputers[i].connected = 0;
+            gComputers[i].known = 0;
+            ComputerGone(i, eNet_reason_nonsense);
         }
     }
     *pSender_address = NULL;
@@ -1040,16 +1223,86 @@ static void SayAbout(int pComputer, const char* pBefore, const char* pAfter) {
     }
 }
 
+#ifdef DETHRACE_PLATFORM_LAB
+// LAB_NET_NONSENSE=<count>: with every call so many messages that are well formed, but make no sense: whatever a changed program could say
+static void Attack(int pCount) {
+    static tPlayer_ID ids[] = { 0, 1, (tPlayer_ID)-1, (tPlayer_ID)-2 };
+    tNet_message* m;
+    tNet_contents contents;
+    tNet_contents* o = &contents;
+    tPlayer_ID mine = gNet_players[gThis_net_player_index].ID;
+    tU8 junk[300];
+    int i, k;
+
+    for (i = 0; i < pCount && gEnd != NULL; i++) {
+        tU32 r = NetCodec_RandomContents(&contents);
+        int type = contents.header.type;
+        tPlayer_ID who = r % 8 == 0 ? ids[r >> 8 & 3] : r % 8 < 5 ? mine : gNet_players[(r >> 8) % gNumber_of_net_players].ID;
+
+        if (type == NETMSGID_HOSTICIDE || type == NETMSGID_LEAVE || (type == NETMSGID_GAMEPLAY && contents.data.gameplay.mess == eNet_gameplay_host_paused)
+            || (getenv("LAB_NET_WORST") == NULL
+                && (type == NETMSGID_NEWPLAYERLIST || type == NETMSGID_STARTRACE || type == NETMSGID_RACEOVER || type == NETMSGID_DISABLECAR))) {
+            continue; // the game would be over
+        }
+        switch (type) {
+        case NETMSGID_CRUSHPOINT: o->data.crush.id = who; break;
+        case NETMSGID_CHAT: o->data.chat.player = who; break;
+        case NETMSGID_MECHANICS: o->data.mech.ID = who; o->data.mech.time = PDGetTotalTime() + r % 400 - 200; break;
+        case NETMSGID_RECOVER: o->data.recover.ID = who; break;
+        case NETMSGID_POWERUP: o->data.powerup.player = who; o->data.powerup.powerup_index = r >> 12 & 63; break;
+        case NETMSGID_OILSPILL: o->data.oil_spill.player = who; break;
+        case NETMSGID_CONFIRM: o->data.confirm.player = who; break;
+        case NETMSGID_WASTED: o->data.wasted.victim = who; o->data.wasted.culprit = gNet_players[(r >> 16) % gNumber_of_net_players].ID; break;
+        case NETMSGID_PEDESTRIAN: o->data.pedestrian.index = r >> 12 & 255; o->data.pedestrian.murderer = who; break;
+        case NETMSGID_NONCAR_INFO: o->data.non_car.ID = r >> 12 & 127; break;
+        case NETMSGID_NONCARPOSITION: o->data.non_car_position.ID = r >> 12 & 127; break;
+        default: break;
+        }
+        m = NetAllocateMessage(sizeof(tNet_message));
+        m->contents = contents;
+        m->sender = r % 32 == 1 ? who : mine;
+        m->version = r % 16 == 2 ? (int)r : NET_FOR_ALL;
+        m->senders_time_stamp = PDGetTotalTime();
+        m->num_contents = 1;
+        SendContents(m, r >> 20 & 1 ? TO_ALL : r >> 20 & 2 ? 0 : (int)(r >> 24), r >> 4 & 1);
+        m->guarantee_number = 0;
+        NetDisposeMessage(gCurrent_net_game, m);
+        if (r % 500 == 0) { // no message at all
+            for (k = 0; k < COUNT_OF(junk); k++) {
+                junk[k] = (tU8)(k < 1 ? (gHosting || !LIMITS ? ePacket_game : 1 + r / 500 % 6) : r * (k + 7) >> (k & 15));
+            }
+            SendRouted(gHosting ? TO_ALL : 0, 0, junk, 1 + r % 299, r >> 5 & 1);
+        }
+    }
+}
+#endif
+
 void NetOnline_Service(void) {
     static double last;
+    static int said;
     double now = Perf_NowMs();
     tUdp_stats stats;
     int i;
 
+#ifdef DETHRACE_PLATFORM_LAB
+    if (getenv("LAB_NET_NONSENSE") != NULL && gEnd != NULL && gNumber_of_net_players > 1 && gThis_net_player_index >= 0
+        && ((gProgram_state.racing && !gWait_for_it) || getenv("LAB_NET_WORST") != NULL)) {
+        Attack(atoi(getenv("LAB_NET_NONSENSE")));
+    }
+#endif
     if (gEnd == NULL || now - last < 250.0) {
         return;
     }
     last = now;
+    if (!gProgram_state.racing) {
+        said = 0;
+    } else if (harness_game_config.developer && !said && !gWait_for_it && gThis_net_player_index >= 0 && gThis_net_player_index < gNumber_of_net_players) {
+        char s[64];
+
+        said = 1; // the others shall know: it shows more than the picture does, and its clock stands still
+        snprintf(s, sizeof(s), "%.20s USES DEVELOPER MODE", gNet_players[gThis_net_player_index].player_name);
+        NetSendHeadupToEverybody(s);
+    }
     if (!gHosting && gComputers[0].known && gNet_mode == eNet_mode_client) {
         Udp_Stats(gEnd, gComputers[0].peer, &stats);
         if (gComputers[0].connected && stats.silence > TRY_AGAIN && gAgain < 0) {
@@ -1146,6 +1399,11 @@ int NetOnline_IsConnected(int pComputer) {
     return pComputer >= 0 && pComputer < NET_COMPUTERS && gComputers[pComputer].connected;
 }
 
+int NetOnline_NeedsPassword(const tNet_game_details* pGame) {
+
+    return HasPort(&pGame->pd_net_info) && pGame->pd_net_info.addr_in.address < (tU32)gFound_count && gFound_locked[pGame->pd_net_info.addr_in.address];
+}
+
 int NetOnline_Failed(void) {
     return gEnd == NULL || gReason != eNet_reason_none;
 }
@@ -1196,6 +1454,8 @@ const char* NetOnline_WhyNot(void) {
         return "THE HOST HAS OTHER CARS OR TRACKS";
     case eNet_reason_kicked:
         return "THE HOST DOES NOT LET YOU IN AGAIN";
+    case eNet_reason_password:
+        return harness_game_config.net_password[0] != '\0' ? "THE PASSWORD IS NOT RIGHT" : "THIS GAME NEEDS A PASSWORD";
     case eNet_reason_host_ended:
         return "THE HOST HAS ENDED THE GAME";
     case eNet_reason_nonsense:
@@ -1259,6 +1519,10 @@ void NetOnline_CrashContext(void (*print)(const char* fmt, ...)) {
 }
 
 int NetOnline_IsConnected(int pComputer) {
+    return 0;
+}
+
+int NetOnline_NeedsPassword(const tNet_game_details* pGame) {
     return 0;
 }
 

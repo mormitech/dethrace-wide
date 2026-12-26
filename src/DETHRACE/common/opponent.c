@@ -2111,6 +2111,52 @@ void ForceRebuildActiveCarList(void) {
     }
 }
 
+#ifdef DETHRACE_FIX_BUGS
+static void ForgetCar(tOpponent_spec* pSpec, tCar_spec** pPrey, tCar_spec* pCar) {
+
+    if (*pPrey == pCar) {
+        *pPrey = NULL;
+    }
+    if (pSpec->pursue_car_data.pursuee == pCar) {
+        pSpec->pursue_car_data.pursuee = &gProgram_state.current_car; // until a new one is chosen
+    }
+}
+
+// dethrace-wide: the car is about to go (its player has left the race), and nobody may chase it or bear it a grudge any more
+void Opponents_ForgetCar(tCar_spec* pCar) {
+    tCar_spec* c;
+    int i;
+
+    for (i = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++) {
+        ForgetCar(&gProgram_state.AI_vehicles.opponents[i], &gOpponents_prey[i], pCar);
+    }
+    for (i = 0; i < gProgram_state.AI_vehicles.number_of_cops; i++) {
+        ForgetCar(&gProgram_state.AI_vehicles.cops[i], &gCops_prey[i], pCar);
+    }
+    if (gPrey == pCar) {
+        gPrey = &gProgram_state.current_car;
+    }
+    for (i = 0; i < gNumber_of_net_players + gProgram_state.AI_vehicles.number_of_opponents + gProgram_state.AI_vehicles.number_of_cops; i++) {
+        c = i < gNumber_of_net_players ? gNet_players[i].car
+            : i < gNumber_of_net_players + gProgram_state.AI_vehicles.number_of_opponents
+            ? gProgram_state.AI_vehicles.opponents[i - gNumber_of_net_players].car_spec
+            : gProgram_state.AI_vehicles.cops[i - gNumber_of_net_players - gProgram_state.AI_vehicles.number_of_opponents].car_spec;
+        if (c == NULL || c == pCar) {
+            continue;
+        }
+        if (c->last_person_to_hit_us == pCar) {
+            c->last_person_to_hit_us = NULL;
+        }
+        if (c->last_person_we_hit == pCar) {
+            c->last_person_we_hit = NULL;
+        }
+        if (c->who_last_hit_me == pCar) {
+            c->who_last_hit_me = NULL;
+        }
+    }
+}
+#endif
+
 // IDA: void __usercall StartToCheat(tOpponent_spec *pOpponent_spec@<EAX>)
 // FUNCTION: CARM95 0x00409eee
 void StartToCheat(tOpponent_spec* pOpponent_spec) {

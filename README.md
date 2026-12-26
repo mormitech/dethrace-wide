@@ -76,7 +76,7 @@ Up to 6 players at several computers in the same local network. **Not finished: 
 - **Chat**, in the race and in the waiting room: hold RB for a list of short messages, or press the key left of 1 and type. The host can silence a player with `/MUTE name` (and `/UNMUTE name`), or send them away with `/KICK name`.
 - **Action replay** when the race is over: Y on the controller, or the replay key.
 - If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.
-- By command line: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--wait-for=<players>` (the race starts by itself when so many are there). With `--local-players=2` to `4` several players at one computer take part, with a split screen.
+- By command line: `--host`, `--connect=<address[:port]>`, `--name=`, `--port=`, `--password=` (the same for all; it is never sent), `--wait-for=<players>` (the race starts by itself when so many are there). With `--local-players=2` to `4` several players at one computer take part, with a split screen.
 - Not over the internet yet, and not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
 
 ### Quick start

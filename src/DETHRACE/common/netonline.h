@@ -23,7 +23,8 @@ typedef enum tNet_reason {
     eNet_reason_data = 4, // other cars
     eNet_reason_nonsense = 5,
     eNet_reason_kicked = 6,
-    eNet_reason_none = 7
+    eNet_reason_password = 7,
+    eNet_reason_none = 8
 } tNet_reason;
 
 typedef struct tNet_online_state {
@@ -48,6 +49,7 @@ void NetOnline_State(tNet_online_state* pState);
 const char* NetOnline_Note(int pIndex, int* pSeconds_ago); // what happened, oldest first; NULL after the last one. No addresses, no names
 void NetOnline_CrashContext(void (*print)(const char* fmt, ...));
 int NetOnline_IsConnected(int pComputer);
+int NetOnline_NeedsPassword(const tNet_game_details* pGame); // a game that was found
 int NetOnline_Failed(void); // the host refused us or cannot be reached
 int NetOnline_StatsOf(int pComputer, tUdp_stats* pStats);
 int NetOnline_ComputerOf(int pPlayer_index); // -1: this one

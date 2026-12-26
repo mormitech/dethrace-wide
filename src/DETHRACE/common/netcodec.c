@@ -95,6 +95,27 @@ void Codec_Float(tCodec* c, float* p) {
     *p = value;
 }
 
+// What is too much for the game: a place far outside every map, a car as fast as a shot. Shortened instead of refused, on both sides
+static void Limit(float* p, float pMost) {
+    *p = *p > pMost ? pMost : *p < -pMost ? -pMost : *p;
+}
+
+static void Place(tCodec* c, float* p) {
+
+    Codec_Float(c, p);
+    if (!c->writing) {
+        Limit(p, 100000.0f);
+    }
+}
+
+static void Dent(tCodec* c, float* p) {
+
+    Codec_Float(c, p);
+    if (!c->writing) {
+        Limit(p, 100.0f);
+    }
+}
+
 // 16 bits: exact to 1/2000 of the value, up to 65000. For speeds.
 static void Half(tCodec* c, float* p) {
     float value = *p;
@@ -131,6 +152,14 @@ static void Half(tCodec* c, float* p) {
     *p = e != 0 && bits & 0x8000 ? -value : value; // no -0
 }
 
+static void Speed(tCodec* c, float* p) { // of a car: m/s and turns are far below this
+
+    Half(c, p);
+    if (!c->writing) {
+        Limit(p, 1024.0f);
+    }
+}
+
 static void Direction(tCodec* c, float* p) { // -1 to 1
     int value = 0;
 
@@ -162,7 +191,7 @@ static void Matrix(tCodec* c, br_matrix34* p) {
 
     for (i = 0; i < 4; i++) {
         for (j = 0; j < 3; j++) {
-            Codec_Float(c, &p->m[i][j]);
+            Place(c, &p->m[i][j]);
         }
     }
 }
@@ -172,7 +201,7 @@ static void Reduced(tCodec* c, tReduced_matrix* p) {
 
     Vector(c, &p->row1, Direction);
     Vector(c, &p->row2, Direction);
-    Vector(c, &p->translation, Codec_Float);
+    Vector(c, &p->translation, Place);
 }
 
 // The drawing takes a character as the number of a picture in the font, and from 224 on as "go on in another font", without looking
@@ -354,6 +383,17 @@ static void Damage(tCodec* c, tU8* p) {
     }
 }
 
+// The two directions of a car have to be ones: the physics divides by what comes out of them
+static int IsHeading(const tReduced_matrix* p) {
+    const float* a = p->row1.v;
+    const float* b = p->row2.v;
+    float aa = a[0] * a[0] + a[1] * a[1] + a[2] * a[2];
+    float bb = b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+    float ab = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+    return aa > 0.5f && aa < 1.5f && bb > 0.5f && bb < 1.5f && ab > -0.5f && ab < 0.5f;
+}
+
 static void Car(tCodec* c, tNet_message_mechanics_info* p, int pSize) {
     int wheels = c->writing && (pSize == 0 || pSize == sizeof(*p));
     tU16 curvature = (tU16)p->curvature;
@@ -362,8 +402,12 @@ static void Car(tCodec* c, tNet_message_mechanics_info* p, int pSize) {
     ID(c, &p->ID);
     Codec_U32(c, &p->time);
     Reduced(c, &p->mat);
-    Vector(c, &p->v, Half);
-    Vector(c, &p->omega, Half);
+    if (!c->writing && !IsHeading(&p->mat)) {
+        c->bad = 1;
+        return;
+    }
+    Vector(c, &p->v, Speed);
+    Vector(c, &p->omega, Speed);
     for (i = 0; i < COUNT_OF(p->d); i++) {
         Codec_U8(c, &p->d[i]);
     }
@@ -392,8 +436,8 @@ static void Cop(tCodec* c, tNet_message_cop_info* p) {
     Codec_U32(c, &p->ID);
     Codec_U32(c, &p->time);
     Reduced(c, &p->mat);
-    Vector(c, &p->v, Half);
-    Vector(c, &p->omega, Half);
+    Vector(c, &p->v, Speed);
+    Vector(c, &p->omega, Speed);
     Half(c, &p->curvature);
     for (i = 0; i < COUNT_OF(p->d); i++) {
         Half(c, &p->d[i]);
@@ -409,13 +453,13 @@ static void Pedestrian(tCodec* c, tNet_message_pedestrian* p) {
     Codec_U8(c, (tU8*)&p->flags);
     Codec_Int(c, &index, 0, 32767);
     p->index = (tS16)index;
-    Vector(c, &p->pos, Codec_Float);
-    Half(c, &p->speed);
+    Vector(c, &p->pos, Place);
+    Speed(c, &p->speed);
     if (p->flags & 0x20) {
-        Vector(c, &p->to_pos, Codec_Float);
+        Vector(c, &p->to_pos, Place);
     }
     if (p->flags & 0x40) {
-        Vector(c, &p->offset, Half);
+        Vector(c, &p->offset, Speed);
         ID(c, &p->murderer);
         Codec_U32(c, &p->respawn_time_or_spin_period);
         Codec_U8(c, (tU8*)&p->frame);
@@ -514,8 +558,8 @@ void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
         Codec_U32(c, &pContents->data.non_car.ID);
         Codec_U32(c, &pContents->data.non_car.time);
         Reduced(c, &pContents->data.non_car.mat);
-        Vector(c, &pContents->data.non_car.v, Half);
-        Vector(c, &pContents->data.non_car.omega, Half);
+        Vector(c, &pContents->data.non_car.v, Speed);
+        Vector(c, &pContents->data.non_car.omega, Speed);
         Codec_U16(c, &pContents->data.non_car.flags);
         break;
     case NETMSGID_NONCARPOSITION:
@@ -577,14 +621,14 @@ void Codec_Contents(tCodec* c, tNet_contents* pContents, int pSize) {
         break;
     case NETMSGID_OILSPILL:
         ID(c, &pContents->data.oil_spill.player);
-        Codec_Float(c, &pContents->data.oil_spill.full_size);
-        Codec_Float(c, &pContents->data.oil_spill.grow_rate);
-        Codec_Float(c, &pContents->data.oil_spill.current_size);
+        Dent(c, &pContents->data.oil_spill.full_size);
+        Dent(c, &pContents->data.oil_spill.grow_rate);
+        Dent(c, &pContents->data.oil_spill.current_size);
         break;
     case NETMSGID_CRUSHPOINT:
         ID(c, &pContents->data.crush.id);
         Codec_U16(c, &pContents->data.crush.vertex);
-        Vector(c, &pContents->data.crush.energy_vector, Codec_Float);
+        Vector(c, &pContents->data.crush.energy_vector, Dent);
         break;
     case NETMSGID_CHAT:
         ID(c, &pContents->data.chat.player);

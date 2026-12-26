@@ -928,6 +928,11 @@ int TakeDrugs(tPowerup* pPowerup, tCar_spec* pCar) {
 void PaletteFuckedUpByDrugs(br_pixelmap* pPixelmap, int pOffset) {
     int i;
 
+#ifdef DETHRACE_FIX_BUGS
+    if (gReal_render_palette == NULL) {
+        return; // another player has handed it to a car that is not driven here
+    }
+#endif
     for (i = 1; i < 224; i++) {
         ((tU32*)gRender_palette->pixels)[i] = gReal_render_palette[(i + pOffset) & 0xff];
     }

@@ -57,6 +57,8 @@ target_sources(harness PRIVATE
     crashreports.c
     devices.c
     keyboards.c
+    secret.c
+    include/harness/secret.h
     os/rawkeyboards.c
     drive.c
     features.c

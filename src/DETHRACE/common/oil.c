@@ -111,6 +111,19 @@ void ResetOilSpills(void) {
     }
 }
 
+// dethrace-wide: the car is about to go (its player has left the race)
+void Oil_ForgetCar(tCar_spec* pCar) {
+    int i;
+
+    for (i = 0; i < COUNT_OF(gOily_spills); i++) {
+        if (gOily_spills[i].car == pCar) {
+            gOily_spills[i].actor->render_style = BR_RSTYLE_NONE;
+            gOily_spills[i].car = NULL;
+            gOily_spills[i].stop_time = 0;
+        }
+    }
+}
+
 // IDA: void __usercall QueueOilSpill(tCar_spec *pCar@<EAX>)
 // FUNCTION: CARM95 0x004128c7
 void QueueOilSpill(tCar_spec* pCar) {
