@@ -1362,8 +1362,8 @@ void SetOptions(tNet_game_type pGame_type, tNet_game_options* pGame_options) {
 
     pGame_options->show_players_on_map = gNet_settings[0].show_players_on_map;
 #ifdef DETHRACE_FIX_BUGS
-    // Off in every game: OPTIONS.TXT has it on for Carnage Accumulator, and the new types take their settings from the old ones
-    pGame_options->show_peds_on_map = 0;
+    // On in Carnage Accumulator, as in the original. The new types take their other settings from the old ones, but not this
+    pGame_options->show_peds_on_map = GameType_Original(pGame_type) == pGame_type && gNet_settings[pGame_type + 1].show_peds_on_map;
 #else
     pGame_options->show_peds_on_map = gNet_settings[GameType_Original(pGame_type) + 1].show_peds_on_map;
 #endif
