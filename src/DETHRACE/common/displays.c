@@ -11,6 +11,9 @@
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
+#ifdef DETHRACE_PLATFORM_LAB
+#include "harness/lab.h"
+#endif
 #include "harness/trace.h"
 #include "netgame.h"
 #include "pd/sys.h"
@@ -1047,6 +1050,9 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
 // IDA: int __usercall NewTextHeadupSlot@<EAX>(int pSlot_index@<EAX>, int pFlash_rate@<EDX>, int pLifetime@<EBX>, int pFont_index@<ECX>, char *pText)
 // FUNCTION: CARM95 0x004c5c1d
 int NewTextHeadupSlot(int pSlot_index, int pFlash_rate, int pLifetime, int pFont_index, char* pText) {
+#ifdef DETHRACE_PLATFORM_LAB
+    Lab_Text(pText);
+#endif
 
     return NewTextHeadupSlot2(pSlot_index, pFlash_rate, pLifetime, pFont_index, pText, 1);
 }

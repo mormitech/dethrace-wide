@@ -761,7 +761,9 @@ static void PlayersPause(void) {
     leaver = JoinScreen_Pause(seat);
     GoingBackToRaceFromInterface();
     AddLostTime(PDGetTotalTime() - start);
-    if (leaver >= 0) {
+    if (leaver >= 0 && Session_IsOnline() && Seat_CountHere() < 2) {
+        gProgram_state.prog_status = eProg_idling; // nobody plays here any more: the whole computer leaves
+    } else if (leaver >= 0) {
         Net_PlayerLeaves(Session_PlayerOfSeat(leaver));
     }
 }

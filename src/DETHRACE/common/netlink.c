@@ -4,8 +4,30 @@
 #include <stddef.h>
 #include <string.h>
 
+#ifndef DETHRACE_NET
+
+// Builds without the new network (browser, comparison with the original): the old one. With it gLink_network is in netonline.c
+
+static void OldSearch(int pOn) {
+
+    if (pOn) {
+        PDNetStartProducingJoinList();
+    } else {
+        PDNetEndJoinList();
+    }
+}
+
+static int OldSend(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress, int pGuaranteed) {
+    return PDNetSendMessageToAddress(pGame, pMessage, pAddress);
+}
+
+static int OldSendToAll(tNet_game_details* pGame, tNet_message* pMessage, int pGuaranteed) {
+    return PDNetSendMessageToAllPlayers(pGame, pMessage);
+}
+
 const tNet_link gLink_network = {
     1,
+    0,
     PDNetGetHeaderSize,
     PDNetInitialise,
     PDNetShutdown,
@@ -13,10 +35,16 @@ const tNet_link gLink_network = {
     PDNetHostFinishGame,
     PDNetLeaveGame,
     PDNetSetPlayerSystemInfo,
-    PDNetSendMessageToAddress,
-    PDNetSendMessageToAllPlayers,
+    PDNetJoinGame,
+    OldSearch,
+    NULL,
+    PDNetExtractGameID,
+    OldSend,
+    OldSendToAll,
     PDNetGetNextMessage,
 };
+
+#endif
 
 static int Zero(void) {
     return 0;
@@ -37,16 +65,31 @@ static void NoAddress(tNet_game_player_info* pPlayer, void* pAddress) {
 }
 
 // As with the network, the message is gone after it was sent
-static int ThrowAway(tNet_game_details* pGame, tNet_message* pMessage) {
+static int ThrowAway(tNet_game_details* pGame, tNet_message* pMessage, int pGuaranteed) {
 
     pMessage->guarantee_number = 0;
     NetDisposeMessage(pGame, pMessage);
     return 0;
 }
 
-static int ThrowAwayTo(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress) {
+static int ThrowAwayTo(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress, int pGuaranteed) {
 
-    return ThrowAway(pGame, pMessage);
+    return ThrowAway(pGame, pMessage, pGuaranteed);
+}
+
+static int NoJoin(tNet_game_details* pGame, char* pPlayer_name) {
+    return -1;
+}
+
+static void NoSearch(int pOn) {
+}
+
+static int NotFound(tNet_game_details* pGame) {
+    return 0;
+}
+
+static tU32 NoID(tNet_game_details* pGame) {
+    return 0;
 }
 
 static tNet_message* NoMessage(tNet_game_details* pGame, void** pSender_address) {
@@ -57,6 +100,7 @@ static tNet_message* NoMessage(tNet_game_details* pGame, void** pSender_address)
 
 const tNet_link gLink_nothing = {
     0,
+    1,
     Zero,
     Zero,
     Zero,
@@ -64,6 +108,10 @@ const tNet_link gLink_nothing = {
     Nothing,
     Nothing,
     NoAddress,
+    NoJoin,
+    NoSearch,
+    NotFound,
+    NoID,
     ThrowAwayTo,
     ThrowAway,
     NoMessage,

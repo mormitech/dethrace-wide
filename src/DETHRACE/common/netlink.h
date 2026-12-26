@@ -7,6 +7,7 @@
 
 typedef struct tNet_link {
     int online; // 0: there is nobody else, no socket is opened and messages go nowhere
+    int guarantees; // 1: a guaranteed message arrives, or the connection is lost; nothing has to be repeated or confirmed by the game
     int (*header_size)(void);
     int (*open)(void); // 0 = it worked
     int (*close)(void);
@@ -14,8 +15,12 @@ typedef struct tNet_link {
     void (*finish)(tNet_game_details* pGame); // the host ends the game
     void (*leave)(tNet_game_details* pGame);
     void (*set_address)(tNet_game_player_info* pPlayer, void* pAddress);
-    int (*send)(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress);
-    int (*send_to_all)(tNet_game_details* pGame, tNet_message* pMessage);
+    int (*join)(tNet_game_details* pGame, char* pPlayer_name); // 0 = it worked
+    void (*search)(int pOn);
+    int (*found)(tNet_game_details* pGame); // the next game that was found or heard from again; 0 = no news
+    tU32 (*game_id)(tNet_game_details* pGame);
+    int (*send)(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress, int pGuaranteed);
+    int (*send_to_all)(tNet_game_details* pGame, tNet_message* pMessage, int pGuaranteed);
     tNet_message* (*receive)(tNet_game_details* pGame, void** pSender_address);
 } tNet_link;
 

@@ -33,6 +33,35 @@ Add `--local-players=2` (1 to 4) and `--game-type=0` to `6` instead of `--quicks
 of a race the lab presses A in the table, and the next one starts; with `LAB_MENU_RACE` it waits for the buttons given there. At the end it says how many views were drawn, and in how many something was drawn outside the player's part of the
 screen: it must be none. `--split=side` and `--split=stacked` place two players side by side or one above the other.
 
+## Network
+
+`tools/lab/net.sh <game folder> <result folder> <copies> [VAR=value ...] [-- options]` starts several copies that play a race with each other over the
+network of this computer, in real time. The first one is the host.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `LAG`, `JITTER` | ms between the host and each other copy, there and back; ms of chance per packet. Between two clients it is twice as much | 0 |
+| `LOSS` | percent of lost packets, each way | 0 |
+| `PLAYERS` | how many play at each copy, `"2 1 1"` | 1 each |
+| `TYPE` | the game type, 0 to 6 | 0 |
+| `SECONDS_OF_RACE`, `SECONDS_OF_1` | how long; for copy 1 only | 20 |
+| `LAB_DRIVE_OF_1`, `LAB_DO_OF_1` | `LAB_DRIVE`, `LAB_DO` for copy 1 only | |
+| `LAB_CHASE_OF_1` | copy 1 steers at the car of this player; the pedals are still those of `LAB_DRIVE` | |
+| `LAB_GRID` | 1: start next to each other, so that they meet soon | |
+| `LAB_SAVE` | 1: every copy also saves its telemetry | |
+| `LAB_TEXTS` | 1: prints what the players are told | |
+
+`LAB_DO` can break things, `second:what_number`: `cut_8` (nothing gets through for 8 seconds), `address_1` (another port, as when changing the Wi-Fi), `gone_2` (player 2 leaves),
+`throw_2` (the host throws player 2 out), `leave_0` (to the main menu).
+
+Each copy writes `<n>.csv.net`: where it draws every car in every frame, how old the last message about it was, and the correction.
+`tools/lab/netmeasure.py <result folder> [from second]` compares what each copy shows with the player's own copy at the same moment of the race:
+
+```sh
+LAG=200 JITTER=20 LOSS=2 LAB_FPS=60 tools/lab/net.sh <copy of the game folder> /tmp/net 2
+tools/lab/netmeasure.py /tmp/net 9
+```
+
 ## Menus
 
 Without `--quickstart` and `--local-players` the program starts in the main menu, and these press the buttons:
@@ -60,6 +89,8 @@ explanation of the columns, and the last events (crash camera, camera changes, .
 - **the car**: the whole state of the physics, engine, wheels, damage and power-ups
 - **the place**: position, heading, speed, position on the map picture, road, lap, next checkpoint, time left, credits, pedestrians near and killed, weather
 - **every opponent and cop**: position, place on the map, heading, speed, what it is doing, wrecked or not; and the full physics of the four nearest
+- **a multiplayer game**: every player's place, speed and score; with other computers also ping, jitter, lost packets, bytes, how old the last message about each car was
+  and how far it was corrected. The file explains the columns itself. Such a drive cannot be replayed
 - **the camera**: its matrix and opening angle, inside or outside view, map open or not, its state, and how far each cause turned it in this frame
 
 A minute at 120 fps is about 20 MB.
