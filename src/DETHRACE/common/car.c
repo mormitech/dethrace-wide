@@ -7999,6 +7999,11 @@ int FacePointCarCarCollide(tCollision_info* car1, tCollision_info* car2, br_matr
     br_bounds* pMove_box;
 
     k = 0;
+#ifdef DETHRACE_FIX_BUGS
+    if (pMax <= 0) {
+        return 0; // the lists are full: the original writes one more point, behind their end
+    }
+#endif
     pStat_box = &car1->bounds[1];
     pMove_box = &car2->bounds[1];
     BrVector3Add(&centre, &pMove_box->max, &pMove_box->min);

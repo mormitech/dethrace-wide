@@ -16,7 +16,7 @@ extern void* gMessage_to_free;
 extern tNet_message* gBroadcast_stack;
 extern tNet_message* gTo_host_stack;
 extern tU32 gLast_flush_message;
-extern int gRace_only_flags[33];
+extern int gRace_only_flags[NETMSGID_NONE + 1];
 extern int gJoin_list_mode;
 extern tNet_game_player_info gNew_net_players[6];
 extern tGuaranteed_message gGuarantee_list[100];

@@ -1097,6 +1097,9 @@ void DisposePiping(void) {
     if (gModel_geometry_space != NULL) {
         BrMemFree(gModel_geometry_space);
         gModel_geometry_space = NULL;
+#ifdef DETHRACE_FIX_BUGS
+        gSmudge_space = NULL; // the same memory. A car damaged at the start of the next race wrote into it
+#endif
     }
     if (gLocal_buffer != NULL) {
         BrMemFree(gLocal_buffer);

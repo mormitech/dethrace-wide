@@ -72,7 +72,8 @@ tNet_message* gTo_host_stack;
 tU32 gLast_flush_message = 0;
 
 // GLOBAL: CARM95 0x0050d248
-int gRace_only_flags[33] = {
+// dethrace-wide: as many as there are messages. It was 33, and a new message was read from behind the end
+int gRace_only_flags[NETMSGID_NONE + 1] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
     1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1,
     0
