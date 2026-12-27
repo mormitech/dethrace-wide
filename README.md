@@ -47,7 +47,7 @@ Plug in an Xbox style controller and play, like in GTA. No button mapping needed
 | Right stick up / down | Raise or lower the outside camera, and it eases back |
 | D-pad up / down | Zoom the outside camera closer or further |
 | RB (hold) | In a game with several players: say something. The right stick or the D-pad chooses, letting go sends |
-| LB (hold) | Developer roster (only with `--developer`), see below |
+| LB (hold) | The wheel: record a video, frames per second and more, see below |
 | Any stick or D-pad | Navigate the menus, one direction at a time |
 
 The controller vibrates: a light tap when you hit a pedestrian, and stronger the harder you crash into a wall, a car or an object.
@@ -62,19 +62,21 @@ For keyboards without Insert, Delete, End and Page Down, like a MacBook's; the o
 | 1, 2, 3 | Buy the next level of armour, power, offence (A, P, O; only in games with several players) |
 | R | Recover the car, like Insert |
 | F | Show or hide the frames per second |
-| T | Weather: snow, rain, none |
+| T | Weather: snow, rain, none (only with `--developer`) |
 | V | Vsync on or off |
 
 A key that you have chosen for something else in the options keeps that. When two players share one keyboard, they need all keys: 1, 2, 3 and G (recover) are the left player's, 8, 9, 0 and Enter the right player's, and F, T and V are not available.
 
-#### Developer roster
-Only in developer mode (`--developer`, or `--dev`): hold **LB** for half a second in a race and a translucent wheel of developer items fades in (a shorter LB press does nothing, it is kept free for another action). Move the right stick and a bloody hand (the game's own cursor) points at a slot on the ring, in the direction of the stick, like the GTA and RDR wheels; pushing it past 15% of its way is enough. The hand is only there while you push the stick further than that: let go of the stick and nothing is selected. **Let go of LB with the pointer on an item to run it** (no hand, an empty slot, or letting go in a menu: nothing happens). While the wheel is open, the right stick does not move the camera and A does not handbrake. Items: **Weather** (*snow* or *rain*, on and off: flakes or drops in the 3D world around the camera, so they come towards you as you drive, are hidden by what is in front of them, and do not fall under bridges or in tunnels; their number is fixed, whatever the size of the map, see `weather.c`), **Record** and **Toggle FPS** (shows or hides the frames per second in the top right corner, only that number, in the font of the I key's display). In multiplayer games **Armour**, **Power** and **Offence** (the letters A, P and O of the bars on the right) buy the next level for the shown price. **RB** changes the highlighted item's option: Weather is *snow* (default) or *rain*, Record is *video* (default), *gif* or *screenshot*; while a recording runs the item reads **STOP**. The wheel is gone before a screenshot or recording starts.
+#### The wheel
+Hold **LB** for half a second in a race and a translucent wheel fades in (a shorter LB press does nothing, it is kept free for another action). Move the right stick and a bloody hand (the game's own cursor) points at a slot on the ring, in the direction of the stick, like the GTA and RDR wheels; pushing it past 15% of its way is enough. The hand is only there while you push the stick further than that: let go of the stick and nothing is selected. **Let go of LB with the pointer on an item to run it** (no hand, an empty slot, or letting go in a menu: nothing happens). While the wheel is open, the right stick does not move the camera and A does not handbrake. Items: **Record** and **Toggle FPS** (shows or hides the frames per second in the top right corner, only that number, in the font of the I key's display), **Toggle vsync** and **Save telemetry** (the last 60 seconds of your drive, as a file that an AI assistant can read over MCP). In multiplayer games **Armour**, **Power** and **Offence** (the letters A, P and O of the bars on the right) buy the next level for the shown price. **RB** changes the highlighted item's option: Record is *video* (default), *gif* or *screenshot*; while a recording runs the item reads **STOP**. The wheel is gone before a screenshot or recording starts. **Videos have the sound of the game**, effects and music, as loud as you play; gifs are silent. The files are in the folder `dethrace-captures` of the temporary files; on macOS and Linux a video needs [ffmpeg](https://ffmpeg.org).
+
+Only in developer mode (`--developer`, or `--dev`): **Weather** (*snow* or *rain*, on and off: flakes or drops in the 3D world around the camera, so they come towards you as you drive, are hidden by what is in front of them, and do not fall under bridges or in tunnels; their number is fixed, whatever the size of the map, see `weather.c`), and RB changes between snow and rain.
 
 ### Split screen for 2 to 4 players
 Play the original's multiplayer games on one screen: *New network game*, and *Split screen* if the game asks.
 - **Who plays?** Everybody presses A on their controller, or Space or Enter on the keyboard. Two players can share one keyboard: W A S D with Space, and the arrow keys with Enter. On Windows every keyboard counts for itself: plug in a second one, press Space on it, and each player has all keys. macOS and Linux do not tell a game which keyboard a key is on. Up and down choose the name, left and right the place on the screen; with two players, X or Tab switches between side by side and stacked.
 - **Player 1 chooses** the game, the options and the track; then everybody chooses a car at the same time.
-- **Twelve games**: the original's seven (fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox) and five new ones, still in beta versions only: a race over laps, clean the streets, wreck them all, against the law, and the police king. In the new ones the computer's opponents or the police drive too. After every race a table shows the points and what comes next.
+- **Twelve games**: the original's seven (fight to the death, car crusher, carnage, checkpoint, sudden death, tag and fox) and five new ones: a race over laps, clean the streets, wreck them all, against the law, and the police king. In the new ones the computer's opponents or the police drive too. After every race a table shows the points and what comes next.
 - **Everyone for themselves**: every player has their own car, damage, credits, repairs, power-ups, map, horn and vibration, and hears what is near their car.
 - **Start or Esc** pauses for everybody. Whoever paused has the menu; one player can leave while the others go on. If a controller is lost, press a button on another one.
 - Four players cost about a quarter more computing time than one (measured on an Apple M4 at 1920x1080).
@@ -82,7 +84,7 @@ Play the original's multiplayer games on one screen: *New network game*, and *Sp
 - **Action replay** for everybody on the whole screen, from the pause menu; the race waits. Y or Enter shows the next player's car, A stops and goes on, X changes the camera, the triggers wind, B goes back to the race.
 
 ### Network play
-Up to 6 players at several computers in the same local network. **Not finished: on in beta versions, off in final ones.** To switch it on in a final version, start with `--feature=NetworkPlay`, or put `NetworkPlay = 1` under `[Features]` in [dethrace.ini](docs/CONFIGURATION.md).
+Up to 6 players at several computers, in the same local network or over the internet. To switch it off, start with `--no-feature=NetworkPlay`, or put `NetworkPlay = 0` under `[Features]` in [dethrace.ini](docs/CONFIGURATION.md).
 - **Host**: *New network game*, *Network*, *Host game*; choose the game type and the race. **Join**: choose the game in the list at the same place. With *Split screen and network* 2 to 4 players at your computer take part together.
 - In the waiting room every player says "ready", or takes it back, with A, Space or Enter. The race starts when all are ready, or when the host presses *Start now*.
 - Everybody needs the same version of the game. Windows may ask whether the game may use the network. The host uses UDP port 12286, or the next free one.

@@ -278,8 +278,8 @@ const char* Harness_CrashVersion(void) {
     return DETHRACE_VERSION;
 }
 
-static char gNo_network_play[] = "Playing with other computers is not finished and is switched off in this version. "
-                                 "A beta version has it, or start with --feature=NetworkPlay.";
+static char gNo_network_play[] = "Playing with other computers is switched off. "
+                                 "Take NetworkPlay = 0 out of dethrace.ini, or start with --feature=NetworkPlay.";
 
 int Harness_Init(int* argc, char* argv[]) {
 

@@ -111,6 +111,9 @@ void Dev_ToggleVsync(void) {
 void Dev_NextWeather(void) {
     int next = gWeather == eWeather_none ? eWeather_snow : gWeather == eWeather_snow ? eWeather_rain : eWeather_none;
 
+    if (!harness_game_config.developer) {
+        return;
+    }
     WeatherSet(next);
     NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, next == eWeather_snow ? "Snow on" : next == eWeather_rain ? "Rain on" : "Rain off");
 }

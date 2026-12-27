@@ -1,7 +1,7 @@
 #ifndef HARNESS_FEATURES_H
 #define HARNESS_FEATURES_H
 
-// Features that are in the code of every version, but not finished: on in a beta, off in a final version (see features.c)
+// Features that can be switched on and off. A new one that is not finished is on in a beta and off in a final version (see features.c)
 typedef enum tFeature {
     eFeature_network_play, // games with other computers
     eFeature_new_game_types, // the ones the original does not have (gametype.h)

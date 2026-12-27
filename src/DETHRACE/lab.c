@@ -271,7 +271,6 @@ static void DoThings(void) {
                 gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
                 gLab_buttons[number].until = gLab_time + (strchr("lrun", what[5]) != NULL ? 2500.0 : 200.0);
                 gLab_buttons[number].stick = what[5];
-                harness_game_config.developer |= what[5] == 'l';
             } else if (strcmp(what, "key") == 0) { // the key with this scan code, for a tenth of a second
                 gLab_key = number;
                 gLab_key_until = gLab_time + 100.0;

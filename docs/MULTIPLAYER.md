@@ -132,7 +132,7 @@ screen and the lobby are to be built on it.
 
 ## New game types (`common/gametype.c`)
 
-After the original seven in the game type menu, where the list scrolls, in beta versions only (`NewGameTypes` under `[Features]`). A table gives each its name, its description and the
+After the original seven in the game type menu, where the list scrolls (`NewGameTypes = 0` under `[Features]` hides them). A table gives each its name, its description and the
 type of the original whose list of races and options it uses; what is different is asked with `GameType_...()` at the places where the original has its rules.
 
 | Number | Name | Rules |

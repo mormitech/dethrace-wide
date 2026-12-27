@@ -88,7 +88,7 @@ Without `--quickstart` and `--local-players` the program starts in the main menu
 
 ## Replaying a player's drive
 
-In developer mode the game always remembers the last 60 seconds of the race. **Save telemetry** on the developer wheel (hold LB) writes them to
+With a controller, or in developer mode, the game always remembers the last 60 seconds of the race. **Save telemetry** on the wheel (hold LB) writes them to
 `carma-telemetry-<time>.csv` in the `telemetry` folder next to the saved settings, where they stay: `%APPDATA%\dethrace\telemetry` on Windows,
 `~/Library/Application Support/dethrace/telemetry` on macOS, `~/.local/share/dethrace/telemetry` on Linux. Over MCP, `telemetry_get` lists them and
 reads the wanted columns and part of the time as text, `game_files` hands out the whole file.

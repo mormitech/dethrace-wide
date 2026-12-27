@@ -414,9 +414,9 @@ static const char* kToolsJson =
     "without section the answer lists the sections; offset and length (default 60000) page through it. Other files (the .dmp memory dump) come as base64 chunks with offset and length (default 262144, at most 393216), total size and SHA-256; "
     "call again with next_offset until eof is true. The dump is large: a client on the same PC should read the path from crash_reports instead. Only files in the report folders are served.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"section\":{\"type\":\"string\"},\"offset\":{\"type\":\"integer\"},\"length\":{\"type\":\"integer\"}}}},"
-    "{\"name\":\"game_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The running game: version, platform, build date, developer mode, MCP port, and which unfinished features are on (they are off in a final version).\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
+    "{\"name\":\"game_info\",\"annotations\":{\"readOnlyHint\":true},\"description\":\"The running game: version, platform, build date, developer mode, MCP port, and which features are on.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{}}},"
     "{\"name\":\"game_capture\",\"description\":\"Screenshot or screen recording of the running game. media=image (default): the current frame as a PNG, returned as an image. "
-    "media=gif or media=video (mp4, needs ffmpeg): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
+    "media=gif or media=video (mp4 with the sound of the game; needs ffmpeg, except on Windows): action=start begins a recording; give seconds for a fixed length, or leave it out and call again with action=stop "
     "(a guard ends an open recording after 2 minutes for gif, 15 for video, or when the game ends). action=status tells what runs or the last result. "
     "scale 1 to 4 shrinks the picture (default 1; gif default 2). The files are also saved, the answer says where (game_files fetches them). save=false (image only): no file is written and no message is shown on the game screen.\","
     "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"media\":{\"type\":\"string\",\"enum\":[\"image\",\"gif\",\"video\"]},"
@@ -789,7 +789,7 @@ static int TelemetryGet(tSb* text, tJson* j, int args) {
         }
     }
     if (file == NULL) {
-        SbAppend(text, "No telemetry has been saved yet: in a race, hold LB and choose Save telemetry (developer mode).");
+        SbAppend(text, "No telemetry has been saved yet: in a race, hold LB and choose Save telemetry.");
         return 0;
     }
     if (strstr(file, ".csv") == NULL || !Capture_FindFile(file, path, sizeof(path)) || (f = fopen(path, "r")) == NULL) {

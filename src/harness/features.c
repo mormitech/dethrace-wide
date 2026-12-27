@@ -16,13 +16,13 @@ typedef enum tStage {
     eStage_final // in every version
 } tStage;
 
-// To put a feature into the final versions, change its stage here
+// To put a feature into the final versions, change its stage here (both of these are in since 1.2.2)
 static const struct {
     const char* name;
     tStage stage;
 } gFeatures[eFeature_count] = {
-    { "NetworkPlay", eStage_beta },
-    { "NewGameTypes", eStage_beta },
+    { "NetworkPlay", eStage_final },
+    { "NewGameTypes", eStage_final },
 };
 
 static signed char gFeature_wanted[eFeature_count]; // by the player: 1 on, -1 off, 0 as the version has it
