@@ -3,6 +3,9 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 15**
+- **Network: games of the new types are shown in the list.** Whoever wanted to join a game of *Race*, *Clean the streets*, *Wreck them all*, *Against the law* or *The police king* saw an empty list; only the original seven types were shown. Everybody who joins needs this version. A host with beta 13 or 14 still fits.
+
 **New in beta 14**
 - **Split screen: every player sees the pedestrians on their map** when they should be there. Only the first player did.
 - **Split screen: every player sees the damage of their car**, also when the cars change between races, and now in every layout, not only side by side.
