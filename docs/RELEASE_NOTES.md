@@ -3,6 +3,12 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 16**
+- **Join a game on the internet from the menu.** At the list of games press X or Tab, then type the address the host gave you, or paste it with Ctrl+V (Command+V on a Mac). With a controller, choose the letters on the screen. The game appears in the list, and the address is remembered.
+- **Passwords in the menu**, for hosting and for joining, at the same place. A game with a password is shown as *locked* and asks for it. Capital and small letters are the same now, so with `--password=` everybody needs this version.
+- **The list of game types scrolls** instead of turning pages.
+- Fixed: for a moment a wrong text in big letters appeared when a new game type was chosen.
+
 **New in beta 15**
 - **Network: games of the new types are shown in the list.** Whoever wanted to join a game of *Race*, *Clean the streets*, *Wreck them all*, *Against the law* or *The police king* saw an empty list; only the original seven types were shown. Everybody who joins needs this version. A host with beta 13 or 14 still fits.
 
