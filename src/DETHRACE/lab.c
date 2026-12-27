@@ -61,6 +61,7 @@ static struct {
 static struct {
     unsigned buttons;
     double until;
+    int stick; // what is done with the list of messages
 } gLab_buttons[MAX_SEATS]; // LAB_DO: press_<player><button>
 static int gLab_key;
 static double gLab_key_until;
@@ -261,14 +262,15 @@ static void DoThings(void) {
             } else if (strcmp(what, "check") == 0 && number < gNumber_of_net_players) {
                 PassCheckpoint(number);
             } else if (strncmp(what, "press", 5) == 0 && strlen(what) == 6 && number >= 0 && number < MAX_SEATS) {
-                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), h (horn), r (the messages, held, a few down), and s = Start
+                // pressa_1: A on the controller of player 1 (from 0), for a fifth of a second; also b (repair), x, y (recover), m (map), l (the developer wheel, held), h (horn), r (the messages, held, a few down), u (the same, one up), n (the same, without the stick), and s = Start
                 // (once more after a second, which closes the menu)
-                static const char letters[] = "abxysmlhr";
-                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder, eGamepad_left_stick, eGamepad_right_shoulder };
+                static const char letters[] = "abxysmlhrun";
+                static const unsigned buttons[] = { eGamepad_a, eGamepad_b, eGamepad_x, eGamepad_y, eGamepad_start, eGamepad_back, eGamepad_left_shoulder, eGamepad_left_stick, eGamepad_right_shoulder, eGamepad_right_shoulder, eGamepad_right_shoulder };
                 const char* letter = strchr(letters, what[5]);
 
                 gLab_buttons[number].buttons = letter != NULL ? buttons[letter - letters] : 0;
-                gLab_buttons[number].until = gLab_time + (what[5] == 'l' || what[5] == 'r' ? 2500.0 : 200.0);
+                gLab_buttons[number].until = gLab_time + (strchr("lrun", what[5]) != NULL ? 2500.0 : 200.0);
+                gLab_buttons[number].stick = what[5];
                 harness_game_config.developer |= what[5] == 'l';
             } else if (strcmp(what, "key") == 0) { // the key with this scan code, for a tenth of a second
                 gLab_key = number;
@@ -506,7 +508,10 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
                 pState->right_y = -cosf(atoi(getenv("LAB_WHEEL")) * 0.785398f);
             }
             if (pState->buttons == eGamepad_right_shoulder && gLab_time > gLab_buttons[i].until - 2000.0 && gLab_time < gLab_buttons[i].until - 1200.0) {
-                pState->right_y = 1.0f; // down the list of messages
+                pState->right_y = gLab_buttons[i].stick == 'r' ? 1.0f : 0.0f; // down the list of messages
+                if (gLab_buttons[i].stick == 'u' && gLab_time < gLab_buttons[i].until - 1880.0) {
+                    pState->right_y = -1.0f;
+                }
             }
         }
         if (i > 0 && pHandle == &gLab_pads[i]) {

@@ -2704,6 +2704,67 @@ static int PlayersSayReady(void) {
     return Session_IsOnline() && !harness_game_config.net_host && harness_game_config.net_connect[0] == '\0';
 }
 
+// The host goes up to a player from another computer and throws them out, after a question
+static tPlayer_ID gThrow_id;
+static int gThrow_chosen;
+static int gThrow_sure;
+
+static int MayThrowOut(int pIndex) {
+
+    return gNet_mode == eNet_mode_host && Session_IsOnline() && Session_SeatOfPlayer(pIndex) < 0 && !Net_IsGone(pIndex);
+}
+
+// The chosen one's number, which changes when others come and go; -1 = nobody
+static int ThrowIndex(void) {
+    int i;
+
+    for (i = 0; gThrow_chosen && i < gNumber_of_net_players; i++) {
+        if (gNet_players[i].ID == gThrow_id && MayThrowOut(i)) {
+            return i;
+        }
+    }
+    gThrow_chosen = 0;
+    gThrow_sure = 0;
+    return -1;
+}
+
+static void ChooseToThrow(int pIndex) {
+
+    gThrow_sure = 0;
+    gThrow_chosen = pIndex >= 0;
+    if (gThrow_chosen) {
+        gThrow_id = gNet_players[pIndex].ID;
+    }
+}
+
+// 1 if there was a player to go to
+static int StepToThrow(int pStep) {
+    int i = ThrowIndex();
+
+    if (i < 0) {
+        i = pStep < 0 ? gNumber_of_net_players : -1;
+    }
+    for (i += pStep; i >= 0 && i < gNumber_of_net_players; i += pStep) {
+        if (MayThrowOut(i)) {
+            ChooseToThrow(i);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void AskOrThrow(void) {
+    int i = ThrowIndex();
+
+    DRS3StartSound(gEffects_outlet, 3004);
+    if (!gThrow_sure) {
+        gThrow_sure = 1;
+        return;
+    }
+    ChooseToThrow(-1);
+    Net_ThrowOut(i);
+}
+
 static unsigned ReadyButtons(int pSeat) {
     int keys;
     int device = SeatInput_Device(pSeat, &keys);
@@ -2721,12 +2782,12 @@ static void PollReady(int pCurrent_choice) {
         down = i == 0 && gEntering_message ? ~0u : ReadyButtons(i); // Space and Enter belong to what is typed
         pressed = down & ~gReady_down[i];
         gReady_down[i] = down;
-        if ((pressed & eMenu_ok) && (i > 0 || pCurrent_choice < 0)) {
+        if ((pressed & eMenu_ok) && (i > 0 || (pCurrent_choice < 0 && ThrowIndex() < 0))) {
             Session_SetReady(i, !Session_IsReady(i));
             if (i > 0) {
                 DRS3StartSound(gEffects_outlet, 3004);
             }
-        } else if (pressed & eMenu_back) {
+        } else if ((pressed & eMenu_back) && (i > 0 || ThrowIndex() < 0)) {
             d = Devices_Get(SeatInput_Device(i, NULL));
             if (i > 0 || d == NULL || d->kind != eDevice_gamepad) { // the first player's B is the menu's Escape, see ReadyEscape
                 Session_SetReady(i, 0);
@@ -2737,6 +2798,11 @@ static void PollReady(int pCurrent_choice) {
 
 static int ReadyEscape(int* pCurrent_choice, int* pCurrent_mode) {
 
+    if (ThrowIndex() >= 0) {
+        ChooseToThrow(-1);
+        gReady_down[0] = ~0u; // this key has done its work
+        return 0;
+    }
     if (Session_IsReady(0)) {
         Session_SetReady(0, 0);
         return 0;
@@ -2747,6 +2813,7 @@ static int ReadyEscape(int* pCurrent_choice, int* pCurrent_mode) {
 static int ReadyLeft(int* pCurrent_choice, int* pCurrent_mode) {
 
     DRS3StartSound(gEffects_outlet, 3000);
+    ChooseToThrow(-1);
     *pCurrent_choice = gNet_mode == eNet_mode_host ? 1 : 0;
     return 1;
 }
@@ -2754,6 +2821,7 @@ static int ReadyLeft(int* pCurrent_choice, int* pCurrent_mode) {
 static int ReadyRight(int* pCurrent_choice, int* pCurrent_mode) {
 
     DRS3StartSound(gEffects_outlet, 3000);
+    ChooseToThrow(-1);
     *pCurrent_choice = 0;
     return 1;
 }
@@ -2761,12 +2829,42 @@ static int ReadyRight(int* pCurrent_choice, int* pCurrent_mode) {
 static int ReadyUp(int* pCurrent_choice, int* pCurrent_mode) {
 
     DRS3StartSound(gEffects_outlet, 3000);
+    if (*pCurrent_choice < 0) {
+        StepToThrow(-1);
+    }
     *pCurrent_choice = -1;
     return 1;
 }
 
-static int ReadyClick(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+static int ReadyDown(int* pCurrent_choice, int* pCurrent_mode) {
 
+    if (ThrowIndex() < 0) {
+        return ReadyLeft(pCurrent_choice, pCurrent_mode);
+    }
+    DRS3StartSound(gEffects_outlet, 3000);
+    if (!StepToThrow(1)) {
+        ChooseToThrow(-1);
+    }
+    return 1;
+}
+
+static int ReadyClick(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+    int x, y, i;
+
+    GetMousePosition(&x, &y);
+    y -= gCurrent_graf_data->start_synch_top - 4;
+    i = y < 0 ? -1 : y / gCurrent_graf_data->start_synch_y_pitch;
+    if (i >= 0 && i < gNumber_of_net_players && MayThrowOut(i)) {
+        *pCurrent_choice = -1;
+        if (ThrowIndex() == i) {
+            AskOrThrow();
+        } else {
+            DRS3StartSound(gEffects_outlet, 3000);
+            ChooseToThrow(i);
+        }
+        return 0;
+    }
+    ChooseToThrow(-1);
     DRS3StartSound(gEffects_outlet, 3004);
     *pCurrent_choice = -1;
     Session_SetReady(0, !Session_IsReady(0));
@@ -2859,8 +2957,20 @@ static void DrawWayIn(void) {
 }
 
 static void DrawReadyHelp(void) {
-    static const char* const lines[2] = { "A, SPACE OR ENTER:", "READY, NOT READY" };
+    static const char* const help[4][2] = {
+        { "A, SPACE OR ENTER:", "READY, NOT READY" },
+        { "UP, THEN A OR ENTER:", "THROW A PLAYER OUT" },
+        { "A, SPACE OR ENTER:", "THROW OUT" },
+        { "A, ENTER: YES", "B, ESC: NO" },
+    };
+    const char* const* lines = help[0];
     int i;
+
+    if (ThrowIndex() >= 0) {
+        lines = help[gThrow_sure ? 3 : 2];
+    } else if (gNet_mode == eNet_mode_host && Session_HasRemotePlayers() && PDGetTotalTime() % 8000 > 5000) {
+        lines = help[1];
+    }
 
     BrPixelmapRectangleFill(gBack_screen, 106, 172, 108, 21, 0);
     for (i = 0; i < 2; i++) {
@@ -2880,7 +2990,7 @@ static int ReadyScreen(const tInterface_spec* pSpec) {
         spec.move_left_proc[i] = ReadyLeft;
         spec.move_right_proc[i] = ReadyRight;
         spec.move_up_proc[i] = ReadyUp;
-        spec.move_down_proc[i] = ReadyLeft;
+        spec.move_down_proc[i] = ReadyDown;
         spec.escape_proc[i] = ReadyEscape;
     }
     memcpy(areas, pSpec->mouse_areas, pSpec->number_of_mouse_areas * sizeof(areas[0]));
@@ -2889,6 +2999,7 @@ static int ReadyScreen(const tInterface_spec* pSpec) {
     spec.mouse_areas = areas;
     spec.number_of_mouse_areas++;
     memset(gReady_down, 0xff, sizeof(gReady_down));
+    ChooseToThrow(-1);
     NetPlayerStatusChanged(ePlayer_status_unknown);
     SeatInput_MenuDevice(gSeat_count > 1 ? SeatInput_Device(0, NULL) : 0);
     result = DoInterfaceScreen(&spec, 0, -1);
@@ -2903,6 +3014,9 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
     int i;
     int number_ready;
     char s[256];
+#ifdef DETHRACE_FIX_BUGS
+    int thrown;
+#endif
 
     number_ready = 0;
     CheckPlayersAreResponding();
@@ -2914,6 +3028,9 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
     } else
 #endif
     NetPlayerStatusChanged(ePlayer_status_ready);
+#ifdef DETHRACE_FIX_BUGS
+    thrown = ThrowIndex();
+#endif
     for (i = 0; i < COUNT_OF(gNet_players); i++) {
         BrPixelmapRectangleFill(gBack_screen,
             gCurrent_graf_data->start_synch_x_0,
@@ -2950,12 +3067,20 @@ void NetSynchStartDraw(int pCurrent_choice, int pCurrent_mode) {
         DrawAnItem__racestrt(
             gCurrent_graf_data->start_synch_x_1,
             i,
+#ifdef DETHRACE_FIX_BUGS
+            i == thrown ? 52 :
+#endif
             (gNet_players[i].player_status == ePlayer_status_ready) ? 66 : 4,
             s);
         DrawAnItem__racestrt(gCurrent_graf_data->start_synch_x_2,
             i,
+#ifdef DETHRACE_FIX_BUGS
+            i == thrown ? 52 :
+#endif
             (gNet_players[i].player_status == ePlayer_status_ready) ? 83 : ((gNet_players[i].player_status == ePlayer_status_not_responding) ? 247 : 4),
 #ifdef DETHRACE_FIX_BUGS
+            i == thrown ? (gThrow_sure ? "SURE?" : "THROW OUT?") :
+            Net_IsGone(i) ? "GONE" :
             gNet_players[i].player_status == ePlayer_status_unknown ? "NOT READY" :
 #endif
             GetMiscString(kMiscString_NetworkPlayerStatus_START + gNet_players[i].player_status));
@@ -3000,6 +3125,13 @@ int NetSynchStartDone(int pCurrent_choice, int pCurrent_mode, int pGo_ahead, int
 int NetSynchStartGoAhead(int* pCurrent_choice, int* pCurrent_mode) {
 
 #ifdef DETHRACE_FIX_BUGS
+    if (*pCurrent_choice < 0 && ThrowIndex() >= 0) {
+        if (gSeat_count < 2 || (ReadyButtons(0) & eMenu_ok)) {
+            AskOrThrow();
+            gReady_down[0] = ~0u; // this key has done its work
+        }
+        return 0;
+    }
     if (PlayersSayReady()) {
         if (*pCurrent_choice < 0) {
             if (gSeat_count < 2) {

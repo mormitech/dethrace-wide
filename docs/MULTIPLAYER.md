@@ -363,7 +363,9 @@ Two cars pushing each other for ten seconds at 300 ms stay within 0.7 m (95%). A
 - **Coming back**: from 3 seconds on a silent client knocks again with its number and its secret. If its address has changed (another Wi-Fi), the host moves
   the place to the new connection and sends the list of players and the state of the race again. Car and score stay.
 - **One of several players** at a computer can leave alone (`Net_PlayerLeaves`); the others there play on. Their place in the list stays until the computer goes.
-- **Throwing out** (`Net_ThrowOut`): one player, or the computer if it was the last one there; that address does not come into this game again. There is no button yet.
+- **Throwing out** (`Net_ThrowOut`): one player, or the computer if it was the last one there; that address does not come into this game again. In the waiting room the host chooses
+  the player's row (`StepToThrow` in `racestrt.c`), in the race an entry at the end of the list of messages (`PhraseFor` in `netchat.c`, so not when the game's option for messages is off). Both ask once
+  more, and remember the player's ID, not the place in the list, which changes when somebody goes. `/KICK` does it at once.
 - **The host leaves**: the game ends for everybody, with a message. Moving the host is not planned.
 
 ### Seeing what goes on

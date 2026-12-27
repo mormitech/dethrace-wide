@@ -32,6 +32,7 @@
 #define TEXT_SIZE sizeof(((tNet_message_chat*)0)->text)
 #define LINES 4
 #define SHOWN_FOR 7000   // ms
+#define SURE_FOR 10000 // ms in which the host can choose a player once more to throw them out
 #define HOLD 150         // ms: how long RB is held before the list opens
 #define STEP 170         // ms from one phrase to the next while the stick is held
 #define SAVED_UP 4       // so many messages at once,
@@ -71,6 +72,9 @@ SEAT_VAR static int gList_choice; // -1 = none
 SEAT_VAR static tU32 gList_since;
 SEAT_VAR static tU32 gList_stepped;
 
+static tPlayer_ID gSure_id; // whom the host has chosen to throw out; once more, and it is done
+static tU32 gSure_since;
+
 static const int gName_fonts[] = { kFont_ORANGHED, kFont_BLUEHEAD, kFont_GREENHED, kFont_NEWRED, kFont_NEWHITE, kFont_GRYLIT };
 
 int Chat_Allowed(void) {
@@ -84,6 +88,7 @@ void Chat_GameBegins(void) {
     memset(gHere, 0, sizeof(gHere));
     memset(gThere, 0, sizeof(gThere));
     gMuted_count = 0;
+    gSure_since = 0;
 }
 
 // A few at once are fine, a flood is not
@@ -245,10 +250,24 @@ void Chat_Say(const char* pText) {
     }
 }
 
-// The list: a few that help, then those of the original (ABUSE.TXT, which everybody can change)
-static const char* Phrase(int pIndex) {
+// The host can throw out the players at other computers
+static int MayThrowOut(int pPlayer) {
+
+    return gNet_mode == eNet_mode_host && Session_IsOnline() && Session_SeatOfPlayer(pPlayer) < 0 && !Net_IsGone(pPlayer);
+}
+
+static int IsSure(int pPlayer) {
+
+    return gSure_since != 0 && PDGetTotalTime() - gSure_since < SURE_FOR && gNet_players[pPlayer].ID == gSure_id;
+}
+
+// The list: a few that help, then those of the original (ABUSE.TXT, which everybody can change), then for the host whom to throw out. pPlayer: that
+// player's number, else -1
+static const char* PhraseFor(int pIndex, int* pPlayer) {
+    static char text[TEXT_SIZE];
     int i;
 
+    *pPlayer = -1;
     if (pIndex < COUNT_OF(gPhrases)) {
         return gPhrases[pIndex];
     }
@@ -258,7 +277,20 @@ static const char* Phrase(int pIndex) {
             return gAbuse_text[i];
         }
     }
+    for (i = 0; i < gNumber_of_net_players; i++) {
+        if (MayThrowOut(i) && pIndex-- == 0) {
+            snprintf(text, sizeof(text), IsSure(i) ? "THROW OUT %.20s: SURE" : "THROW OUT %.20s", gNet_players[i].player_name);
+            *pPlayer = i;
+            return text;
+        }
+    }
     return NULL;
+}
+
+static const char* Phrase(int pIndex) {
+    int player;
+
+    return PhraseFor(pIndex, &player);
 }
 
 static int PhraseCount(void) {
@@ -268,6 +300,27 @@ static int PhraseCount(void) {
         n++;
     }
     return n;
+}
+
+// The list was let go
+static void Choose(int pIndex) {
+    int player;
+    const char* text = PhraseFor(pIndex, &player);
+
+    if (text == NULL) {
+        return;
+    }
+    if (player < 0) {
+        Chat_Say(text);
+    } else if (IsSure(player)) {
+        gSure_since = 0;
+        Tell("THROWN OUT: ", gNet_players[player].player_name);
+        Net_ThrowOut(player);
+    } else {
+        gSure_id = gNet_players[player].ID;
+        gSure_since = PDGetTotalTime() | 1;
+        Tell("CHOOSE IT ONCE MORE TO THROW OUT ", gNet_players[player].player_name);
+    }
 }
 
 int Chat_IsOpen(void) {
@@ -284,11 +337,11 @@ void Chat_Close(void) {
 int Chat_Input(int pRB, float pStick_y, int pUp, int pDown) {
     tU32 now = PDGetTotalTime();
     int way = pStick_y > 0.5f || pDown ? 1 : (pStick_y < -0.5f || pUp ? -1 : 0);
-    int count;
+    int count, player;
 
     if (!pRB || !Chat_Allowed() || gEntering_message) {
-        if (gList_open && !pRB && gList_choice >= 0 && Phrase(gList_choice) != NULL) {
-            Chat_Say(Phrase(gList_choice));
+        if (gList_open && !pRB && gList_choice >= 0) {
+            Choose(gList_choice);
         }
         Chat_Close();
         return 0;
@@ -304,6 +357,12 @@ int Chat_Input(int pRB, float pStick_y, int pUp, int pDown) {
         gList_open = 1;
         gList_choice = -1;
         gList_stepped = 0;
+        for (count = PhraseCount() - 1; count >= 0; count--) { // the question is still open
+            PhraseFor(count, &player);
+            if (player >= 0 && IsSure(player)) {
+                gList_choice = count;
+            }
+        }
     }
     if (way == 0) {
         gList_stepped = 0;

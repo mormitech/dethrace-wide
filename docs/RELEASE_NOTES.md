@@ -3,6 +3,9 @@
 ### Beta: split screen for 2 to 4 players, and network play
 **This is a test version.** Single player drives exactly as in 1.1.0. Split screen and network play are new and were tested mostly in a simulator, so expect rough edges and please report them.
 
+**New in beta 17**
+- **The host can throw a player out without typing.** In the waiting room: go up to the player, or click on them, and press A or Enter twice. In the race: hold RB, choose *Throw out* at the end of the list, and do it once more. Only the host needs this version for it.
+
 **New in beta 16**
 - **Join a game on the internet from the menu.** At the list of games press X or Tab, then type the address the host gave you, or paste it with Ctrl+V (Command+V on a Mac). With a controller, choose the letters on the screen. The game appears in the list, and the address is remembered.
 - **Passwords in the menu**, for hosting and for joining, at the same place. A game with a password is shown as *locked* and asks for it. Capital and small letters are the same now, so with `--password=` everybody needs this version.

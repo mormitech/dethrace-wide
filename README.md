@@ -87,6 +87,7 @@ Up to 6 players at several computers in the same local network. **Not finished: 
 - In the waiting room every player says "ready", or takes it back, with A, Space or Enter. The race starts when all are ready, or when the host presses *Start now*.
 - Everybody needs the same version of the game. Windows may ask whether the game may use the network. The host uses UDP port 12286, or the next free one.
 - **Chat**, in the race and in the waiting room: hold RB for a list of short messages, or press the key left of 1 and type. The host can silence a player with `/MUTE name` (and `/UNMUTE name`), or send them away with `/KICK name`.
+- **Throwing a player out** (host only): in the waiting room go up to the player, or click on them, and press A or Enter twice. In the race hold RB, choose *Throw out* at the end of the list, and do it once more within 10 seconds. A computer that was thrown out cannot come back into this game.
 - **Action replay** when the race is over: Y on the controller, or the replay key.
 - If a connection breaks, the others wait up to 15 seconds for the player, who keeps their car and score.
 - **Password**: X or Tab at the list of games, before *Host game*. The list shows such a game as *locked*, and who chooses it is asked for the password. Capital and small letters are the same. It counts until you change it or close the game, and is never sent.
