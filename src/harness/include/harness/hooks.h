@@ -79,6 +79,8 @@ typedef struct tHarness_platform {
     void (*ReadKeyboard)(void* handle, br_uint_32* buffer);
     // From now on the platform calls Keyboards_Key (harness/keyboards.h) for every keyboard. Returns 0 if it cannot. May be NULL.
     int (*SeparateKeyboards)(void);
+    // The text that was copied somewhere, 1 if there is one. May be NULL.
+    int (*GetClipboard)(char* text, int size);
 
 } tHarness_platform;
 
@@ -96,6 +98,10 @@ typedef struct tPlatform_bootstrap {
 } tPlatform_bootstrap;
 
 extern tHarness_platform gHarness_platform;
+
+// 1 while the player types into a field: Ctrl+V (or Command+V) then sets gHarness_paste, and is no V
+extern int gHarness_typing;
+extern int gHarness_paste;
 
 extern int Harness_Init(int* argc, char* argv[]);
 

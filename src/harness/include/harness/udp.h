@@ -74,6 +74,9 @@ void Udp_Wait(tUdp* pUdp, int pMs); // until something may have arrived, at most
 // Without a connection: to "address:port", or to every computer of the local network with "255.255.255.255:port". Starts with a byte 0xff, see udp.c.
 int Udp_SendLoose(tUdp* pUdp, const char* pAddress, int pDefault_port, const void* pData, int pSize);
 
+// "1.2.3.4:port" for an address or a name. May wait for the name server. 0 if it means nothing
+int Udp_Resolve(const char* pAddress, int pDefault_port, char* pText); // UDP_ADDRESS_TEXT
+
 int Udp_Connected(tUdp* pUdp, int pPeer);
 void Udp_Address(tUdp* pUdp, int pPeer, char* pText); // UDP_ADDRESS_TEXT
 void Udp_Stats(tUdp* pUdp, int pPeer, tUdp_stats* pStats);

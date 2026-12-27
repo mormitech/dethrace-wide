@@ -242,6 +242,16 @@ static int SDL2_Harness_ReadGamepad(void* handle, tHarness_gamepad* out) {
     return 1;
 }
 
+static int SDL2_Harness_GetClipboard(char* text, int size) {
+    char* copied = SDL2_GetClipboardText();
+
+    snprintf(text, size, "%s", copied != NULL ? copied : "");
+    if (copied != NULL) {
+        SDL2_free(copied);
+    }
+    return text[0] != '\0';
+}
+
 static void SDL2_Harness_ProcessWindowMessages(void) {
     SDL_Event event;
 
@@ -276,6 +286,11 @@ static void SDL2_Harness_ProcessWindowMessages(void) {
                         SDL2_SetWindowFullscreen(window, (SDL2_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
                     }
                 }
+            }
+
+            if (gHarness_typing && event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_v && (event.key.keysym.mod & (KMOD_CTRL | KMOD_GUI))) {
+                gHarness_paste = 1;
+                continue;
             }
 
             // Map incoming SDL scancode to PC scan code as used by game code
@@ -617,6 +632,7 @@ static int SDL2_Harness_Platform_Init(tHarness_platform* platform) {
 #endif
 #endif
     platform->ProcessWindowMessages = SDL2_Harness_ProcessWindowMessages;
+    platform->GetClipboard = SDL2_Harness_GetClipboard;
     platform->Sleep = SDL2_Delay;
     platform->GetTicks = SDL2_GetTicks;
     platform->ShowCursor = SDL2_ShowCursor;

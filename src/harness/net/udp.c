@@ -236,6 +236,16 @@ static int ReadAddress(const char* pText, int pDefault_port, ENetAddress* pAddre
     return enet_address_set_host(pAddress, name) == 0;
 }
 
+int Udp_Resolve(const char* pAddress, int pDefault_port, char* pText) {
+    ENetAddress address;
+
+    if (!ReadAddress(pAddress, pDefault_port, &address)) {
+        return 0;
+    }
+    AddressText(&address, pText);
+    return 1;
+}
+
 // Raw packets, before ENet looks at them. Its own begin with flags and the number of a peer: 0xff would mean "compressed", which is never used here.
 static int ENET_CALLBACK Intercept(ENetHost* pHost, ENetEvent* pEvent) {
     tUdp* u = EndOf(pHost->socket);
@@ -676,6 +686,12 @@ int Udp_Next(tUdp* pUdp, tUdp_event* pEvent) {
 }
 
 int Udp_SendLoose(tUdp* pUdp, const char* pAddress, int pDefault_port, const void* pData, int pSize) {
+    return 0;
+}
+
+int Udp_Resolve(const char* pAddress, int pDefault_port, char* pText) {
+
+    pText[0] = '\0';
     return 0;
 }
 

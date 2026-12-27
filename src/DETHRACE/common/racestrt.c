@@ -2814,7 +2814,11 @@ static void DrawWayIn(void) {
     }
     down_before = down;
     if (asked != 0) {
-        snprintf(text, sizeof(text), "LET THE INTERNET IN AT PORT %d? X, TAB: YES", net.port);
+        if (harness_game_config.net_password[0] == '\0') {
+            strcpy(text, "NO PASSWORD! LET THE INTERNET IN? X, TAB: YES");
+        } else {
+            snprintf(text, sizeof(text), "LET THE INTERNET IN AT PORT %d? X, TAB: YES", net.port);
+        }
         colour = 52;
     } else {
         switch (Router_State()) {

@@ -132,7 +132,7 @@ screen and the lobby are to be built on it.
 
 ## New game types (`common/gametype.c`)
 
-On the second page of the game type menu, in beta versions only (`NewGameTypes` under `[Features]`). A table gives each its name, its description and the
+After the original seven in the game type menu, where the list scrolls, in beta versions only (`NewGameTypes` under `[Features]`). A table gives each its name, its description and the
 type of the original whose list of races and options it uses; what is different is asked with `GameType_...()` at the places where the original has its rules.
 
 | Number | Name | Rules |
@@ -307,6 +307,12 @@ cars it is skipped), `JoinScreen_SeatAll` before `NetHostGame` or `NetJoinGame`,
 In the waiting room every player says "ready", and can take it back (`PollReady` in `racestrt.c`, `Session_SetReady`): A, Space or Enter, each player at a computer
 with their own device. B takes it back too, then leaves. The status "unknown" of the original stands for "not ready", so the messages are the same. The race starts
 when all are ready and somebody is there from another computer; the host's *Start now* does not wait for that. The buttons of the screen belong to player 1.
+**Address and password**: X, Tab or a click on the line below the list of games opens `JoinScreen_Internet`. The address goes to `NetOnline_SearchAt`, which looks up a name once and
+then asks there together with the local network, so the game appears in the same list; the line above says when nobody answers (`NetOnline_SearchState`). It is saved in
+`splitscreen.ini`, the password never is: it is `harness_game_config.net_password`, for hosting and joining. A locked game asks for it (`JoinScreen_AskPassword`), and again after a
+refusal; `NetOnline_TryAgain` forgets the refused connection. All of it is `TypingScreen`: a keyboard types, a controller chooses letters on the screen. Everything typed becomes
+capitals, `--password=` too.
+
 Before every race all start as not ready. A game started with `--host` or `--connect` says "ready" by itself, as the original did.
 
 ### The messages
@@ -380,7 +386,7 @@ Whoever joins may run something else than this game. What holds then:
 - **Limits at the host**, all in `netonline.c`: 500 packets a second for one computer (3000 at once, after a gap), 2 texts on the others' screens a second,
   one join, 50 answers a second to searches, 5 s to say hello. 50 senseless messages, and the computer is out (`ThrowOut`): it hears why, and after a second its
   place is free, whether it agrees or not.
-- **Password** (`--password=`, `secret.c`): never sent. The host sends a salt and a question of 16 random bytes each; the answer is
+- **Password** (typed in the menu or `--password=`, `secret.c`): never sent. The host sends a salt and a question of 16 random bytes each; the answer is
   HMAC-SHA256 of the question with a key made of the password (PBKDF2, 20000 rounds). 10 wrong ones, and the address is not let in again.
 - **Coming back** after a lost connection needs the number the host gave at the first hello. It is from the system's random numbers.
 - **Developer mode** (`--developer`) in a race is announced to all. The MCP server only listens to the computer it runs on.

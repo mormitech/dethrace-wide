@@ -68,6 +68,8 @@ tHarness_game_config harness_game_config;
 
 // Platform hooks
 tHarness_platform gHarness_platform;
+int gHarness_typing;
+int gHarness_paste;
 
 static int Harness_ProcessCommandLine(int* argc, char* argv[]);
 static int Harness_ProcessIniFile(void);
@@ -584,7 +586,10 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             consumed = 1;
         } else if (strstr(argv[i], "--password=") == argv[i]) {
             safe_strcpy(harness_game_config.net_password, argv[i] + strlen("--password="));
-            memset(argv[i] + strlen("--password="), '*', strlen(harness_game_config.net_password)); // not for a list of programs
+            memset(argv[i] + strlen("--password="), '*', strlen(argv[i] + strlen("--password="))); // not for a list of programs
+            for (char* c = harness_game_config.net_password; *c != '\0'; c++) { // the menu has capitals only
+                *c = (char)toupper((unsigned char)*c);
+            }
             consumed = 1;
         } else if (strstr(argv[i], "--port=") == argv[i]) {
             harness_game_config.net_port = atoi(argv[i] + strlen("--port="));

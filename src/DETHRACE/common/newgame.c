@@ -10,6 +10,7 @@
 #include "grafdata.h"
 #include "graphics.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/hooks.h"
 #include "harness/trace.h"
 #include "init.h"
@@ -31,6 +32,8 @@
 #include "world.h"
 #include <stdlib.h>
 #include <string.h>
+
+#define INTERNET_Y 151 // of the line below the list of games
 
 // GLOBAL: CARM95 0x0051e910
 tU8* gFrank_flic_data;
@@ -567,6 +570,70 @@ void DrawColumnHeading__newgame(int pStr_index, int pX) {
         pX + DRTextWidth(&gFonts[kFont_GRYLIT], GetMiscString(pStr_index)));
 }
 
+// dethrace-wide: below the list, the way to a game on the internet and to the password
+static unsigned gInternet_down;
+static int gInternet_clicked;
+
+static void DrawInternetLine(int pX, int pY, int pFont, const char* pText) {
+
+    TransDRPixelmapText(gBack_screen, pX, pY, &gFonts[pFont], (char*)pText, gBack_screen->width);
+}
+
+static void DrawInternet(int pGames) {
+    char s[128];
+    const char* address = JoinScreen_InternetAddress();
+    int left = gCurrent_graf_data->joinable_games_sel_left;
+    int width = gCurrent_graf_data->joinable_games_sel_right - left;
+
+    BrPixelmapRectangleFill(gBack_screen, left, INTERNET_Y, width, 7, 0);
+    snprintf(s, sizeof(s), "X, TAB: ADDRESS, PASSWORD%s", harness_game_config.net_password[0] != '\0' ? "    A PASSWORD IS SET" : "");
+    DrawInternetLine(gCurrent_graf_data->joinable_games_x_1, INTERNET_Y, kFont_GRYLIT, s);
+    if (pGames >= COUNT_OF(gGames_to_join)) {
+        return;
+    }
+    switch (NetOnline_SearchState()) {
+    case eNet_search_asking:
+        snprintf(s, sizeof(s), "ASKING %.40s...", address);
+        break;
+    case eNet_search_silent:
+        snprintf(s, sizeof(s), "NO ANSWER FROM %.40s", address);
+        break;
+    case eNet_search_version:
+        snprintf(s, sizeof(s), "%.40s: ANOTHER VERSION OF THE GAME", address);
+        break;
+    default: // found: it is in the list
+        return;
+    }
+    DrawInternetLine(gCurrent_graf_data->joinable_games_x_1, INTERNET_Y - 10, kFont_GRNLIT, s);
+}
+
+static int InternetClick(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+
+    gInternet_clicked = 1;
+    return 0;
+}
+
+// Leaves the list for that screen
+static int InternetChosen(int* pCurrent_choice, int* pCurrent_mode) {
+    const tDevice* d;
+    unsigned down = 0;
+    int chosen, i;
+
+    for (i = 0; i < Devices_Count(); i++) {
+        d = Devices_At(i);
+        down |= d->connected ? SeatInput_MenuButtons(d->id, eKeys_all) : 0;
+    }
+    chosen = gInternet_clicked || (down & ~gInternet_down & eMenu_other);
+    gInternet_down = down;
+    gInternet_clicked = 0;
+    if (chosen) {
+        DRS3StartSound(gEffects_outlet, 3004);
+        *pCurrent_choice = 3;
+        *pCurrent_mode = 0;
+    }
+    return chosen;
+}
+
 // IDA: void __usercall DrawGames(int pCurrent_choice@<EAX>, int pCurrent_mode@<EDX>)
 // FUNCTION: CARM95 0x004b068e
 void DrawGames(int pCurrent_choice, int pCurrent_mode) {
@@ -636,6 +703,11 @@ void DrawGames(int pCurrent_choice, int pCurrent_mode) {
                     DrawAnItem__newgame(gCurrent_graf_data->joinable_games_x_3, current_index, font_index, s);
                     s2 = GetMiscString(kMiscString_NetworkGameStage_START + gGames_to_join[i].game->status.stage);
                     s3 = GetMiscString(kMiscString_NetworkGameOpenGame_START + gGames_to_join[i].game->options.open_game);
+#ifdef DETHRACE_FIX_BUGS
+                    if (gGames_to_join[i].game->options.open_game && NetOnline_NeedsPassword(gGames_to_join[i].game)) {
+                        s3 = "LOCKED";
+                    }
+#endif
                     sprintf(s, "%s, %s", s2, s3);
                     DrawAnItem__newgame(gCurrent_graf_data->joinable_games_x_4, current_index, font_index, s);
                     if (i == gLast_graph_sel__newgame) {
@@ -651,6 +723,7 @@ void DrawGames(int pCurrent_choice, int pCurrent_mode) {
             }
         }
     }
+    DrawInternet(current_index);
     gCurrent_net_game_count = current_index;
 
     if (gCurrent_net_game_count != 0 && (gShifted_default_yet == 0 || (gLast_graph_sel__newgame >= 0 && (gGames_to_join[gLast_graph_sel__newgame].game == NULL || (!gGames_to_join[gLast_graph_sel__newgame].game->options.open_game && !gGames_to_join[gLast_graph_sel__newgame].game->no_races_yet) || gGames_to_join[gLast_graph_sel__newgame].game->num_players >= 6)))) {
@@ -793,9 +866,10 @@ tJoin_or_host_result JoinOrHostGame(tNet_game_details** pGame_to_join) {
         { 45, { 230, 440 }, { 164, 370 } },
     };
     // GLOBAL: CARM95 0x0051f0a0
-    static tMouse_area mouse_areas[3] = {
+    static tMouse_area mouse_areas[4] = {
         { { 41, 122 }, { 164, 370 }, { 104, 326 }, { 184, 422 }, 0, 0, 1, NULL },
         { { 230, 440 }, { 164, 370 }, { 293, 568 }, { 184, 422 }, 1, 0, 1, NULL },
+        { { 42, 94 }, { INTERNET_Y - 1, INTERNET_Y - 1 }, { 290, 556 }, { INTERNET_Y + 8, INTERNET_Y + 8 }, -1, -1, 1, InternetClick },
         { { 42, 94 }, { 57, 137 }, { 290, 556 }, { 150, 341 }, 2, 1, 1, NULL },
     };
     // GLOBAL: CARM95 0x0051f130
@@ -840,7 +914,7 @@ tJoin_or_host_result JoinOrHostGame(tNet_game_details** pGame_to_join) {
         { NULL, NewNetGoAhead },
         { 1, 1 },
         { NULL, NULL },
-        NULL,
+        InternetChosen,
         DrawGames,
         0,
         NewNetStart1,
@@ -870,7 +944,14 @@ tJoin_or_host_result JoinOrHostGame(tNet_game_details** pGame_to_join) {
     SetAlwaysTyping();
     InitGamesToJoin();
     NetStartProducingJoinList(AddToJoinList);
-    result = DoInterfaceScreen(&interface_spec, 0, 0);
+    do {
+        gInternet_down = ~0u;
+        gInternet_clicked = 0;
+        result = DoInterfaceScreen(&interface_spec, 0, 0);
+        if (result == 3) {
+            JoinScreen_Internet();
+        }
+    } while (result == 3);
     ClearAlwaysTyping();
     NetEndJoinList();
     DisposeJoinList(gLast_graph_sel__newgame);
@@ -1383,37 +1464,66 @@ void SetOptions(tNet_game_type pGame_type, tNet_game_options* pGame_options) {
     pGame_options->race_sequence_type = gNet_settings[0].race_sequence_type;
 }
 
-// dethrace-wide: the picture of the screen has the names of the original's seven types in it. The others are on a second page, written over it
-#define TYPES_ON_PAGE 7
+// dethrace-wide: the picture of the screen has the original's seven types in it. With more than these the list scrolls: all lines are written over it
+#define TYPES_SHOWN 7
+#define DOT_SIZE 6
+#define ARROW_PLACE 14 // at the right end of the first and the last line, for the mouse
 
-static int gType_page;
-static br_pixelmap* gTypes_picture;
+static int gType_top; // the type in the first line
+static br_pixelmap* gDots[2][2]; // before a name: off or on, and in the line that is chosen
 
-static int TypesOnPage(void) {
-    int left = GameType_Count() - gType_page * TYPES_ON_PAGE;
+static int TypesScroll(void) {
 
-    return left > TYPES_ON_PAGE ? TYPES_ON_PAGE : left;
+    return GameType_Count() > TYPES_SHOWN;
 }
 
-static void TypesPlace(int* pX, int* pY, int* pWidth, int* pHeight) {
-    const tMouse_area* first = &gThe_interface_spec__newgame->mouse_areas[4];
-    const tMouse_area* last = &gThe_interface_spec__newgame->mouse_areas[10];
+static int TypeOfChoice(int pChoice) {
 
-    *pX = first->left[gGraf_data_index] + WsScreenOffsetX();
-    *pY = first->top[gGraf_data_index];
-    *pWidth = first->right[gGraf_data_index] - first->left[gGraf_data_index] + 1;
-    *pHeight = last->bottom[gGraf_data_index] - first->top[gGraf_data_index] + 1;
+    return (TypesScroll() ? gType_top : 0) + pChoice - 4;
 }
 
-static void KeepTypes(void) {
-    int x, y, width, height;
+// Scrolls no further than needed to have this type in the list, with another one before and after it. Returns the choice that it is then
+static int ScrollToType(int pType) {
 
-    TypesPlace(&x, &y, &width, &height);
-    if (gTypes_picture != NULL) {
-        BrPixelmapFree(gTypes_picture);
+    gType_top = MIN(gType_top, pType - 1);
+    gType_top = MAX(gType_top, pType - (TYPES_SHOWN - 2));
+    gType_top = MAX(0, MIN(gType_top, GameType_Count() - TYPES_SHOWN));
+    return pType - gType_top + 4;
+}
+
+static void PlayFlicInto(br_pixelmap* pMap, int pIndex) {
+    tFlic_descriptor flic;
+
+    memset(&flic, 0, sizeof(flic));
+    LoadFlic(pIndex);
+    if (StartFlic(gMain_flic_list[pIndex].file_name, pIndex, &flic, gMain_flic_list[pIndex].the_size, gMain_flic_list[pIndex].data_ptr, pMap, 0, 0, 0) == 0
+        && flic.width <= pMap->width && flic.height <= pMap->height) {
+        PlayNextFlicFrame(&flic);
     }
-    gTypes_picture = BrPixelmapAllocate(gBack_screen->type, (width + 3) & ~3, height, NULL, 0);
-    BrPixelmapRectangleCopy(gTypes_picture, 0, 0, gBack_screen, x, y, width, height);
+    EndFlic(&flic);
+    UnlockFlic(pIndex);
+}
+
+// As the original's animations leave them: the one for on or off, then the one of a line, which starts with the ring of the dot
+static void KeepDots(void) {
+    static const int on_flics[] = { 287, 288 };
+    static const int line_flics[] = { 182, 162 };
+    int on, chosen;
+
+    DontLetFlicFuckWithPalettes();
+    TurnFlicTransparencyOn();
+    for (on = 0; on < 2; on++) {
+        for (chosen = 0; chosen < 2; chosen++) {
+            if (gDots[on][chosen] == NULL) {
+                gDots[on][chosen] = BrPixelmapAllocate(gBack_screen->type, 320, 32, NULL, 0);
+            }
+            BrPixelmapFill(gDots[on][chosen], 0);
+            PlayFlicInto(gDots[on][chosen], on_flics[on]);
+            PlayFlicInto(gDots[on][chosen], line_flics[chosen]);
+        }
+    }
+    TurnFlicTransparencyOff();
+    LetFlicFuckWithPalettes();
 }
 
 // In the letters the original's names have in the picture
@@ -1445,94 +1555,81 @@ static void WriteType(int pX, int pY, int pChosen, char* pText) {
     }
 }
 
-// The names of the second page, in every frame: the original writes its own there when a line is chosen. pChosen: the line, or -1
-static void WriteTypes(int pChosen) {
-    const tFlicette* row;
-    char s[64];
-    int x, y, width, height, left, type;
+static void DrawArrow(int pX, int pY, int pDown) {
+    int colour = Split_NearestColour(115, 115, 107, gCurrent_palette);
     int i;
 
-    if (GameType_Count() <= TYPES_ON_PAGE) {
+    for (i = 0; i < 4; i++) {
+        BrPixelmapRectangleFill(gBack_screen, pX + 3 - i, pDown ? pY + 3 - i : pY + i, 2 * i + 1, 1, colour);
+    }
+}
+
+// The whole list, in every frame. pChosen: the line, or -1
+static void WriteTypes(int pChosen) {
+    const tMouse_area* area = &gThe_interface_spec__newgame->mouse_areas[4];
+    const tFlicette* row;
+    char s[64];
+    int x, y, right, type;
+    int i;
+
+    if (!TypesScroll()) {
         return;
     }
-    TypesPlace(&x, &y, &width, &height);
-    for (i = 0; i < TYPES_ON_PAGE && gType_page > 0; i++) {
+    right = area->right[gGraf_data_index] + WsScreenOffsetX();
+    for (i = 0; i < TYPES_SHOWN; i++) {
         row = &gThe_interface_spec__newgame->pushed_flics[i + 4];
-        type = gType_page * TYPES_ON_PAGE + i;
-        left = row->x[gGraf_data_index] + WsScreenOffsetX() + (i < TypesOnPage() ? 7 : 0);
-        BrPixelmapRectangleFill(gBack_screen, left, row->y[gGraf_data_index] - 1, x + width - 1 - left, 7, 0);
-        if (i >= TypesOnPage()) {
-            continue;
-        }
+        type = gType_top + i;
+        x = row->x[gGraf_data_index] + WsScreenOffsetX();
+        y = row->y[gGraf_data_index];
+        BrPixelmapRectangleFill(gBack_screen, x, y - 1, right - x, 7, 0);
+        BrPixelmapRectangleCopy(gBack_screen, x, y, gDots[type == gCurrent_game_selection][i == pChosen], 0, 0, DOT_SIZE, DOT_SIZE);
         snprintf(s, sizeof(s), "%s", GameType_Name(type));
         if (type == eNet_game_type_race && GameType_ChosenLaps() > 0) {
             snprintf(s, sizeof(s), "%s, %d %s", GameType_Name(type), GameType_ChosenLaps(), GameType_ChosenLaps() == 1 ? "LAP" : "LAPS");
         }
-        WriteType(left + 2, row->y[gGraf_data_index], i == pChosen, s);
+        WriteType(x + 9, y, i == pChosen, s);
+        if (i == 0 && gType_top > 0) {
+            DrawArrow(right - ARROW_PLACE + 3, y, 0);
+        } else if (i == TYPES_SHOWN - 1 && type < GameType_Count() - 1) {
+            DrawArrow(right - ARROW_PLACE + 3, y, 1);
+        }
     }
-    strcpy(s, gType_page == 0 ? "MORE BELOW" : "MORE ABOVE");
-    LoadFont(kFont_GRYDK);
-    WriteType(x + width - DRTextWidth(&gFonts[kFont_GRYDK], s) - 4, gThe_interface_spec__newgame->pushed_flics[10].y[gGraf_data_index], 0, s);
-}
-
-static void ShowTypes(int pPage) {
-    int x, y, width, height;
-    int i;
-
-    gType_page = pPage;
-    TypesPlace(&x, &y, &width, &height);
-    RemoveTransientBitmaps(1);
-    BrPixelmapRectangleCopy(gBack_screen, x, y, gTypes_picture, 0, 0, width, height);
-    DontLetFlicFuckWithPalettes();
-    TurnFlicTransparencyOn();
-    for (i = 0; i < TypesOnPage() && pPage > 0; i++) {
-        PlayRadioOff__newgame(i);
-    }
-    if (gCurrent_game_selection / TYPES_ON_PAGE == pPage) {
-        PlayRadioOn__newgame(gCurrent_game_selection % TYPES_ON_PAGE);
-    }
-    TurnFlicTransparencyOff();
-    LetFlicFuckWithPalettes();
-    WriteTypes(-1);
-}
-
-static void OtherTypes(int* pCurrent_choice, int pLast) {
-
-    if (gLast_net_choose_box >= 0) {
-        EraseAGraphBox__newgame(gLast_net_choose_box);
-    }
-    ShowTypes(!gType_page);
-    gLast_net_choose_box = -1;
-    *pCurrent_choice = pLast ? 3 + TypesOnPage() : 4;
 }
 
 static int NetChooseUp(int* pCurrent_choice, int* pCurrent_mode) {
+    int type = TypeOfChoice(*pCurrent_choice);
 
-    if (*pCurrent_mode == 1 && *pCurrent_choice == 3 && GameType_Count() > TYPES_ON_PAGE) {
-        OtherTypes(pCurrent_choice, 1);
-    } else if (*pCurrent_mode == 1 && *pCurrent_choice == 3) {
-        *pCurrent_choice = 10;
+    if (*pCurrent_mode == 1) {
+        if (type < 0) {
+            type = GameType_Count() - 1;
+        }
+        *pCurrent_choice = TypesScroll() ? ScrollToType(type) : type + 4;
     }
     return 0;
 }
 
 static int NetChooseDown(int* pCurrent_choice, int* pCurrent_mode) {
+    int type = TypeOfChoice(*pCurrent_choice);
 
-    if (*pCurrent_mode == 1 && *pCurrent_choice >= 4 + TypesOnPage()) {
-        if (GameType_Count() > TYPES_ON_PAGE) {
-            OtherTypes(pCurrent_choice, 0);
-        } else {
-            *pCurrent_choice = 4;
+    if (*pCurrent_mode == 1) {
+        if (type >= GameType_Count()) {
+            type = 0;
         }
+        *pCurrent_choice = TypesScroll() ? ScrollToType(type) : type + 4;
     }
     return 0;
 }
 
-static int NetChooseMore(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+// The mouse on the first or the last line: the arrow there scrolls, the rest chooses the type
+static int NetChooseArrow(int* pCurrent_choice, int* pCurrent_mode, int pX_offset, int pY_offset) {
+    const tMouse_area* area = &gThe_interface_spec__newgame->mouse_areas[4];
+    int down = *pCurrent_choice != 4;
 
-    if (GameType_Count() > TYPES_ON_PAGE) {
-        OtherTypes(pCurrent_choice, 0);
+    if (!TypesScroll() || pX_offset < area->right[gGraf_data_index] - area->left[gGraf_data_index] - ARROW_PLACE
+        || (down ? gType_top >= GameType_Count() - TYPES_SHOWN : gType_top <= 0)) {
+        return 1;
     }
+    gType_top += down ? 1 : -1;
     return 0;
 }
 
@@ -1540,8 +1637,18 @@ static int NetChooseMore(int* pCurrent_choice, int* pCurrent_mode, int pX_offset
 // FUNCTION: CARM95 0x004b1d23
 void DrawNetChooseInitial(void) {
 
-    KeepTypes();
-    ShowTypes(gCurrent_game_selection / TYPES_ON_PAGE);
+    if (TypesScroll()) {
+        KeepDots();
+        gType_top = 0;
+        ScrollToType(gCurrent_game_selection);
+        WriteTypes(-1);
+        return;
+    }
+    DontLetFlicFuckWithPalettes();
+    TurnFlicTransparencyOn();
+    PlayRadioOn__newgame(gCurrent_game_selection);
+    TurnFlicTransparencyOff();
+    LetFlicFuckWithPalettes();
 }
 
 // IDA: int __usercall NetChooseGoAhead@<EAX>(int *pCurrent_choice@<EAX>, int *pCurrent_mode@<EDX>)
@@ -1549,7 +1656,7 @@ void DrawNetChooseInitial(void) {
 int NetChooseGoAhead(int* pCurrent_choice, int* pCurrent_mode) {
 
     static const int laps[] = { 0, 1, 2, 3, 4, 5, 7, 10, 15, 20 };
-    int type = gType_page * TYPES_ON_PAGE + *pCurrent_choice - 4;
+    int type = TypeOfChoice(*pCurrent_choice);
     int i;
 
     if (*pCurrent_mode != 0) {
@@ -1560,18 +1667,19 @@ int NetChooseGoAhead(int* pCurrent_choice, int* pCurrent_mode) {
             for (i = 0; i < COUNT_OF(laps) - 1 && laps[i] <= GameType_ChosenLaps(); i++) {
             }
             GameType_ChooseLaps(laps[i] > GameType_ChosenLaps() ? laps[i] : 0);
-            ShowTypes(gType_page);
             return 0;
         }
         if (type != gCurrent_game_selection) {
             RemoveTransientBitmaps(1);
             DontLetFlicFuckWithPalettes();
             TurnFlicTransparencyOn();
-            if (gCurrent_game_selection / TYPES_ON_PAGE == gType_page) {
-                PlayRadioOff__newgame(gCurrent_game_selection % TYPES_ON_PAGE);
+            if (!TypesScroll()) {
+                PlayRadioOff__newgame(gCurrent_game_selection);
             }
             gCurrent_game_selection = type;
-            PlayRadioOn__newgame(gCurrent_game_selection % TYPES_ON_PAGE);
+            if (!TypesScroll()) {
+                PlayRadioOn__newgame(gCurrent_game_selection);
+            }
             LoadRaces(gRace_list, &gNumber_of_races, gCurrent_game_selection);
             SetOptions(gCurrent_game_selection, gOptions);
             TurnFlicTransparencyOff();
@@ -1655,7 +1763,7 @@ void DrawNetChoose(int pCurrent_choice, int pCurrent_mode) {
         gCurrent_graf_data->net_descr_race_bot - gCurrent_graf_data->net_descr_race_top,
         0);
     OoerrIveGotTextInMeBoxMissus(9,
-        (char*)GameType_Description(pCurrent_mode && gType_page * TYPES_ON_PAGE + pCurrent_choice - 4 < GameType_Count() ? gType_page * TYPES_ON_PAGE + pCurrent_choice - 4 : gCurrent_game_selection),
+        (char*)GameType_Description(pCurrent_mode ? TypeOfChoice(pCurrent_choice) : gCurrent_game_selection),
         gBack_screen,
         gCurrent_graf_data->net_descr_race_l,
         gCurrent_graf_data->net_descr_race_top,
@@ -1678,11 +1786,7 @@ void DrawNetChoose(int pCurrent_choice, int pCurrent_mode) {
 // FUNCTION: CARM95 0x004b233e
 int NetChooseLR(int* pCurrent_choice, int* pCurrent_mode) {
 
-    if (gType_page != gCurrent_game_selection / TYPES_ON_PAGE) {
-        ShowTypes(gCurrent_game_selection / TYPES_ON_PAGE);
-        gLast_net_choose_box = -1;
-    }
-    *pCurrent_choice = gCurrent_game_selection % TYPES_ON_PAGE + 4;
+    *pCurrent_choice = TypesScroll() ? ScrollToType(gCurrent_game_selection) : gCurrent_game_selection + 4;
     return 0;
 }
 
@@ -1756,19 +1860,18 @@ int NetGameChoices(tNet_game_type* pGame_type, tNet_game_options* pGame_options,
         { 168, { 74, 98 }, { 133, 288 } },
     };
     // GLOBAL: CARM95 0x0051fc38
-    static tMouse_area mouse_areas[12] = {
+    static tMouse_area mouse_areas[11] = {
         { { 226, 90 }, { 117, 396 }, { 290, 214 }, { 137, 444 }, 0, 0, 0, NULL },
         { { 226, 440 }, { 148, 396 }, { 290, 552 }, { 168, 444 }, 1, 0, 0, NULL },
         { { 226, 98 }, { 42, 84 }, { 290, 568 }, { 62, 103 }, 2, 0, 0, NULL },
         { { 226, 98 }, { 74, 106 }, { 290, 568 }, { 94, 125 }, 3, 0, 0, NULL },
-        { { 53, 98 }, { 71, 127 }, { 211, 568 }, { 79, 146 }, 4, 1, 0, NULL },
+        { { 53, 98 }, { 71, 127 }, { 211, 568 }, { 79, 146 }, 4, 1, 0, NetChooseArrow },
         { { 53, 98 }, { 81, 158 }, { 211, 568 }, { 89, 178 }, 5, 1, 0, NULL },
         { { 53, 98 }, { 91, 180 }, { 211, 568 }, { 99, 199 }, 6, 1, 0, NULL },
         { { 53, 98 }, { 101, 192 }, { 211, 568 }, { 109, 230 }, 7, 1, 0, NULL },
         { { 53, 98 }, { 111, 233 }, { 211, 568 }, { 119, 252 }, 8, 1, 0, NULL },
         { { 53, 98 }, { 121, 264 }, { 211, 568 }, { 129, 283 }, 9, 1, 0, NULL },
-        { { 53, 98 }, { 131, 264 }, { 211, 568 }, { 139, 283 }, 10, 1, 0, NULL },
-        { { 150, 460 }, { 131, 264 }, { 211, 568 }, { 139, 283 }, -1, -1, 0, NetChooseMore },
+        { { 53, 98 }, { 131, 264 }, { 211, 568 }, { 139, 283 }, 10, 1, 0, NetChooseArrow },
     };
 
     // GLOBAL: CARM95 0x0051FE48
@@ -1790,6 +1893,8 @@ int NetGameChoices(tNet_game_type* pGame_type, tNet_game_options* pGame_options,
 
     gRace_index = *pRace_index;
     gCurrent_game_selection = *pGame_type;
+    // The animations of the lines have the original's names in them, and the menu shows them after everything else: not when the list scrolls
+    interface_spec.number_of_button_flics = TypesScroll() ? 4 : COUNT_OF(flicker_on);
     do {
         LoadFont(kFont_GRNLIT);
         LoadFont(kFont_GRNDK);
@@ -2023,6 +2128,22 @@ void DisposeNetStorageSpace(void) {
     gNet_storage_allocated = 0;
 }
 
+// The game did not let us in. 1 if the player has another password to try; otherwise they are told why
+static int AnotherPassword(void) {
+    tNet_online_state net;
+
+    NetOnline_State(&net);
+    if (net.reason != eNet_reason_password) {
+        Net_SayWhyNot();
+        return 0;
+    }
+    if (!JoinScreen_AskPassword(NetOnline_WhyNot())) {
+        return 0;
+    }
+    NetOnline_TryAgain();
+    return 1;
+}
+
 // IDA: int __cdecl DoMultiPlayerStart()
 // FUNCTION: CARM95 0x004b27a7
 int DoMultiPlayerStart(void) {
@@ -2099,7 +2220,17 @@ int DoMultiPlayerStart(void) {
         start_rank = -4;
         while (start_rank == -4) {
             start_rank = 0;
+#ifdef DETHRACE_FIX_BUGS
+            if (NetOnline_NeedsPassword(game_to_join) && harness_game_config.net_password[0] == '\0' && !JoinScreen_AskPassword(NULL)) {
+                continue;
+            }
+#endif
             if (!ChooseNetCar(game_to_join, &game_to_join->options, &car_index, 0)) {
+#ifdef DETHRACE_FIX_BUGS
+                if (NetOnline_Failed() && AnotherPassword()) {
+                    start_rank = -4;
+                }
+#endif
                 continue;
             }
             StartLoadingScreen();
@@ -2134,8 +2265,8 @@ int DoMultiPlayerStart(void) {
                 start_rank = 1;
             } else {
 #ifdef DETHRACE_FIX_BUGS
-                if (start_rank != -4) { // the car is taken: choose another one
-                    Net_SayWhyNot();
+                if (start_rank != -4 && AnotherPassword()) { // -4: the car is taken, choose another one
+                    start_rank = -4;
                 }
                 Session_Ended();
 #endif

@@ -56,6 +56,7 @@
     X(GameControllerGetButton, Uint8, (SDL_GameController*, SDL_GameControllerButton))  \
     X(GameControllerGetAxis, Sint16, (SDL_GameController*, SDL_GameControllerAxis))     \
     X(GameControllerRumble, int, (SDL_GameController*, Uint16, Uint16, Uint32))         \
+    X(GetClipboardText, char*, (void))                                                  \
     X(free, void, (void*))
 
 #endif /* sdl2_syms_h */

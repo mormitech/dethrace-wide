@@ -42,6 +42,18 @@ typedef struct tNet_online_state {
 int NetOnline_GameAt(const char* pAddress, tNet_game_details* pGame);
 // Looks there too when searching: for a game that a search in the local network does not reach
 void NetOnline_AlsoSearch(const char* pAddress);
+// The same for what a player typed, a name too; "" = nowhere else. 0 if it means nothing. NetOnline_SearchState tells what came of it
+int NetOnline_SearchAt(const char* pAddress);
+typedef enum tNet_search {
+    eNet_search_none, // no address
+    eNet_search_asking,
+    eNet_search_silent, // no answer for some seconds
+    eNet_search_found,
+    eNet_search_version // there is a game, of another version
+} tNet_search;
+tNet_search NetOnline_SearchState(void);
+// Client: after a refusal. Forgets the connection, not the games that were found
+void NetOnline_TryAgain(void);
 // Only there; "" = everywhere again
 void NetOnline_SearchOnly(const char* pAddress);
 

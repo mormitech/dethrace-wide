@@ -22,6 +22,11 @@ int JoinScreen_FirstCar(void);
 char* JoinScreen_FirstName(void); // 32 characters; the list of games lets the first player change it
 int JoinScreen_SeatAll(void);      // before the game is hosted or joined
 void JoinScreen_AllSeated(void);   // after that
+// Where to look for a game on the internet, and the password for joining and hosting
+void JoinScreen_Internet(void);
+const char* JoinScreen_InternetAddress(void); // what was typed there last
+// A game wants a password. pWhy: a line for the player, or NULL. 0 = gone back
+int JoinScreen_AskPassword(const char* pWhy);
 int JoinScreen_NetworkPending(void); // chosen while a race was running: call DoMultiPlayerStart
 // Starts what was chosen while another game was running. 0 = nothing was
 int JoinScreen_StartPending(void);

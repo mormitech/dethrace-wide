@@ -55,6 +55,7 @@ enum {
 #define MOST_WAITING 64
 #define MOST_BAD 50 // so many senseless messages, and the computer is out
 #define OUT_TIME 1000.0 // ms that a refused computer has to hear why
+#define SILENT_AFTER 5000 // ms without an answer from the address where a player looks for a game
 #define MOST_WRONG 10 // passwords from one address
 // What one computer may send: a player drives with well under 100 packets a second. Whoever comes back from a gap has a lot at once
 #define PACKETS_PER_SECOND 500.0
@@ -165,6 +166,8 @@ static int gSearching;
 static double gLast_search;
 static char gAlso_search[UDP_ADDRESS_TEXT];
 static int gOnly_there;
+static tNet_search gSearch_state;    // of the address the player typed
+static double gSearch_heard;
 
 static int HasPort(const tPD_net_player_info* p) {
     return p->addr_in.port != 0;
@@ -358,6 +361,42 @@ void NetOnline_AlsoSearch(const char* pAddress) {
     gOnly_there = 0;
 }
 
+int NetOnline_SearchAt(const char* pAddress) {
+    char address[UDP_ADDRESS_TEXT];
+
+    gSearch_state = eNet_search_none;
+    NetOnline_AlsoSearch("");
+    if (pAddress[0] == '\0') {
+        return 1;
+    }
+    if (!Udp_Resolve(pAddress, NET_DEFAULT_PORT, address)) {
+        return 0;
+    }
+    NetOnline_AlsoSearch(address);
+    gSearch_state = eNet_search_asking;
+    gSearch_heard = Perf_NowMs();
+    gLast_search = -1e9;
+    return 1;
+}
+
+tNet_search NetOnline_SearchState(void) {
+
+    if (gSearch_state != eNet_search_none && Perf_NowMs() - gSearch_heard > SILENT_AFTER) {
+        return eNet_search_silent;
+    }
+    return gSearch_state;
+}
+
+void NetOnline_TryAgain(void) {
+
+    if (gEnd != NULL && !gHosting) {
+        if (gComputers[0].connected) {
+            Udp_Drop(gEnd, gComputers[0].peer);
+        }
+        Forget();
+    }
+}
+
 void NetOnline_SearchOnly(const char* pAddress) {
 
     NetOnline_AlsoSearch(pAddress);
@@ -433,6 +472,10 @@ static int Found(tNet_game_details* pGame) {
     while (Udp_Next(gEnd, &e)) {
         if (e.type != eUdp_loose || e.size < 5 || e.data[1] != 'a' || e.data[2] != (MAGIC & 255)) {
             continue;
+        }
+        if (gSearch_state != eNet_search_none && strcmp(e.address, gAlso_search) == 0) {
+            gSearch_state = e.data[3] == NET_PROTOCOL ? eNet_search_found : eNet_search_version;
+            gSearch_heard = Perf_NowMs();
         }
         if (e.data[3] != NET_PROTOCOL) {
             if (gOnly_there) {
@@ -1514,6 +1557,17 @@ int NetOnline_GameAt(const char* pAddress, tNet_game_details* pGame) {
 }
 
 void NetOnline_AlsoSearch(const char* pAddress) {
+}
+
+int NetOnline_SearchAt(const char* pAddress) {
+    return 0;
+}
+
+tNet_search NetOnline_SearchState(void) {
+    return eNet_search_none;
+}
+
+void NetOnline_TryAgain(void) {
 }
 
 void NetOnline_SearchOnly(const char* pAddress) {

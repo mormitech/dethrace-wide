@@ -11,6 +11,7 @@
 
 #define FOREACH_SDL3_SYM(X)                                                                             \
     X(free, void, (void *))                                                                             \
+    X(GetClipboardText, char*, (void))                                                                  \
     X(Init, bool, (Uint32))                                                                             \
     X(Quit, void, (void))                                                                               \
     X(Delay, void, (Uint32))                                                                            \
