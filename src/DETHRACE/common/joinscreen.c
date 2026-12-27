@@ -1167,7 +1167,8 @@ static int TypingScreen(const char* pTitle, tLine* pLines, int pCount, const cha
     int button_count = 0;
     int column = 0, row = 0;
     int line = 0;
-    int pads, shift, key, act, i, n, x, y, width;
+    int shift = 0;
+    int pads, key, act, i, n, x, y, width;
     int result = -1;
     char s[2] = "";
 
