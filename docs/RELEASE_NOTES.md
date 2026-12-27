@@ -1,7 +1,13 @@
 ## Dethrace Wide
 
+### New in 1.2.3: three memory errors fixed
+Nothing else has changed. 1.2.2 and 1.2.3 can play together in a network game, but only the computers with 1.2.3 have the fixes.
+- **Two cars crashing into each other** in an unlucky way, with more than 8 places touching at once, could overwrite memory and so crash the game. This is an error of the original game and could happen in every kind of race.
+- **A car damaged in the first moment of the next race** wrote to memory that was no longer in use.
+- **Network games**: a change of the weather that arrived between two races was looked up in a table that was too short. `dethrace-asan.exe` stopped there; the normal version went on.
+
 ### New in 1.2.2: play with other computers, and new games for several players
-Everything from the beta versions is in this one, and on. Everybody in a network game needs this version. Single player drives as in 1.2.1.
+Everything from the beta versions is in this one, and on. Everybody in a network game needs 1.2.2 or newer. Single player drives as in 1.2.1.
 
 **Play with other computers**
 - **Up to 6 players** in one local network: *New network game*, *Network*. One computer hosts, the others find the game in the list. With *Split screen and network*, 2 to 4 players at one computer take part together.
