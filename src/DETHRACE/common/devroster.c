@@ -90,6 +90,12 @@ static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF",
 static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE TELEMETRY", "ARMOUR", "POWER", "OFFENCE" };
 static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S", "", "", "" };
 
+// The weather is for developers only (--developer); everybody has the rest
+static int ItemIsThere(int pIndex) {
+
+    return pIndex >= 0 && pIndex < ROSTER_ITEM_COUNT && (pIndex != ROSTER_ITEM_WEATHER || harness_game_config.developer);
+}
+
 void Dev_ToggleFps(void) {
 
     gFps_shown = !gFps_shown;
@@ -194,12 +200,8 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
         gRoster_prev_rb = pRB;
     }
     gRoster_missed = 0;
-    // the roster only exists in developer mode (--developer)
-    if (!harness_game_config.developer) {
-        pLB = 0;
-    }
     if (!pLB) {
-        if (gRoster_session && gRoster_selected >= 0 && gRoster_selected < ROSTER_ITEM_COUNT) {
+        if (gRoster_session && ItemIsThere(gRoster_selected)) {
             // releasing LB with the pointer on an item runs it (no pointer or an empty slot: nothing happens)
             gRoster_pending = gRoster_selected;
         }
@@ -254,7 +256,7 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
         gRoster_record_option = (gRoster_record_option + 1) % ROSTER_OPTION_COUNT;
         DRS3StartSound(gEffects_outlet, 3000);
     }
-    if (pRB && !gRoster_prev_rb && gRoster_selected == ROSTER_ITEM_WEATHER) {
+    if (pRB && !gRoster_prev_rb && gRoster_selected == ROSTER_ITEM_WEATHER && ItemIsThere(ROSTER_ITEM_WEATHER)) {
         gRoster_weather_option = !gRoster_weather_option;
         DRS3StartSound(gEffects_outlet, 3000);
     }
@@ -634,7 +636,7 @@ static void DrawPointer(int pCx, int pCy, int pRadius, int pScale) {
     float cxv = cosf(theta);
     float tipx = pCx + sx * pRadius;
     float tipy = pCy - cxv * pRadius;
-    int on_item = gRoster_selected >= 0 && gRoster_selected < ROSTER_ITEM_COUNT;
+    int on_item = ItemIsThere(gRoster_selected);
     tU32 now = PDGetTotalTime();
     int i;
 
@@ -850,7 +852,7 @@ static void DrawRoster(void) {
 
     // title plate above the wheel
     {
-        const char* title = "DEVELOPER";
+        const char* title = harness_game_config.developer ? "DEVELOPER" : "DETHRACE WIDE";
         int w = TextWidth(kFont_ORANGHED, title);
         int h = FontHeight(kFont_ORANGHED) + 6 * s;
         int py = cy - rdeco_out - h - 6 * s;
@@ -871,7 +873,7 @@ static void DrawRoster(void) {
         DrawText(kFont_GRYDK, cx - (w + vw + 8 * s) / 2 + w + 8 * s, py + 3 * s + (FontHeight(kFont_ORANGHED) - FontHeight(kFont_GRYDK)) / 2 + s, version);
     }
     // the chosen item's name and group in the middle of the wheel
-    if (gRoster_selected >= 0 && gRoster_selected < ROSTER_ITEM_COUNT) {
+    if (ItemIsThere(gRoster_selected)) {
         const char* name = gRoster_names[gRoster_selected];
         const char* group = gRoster_groups[gRoster_selected];
         const char* hint = NULL;
@@ -949,6 +951,9 @@ static void DrawRoster(void) {
         int br = (radius - rin) * 38 / 100;
         int sel = i == gRoster_selected;
 
+        if (!ItemIsThere(i)) {
+            continue;
+        }
         DrawBadge(bx, by, br, (sel ? 2 : 1) * s, c_navy, sel ? c_bright : c_dark);
         if (i == ROSTER_ITEM_WEATHER) {
             if (gRoster_weather_option == 1) {

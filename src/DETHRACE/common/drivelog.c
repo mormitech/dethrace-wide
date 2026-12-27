@@ -386,8 +386,8 @@ static void LogFrame(tU32 pCamera_period) {
     int i;
 
 #ifndef DETHRACE_PLATFORM_LAB
-    if (!harness_game_config.developer) {
-        return;
+    if (!harness_game_config.developer && !gPad_there) {
+        return; // without a controller there is no wheel to save it from
     }
 #endif
     if (gAction_replay_mode) {

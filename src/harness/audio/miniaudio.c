@@ -2,6 +2,7 @@
 #define MA_NO_NULL
 
 #include "harness/audio.h"
+#include "harness/capture.h"
 #include "harness/config.h"
 #include "harness/os.h"
 #include "harness/trace.h"
@@ -48,12 +49,53 @@ ma_sound cda_sound;
 int cda_sound_initialized;
 int ma_engine_initialized;
 
+// dethrace-wide: everything that is played also goes to the video that is recorded (capture.c)
+static ma_data_converter gCapture_converter;
+static int gCapture_ready;
+
+// Called on the audio thread with the finished mix
+static void OnProcess(void* pUser_data, float* pFrames, ma_uint64 pCount) {
+    ma_int16 out[1024 * 2];
+    ma_uint32 channels = ma_engine_get_channels(&engine);
+
+    while (pCount > 0) {
+        ma_uint64 in_count = pCount;
+        ma_uint64 out_count = 1024;
+
+        if (ma_data_converter_process_pcm_frames(&gCapture_converter, pFrames, &in_count, out, &out_count) != MA_SUCCESS || (in_count == 0 && out_count == 0)) {
+            return;
+        }
+        Capture_Sound(out, (unsigned)out_count);
+        pFrames += in_count * channels;
+        pCount -= in_count;
+    }
+}
+
+static void PrepareCapture(void) {
+    ma_data_converter_config config = ma_data_converter_config_init(ma_format_f32, ma_format_s16, ma_engine_get_channels(&engine), 2,
+        ma_engine_get_sample_rate(&engine), CAPTURE_SOUND_RATE);
+
+    gCapture_ready = ma_data_converter_init(&config, NULL, &gCapture_converter) == MA_SUCCESS;
+    Capture_SoundReady(gCapture_ready);
+    if (gCapture_ready) {
+        engine.onProcess = OnProcess;
+    }
+}
+
 tAudioBackend_error_code AudioBackend_Init(void) {
     ma_result result;
     ma_engine_config config;
 
     config = ma_engine_config_init();
+    config.noAutoStart = MA_TRUE; // the recorder has to know the format first
     result = ma_engine_init(&config, &engine);
+    if (result == MA_SUCCESS) {
+        PrepareCapture();
+        result = ma_engine_start(&engine);
+        if (result != MA_SUCCESS) {
+            AudioBackend_UnInit();
+        }
+    }
     if (result != MA_SUCCESS) {
         printf("Failed to initialize audio engine.");
         return eAB_error;
@@ -76,6 +118,11 @@ tAudioBackend_error_code AudioBackend_InitCDA(void) {
 void AudioBackend_UnInit(void) {
     ma_engine_uninit(&engine);
     ma_engine_initialized = 0;
+    if (gCapture_ready) {
+        Capture_SoundReady(0);
+        ma_data_converter_uninit(&gCapture_converter, NULL);
+        gCapture_ready = 0;
+    }
 }
 
 void AudioBackend_UnInitCDA(void) {

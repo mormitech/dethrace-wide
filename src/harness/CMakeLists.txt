@@ -54,6 +54,7 @@ target_sources(harness PRIVATE
     vibrate.c
     camtune.c
     capture.c
+    capturetest.c
     crashreports.c
     devices.c
     keyboards.c

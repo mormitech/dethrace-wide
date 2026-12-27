@@ -1,4 +1,5 @@
 
+#include "harness/capture.h"
 #include "harness/secret.h"
 #include <stdlib.h>
 #include <string.h>
@@ -69,6 +70,9 @@ int main(int argc, char* argv[]) {
 #ifdef DETHRACE_FIX_BUGS
     if (getenv("DETHRACE_SEAT_TEST") != NULL) {
         return Seat_Test() ? 0 : 1; // for the automatic checks
+    }
+    if (getenv("DETHRACE_CAPTURE_TEST") != NULL) {
+        return Capture_Test(); // a video with sound
     }
 #endif
 

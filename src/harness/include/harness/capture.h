@@ -8,7 +8,7 @@
  *
  * The game calls Capture_Frame() with every finished frame, just before it is put on the screen. A screenshot is taken from the
  * next frame; a recording (GIF, or a video through ffmpeg when it is installed) adds frames at a steady rate until it is stopped,
- * its length is up, or the game ends. Files go to a "dethrace-captures" folder in the temp directory. Not in the web build.
+ * its length is up, or the game ends. A video also has the sound of the game, a GIF has none. Files go to a "dethrace-captures" folder in the temp directory. Not in the web build.
  */
 
 /* One finished frame: 8 bit pixels with a palette of 256 x 0x00RRGGBB entries, or 16 bit RGB 5-6-5 pixels (palette NULL) */
@@ -48,6 +48,13 @@ void Capture_TaskLock(void);
 void Capture_TaskUnlock(void);
 /* Leaves a message for Capture_TakeNotice, from any thread */
 void Capture_SetNotice(const char* pText);
+/* The sound for the videos. The audio code says when there is a sound device (before it starts) and when it is gone (after it has stopped), and
+ * hands over everything that is played: two channels of 16 bits, pCount samples each. Capture_Sound may be called from any thread. */
+#define CAPTURE_SOUND_RATE 48000
+void Capture_SoundReady(int pReady);
+void Capture_Sound(const short* pFrames, unsigned pCount);
+/* capturetest.c: a video with made-up pictures and sound; 0 if it was saved with sound (or videos cannot be made here), as an exit code */
+int Capture_Test(void);
 /* 1 while a recording runs */
 int Capture_Active(void);
 /* A line about the recording that runs or the last one that ended */

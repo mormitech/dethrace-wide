@@ -76,6 +76,12 @@ void Capture_TaskUnlock(void) {
 void Capture_SetNotice(const char* pText) {
 }
 
+void Capture_SoundReady(int pReady) {
+}
+
+void Capture_Sound(const short* pFrames, unsigned pCount) {
+}
+
 void Capture_Status(char* pMessage, size_t pMessage_size) {
     snprintf(pMessage, pMessage_size, "Capturing is not available in the web build.");
 }
@@ -585,6 +591,118 @@ typedef pthread_t tThread;
 #define COND_SIGNAL(c) pthread_cond_signal(c)
 #endif
 
+static unsigned Now(void);
+
+/* ---------------------------------------------------------------------------------------------------------------- */
+/* the sound of a video: the audio thread adds what it plays, the worker takes it away                                */
+/*                                                                                                                    */
+/* The clock of the pictures leads. Sound is counted in samples from the first picture on; where it is missing (the   */
+/* sound device was changed or stopped) silence fills the gap, so that sound and picture stay together.                */
+/* ---------------------------------------------------------------------------------------------------------------- */
+
+#define SOUND_RATE CAPTURE_SOUND_RATE
+#define SOUND_FRAME 4                   /* bytes: two channels of 16 bits */
+#define SOUND_SLACK (SOUND_RATE / 5)    /* the sound may be this much off the clock before it is put right */
+
+typedef struct {
+    tBytes data;         /* not yet taken by the worker */
+    unsigned long long have; /* samples since the first picture, with those that were taken */
+    int started;
+    unsigned start_ms;
+} tSound;
+
+static tMutex gSound_lock;
+static int gSound_lock_ready; /* made before the audio thread starts */
+static int gSound_there;      /* the game has a sound device; game thread only */
+static tSound* gSound;        /* of the recording that runs; guarded by gSound_lock */
+
+static void SoundSilence(tSound* s, unsigned long long samples) {
+    static const unsigned char zero[4096];
+
+    s->have += samples;
+    while (samples > 0) {
+        unsigned n = samples > sizeof(zero) / SOUND_FRAME ? (unsigned)(sizeof(zero) / SOUND_FRAME) : (unsigned)samples;
+
+        BAdd(&s->data, zero, (size_t)n * SOUND_FRAME);
+        samples -= n;
+    }
+}
+
+void Capture_SoundReady(int pReady) {
+
+    if (!gSound_lock_ready) {
+        MUTEX_INIT(&gSound_lock);
+        gSound_lock_ready = 1;
+    }
+    gSound_there = pReady;
+}
+
+void Capture_Sound(const short* pFrames, unsigned pCount) {
+
+    MUTEX_LOCK(&gSound_lock);
+    if (gSound != NULL && gSound->started) {
+        unsigned long long now = (unsigned long long)(Now() - gSound->start_ms) * SOUND_RATE / 1000u;
+
+        if (gSound->have == 0 || gSound->have + SOUND_SLACK < now) {
+            if (now > gSound->have) {
+                SoundSilence(gSound, now - gSound->have);
+            }
+        }
+        if (gSound->have <= now + SOUND_SLACK) {
+            BAdd(&gSound->data, pFrames, (size_t)pCount * SOUND_FRAME);
+            gSound->have += pCount;
+        }
+    }
+    MUTEX_UNLOCK(&gSound_lock);
+}
+
+/* The first picture has come: from now on the sound counts */
+static void SoundBegin(unsigned now) {
+
+    if (gSound_lock_ready) {
+        MUTEX_LOCK(&gSound_lock);
+        if (gSound != NULL) {
+            gSound->started = 1;
+            gSound->start_ms = now;
+        }
+        MUTEX_UNLOCK(&gSound_lock);
+    }
+}
+
+/* The recording that runs (NULL), or this one if it still does, gets no more sound; what there is belongs to the worker alone */
+static void SoundEnd(const tSound* s) {
+
+    if (gSound_lock_ready) {
+        MUTEX_LOCK(&gSound_lock);
+        if (s == NULL || s == gSound) {
+            gSound = NULL;
+        }
+        MUTEX_UNLOCK(&gSound_lock);
+    }
+}
+
+static void SoundFree(tSound* s) {
+
+    if (s != NULL) {
+        free(s->data.d);
+        free(s);
+    }
+}
+
+/* Moves the sound that has come to "out". Whatever happens there is sound up to sample "least" then. */
+static void SoundTake(tSound* s, tBytes* out, unsigned long long least) {
+
+    MUTEX_LOCK(&gSound_lock);
+    if (s->have < least) {
+        SoundSilence(s, least - s->have);
+    }
+    if (s->data.n > 0) {
+        BAdd(out, s->data.d, s->data.n);
+        s->data.n = 0;
+    }
+    MUTEX_UNLOCK(&gSound_lock);
+}
+
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* files, ffmpeg                                                                                                      */
 /* ---------------------------------------------------------------------------------------------------------------- */
@@ -761,10 +879,51 @@ typedef struct {
     int h;
     int fps;
     int started;
+    int sound; /* there is a sound track */
+    DWORD video_stream;
+    DWORD sound_stream;
     unsigned char* nv12;
 } tMfVideo;
 
-static int MfTryOpen(tMfVideo* v, const WCHAR* wpath, int hardware) {
+/* The sound track: AAC, from two channels of 16 bits */
+static HRESULT MfAddSound(tMfVideo* v) {
+    IMFMediaType* out = NULL;
+    IMFMediaType* in = NULL;
+    HRESULT hr = gMf.MFCreateMediaType(&out);
+
+    if (SUCCEEDED(hr)) {
+        IMFMediaType_SetGUID(out, &MF_MT_MAJOR_TYPE, &MFMediaType_Audio);
+        IMFMediaType_SetGUID(out, &MF_MT_SUBTYPE, &MFAudioFormat_AAC);
+        IMFMediaType_SetUINT32(out, &MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+        IMFMediaType_SetUINT32(out, &MF_MT_AUDIO_SAMPLES_PER_SECOND, SOUND_RATE);
+        IMFMediaType_SetUINT32(out, &MF_MT_AUDIO_NUM_CHANNELS, 2);
+        IMFMediaType_SetUINT32(out, &MF_MT_AUDIO_AVG_BYTES_PER_SECOND, 24000); /* 192 kbit/s */
+        hr = IMFSinkWriter_AddStream(v->writer, (IMFMediaType*)out, &v->sound_stream);
+    }
+    if (SUCCEEDED(hr)) {
+        hr = gMf.MFCreateMediaType(&in);
+    }
+    if (SUCCEEDED(hr)) {
+        IMFMediaType_SetGUID(in, &MF_MT_MAJOR_TYPE, &MFMediaType_Audio);
+        IMFMediaType_SetGUID(in, &MF_MT_SUBTYPE, &MFAudioFormat_PCM);
+        IMFMediaType_SetUINT32(in, &MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
+        IMFMediaType_SetUINT32(in, &MF_MT_AUDIO_SAMPLES_PER_SECOND, SOUND_RATE);
+        IMFMediaType_SetUINT32(in, &MF_MT_AUDIO_NUM_CHANNELS, 2);
+        IMFMediaType_SetUINT32(in, &MF_MT_AUDIO_BLOCK_ALIGNMENT, SOUND_FRAME);
+        IMFMediaType_SetUINT32(in, &MF_MT_AUDIO_AVG_BYTES_PER_SECOND, SOUND_RATE * SOUND_FRAME);
+        IMFMediaType_SetUINT32(in, &MF_MT_ALL_SAMPLES_INDEPENDENT, 1);
+        hr = IMFSinkWriter_SetInputMediaType(v->writer, v->sound_stream, (IMFMediaType*)in, NULL);
+    }
+    if (out != NULL) {
+        IMFMediaType_Release(out);
+    }
+    if (in != NULL) {
+        IMFMediaType_Release(in);
+    }
+    return hr;
+}
+
+static int MfTryOpen(tMfVideo* v, const WCHAR* wpath, int hardware, int sound) {
     IMFAttributes* attrs = NULL;
     IMFMediaType* out = NULL;
     IMFMediaType* in = NULL;
@@ -812,6 +971,10 @@ static int MfTryOpen(tMfVideo* v, const WCHAR* wpath, int hardware) {
         IMFMediaType_SetUINT64(in, &MF_MT_PIXEL_ASPECT_RATIO, ((UINT64)1 << 32) | 1u);
         hr = IMFSinkWriter_SetInputMediaType(v->writer, stream, (IMFMediaType*)in, NULL);
     }
+    v->video_stream = stream;
+    if (SUCCEEDED(hr) && sound) {
+        hr = MfAddSound(v);
+    }
     if (SUCCEEDED(hr)) {
         hr = IMFSinkWriter_BeginWriting(v->writer);
     }
@@ -826,10 +989,11 @@ static int MfTryOpen(tMfVideo* v, const WCHAR* wpath, int hardware) {
         v->writer = NULL;
         return 0;
     }
+    v->sound = sound;
     return 1;
 }
 
-static int MfOpen(tMfVideo* v, const char* path, int w, int h, int fps) {
+static int MfOpen(tMfVideo* v, const char* path, int w, int h, int fps, int sound) {
     WCHAR wpath[1024];
 
     memset(v, 0, sizeof(*v));
@@ -847,8 +1011,8 @@ static int MfOpen(tMfVideo* v, const char* path, int w, int h, int fps) {
     if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1024) == 0) {
         return 0;
     }
-    /* a hardware encoder first, then the software one */
-    if (!MfTryOpen(v, wpath, 1) && !MfTryOpen(v, wpath, 0)) {
+    /* a hardware encoder first, then the software one; rather without sound than no video at all */
+    if (!(sound && (MfTryOpen(v, wpath, 1, 1) || MfTryOpen(v, wpath, 0, 1))) && !MfTryOpen(v, wpath, 1, 0) && !MfTryOpen(v, wpath, 0, 0)) {
         return 0;
     }
     v->nv12 = (unsigned char*)malloc((size_t)v->w * v->h * 3 / 2);
@@ -922,21 +1086,19 @@ static void ToNv12(const tImg* img, tMfVideo* v) {
     }
 }
 
-static int MfWrite(tMfVideo* v, const tImg* img, LONGLONG time_100ns, LONGLONG duration_100ns) {
+static int MfWriteBytes(tMfVideo* v, DWORD stream, const void* bytes, DWORD size, LONGLONG time_100ns, LONGLONG duration_100ns) {
     IMFSample* sample = NULL;
     IMFMediaBuffer* buffer = NULL;
     BYTE* data = NULL;
-    DWORD size = (DWORD)((size_t)v->w * v->h * 3 / 2);
     HRESULT hr;
 
-    ToNv12(img, v);
     hr = gMf.MFCreateMemoryBuffer(size, &buffer);
     if (FAILED(hr)) {
         return 0;
     }
     hr = IMFMediaBuffer_Lock(buffer, &data, NULL, NULL);
     if (SUCCEEDED(hr)) {
-        memcpy(data, v->nv12, size);
+        memcpy(data, bytes, size);
         IMFMediaBuffer_Unlock(buffer);
         IMFMediaBuffer_SetCurrentLength(buffer, size);
         hr = gMf.MFCreateSample(&sample);
@@ -945,13 +1107,25 @@ static int MfWrite(tMfVideo* v, const tImg* img, LONGLONG time_100ns, LONGLONG d
         IMFSample_AddBuffer(sample, buffer);
         IMFSample_SetSampleTime(sample, time_100ns);
         IMFSample_SetSampleDuration(sample, duration_100ns);
-        hr = IMFSinkWriter_WriteSample(v->writer, 0, sample);
+        hr = IMFSinkWriter_WriteSample(v->writer, stream, sample);
     }
     if (sample != NULL) {
         IMFSample_Release(sample);
     }
     IMFMediaBuffer_Release(buffer);
     return SUCCEEDED(hr);
+}
+
+static int MfWrite(tMfVideo* v, const tImg* img, LONGLONG time_100ns, LONGLONG duration_100ns) {
+
+    ToNv12(img, v);
+    return MfWriteBytes(v, v->video_stream, v->nv12, (DWORD)((size_t)v->w * v->h * 3 / 2), time_100ns, duration_100ns);
+}
+
+static int MfWriteSound(tMfVideo* v, const void* data, unsigned samples, unsigned long long first) {
+
+    return MfWriteBytes(v, v->sound_stream, data, (DWORD)(samples * SOUND_FRAME), (LONGLONG)(first * 10000000ull / SOUND_RATE),
+        (LONGLONG)(samples * 10000000ull / SOUND_RATE));
 }
 
 static void MfClose(tMfVideo* v) {
@@ -987,6 +1161,7 @@ typedef struct tJob {
     int fps;
     char path[512];
     char ffmpeg[400];
+    tSound* sound; /* JOB_START: belongs to the worker from then on */
     size_t bytes;
     int save;
 } tJob;
@@ -1048,6 +1223,10 @@ typedef struct {
     tImg prev;
     int has_prev;
     unsigned prev_pts;
+    tSound* sound;                    /* NULL: a video without sound */
+    tBytes pcm;                       /* taken, not written yet */
+    unsigned long long sound_written; /* samples */
+    FILE* sound_f;                    /* ffmpeg: the sound goes to a file of its own first */
 #ifdef _WIN32
     tMfVideo mf;
 #endif
@@ -1119,6 +1298,50 @@ static void WriteRgb(const tImg* img) {
     }
 }
 
+/* The sound of a video, up to the end of the last picture that was written. The newest bit may still be on its way: it comes with the next
+ * picture. At the end there is sound (or silence) up to the last picture. */
+static void WriteSound(int last) {
+    unsigned long long to = (unsigned long long)W.frames * SOUND_RATE / W.fps;
+    unsigned long long n;
+
+    if (W.sound == NULL || W.failed) {
+        return;
+    }
+    SoundTake(W.sound, &W.pcm, last ? to : to > SOUND_SLACK * 2 ? to - SOUND_SLACK * 2 : 0);
+    n = W.pcm.n / SOUND_FRAME;
+    if (W.sound_written + n > to) {
+        n = to > W.sound_written ? to - W.sound_written : 0;
+    }
+    if (n == 0) {
+        return;
+    }
+#ifdef _WIN32
+    if (W.kind == KIND_MF && !MfWriteSound(&W.mf, W.pcm.d, (unsigned)n, W.sound_written)) {
+        W.failed = 1;
+    }
+#endif
+    if (W.sound_f != NULL) {
+        fwrite(W.pcm.d, SOUND_FRAME, (size_t)n, W.sound_f); /* an error shows when the file is closed */
+    }
+    W.sound_written += n;
+    W.pcm.n -= (size_t)n * SOUND_FRAME;
+    memmove(W.pcm.d, W.pcm.d + (size_t)n * SOUND_FRAME, W.pcm.n);
+}
+
+/* No sound for this video (any more) */
+static void DropSound(void) {
+
+    SoundEnd(W.sound);
+    SoundFree(W.sound);
+    W.sound = NULL;
+}
+
+/* The names of the two halves of a video that ffmpeg makes: the pictures and the sound */
+static void PartName(char* out, size_t size, const char* ext) {
+
+    snprintf(out, size, "%s.%s", W.path, ext);
+}
+
 /* one picture of a video, as frame number "index" */
 static void WriteVideoFrame(const tImg* img, unsigned index) {
 
@@ -1133,11 +1356,56 @@ static void WriteVideoFrame(const tImg* img, unsigned index) {
             W.failed = 1;
         }
         W.frames++;
+        WriteSound(0);
         return;
     }
 #endif
     WriteRgb(img);
     W.frames++;
+    WriteSound(0);
+}
+
+static FILE* OpenPipe(const char* command) {
+#ifdef _WIN32
+    char quoted[2600];
+
+    snprintf(quoted, sizeof(quoted), "\"%s\"", command); /* cmd takes the outermost quotes away */
+    command = quoted;
+#endif
+    return CAP_POPEN(command, CAP_POPEN_WRITE);
+}
+
+/* ffmpeg: puts the pictures and the sound together. Without success the pictures alone are the video. Returns 1 if there is sound. */
+static int JoinSound(void) {
+    char pictures[540];
+    char sound[540];
+    char cmd[2560];
+    FILE* f;
+    int ok = 0;
+
+    PartName(pictures, sizeof(pictures), "part");
+    PartName(sound, sizeof(sound), "pcm");
+    if (W.sound_f != NULL) {
+        ok = !ferror(W.sound_f);
+        ok = fclose(W.sound_f) == 0 && ok;
+        W.sound_f = NULL;
+    }
+    if (ok && !W.failed && W.frames > 0) {
+        snprintf(cmd, sizeof(cmd), "\"%s\" -y -loglevel error -i \"%s\" -f s16le -ar %d -ac 2 -i \"%s\" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -movflags +faststart \"%s\"",
+            W.ffmpeg, pictures, SOUND_RATE, sound, W.path);
+        f = OpenPipe(cmd);
+        ok = f != NULL && CAP_PCLOSE(f) == 0;
+    } else {
+        ok = 0;
+    }
+    if (ok) {
+        remove(pictures);
+    } else {
+        remove(W.path);
+        rename(pictures, W.path);
+    }
+    remove(sound);
+    return ok;
 }
 
 static void OpenOutput(const tImg* img) {
@@ -1154,15 +1422,28 @@ static void OpenOutput(const tImg* img) {
         GifHeader(W.f, W.w, W.h);
     } else if (W.kind == KIND_FFMPEG) {
         char cmd[1400];
+        char pictures[540];
 
         W.w = img->w & ~1;
         W.h = img->h & ~1;
-        snprintf(cmd, sizeof(cmd), "\"%s\" -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 \"%s\"",
-            W.ffmpeg, W.w, W.h, W.fps, W.path);
+        snprintf(pictures, sizeof(pictures), "%s", W.path);
+        if (W.sound != NULL) {
+            char sound[540];
+
+            PartName(sound, sizeof(sound), "pcm");
+            W.sound_f = fopen(sound, "wb");
+            if (W.sound_f == NULL) {
+                DropSound();
+            } else {
+                PartName(pictures, sizeof(pictures), "part");
+            }
+        }
+        snprintf(cmd, sizeof(cmd), "\"%s\" -y -loglevel error -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 23 -f mp4 \"%s\"",
+            W.ffmpeg, W.w, W.h, W.fps, pictures);
 #ifndef _WIN32
         signal(SIGPIPE, SIG_IGN); /* ffmpeg going away must not kill the game */
 #endif
-        W.f = CAP_POPEN(cmd, CAP_POPEN_WRITE);
+        W.f = OpenPipe(cmd);
         W.rgb = (unsigned char*)malloc((size_t)W.w * 3);
         if (W.f == NULL || W.rgb == NULL) {
             W.failed = 1;
@@ -1171,8 +1452,10 @@ static void OpenOutput(const tImg* img) {
 #ifdef _WIN32
         W.w = img->w & ~1;
         W.h = img->h & ~1;
-        if (!MfOpen(&W.mf, W.path, W.w, W.h, W.fps)) {
+        if (!MfOpen(&W.mf, W.path, W.w, W.h, W.fps, W.sound != NULL)) {
             W.failed = 1;
+        } else if (!W.mf.sound) {
+            DropSound();
         }
 #else
         W.failed = 1;
@@ -1182,6 +1465,7 @@ static void OpenOutput(const tImg* img) {
 
 static void FinishWork(const char* why) {
     long size = -1;
+    int sound = 0;
 
     if (!W.on) {
         return;
@@ -1194,6 +1478,7 @@ static void FinishWork(const char* why) {
             GifFrame(W.f, p, 4);
         } else {
             WriteVideoFrame(&W.prev, W.frames);
+            WriteSound(1);
         }
     }
     if (W.has_prev) {
@@ -1209,15 +1494,21 @@ static void FinishWork(const char* why) {
         if (W.f != NULL) {
             CAP_PCLOSE(W.f);
         }
+        if (W.sound_f != NULL) {
+            sound = JoinSound();
+        }
     }
 #ifdef _WIN32
     if (W.kind == KIND_MF) {
+        sound = W.mf.sound;
         MfClose(&W.mf);
     }
 #endif
     W.f = NULL;
     free(W.rgb);
     W.rgb = NULL;
+    SoundFree(W.sound);
+    free(W.pcm.d);
     if (W.opened) {
         FILE* t = fopen(W.path, "rb");
 
@@ -1232,8 +1523,8 @@ static void FinishWork(const char* why) {
         snprintf(gLast_text, sizeof(gLast_text), "Recording ended (%s) but %s.", why, W.failed ? "the file could not be written" : "no frame came, nothing saved");
         SetNotice("Recording failed");
     } else {
-        snprintf(gLast_text, sizeof(gLast_text), "Recording saved (%s): %s (%s, %dx%d, %u frames, %.1f s, %ld KB)", why, W.path,
-            W.kind == KIND_GIF ? "gif" : "video", W.w, W.h, W.frames, W.last_pts / 1000.0, size > 0 ? size / 1024 : 0);
+        snprintf(gLast_text, sizeof(gLast_text), "Recording saved (%s): %s (%s%s, %dx%d, %u frames, %.1f s, %ld KB)", why, W.path,
+            W.kind == KIND_GIF ? "gif" : "video", W.kind == KIND_GIF ? "" : sound ? " with sound" : " without sound", W.w, W.h, W.frames, W.last_pts / 1000.0, size > 0 ? size / 1024 : 0);
         SetNotice(W.kind == KIND_GIF ? "Gif saved" : "Video saved");
     }
     if (gSaving > 0) {
@@ -1353,6 +1644,7 @@ static void* WorkerMain(void* arg)
             W.kind = job->kind;
             W.fps = job->fps;
             snprintf(W.path, sizeof(W.path), "%s", job->path);
+            W.sound = job->sound;
             snprintf(W.ffmpeg, sizeof(W.ffmpeg), "%s", job->ffmpeg);
             break;
         case JOB_FRAME:
@@ -1437,6 +1729,7 @@ static void StopRecording(int game_ending) {
         return;
     }
     gRec.active = 0;
+    SoundEnd(NULL);
     job = NewJob(JOB_STOP);
     job->kind = game_ending;
     Enqueue(job);
@@ -1544,6 +1837,7 @@ void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pR
         if (!gRec.started) {
             gRec.started = 1;
             gRec.start_ms = now; /* the clock starts with the first frame */
+            SoundBegin(now);
         }
         elapsed = now - gRec.start_ms;
         if (gRec.limit_ms && elapsed >= gRec.limit_ms) {
@@ -1674,6 +1968,12 @@ int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessag
     MUTEX_LOCK(&gLock);
     gSaving++;
     MUTEX_UNLOCK(&gLock);
+    if (video && gSound_there) {
+        job->sound = (tSound*)calloc(1, sizeof(tSound));
+        MUTEX_LOCK(&gSound_lock);
+        gSound = job->sound;
+        MUTEX_UNLOCK(&gSound_lock);
+    }
     Enqueue(job);
     gRec.active = 1;
     if (!gExit_hooked) {
