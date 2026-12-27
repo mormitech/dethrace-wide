@@ -602,7 +602,12 @@ void DrawGames(int pCurrent_choice, int pCurrent_mode) {
         6);
     for (i = 0; i < COUNT_OF(gGames_to_join); i++) {
         if (gGames_to_join[i].game != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+            // The original knows types 0 to 6. With that limit a game of a new type is found, but never shown
+            if (gGames_to_join[i].game->type >= 0 && gGames_to_join[i].game->type < eNet_game_type_count) {
+#else
             if (gGames_to_join[i].game->type >= 0 && gGames_to_join[i].game->type <= 6) {
+#endif
                 if ((PDGetTotalTime() - gGames_to_join[i].time) >= 15000) {
                     DisposeJoinableGame(i);
                 } else {
