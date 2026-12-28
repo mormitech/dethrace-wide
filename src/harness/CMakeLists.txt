@@ -53,6 +53,15 @@ target_sources(harness PRIVATE
     camstick.c
     vibrate.c
     camtune.c
+    capfiles.c
+    capfiles.h
+    capimage.c
+    capimage.h
+    capmf.c
+    capmf.h
+    capsound.c
+    capsound.h
+    capthread.h
     capture.c
     capturetest.c
     crashreports.c
