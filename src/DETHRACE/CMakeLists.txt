@@ -201,6 +201,8 @@ target_sources(dethrace PRIVATE
     common/brucetrk.c
     common/brucetrk.h
     common/car.c
+    common/camswing.c
+    common/camswing.h
     common/cargas.c
     common/cargas.h
     common/carcamera.c

@@ -1,4 +1,5 @@
 #include "carcamera.h"
+#include "harness/camstick.h"
 #include "car.h"
 #include "globvars.h"
 #include "globvrkm.h"
@@ -9,6 +10,8 @@
 #include "view.h"
 #include "world.h"
 #include <math.h>
+#include "input.h"
+#include "harness/camtune.h"
 
 // dethrace-wide: angles and speeds for the camera behind the car, and which cars each picture of a split screen shows
 
@@ -149,6 +152,186 @@ br_angle SignedYaw(const br_vector3* from, const br_vector3* to) {
     BrVector3Copy(&t2, from);
     DrVector3RotateY(&t2, (br_angle)(-da));
     return (t1.v[0] * to->v[0] + t1.v[2] * to->v[2]) >= (t2.v[0] * to->v[0] + t2.v[2] * to->v[2]) ? da : (br_angle)(-da);
+}
+
+// dethrace-wide: what moved the view, degree by degree and by cause, for the developer's tools and the recorded drive
+
+typedef struct { // from the last frame
+    double view;
+    double offset;
+    double push;
+    int valid;
+    // look back (right stick pressed): the camera is only shown from the other side; everything it follows and remembers stays as it was
+    int looked_back;
+    br_vector3 followed_pos;
+} tCam_last;
+
+SEAT_VAR static tCam_last gCam_last;
+
+void CamView_Begin(tCam_now* n) {
+
+    // where the view was when this frame began; anything that moved it since the end of the last frame (the camera was initialised or
+    // repositioned elsewhere) is reported as external
+    n->began = gView_direction.v[0] != 0.0f || gView_direction.v[2] != 0.0f ? CamHeading(gView_direction.v[0], gView_direction.v[2]) : 0.0;
+    n->view = n->began;
+    n->look_back = gGamepad_look_back && !gProgram_state.cockpit_on;
+    n->turn_capped = 0;
+    memset(&gCamFrame.d_follow, 0, sizeof(float) * 8);
+    gCamFrame.d_follow_auto = gCamFrame.d_follow_stick = gCamFrame.d_follow_corr = gCamFrame.d_unattributed = gCamFrame.d_follow_jump = 0.0f;
+    gCamTelemetry.swung_now = 0;
+    n->stick = gCamPending_stick;
+    n->correction = gCamPending_correction;
+    gCamFrame.d_stick = gCamPending_stick;
+    gCamFrame.d_correction = gCamPending_correction;
+    gCamPending_stick = 0.0f;
+    gCamPending_correction = 0.0f;
+    gCamFrame.d_external = gCam_last.valid ? (float)CamAngDiff(gCam_last.view, n->began) : 0.0f;
+}
+
+// Returns 1 when the player began or stopped to look back
+int CamView_LookBack(tCam_now* n, br_matrix34* m2, int swoop) {
+
+    if (gCam_last.looked_back && !gProgram_state.cockpit_on) {
+        BrVector3Copy((br_vector3*)m2->m[3], &gCam_last.followed_pos);
+    }
+    n->look_back = n->look_back && !swoop;
+    if (n->look_back != gCam_last.looked_back) {
+        CamTune_Event(n->look_back ? "look back ON (right stick pressed)" : "look back OFF");
+        return 1; // the camera is put somewhere else at once, on purpose
+    }
+    return 0;
+}
+
+// The view may only turn so fast
+void CamView_Limit(tCam_now* n, br_vector3* vn, tU32 pTime) {
+    double wanted_h = CamHeading(vn->v[0], vn->v[2]);
+
+    LimitCameraTurn(vn, &gView_direction, gCamTune.max_turn_rad_per_s * pTime / 1000.0);
+    n->turn_capped = fabs(CamAngDiff(wanted_h, CamHeading(vn->v[0], vn->v[2]))) > 0.05;
+}
+
+// After the view has followed the car: how much of it had which cause
+void CamView_Moved(tCam_now* n) {
+    float turned;
+
+    n->view = CamHeading(gView_direction.v[0], gView_direction.v[2]);
+    turned = (float)CamAngDiff(n->began, n->view);
+
+    if (gCamera_mode == 1) {
+        gCamFrame.d_crash = turned;
+    } else if (gCamTelemetry.swung_now && gCamTelemetry.flip_swinging) {
+        gCamFrame.d_flip_swing = turned;
+    } else if (gCamTelemetry.swung_now) {
+        gCamFrame.d_swing = turned;
+    } else {
+        // the view follows the target directly: what the player offset added is split into the reported stick and correction
+        // (offset degrees, turned into view degrees by the side) and whatever else moved the offset (a flip, view kept, ...)
+        double ov = gCamTelemetry.offset_view_deg;
+        double d_ov = gCam_last.valid ? CamAngDiff(gCam_last.offset, ov) : 0.0;
+        double k = gCamera_sign ? -1.0 : 1.0;
+        double stick_part = k * n->stick;
+        double corr_part = k * n->correction;
+
+        gCamFrame.d_follow = turned;
+        gCamFrame.d_follow_stick = (float)stick_part;
+        gCamFrame.d_follow_corr = (float)corr_part;
+        gCamFrame.d_follow_jump = (float)(d_ov - stick_part - corr_part);
+        gCamFrame.d_follow_auto = (float)(turned - d_ov);
+    }
+    gCam_last.offset = gCamTelemetry.offset_view_deg;
+}
+
+// Up or down around the car at the same distance, like GTA
+void CamView_Tilt(tCar_spec* c, br_matrix34* m2) {
+    float dx = m2->m[3][0] - c->pos.v[0];
+    float dz = m2->m[3][2] - c->pos.v[2];
+    float h = m2->m[3][1] - c->pos.v[1];
+    float d = sqrtf(dx * dx + dz * dz);
+    if (d > 0.0001f) {
+        float nd = d * cosf(gCamera_pitch) - h * sinf(gCamera_pitch);
+        float nh = h * cosf(gCamera_pitch) + d * sinf(gCamera_pitch);
+        if (nd < 0.05f) {
+            nd = 0.05f;
+        }
+        m2->m[3][0] = c->pos.v[0] + dx * nd / d;
+        m2->m[3][2] = c->pos.v[2] + dz * nd / d;
+        m2->m[3][1] = c->pos.v[1] + nh;
+    }
+}
+
+void CamView_FromOtherSide(tCar_spec* c, br_matrix34* m1, br_matrix34* m2) {
+    // on the far side of the car, on its own axis, at the same distance and height: looks back over the car
+    float dx = m2->m[3][0] - c->pos.v[0];
+    float dz = m2->m[3][2] - c->pos.v[2];
+    float d = sqrtf(dx * dx + dz * dz);
+    float ax = m1->m[2][0];
+    float az = m1->m[2][2];
+    float len = sqrtf(ax * ax + az * az);
+
+    BrVector3Copy(&gCam_last.followed_pos, (br_vector3*)m2->m[3]);
+    if (len > 0.1f) {
+        // the car's axis points to its rear; driving forwards the camera goes in front of the car, in reverse behind it
+        float k = (gCamera_sign ? d : -d) / len;
+
+        m2->m[3][0] = c->pos.v[0] + ax * k;
+        m2->m[3][2] = c->pos.v[2] + az * k;
+    } else {
+        // the car stands on its nose or tail: just the opposite side
+        m2->m[3][0] = c->pos.v[0] - dx;
+        m2->m[3][2] = c->pos.v[2] - dz;
+    }
+}
+
+void CamView_End(tCam_now* n, tCar_spec* c, br_matrix34* m2) {
+    // the frame's row: the final view (from the camera matrix, after the collisions and PointCameraAtCar), the targets and the state
+    double final_h = CamHeading(-m2->m[2][0], -m2->m[2][2]);
+    double push = CamAngDiff(n->view, final_h);
+    double travel_h = CamHeading(c->direction.v[0], c->direction.v[2]);
+    tCam_frame* f = &gCamFrame;
+
+    f->rt = gGamepad_raw_rt;
+    f->lt = gGamepad_raw_lt;
+    f->gas = c->keys.acc ? 1.0f : gGas_pull > 0.0f ? gGas_pull : c->joystick.acc > 0 ? c->joystick.acc / 65535.0f : 0.0f;
+    f->push = c->M > 0.0f ? c->acc_force / c->M : 0.0f;
+    f->speed_mph = c->speedo_speed * WIDE_MPH_PER_SPEEDO;
+    f->revs = c->revs;
+    f->gear = (signed char)c->gear;
+    if (!gProgram_state.cockpit_on) {
+        f->d_collision = gCam_last.valid ? (float)CamAngDiff(gCam_last.push, push) : 0.0f;
+        gCam_last.push = push;
+    }
+    if (n->look_back || gCam_last.looked_back) {
+        f->d_collision = 0.0f; // the other side is not a push; the events say when it was on
+    }
+    gCam_last.looked_back = n->look_back;
+    if (fabs(f->d_external) > 0.1f) {
+        CamTune_Event("view jumped %.1f deg outside the camera update: %s", f->d_external, gCamTune_why ? gCamTune_why : "unknown (not named)");
+    }
+    gCamTune_why = NULL;
+    f->d_unattributed = (float)CamTune_TakeUnattributed();
+    CAM_CHECK("end of the frame");
+    gCam_last.view = n->view;
+    gCam_last.valid = 1;
+    f->view = (float)final_h;
+    f->target = (float)gCamTelemetry.target_heading_deg;
+    f->base = (float)gCamTelemetry.base_heading_deg;
+    f->travel = (float)travel_h;
+    f->view_to_travel = (float)CamAngDiff(travel_h, final_h);
+    f->offset = (float)((short)gCamera_yaw * 360.0 / 65536.0);
+    f->swing_dpf = (float)gCamTelemetry.swing_deg_per_frame;
+    f->stick_x = gGamepad_camera_yaw;
+    f->stick_y = gGamepad_camera_tilt;
+    f->pitch = gCamera_pitch * 57.29578f;
+    f->stick_yaw_v = (float)gCamStick.speed[eCamStick_yaw];
+    f->stick_pitch_v = (float)gCamStick.speed[eCamStick_pitch];
+    f->mode = (signed char)gCamera_mode;
+    f->flip_stage = (unsigned char)gCamTelemetry.flip_stage;
+    f->spin_reason = (unsigned char)gCamTelemetry.spin_reason;
+    f->flags = (unsigned char)((gCamera_sign ? 1 : 0) | (gCamTelemetry.spinning ? 2 : 0) | (gCamTelemetry.crash_hold ? 4 : 0) | (gCar_flying ? 8 : 0) | (n->turn_capped ? 16 : 0)
+        | (fabs(c->speedo_speed) > 0.0003 ? 32 : 0) | (gCamTelemetry.swinging ? 64 : 0) | (gProgram_state.cockpit_on ? 128 : 0));
+    gCamTelemetry.view_heading_deg = final_h;
+    CamTune_EndFrame();
+    CamTune_Sample();
 }
 
 #endif
