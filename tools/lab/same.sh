@@ -1,6 +1,6 @@
 #!/bin/bash
 # same.sh <copy of the game folder> <lab program before> <lab program after>
-# Drives six races with both programs, side by side, and says whether every frame is the same, for changes that must not change the game.
+# Drives twelve races with both programs, side by side, and says whether every frame is the same, for changes that must not change the game.
 # Both programs: same build options, sound off. About one run in ten differs a little from itself, always in the same few ways (docs/LAB.md), so a
 # race that differs is driven again, up to 6 times: it is the same if one drive of each program gives the same result.
 GAME=$1; A=$2; B=$3; T=$(mktemp -d); bad=0; n=0
@@ -22,6 +22,7 @@ race() { # number, settings
     [ $r = same ]
 }
 K=()
+# the last six are for the camera: reversing, crashes, slides, the right stick, the keyboard
 while read -r settings; do
     n=$((n + 1)); race $n "$settings" & K+=($!)
 done <<'R'
@@ -31,6 +32,12 @@ LAB_CAR=7 LAB_RACE=5 LAB_FPS=60 LAB_DRIVE=0:0:0.7,5:0:-1,10:0.5:-0.5
 LAB_CAR=19 LAB_RACE=12 LAB_FPS=240 LAB_DRIVE=0:0.1:1
 LAB_CAR=3 LAB_RACE=20 LAB_FPS=30 LAB_DRIVE=0:-0.2:1,9:1:1
 LAB_CAR=1 LAB_RACE=9 LAB_JITTER=3 LAB_DRIVE=0:0:1,8:0.3:0.5,15:0:-0.4
+LAB_CAR=0 LAB_RACE=0 LAB_DRIVE=0:0:1,4:0:-1,11:0:1,14:0:-1
+LAB_CAR=0 LAB_RACE=0 LAB_DRIVE=0:0:1,3:1:1,5:-1:1,7:1:-1,12:0.4:-1,16:0:1 LAB_FPS=60
+LAB_CAR=7 LAB_RACE=5 LAB_DRIVE=0:0:-1,8:0:1,12:0:-1 LAB_LOOK=2:1:0,3:0:0,6.5:-0.6:0.4,7:0:0,13.8:1:0,14.2:0:0
+LAB_CAR=19 LAB_RACE=12 LAB_DRIVE=0:0:1,9:0:-1 LAB_LOOK=1:0.5:0,2:0:0,5:0:1,6:0:0,10.5:0.7:0,10.8:0:0 LAB_FPS=30
+LAB_PADS=0 LAB_CAR=0 LAB_RACE=0 LAB_MENU_RACE=0:key_200+5,6:key_208+6,13:key_200+3
+LAB_CAR=3 LAB_RACE=20 LAB_DRIVE=0:1:1,6:0:-1,9:0:0,10:0:-1,13:0:0,14:0:1 LAB_FPS=240 LAB_LOOK=12:1:0,12.4:0:0
 R
 for k in "${K[@]}"; do wait "$k" || bad=1; done
 rm -r "$T"

@@ -13,6 +13,7 @@ tools/lab/measure.py turn.csv
 | Variable | Meaning | Default |
 |---|---|---|
 | `LAB_DRIVE` | list of `second:steering:gas`; steering -1 (left) to 1, gas -1 (brake, reverse) to 1, like the controller | `0:0:0.1,3:0.2:0.1` |
+| `LAB_LOOK` | the right stick, for the camera: list of `second:x:y`, each -1 to 1 | in the middle |
 | `LAB_SECONDS` | length of the drive | 10 |
 | `LAB_FPS` | drawn frames per second | 120 |
 | `LAB_JITTER` | the game starts each frame up to this many ms late | 0 |
@@ -130,4 +131,4 @@ A drive is not perfectly repeatable: about one in ten differs in the last digits
 the same few ways. The cause is not found. It is not the clock, a thread, an unset local variable or the place of the program in memory. Compare several
 drives before calling a small difference a change.
 
-`same.sh` compares two builds in six races, frame by frame, for changes that must not change the game; it runs one drive at a time. Everything but the picture on a screen, the sound and a real controller is the game's own code.
+`same.sh` compares two builds in twelve races, half of them for the camera,, frame by frame, for changes that must not change the game; it runs one drive at a time. Everything but the picture on a screen, the sound and a real controller is the game's own code.

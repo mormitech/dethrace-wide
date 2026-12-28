@@ -54,6 +54,7 @@ static int gLab_reads;            // of the clock since the last picture
 static int gLab_waits;            // the game waits for the clock, as when it fades the screen
 static double gLab_race_start = -1.0;
 static double gLab_steer, gLab_gas;
+static double gLab_look_x, gLab_look_y; // the right stick: LAB_LOOK
 static struct {
     int player; // 1 to 3
     double steer, gas;
@@ -482,6 +483,7 @@ static void Script(double pSeconds) {
     int i;
 
     ScriptOf(s != NULL ? s : "0:0:0.1,3:0.2:0.1", pSeconds, &gLab_steer, &gLab_gas);
+    ScriptOf(getenv("LAB_LOOK"), pSeconds, &gLab_look_x, &gLab_look_y);
     for (i = 1; i < MAX_SEATS; i++) {
         snprintf(name, sizeof(name), "LAB_DRIVE_%d", i + 1);
         ScriptOf(getenv(name), pSeconds, &gLab_pads[i].steer, &gLab_pads[i].gas);
@@ -545,6 +547,10 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
     }
     if (gLab_race_start >= 0.0) {
         pState->left_x = (float)gLab_steer;
+        if (getenv("LAB_LOOK") != NULL) {
+            pState->right_x = (float)gLab_look_x;
+            pState->right_y = (float)gLab_look_y;
+        }
         pState->right_trigger = gLab_gas > 0.0 ? (float)gLab_gas : 0.0f;
         pState->left_trigger = gLab_gas < 0.0 ? (float)-gLab_gas : 0.0f;
         if (wiggle < 4) {
