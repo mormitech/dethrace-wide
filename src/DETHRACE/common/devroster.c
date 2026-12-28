@@ -1,6 +1,7 @@
+#include "devroster.h"
+#include "devparts.h"
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
-#include "devparts.h"
 #endif
 #include "netonline.h"
 #include "netcars.h"
