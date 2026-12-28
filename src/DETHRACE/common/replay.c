@@ -1,4 +1,5 @@
 #include "replay.h"
+#include "replaywatch.h"
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
 #endif
@@ -119,7 +120,7 @@ int gPaused;
 tAction_replay_camera_type gAction_replay_camera_mode;
 
 #ifdef DETHRACE_FIX_BUGS
-static int gWatched = -1; // whose car, index in gNet_players; -1 = not in a game with several players
+int gWatched = -1; // whose car, index in gNet_players; -1 = not in a game with several players
 static int gLeaving;      // Escape is still down, but everything has to get to where it was
 #define LEAVING gLeaving
 #else
@@ -382,85 +383,9 @@ void MoveToStartOfReplay(void) {
 // dethrace-wide: the original has no replay in a game with several players. Here it has the whole screen, and shows the car of one player after the
 // other. With everybody at this computer the race waits meanwhile. If others play too, it cannot wait: then there is a replay when the race is over.
 
-#define HERE_ONLY 1 // nobody else has to wait
-
-static int gWanted = -1; // by which seat
+int gWanted = -1; // by which seat
 static int gStarting;
-static int gWas_inside;
 
-int Replay_AfterRace(void) {
-
-    return gNet_mode != eNet_mode_none && gProgram_state.racing && gRace_finished && gRace_over_reason != eRace_not_over_yet && IsActionReplayAvailable();
-}
-
-void Replay_Want(int pSeat) {
-
-    gWanted = pSeat;
-}
-
-static void Watch(int pPlayer) {
-
-    gWatched = pPlayer;
-#ifdef DETHRACE_PLATFORM_LAB
-    Lab_Text(gNet_players[pPlayer].player_name);
-#endif
-    gCar_to_view = gNet_players[pPlayer].car;
-    gCam_change_time = PDGetTotalTime();
-    gCamera_yaw = 0;
-    CAM_WHY("replay: the car of another player");
-    InitialiseExternalCamera();
-    PositionExternalCamera(gCar_to_view, 200);
-}
-
-static int CanBeWatched(int pPlayer) {
-    const tCar_spec* car = gNet_players[pPlayer].car;
-
-    return car != NULL && car->car_master_actor != NULL && !Net_IsGone(pPlayer);
-}
-
-static void WatchNext(void) {
-    int i, player;
-
-    for (i = 1; gWatched >= 0 && i <= gNumber_of_net_players; i++) {
-        player = (gWatched + i) % gNumber_of_net_players;
-        if (CanBeWatched(player)) {
-            Watch(player);
-            return;
-        }
-    }
-}
-
-static void WatchBegins(void) {
-    int player;
-
-    gWatched = -1;
-    if (gNet_mode == eNet_mode_none) {
-        return;
-    }
-    gWas_inside = gProgram_state.cockpit_on;
-    if (gWas_inside) {
-        ToggleCockpit();
-    }
-    gOpponent_viewing_mode = 0;
-    player = Session_PlayerOfSeat(gWanted >= 0 ? gWanted : 0);
-    Watch(player >= 0 && CanBeWatched(player) ? player : gThis_net_player_index);
-}
-
-static void WatchEnds(void) {
-
-    if (gWatched < 0) {
-        return;
-    }
-    gWatched = -1;
-#ifdef DETHRACE_PLATFORM_LAB
-    Lab_Text("THE REPLAY ENDS");
-#endif
-    gCar_to_view = &gProgram_state.current_car;
-    InitialiseExternalCamera();
-    if (gWas_inside) {
-        ToggleCockpit();
-    }
-}
 #else
 #define HERE_ONLY 0
 #endif

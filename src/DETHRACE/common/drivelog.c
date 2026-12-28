@@ -1,4 +1,5 @@
 #include "drivelog.h"
+#include "carcamera.h"
 #include "brender.h"
 #include "car.h"
 #include "globvars.h"
@@ -91,7 +92,6 @@ extern int gCamera_mode;
 extern int gProcessing_opponents;
 extern int gNumber_of_cops_before_faffage;
 extern br_vector3 gDisabled_vector;
-extern double gCamera_slip;
 extern br_scalar gCamera_height;
 extern float gCamera_pitch;
 extern const char* Harness_CrashVersion(void);

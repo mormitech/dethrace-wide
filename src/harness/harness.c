@@ -329,7 +329,7 @@ int Harness_Init(int* argc, char* argv[]) {
     }
 
 #ifdef _WIN32
-    // deliberate crash for testing the crash report (see os/windows.c): needs the handler before the platform is loaded
+    // deliberate crash for testing the crash report (see os/windows_crash.c): needs the handler before the platform is loaded
     if (getenv("DETHRACE_CRASH_TEST") != NULL) {
         OS_InstallSignalHandler(argv[0]);
     }

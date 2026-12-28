@@ -182,21 +182,33 @@ target_sources(dethrace PRIVATE
     common/sessiontest.c
     common/skidmark.c
     common/opponent.c
+    common/copsnet.c
+    common/copsnet.h
     common/oil.c
     common/racesumm.c
     common/replay.c
+    common/replaywatch.c
+    common/replaywatch.h
     common/loading.c
     common/piping.c
     common/powerup.c
     common/netgame.c
+    common/netplayers.c
+    common/netplayers.h
     common/world.c
     common/network.c
 
     common/brucetrk.c
     common/brucetrk.h
     common/car.c
+    common/cargas.c
+    common/cargas.h
+    common/carcamera.c
+    common/carcamera.h
     common/car.h
     common/controls.c
+    common/cameracontrols.c
+    common/cameracontrols.h
     common/gamestatus.c
     common/gamestatus.h
     common/controls.h
@@ -237,6 +249,8 @@ target_sources(dethrace PRIVATE
     common/grafdata.c
     common/grafdata.h
     common/graphics.c
+    common/splitview.c
+    common/splitview.h
     common/graphics.h
     common/init.c
     common/init.h
@@ -249,6 +263,8 @@ target_sources(dethrace PRIVATE
     common/main.c
     common/main.h
     common/mainloop.c
+    common/playerloop.c
+    common/playerloop.h
     common/mainloop.h
     common/mainmenu.c
     common/mainmenu.h
@@ -264,6 +280,7 @@ target_sources(dethrace PRIVATE
     common/options.c
     common/options.h
     common/pedestrn.c
+    common/splitpeds.c
     common/pedestrn.h
     common/pratcam.c
     common/pratcam.h
@@ -291,6 +308,8 @@ target_sources(dethrace PRIVATE
     pd/sys.h
 
     pc-all/allsys.c
+    pc-all/gamepad.c
+    pc-all/gamepad.h
 
     # original win95 sys and network
     # pc-win95/win95sys.c

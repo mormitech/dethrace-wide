@@ -151,7 +151,7 @@ jobs:
             grep -E "^Version|Bad access|^WRITE|    #0 " "$d/dethrace-crash.log"
             test "$(grep -c -- '--- Bad access' "$d/dethrace-crash.log")" = "2" || { echo "FAIL: expected two bad accesses"; fail=1; }
             grep -q "heap-buffer-overflow" "$d/dethrace-crash.log" || { echo "FAIL: wrong kind of error"; fail=1; }
-            grep -q "run_crash_test.*windows.c:" "$d/dethrace-crash.log" || { echo "FAIL: no source line"; fail=1; }
+            grep -q "run_crash_test.*windows_crash.c:" "$d/dethrace-crash.log" || { echo "FAIL: no source line"; fail=1; }
           done
           # a bad access that ends the program: its report must be there, and the next start must not call the run lost
           rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
