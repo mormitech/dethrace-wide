@@ -131,4 +131,4 @@ A drive is not perfectly repeatable: about one in ten differs in the last digits
 the same few ways. The cause is not found. It is not the clock, a thread, an unset local variable or the place of the program in memory. Compare several
 drives before calling a small difference a change.
 
-`same.sh` compares two builds in twelve races, half of them for the camera,, frame by frame, for changes that must not change the game; it runs one drive at a time. Everything but the picture on a screen, the sound and a real controller is the game's own code.
+`same.sh` compares two builds in twelve races, half of them for the camera, frame by frame, for changes that must not change the game; it runs one drive at a time. Everything but the picture on a screen, the sound and a real controller is the game's own code.
