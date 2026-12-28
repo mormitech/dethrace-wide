@@ -481,23 +481,31 @@ static int GuardCheckFreed(tGuard* g, const char* when) {
     return 1;
 }
 
+/* Eight bytes at a time: this runs in every frame. Each step can be undone, so one changed byte always gives another hash */
+static uint64_t GuardHashPart(uint64_t h, const unsigned char* p, size_t n) {
+    uint64_t v;
+
+    for (; n >= sizeof(v); n -= sizeof(v), p += sizeof(v)) {
+        memcpy(&v, p, sizeof(v));
+        h = (h ^ v) * 1099511628211ull;
+        h ^= h >> 32;
+    }
+    for (; n > 0; n--, p++) {
+        h = (h ^ *p) * 1099511628211ull;
+    }
+    return h;
+}
+
 /* The contents of a freed block are left as they are (code that still reads a freed block keeps working), but a hash of the start and end of
  * them is kept: a block that is written after it was freed has another hash later. */
 static uint64_t GuardHash(const tGuard* g) {
     const unsigned char* p = (const unsigned char*)g + GUARD_HEADER;
     uint64_t h = 1469598103934665603ull;
-    size_t n = g->size < 4096 ? g->size : 2048;
-    size_t i;
 
-    for (i = 0; i < n; i++) {
-        h = (h ^ p[i]) * 1099511628211ull;
+    if (g->size < 4096) {
+        return GuardHashPart(h, p, g->size);
     }
-    if (g->size >= 4096) {
-        for (i = g->size - 2048; i < g->size; i++) {
-            h = (h ^ p[i]) * 1099511628211ull;
-        }
-    }
-    return h;
+    return GuardHashPart(GuardHashPart(h, p, 2048), p + g->size - 2048, 2048);
 }
 
 static void GuardRelease(tGuard* g) {
@@ -630,9 +638,9 @@ static void GuardFree(void* mem) {
     gGuard_queue_bytes += g->size;
 }
 
-/* A little of every frame; pBudget blocks of the live ones and of the freed ones */
+/* A little in every frame: a new error is found within a second or so, and it costs next to nothing */
 void DRHeapGuard_Frame(void) {
-    size_t budget = 3000;
+    size_t budget = 800;
 
     gGuard_frame++;
     if (!GuardEnabled() || gGuard_reports >= GUARD_REPORTS_MAX) {
@@ -646,7 +654,7 @@ void DRHeapGuard_Frame(void) {
         gGuard_cursor++;
         budget--;
     }
-    budget = 300;
+    budget = 32;
     while (budget > 0 && gGuard_queue_len > 0) {
         gGuard_queue_cursor %= gGuard_queue_len;
         GuardCheckFreed(gGuard_queue[(gGuard_queue_head + gGuard_queue_cursor) % GUARD_QUEUE_MAX], "in the regular check");

@@ -28,7 +28,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define DRIVELOG_ROWS 30000
+// The rows are kept in blocks, which are made when they are needed: how many frames DRIVELOG_SECONDS have depends on the computer. The number of blocks
+// is enough for 500 frames per second; when it is faster, less time is kept.
+#define BLOCK_ROWS 500
+#define MOST_BLOCKS (DRIVELOG_SECONDS * 500 / BLOCK_ROWS + 1)
 
 typedef struct {
     const char* name;
@@ -74,9 +77,10 @@ static const tField kFields[] = {
     R(net_corrected, DRIVELOG_PLAYERS), R(net_offset, DRIVELOG_PLAYERS),
 };
 
-static tDrive_row* gRows;
-static unsigned gRow_total; // rows ever written; row n is at n % DRIVELOG_ROWS
-static int gRow_count;
+static tDrive_row* gBlocks[MOST_BLOCKS]; // block n is at n % MOST_BLOCKS, NULL: not there
+static unsigned gFirst_block; // the oldest one that is there
+static unsigned gRow_total;   // rows ever written; row n is in block n / BLOCK_ROWS
+static unsigned gFirst_row;   // the oldest one of this race
 static tHarness_gamepad gPad;
 static int gPad_there;
 static br_uint_32 gKeys_now[8];
@@ -109,7 +113,41 @@ void DriveLog_Keys(const br_uint_32* pBits) {
 
 void DriveLog_Clear(void) {
 
-    gRow_count = 0;
+    gFirst_row = gRow_total;
+}
+
+static tDrive_row* Row(unsigned pRow) {
+    return &gBlocks[pRow / BLOCK_ROWS % MOST_BLOCKS][pRow % BLOCK_ROWS];
+}
+
+// The place for the next row. NULL: no memory
+static tDrive_row* NewRow(void) {
+    unsigned block = gRow_total / BLOCK_ROWS;
+    tDrive_row** place = &gBlocks[block % MOST_BLOCKS];
+    unsigned after_first = (gFirst_block + 1) * BLOCK_ROWS;
+    tDrive_row* rows = NULL;
+
+    if (gRow_total % BLOCK_ROWS == 0) { // a new block begins
+        // nobody needs the oldest one any more, or there cannot be more of them: it is used again
+        int again = block > gFirst_block && (after_first <= gFirst_row || Perf_NowMs() - Row(after_first - 1)->real_ms > DRIVELOG_SECONDS * 1000.0);
+
+        if (!again && block - gFirst_block < MOST_BLOCKS) {
+            rows = malloc(BLOCK_ROWS * sizeof(tDrive_row));
+        }
+        if (rows == NULL && block == gFirst_block) {
+            return NULL;
+        }
+        Capture_TaskLock(); // the saving in the background may be reading
+        if (rows == NULL) {
+            rows = gBlocks[gFirst_block % MOST_BLOCKS];
+            gBlocks[gFirst_block % MOST_BLOCKS] = NULL;
+            gFirst_block++;
+            gFirst_row = MAX(gFirst_row, after_first);
+        }
+        *place = rows;
+        Capture_TaskUnlock();
+    }
+    return &(*place)[gRow_total++ % BLOCK_ROWS];
 }
 
 static int OtherId(const tCar_spec* pCar) {
@@ -393,16 +431,9 @@ static void LogFrame(tU32 pCamera_period) {
     if (gAction_replay_mode) {
         return;
     }
-    if (gRows == NULL) {
-        gRows = malloc(DRIVELOG_ROWS * sizeof(tDrive_row));
-        if (gRows == NULL) {
-            return;
-        }
-    }
-    r = &gRows[gRow_total % DRIVELOG_ROWS];
-    gRow_total++;
-    if (gRow_count < DRIVELOG_ROWS) {
-        gRow_count++;
+    r = NewRow();
+    if (r == NULL) {
+        return;
     }
     memset(r, 0, sizeof(*r));
     r->real_ms = Perf_NowMs();
@@ -590,7 +621,7 @@ static tDrive_save* BeginSave(const char* pPath) {
     int j;
     int k;
 
-    if (gRow_count < 2) {
+    if (gRow_total - gFirst_row < 2) {
         return NULL;
     }
     s = calloc(1, sizeof(tDrive_save));
@@ -599,9 +630,9 @@ static tDrive_save* BeginSave(const char* pPath) {
     }
     snprintf(s->path, sizeof(s->path), "%s", pPath);
     s->to = gRow_total;
-    s->from = gRow_total - gRow_count;
-    newest = gRows[(gRow_total - 1) % DRIVELOG_ROWS].real_ms;
-    while (newest - gRows[s->from % DRIVELOG_ROWS].real_ms > DRIVELOG_SECONDS * 1000.0) {
+    s->from = gFirst_row;
+    newest = Row(gRow_total - 1)->real_ms;
+    while (newest - Row(s->from)->real_ms > DRIVELOG_SECONDS * 1000.0) {
         s->from++;
     }
     HeadAdd(s, "# dethrace-drive 1\n# version %s\n# race %d\n# track %s\n# car %d\n# car_file %s\n# physics_per_frame %d\n# hires %d\n# width %d\n# height %d\n# fps_limit %d\n",
@@ -690,7 +721,7 @@ static char* AddNumber(char* p, const char* at, int pType, int pIndex) {
     return p + snprintf(p, 64, "%.3f", ((const double*)at)[pIndex]); // milliseconds: never near 64 characters
 }
 
-// Returns the number of rows, 0 if it went wrong. Runs in the background; of the game's data it only touches gRows, under the lock.
+// Returns the number of rows, 0 if it went wrong. Runs in the background; of the game's data it only touches gBlocks, under the lock.
 static int WriteSave(tDrive_save* s) {
     char part[410];
     unsigned row = s->from;
@@ -713,8 +744,8 @@ static int WriteSave(tDrive_save* s) {
     while (row != s->to) {
         Capture_TaskLock();
         for (k = 0; k < 32 && row != s->to; k++, row++) {
-            if (gRow_total - row <= DRIVELOG_ROWS) {
-                rows[count++] = gRows[row % DRIVELOG_ROWS];
+            if (row / BLOCK_ROWS >= gFirst_block) {
+                rows[count++] = *Row(row);
             }
         }
         Capture_TaskUnlock();
@@ -782,7 +813,7 @@ int DriveLog_Save(char* pMessage, int pMessage_size) {
     char path[400];
     tDrive_save* s;
 
-    if (gRow_count < 2) {
+    if (gRow_total - gFirst_row < 2) {
         snprintf(pMessage, pMessage_size, "Nothing driven yet");
         return 0;
     }
