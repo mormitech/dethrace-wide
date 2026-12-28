@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - "main"
-      - "beta"
-      - "network"
       - "ci-*"
     tags:
       - "v*"
@@ -13,6 +11,15 @@ on:
   workflow_dispatch:
 
 jobs:
+  # What the compiler does not see: tools/check.py
+  rules:
+    runs-on: ubuntu-latest
+    name: "Rules for our own files"
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install clang-format==18.1.8
+      - run: tools/check.py --format
+
   ci:
     strategy:
       fail-fast: false # a failure on one system says nothing about the others
@@ -26,12 +33,14 @@ jobs:
               arch: "x86",
               os: windows-latest,
               msvc-arch: "Win32",
+              werror: true,
             }
           - {
               name: "Windows",
               arch: "x64",
               os: windows-latest,
               msvc-arch: "x64",
+              werror: true,
               asan: true,
             }
     #          - { name: 'Windows',  arch: 'arm64',        os: windows-latest, msvc-arch: 'amd64_arm64', cross: true }
@@ -264,7 +273,7 @@ jobs:
 
   create-release:
     name: Create Release
-    needs: [ci]
+    needs: [ci, rules]
     permissions:
       contents: write
     # Forks build their tags too, but publish releases of their own (or none)

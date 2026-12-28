@@ -53,6 +53,7 @@ elseif(MSVC)
     target_compile_options(dethrace PRIVATE
         /wd4101
         /wd4996
+        /wd4068 # #pragma GCC
     )
 else()
     target_compile_options(dethrace PRIVATE
@@ -480,4 +481,24 @@ endif()
 
 if(DETHRACE_ASAN AND WIN32)
     set_target_properties(dethrace PROPERTIES OUTPUT_NAME "dethrace-asan")
+endif()
+
+# dethrace-wide: the warnings that are off for the original code are on for our own files, which are all that original-files.txt does not have
+if(NOT MSVC_42_FOR_RECCMP)
+    file(STRINGS "${CMAKE_SOURCE_DIR}/tools/original-files.txt" original_files)
+    get_target_property(our_files dethrace SOURCES)
+    list(FILTER our_files INCLUDE REGEX "[.]c$")
+    if(MSVC)
+        set(our_warnings /W3 /w34101)
+    else()
+        set(our_warnings -Wextra -Wno-unused-parameter -Wunused-variable -Wunused-but-set-variable -Wunused-result)
+        if(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+            list(APPEND our_warnings -Wformat-overflow)
+        endif()
+    endif()
+    foreach(file IN LISTS our_files)
+        if(NOT "src/DETHRACE/${file}" IN_LIST original_files)
+            set_property(SOURCE "${file}" APPEND PROPERTY COMPILE_OPTIONS ${our_warnings})
+        endif()
+    endforeach()
 endif()

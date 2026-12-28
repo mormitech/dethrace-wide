@@ -153,7 +153,7 @@ static int TypedKey(int* pShift) {
         }
         before[i] = (tU8)down;
     }
-    if (pressed < 0 && held >= 0 && held != KEY_RETURN && held != KEY_KP_ENTER && held != KEY_ESCAPE && held != KEY_TAB && PDGetTotalTime() >= repeat) {
+    if (pressed < 0 && held >= 0 && held != KEY_RETURN && held != KEY_KP_ENTER && held != KEY_ESCAPE && held != KEY_TAB && (tU32)PDGetTotalTime() >= repeat) {
         pressed = held;
         repeat = PDGetTotalTime() + 80;
     }

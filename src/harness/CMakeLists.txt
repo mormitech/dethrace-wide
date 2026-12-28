@@ -30,6 +30,7 @@ if(NOT MSVC)
     add_compile_flag_if_supported(harness -Wstrict-prototypes LANGUAGES C)
 else()
     target_compile_definitions(harness PRIVATE -D_CRT_SECURE_NO_WARNINGS)
+    target_compile_options(harness PRIVATE /W3 /wd4996)
 endif()
 
 if(IS_BIGENDIAN)

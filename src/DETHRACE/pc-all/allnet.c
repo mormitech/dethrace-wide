@@ -21,6 +21,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+#undef EWOULDBLOCK // errno.h has another one
 #define EWOULDBLOCK WSAEWOULDBLOCK
 
 #else /* Assume posix style sockets on non-windows */
@@ -316,10 +317,10 @@ int PDNetInitialise(void) {
         return -1;
     }
     int broadcast = 1;
-    setsockopt(gSocket, SOL_SOCKET, SO_BROADCAST, &broadcast, sizeof(broadcast));
+    setsockopt(gSocket, SOL_SOCKET, SO_BROADCAST, (const char*)&broadcast, sizeof(broadcast));
     so_linger.l_onoff = 1;
     so_linger.l_linger = 0;
-    setsockopt(gSocket, SOL_SOCKET, SO_LINGER, &so_linger, sizeof(so_linger));
+    setsockopt(gSocket, SOL_SOCKET, SO_LINGER, (const char*)&so_linger, sizeof(so_linger));
 
     unsigned long nobio = 1;
     if (OS_SetSocketNonBlocking(gSocket) == -1) {

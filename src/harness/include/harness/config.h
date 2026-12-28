@@ -1,7 +1,7 @@
 #ifndef HARNESS_CONFIG_H
 #define HARNESS_CONFIG_H
 
-#define MAX_PATH 1024
+#define HARNESS_MAX_PATH 1024 // not MAX_PATH: Windows has one of its own, 260
 
 typedef enum tHarness_game_type {
     eGame_none,
@@ -39,7 +39,7 @@ typedef struct tHarness_game_info {
 
 typedef struct tHarness_game_dir {
     char name[256];
-    char directory[MAX_PATH];
+    char directory[HARNESS_MAX_PATH];
 } tHarness_game_dir;
 
 enum { eKey_layout_file, eKey_layout_arrows, eKey_layout_wasd };
@@ -89,7 +89,7 @@ typedef struct tHarness_game_config {
     char network_adapter_name[256];
     char platform_name[256];
 
-    char selected_dir[MAX_PATH];
+    char selected_dir[HARNESS_MAX_PATH];
     int game_dirs_count;
     tHarness_game_dir game_dirs[10];
     char default_game[256];

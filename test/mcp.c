@@ -4,6 +4,7 @@
 #include "../src/harness/mcpjson.h"
 #include "harness/camtune.h"
 #include "harness/gamestate.h"
+#include "harness/text.h"
 #include "test.h"
 
 #include <stdlib.h>

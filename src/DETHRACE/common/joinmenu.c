@@ -111,7 +111,7 @@ void Join_ReadSources(void) {
                 }
                 if (pressed) {
                     gSources[n].repeat = PDGetTotalTime() + 400;
-                } else if ((down & (eMenu_up | eMenu_down | eMenu_left | eMenu_right)) && PDGetTotalTime() >= gSources[n].repeat && gJoin_frame > 0) {
+                } else if ((down & (eMenu_up | eMenu_down | eMenu_left | eMenu_right)) && (tU32)PDGetTotalTime() >= gSources[n].repeat && gJoin_frame > 0) {
                     pressed = down & (eMenu_up | eMenu_down | eMenu_left | eMenu_right);
                     gSources[n].repeat = PDGetTotalTime() + 120;
                 }

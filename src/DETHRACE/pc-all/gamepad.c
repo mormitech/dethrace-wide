@@ -47,7 +47,6 @@ void PollGamepad(int* pKeys, int pMark) {
     tHarness_gamepad pad;
     unsigned int b;
     const float stick = 0.35f;
-    const float trigger = 0.2f;
 
     // The controller only acts while it is the device the player last used. Touching a stick, trigger or button
     // makes it the active device; pressing a key hands control back to the keyboard, with all the original

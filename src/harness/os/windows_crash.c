@@ -1621,7 +1621,7 @@ static void run_crash_test(void) {
         crash_test_recurse(0, sink);
     } else if (strcmp(kind, "param") == 0) {
         const char* nothing = getenv("DETHRACE_NO_SUCH_VARIABLE");
-        printf(nothing);
+        printf(nothing, 0);
     } else if (strcmp(kind, "failfast") == 0) {
         // ends the program at once, no handler of the program runs (like the heap corruption that left no report): only the marker of the run is left
         session_write();

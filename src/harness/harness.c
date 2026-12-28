@@ -243,7 +243,7 @@ static void Harness_DetectGameMode(void) {
 void Harness_DetectAndSetWorkingDirectory(char* argv0) {
     char* path;
     char* env_var;
-    char pref_path[MAX_PATH];
+    char pref_path[HARNESS_MAX_PATH];
 
     env_var = getenv("DETHRACE_ROOT_DIR");
 
