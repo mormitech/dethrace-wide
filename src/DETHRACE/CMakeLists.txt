@@ -197,6 +197,8 @@ target_sources(dethrace PRIVATE
     common/car.c
     common/car.h
     common/controls.c
+    common/gamestatus.c
+    common/gamestatus.h
     common/controls.h
     common/crush.c
     common/crush.h
@@ -207,10 +209,14 @@ target_sources(dethrace PRIVATE
     common/depth.c
     common/depth.h
     common/displays.c
+    common/splithud.c
+    common/splithud.h
     common/displays.h
     common/drfile.c
     common/drfile.h
     common/drmem.c
+    common/heapguard.c
+    common/heapguard.h
     common/drmem.h
     common/errors.c
     common/errors.h
@@ -248,6 +254,8 @@ target_sources(dethrace PRIVATE
     common/mainmenu.h
 
     common/newgame.c
+    common/netmenu.c
+    common/netmenu.h
     common/newgame.h
     common/oppocar.c
     common/oppocar.h
@@ -260,6 +268,8 @@ target_sources(dethrace PRIVATE
     common/pratcam.c
     common/pratcam.h
     common/racestrt.c
+    common/readyscreen.c
+    common/readyscreen.h
     common/racestrt.h
     common/raycast.c
     common/raycast.h
