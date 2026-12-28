@@ -198,6 +198,16 @@ jobs:
               if [ "$dirs" != "0" ]; then echo "FAIL: a normal exit made a report"; fail=1; fi
               continue
             fi
+            if [ "$kind" = "heapfree" ] && [ "$dirs" = "0" ]; then
+              # Windows can end a program with a damaged heap at once, about one time in twenty. Then the next start has to make the "-lost" report,
+              # and the same crash once more a real one
+              ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=exit timeout 150 "$exe" > /dev/null 2>&1 || true
+              ls -d "$RUNNER_TEMP"/pd/dethrace/crashes/*-lost || { echo "FAIL: heapfree left nothing at all"; fail=1; }
+              rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
+              ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 150 "$exe" --password=hushhush > "$RUNNER_TEMP/out-$kind.txt" 2>&1 && code=0 || code=$?
+              dirs=$(ls "$RUNNER_TEMP/pd/dethrace/crashes" 2>/dev/null | wc -l)
+              echo "== $kind, second try: exit code $code, report folders: $dirs"
+            fi
             if [ "$dirs" != "1" ]; then echo "FAIL: expected exactly one report folder"; fail=1; continue; fi
             d="$RUNNER_TEMP/pd/dethrace/crashes/$(ls "$RUNNER_TEMP/pd/dethrace/crashes" | head -1)"
             ls -l "$d"

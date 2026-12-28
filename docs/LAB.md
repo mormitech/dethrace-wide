@@ -73,7 +73,8 @@ tools/lab/netmeasure.py /tmp/net 9
 ### Attack
 `LAB_NET_NONSENSE=5` makes one copy send five messages with every look at the network that are well formed and make no sense, in the name of itself, of others and of nobody, and now and then
 a packet that is no message at all. `LAB_NO_LIMITS=1` for the host keeps it from throwing that copy out, `LAB_NET_WORST=1` adds what ends or restarts a race.
-Build the other copies with the memory checker (`-DCMAKE_C_FLAGS=-fsanitize=address`). Do it from a client and from the host, in every game type; nobody else may crash.
+Build the other copies with the memory checker (`-DCMAKE_C_FLAGS=-fsanitize=address`). Do it from a client and from the host, in every game type; nobody else may crash. With `tools/lab/net.sh`
+the variable holds for every copy, so all attack each other. In some game types that ends the race for a copy; it then waits in the main menu and has to be stopped by hand.
 
 ## Menus
 
