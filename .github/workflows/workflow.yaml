@@ -48,7 +48,7 @@ jobs:
       - name: Set up Ninja
         # Windows runners already include Ninja; get-ninja requires unzip.
         if: runner.os != 'Windows'
-        uses: aseprite/get-ninja@main
+        uses: aseprite/get-ninja@27788a2a3a1d6106713702d6741e4ee95f3cc10a # main of 26 April 2024
       - uses: ilammy/msvc-dev-cmd@v1.13.0
         if: ${{ !!matrix.platform.msvc-arch }}
         with:
@@ -59,7 +59,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgl-dev libgl1-mesa-dev libglu1-mesa-dev libxext-dev
       - name: Set up SDL
-        uses: libsdl-org/setup-sdl@main
+        # Fixed versions, the same as in the Mac file. "3-latest" also takes test versions of SDL: it gave 3.5.2
+        uses: libsdl-org/setup-sdl@afd98199e97f9c2aa739474be7e0886d149a5e47 # main of 8 August 2026
         with:
           add-to-environment: true
           build-type: Release
@@ -68,9 +69,9 @@ jobs:
           cmake-generator: Ninja
           cmake-toolchain-file: ${{ matrix.platform.cmake-toolchain-file }}
           discriminator: ${{ matrix.platform.arch }}
-          version: 3-latest
-          version-sdl2-compat: 2-head
-          version-sdl12-compat: 1-head
+          version: 3.4.22
+          version-sdl2-compat: 2.32.76
+          version-sdl12-compat: 1.2.78
       - name: "Prepare sources for release"
         if: ${{ startsWith(github.ref, 'refs/tags/') }}
         run: |
