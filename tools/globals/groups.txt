@@ -10,7 +10,7 @@ seat car gInTheSea gOpponent_viewing_mode gNet_player_to_view_index gPanning_cam
 seat camflip
 seat camstick gAxis gCamStick
 seat camtune gCamFrame gCamPending_* gCamTelemetry gAccum gSh_sign gSh_yaw gUnattr_pending gCamTune_idle_why gCamTune_why
-seat controls CheckForBeingOutOfThisWorld.* CheckMapRenderMove.rest CheckOtherRacingKeys.* PollCameraControls.* PollCameraControlsOriginal.* SortOutRecover.old_time ToggleArrow.old_actor ToggleMap.*
+seat controls CheckForBeingOutOfThisWorld.* CheckMapRenderMove.rest CheckOtherRacingKeys.* PollCameraControlsOriginal.* SortOutRecover.old_time ToggleArrow.old_actor ToggleMap.*
 seat controls gAuto_repair gHad_auto_recover gInstant_handbrake gLast_repair_time gPalette_fade_time gYaw_idle_ms gRecover_timer gRecovery_voucher_count gRepair_last_time gToo_late
 seat controls EnterUserMessage.* gEntering_message gString
 seat crush DoCrashEarnings.last_earn_time DoWheelDamage.kev_index gWobble_spam_y gWobble_spam_z

@@ -1,6 +1,7 @@
 // dethrace-wide: does every player get their own device, and only that? With made-up keyboards and controllers, so every system can check it
 // (part of DETHRACE_SEAT_TEST=1).
 
+#include "cameracontrols.h"
 #include "controls.h"
 #include "globvars.h"
 #include "globvrkm.h"
@@ -245,6 +246,56 @@ static void PulledOut(void) {
     Expect(SeatInput_Rejoin() == 1 && SeatInput_Lost() == -1 && SeatInput_Device(1, NULL) == c, "a button brings the player back");
 }
 
+static int Plays(int pSeat, const char* pName) {
+    char name[32];
+
+    return SeatInput_MethodName(pSeat, name, sizeof(name)) && strcmp(name, pName) == 0;
+}
+
+// The camera distance is kept for what somebody plays with, whichever player they are
+static void CameraDistance(void) {
+    const char* path = "camera-test.ini"; // in the current folder
+    float zoom = 0.0f;
+    int a, b, k;
+
+    Start(1);
+    Plug(0, eDevice_gamepad);
+    Expect(Plays(0, ""), "alone: no name");
+    Start(3);
+    a = Plug(0, eDevice_gamepad);
+    b = Plug(1, eDevice_gamepad);
+    k = Plug(2, eDevice_keyboard);
+    SeatInput_Give(0, k, eKeys_all);
+    SeatInput_Give(1, b, eKeys_all);
+    SeatInput_Give(2, a, eKeys_all);
+    Expect(Plays(0, "keyboard") && Plays(1, "controller2") && Plays(2, "controller"), "names of what they play with");
+    SeatInput_Release(1);
+    SeatInput_Give(0, a, eKeys_all);
+    SeatInput_Release(2);
+    SeatInput_Give(0, a, eKeys_all);
+    SeatInput_Give(1, k, eKeys_right);
+    SeatInput_Give(2, k, eKeys_left);
+    Expect(Plays(0, "controller") && Plays(1, "keyboard_right") && Plays(2, "keyboard_left"), "the same names for other players");
+    SeatInput_Give(1, b, eKeys_all);
+    Unplug(0, eDevice_gamepad);
+    Expect(!Plays(0, "controller") && Plays(1, "controller2"), "the second controller stays the second");
+    a = Plug(0, eDevice_gamepad);
+    SeatInput_Give(0, a, eKeys_all);
+    Expect(Plays(0, "controller"), "the first one comes back as the first");
+
+    remove(path);
+    Expect(!CameraZoom_Read(path, "zoom", &zoom), "no file yet");
+    CameraZoom_Write(path, "zoom", 0.5f);
+    CameraZoom_Write(path, "controller", 1.5f);
+    CameraZoom_Write(path, "controller2", 0.25f);
+    CameraZoom_Write(path, "controller", 1.75f);
+    Expect(CameraZoom_Read(path, "controller", &zoom) && zoom == 1.75f, "distance of the controller");
+    Expect(CameraZoom_Read(path, "controller2", &zoom) && zoom == 0.25f, "distance of the second controller");
+    Expect(CameraZoom_Read(path, "zoom", &zoom) && zoom == 0.5f, "distance of one player");
+    Expect(!CameraZoom_Read(path, "keyboard", &zoom), "nothing for the keyboard");
+    remove(path);
+}
+
 static void Menu(void) {
     int pad, id;
 
@@ -357,6 +408,7 @@ int SeatInput_Test(void) {
     TwoKeyboardsAndController();
     SharedKeyboard();
     PulledOut();
+    CameraDistance();
     Menu();
     OnePlayer();
     SeparateKeyboards(); // the last one: it stays so

@@ -21,9 +21,21 @@ static tDevice* Find(int pKind, void* pHandle) {
     return NULL;
 }
 
+static int NumberTaken(int pKind, int pNumber) {
+    int i;
+
+    for (i = 0; i < gDevice_count; i++) {
+        if (gDevices[i].connected && gDevices[i].kind == pKind && gDevices[i].number == pNumber) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int Devices_Plugged(int pKind, void* pHandle, const char* pName) {
     tDevice* d = Find(pKind, pHandle);
     int i;
+    int number = 1;
 
     if (d != NULL) {
         return d->id;
@@ -39,8 +51,12 @@ int Devices_Plugged(int pKind, void* pHandle, const char* pName) {
         memmove(&gDevices[i], &gDevices[i + 1], (gDevice_count - i - 1) * sizeof(tDevice));
         gDevice_count--;
     }
+    while (NumberTaken(pKind, number)) {
+        number++;
+    }
     d = &gDevices[gDevice_count++];
     memset(d, 0, sizeof(*d));
+    d->number = number;
     d->id = ++gLast_id;
     d->kind = pKind;
     d->connected = 1;

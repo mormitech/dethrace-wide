@@ -9,6 +9,7 @@
 #include "input.h"
 #include "pd/sys.h"
 #include "seat.h"
+#include <stdio.h>
 #include <string.h>
 
 #ifdef DETHRACE_FIX_BUGS
@@ -184,6 +185,28 @@ int SeatInput_Device(int pSeat, int* pKeys) {
         *pKeys = gSeat_input[pSeat].keys;
     }
     return gSeat_input[pSeat].device;
+}
+
+int SeatInput_MethodName(int pSeat, char* pName, size_t pSize) {
+    int keys;
+    int device = SeatInput_Device(pSeat, &keys);
+    const tDevice* d = Devices_Get(device);
+    char number[12] = "";
+
+    pName[0] = '\0';
+    if (gSeat_count == 1 || device == 0) {
+        return 1;
+    }
+    if (d == NULL || !d->connected) {
+        return 0;
+    }
+    if (d->number > 1) {
+        snprintf(number, sizeof(number), "%d", d->number);
+    }
+    snprintf(pName, pSize, "%s%s%s", d->kind == eDevice_gamepad ? "controller" : "keyboard", number,
+        keys == eKeys_left ? "_left" : keys == eKeys_right ? "_right"
+                                                           : "");
+    return 1;
 }
 
 int SeatInput_Lost(void) {

@@ -2536,39 +2536,21 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
 #endif
 
 void PollCameraControls(tU32 pTime_difference) {
-    SEAT_VAR static int zoom_loaded = 0;
-    SEAT_VAR static int zoom_dirty = 0;
-    SEAT_VAR static tU32 zoom_still_ms = 0;
     float zoom_before;
-    int swirl;
+    int own_view;
 
 #ifdef DETHRACE_FIX_BUGS
     LookBackFromCockpit();
 #endif
-    if (!zoom_loaded) {
-        zoom_loaded = 1;
-        LoadCameraZoom();
-    }
     zoom_before = gCamera_zoom;
-    swirl = gRace_finished && !gAction_replay_mode;
+    own_view = !gRace_finished && !gAction_replay_mode; // not the swirl after the race, not a replay
     {
         // telemetry: how far the player's offset moved this poll, and how much of that was the gentle correction
         CAM_CHECK("start of PollCameraControls");
         PollCameraControlsOriginal(pTime_difference);
         CAM_CHECK("end of PollCameraControls"); // the stick, the keys, the circling and the correction accepted themselves where they were applied
     }
-    // only the player's own changes count: not the swirl after the race, not a replay
-    if (!swirl && !gAction_replay_mode && gCamera_zoom != zoom_before) {
-        zoom_dirty = 1;
-        zoom_still_ms = 0;
-    } else if (zoom_dirty) {
-        zoom_still_ms += pTime_difference;
-        if (zoom_still_ms >= 600) {
-            // the key or d-pad has been let go for a moment
-            zoom_dirty = 0;
-            SaveCameraZoom();
-        }
-    }
+    RememberCameraZoom(pTime_difference, own_view && gCamera_zoom != zoom_before, own_view);
 }
 
 // IDA: void __usercall SetFlag2(int i@<EAX>)

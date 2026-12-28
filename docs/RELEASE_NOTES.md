@@ -1,5 +1,8 @@
 ## Dethrace Wide
 
+### Next version
+- **Split screen: the camera distance is remembered for what you play with**: controller, second controller, keyboard, or half of a keyboard. It does not matter which player you are. Playing alone has its own distance.
+
 ### New in 1.2.3: three memory errors fixed
 Nothing else has changed. 1.2.2 and 1.2.3 can play together in a network game, but only the computers with 1.2.3 have the fixes.
 - **Two cars crashing into each other** in an unlucky way, with more than 8 places touching at once, could overwrite memory and so crash the game. This is an error of the original game and could happen in every kind of race.

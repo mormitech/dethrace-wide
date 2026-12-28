@@ -75,6 +75,9 @@ and out. A number is never used again: a controller that comes back is a new dev
 - `SeatInput_Pressed` says which device (and which half) was just used, for the join screen.
 - `SeatInput_Lost` says whose device was pulled out: that car rolls on without input. The game calls `SeatInput_Rejoin` every
   frame, until a button on a free device brings the player back. Online there is no pause.
+- **Camera distance**: `camera.ini` in the settings folder keeps one for everything somebody can play with (`controller`, `controller2`, `keyboard`,
+  `keyboard_left`, `keyboard_right` ...), not for the number of the player, and `zoom` for one player alone. A new name begins with the distance of
+  `zoom`. The names come from `SeatInput_MethodName`, the numbers are those of *Who plays?*: a controller that comes back gets its number again.
 - The game polls the devices once per seat: `PollKeys` between `Seat_Enter` and `Seat_Leave`. The dead zones and the other settings are the same for all.
 - The gas pedal in the physics and the vibration look up the seat of the car. The `drive` tool of the MCP server takes a `seat`, 0 is the first.
 

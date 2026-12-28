@@ -99,7 +99,6 @@ int Join_PlayerOf(int pDevice, int pHalf) {
 
 static void DeviceName(const tJoin_player* pPlayer, char* pText, size_t pSize) {
     const tDevice* d = Devices_Get(pPlayer->device);
-    int number = 0;
     int same = 0;
     int i;
 
@@ -110,14 +109,11 @@ static void DeviceName(const tJoin_player* pPlayer, char* pText, size_t pSize) {
     for (i = 0; i < Devices_Count(); i++) {
         if (Devices_At(i)->kind == d->kind && Devices_At(i)->connected) {
             same++;
-            if (Devices_At(i)->id <= d->id) {
-                number++;
-            }
         }
     }
     snprintf(pText, pSize, "%s", d->kind == eDevice_gamepad ? "CONTROLLER" : "KEYBOARD");
     if (same > 1) {
-        snprintf(pText + strlen(pText), pSize - strlen(pText), " %d", number);
+        snprintf(pText + strlen(pText), pSize - strlen(pText), " %d", d->number);
     }
     if (pPlayer->keys != eKeys_all) {
         snprintf(pText + strlen(pText), pSize - strlen(pText), "%s", pPlayer->keys == eKeys_left ? ", LEFT HALF" : ", RIGHT HALF");

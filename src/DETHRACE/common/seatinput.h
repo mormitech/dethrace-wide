@@ -7,6 +7,7 @@
 
 #include "dr_types.h"
 #include "harness/hooks.h"
+#include <stddef.h>
 
 enum {
     eKeys_all = 0,   // the whole keyboard, with the player's own keys (options menu); the only choice for a controller
@@ -21,6 +22,9 @@ void SeatInput_Release(int pSeat);
 int SeatInput_Owner(int pDevice, int pKeys);
 // 0 = none
 int SeatInput_Device(int pSeat, int* pKeys);
+// What this seat plays with, as a name for a settings file: controller, controller2, keyboard, keyboard_left, keyboard2_right ...
+// Empty with one player, or if the seat has no device: then everything works together. 0 if the device is pulled out: nobody knows yet
+int SeatInput_MethodName(int pSeat, char* pName, size_t pSize);
 // The first seat whose device was pulled out, -1 = none. Call SeatInput_Rejoin every frame until it returns -1 again.
 int SeatInput_Lost(void);
 // A button on any free device gives it to the player who lost theirs. Returns that seat, or -1

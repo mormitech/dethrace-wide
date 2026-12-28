@@ -10,6 +10,10 @@
 #include "harness/text.h"
 #include "input.h"
 #include "pd/sys.h"
+#include "seat.h"
+#include "seatinput.h"
+#include <stdio.h>
+#include <string.h>
 
 SEAT_VAR static float gPitch_idle_ms;
 
@@ -93,36 +97,109 @@ void PollStickPitch(tU32 pTime_difference) {
 
 #endif
 
-// dethrace-wide: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart
-void LoadCameraZoom(void) {
-    char path[1024];
-    char line[128];
-    FILE* f;
+// dethrace-wide: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart. In a split
+// screen it belongs to what somebody plays with, not to the number of the player: a line for the controller, one for the keyboard, and so on.
+// "zoom" is the distance of somebody who plays alone.
+#define ZOOM_ALONE "zoom"
+#define ZOOM_DEFAULT 0.2f // the original's
 
-    Text_SettingsPath(path, sizeof(path), "camera.ini");
-    f = fopen(path, "r");
+static int ZoomOfLine(const char* pLine, const char* pName, float* pZoom) {
+    size_t length = strlen(pName);
+
+    return strncmp(pLine, pName, length) == 0 && pLine[length] == '=' && sscanf(pLine + length + 1, "%f", pZoom) == 1;
+}
+
+int CameraZoom_Read(const char* pPath, const char* pName, float* pZoom) {
+    char line[128];
+    FILE* f = fopen(pPath, "r");
+    float v;
+    int found = 0;
+
     if (f == NULL) {
-        return;
+        return 0;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
-        float v;
-
-        if (sscanf(line, "zoom=%f", &v) == 1 && v >= 0.1f && v <= 2.0f) {
-            gCamera_zoom = v;
+        if (ZoomOfLine(line, pName, &v) && v >= 0.1f && v <= 2.0f) {
+            *pZoom = v;
+            found = 1;
         }
     }
     fclose(f);
+    return found;
 }
 
-void SaveCameraZoom(void) {
+void CameraZoom_Write(const char* pPath, const char* pName, float pZoom) {
+    char others[2048] = "";
+    char line[128];
+    FILE* f = fopen(pPath, "r");
+    float v;
+
+    if (f != NULL) {
+        while (fgets(line, sizeof(line), f) != NULL) {
+            if (strchr(line, '\n') != NULL && !ZoomOfLine(line, pName, &v) && strlen(others) + strlen(line) < sizeof(others)) {
+                Text_Add(others, sizeof(others), line);
+            }
+        }
+        fclose(f);
+    }
+    f = fopen(pPath, "w");
+    if (f != NULL) {
+        fprintf(f, "%s%s=%.4f\n", others, pName, (double)pZoom);
+        fclose(f);
+    }
+}
+
+static void SaveZoom(const char* pName, float pZoom) {
     char path[1024];
-    FILE* f;
 
     Text_SettingsPath(path, sizeof(path), "camera.ini");
-    f = fopen(path, "w");
-    if (f != NULL) {
-        fprintf(f, "zoom=%.4f\n", (double)gCamera_zoom);
-        fclose(f);
+    CameraZoom_Write(path, pName, pZoom);
+}
+
+static float LoadZoom(const char* pName) {
+    char path[1024];
+    float zoom = ZOOM_DEFAULT;
+
+    Text_SettingsPath(path, sizeof(path), "camera.ini");
+    if (!CameraZoom_Read(path, pName, &zoom)) {
+        CameraZoom_Read(path, ZOOM_ALONE, &zoom);
+    }
+    return zoom;
+}
+
+void RememberCameraZoom(tU32 pTime_difference, int pOwn_change, int pMay_load) {
+    SEAT_VAR static char current[32] = ""; // whose distance this is: a name in the file
+    SEAT_VAR static int dirty = 0;
+    SEAT_VAR static float to_save = 0.0f;
+    SEAT_VAR static tU32 still_ms = 0;
+    char name[32] = "";
+    int known = 1;
+
+#ifdef DETHRACE_FIX_BUGS
+    known = SeatInput_MethodName(gSeat_active, name, sizeof(name));
+#endif
+    if (name[0] == '\0') {
+        Text_Copy(name, sizeof(name), ZOOM_ALONE);
+    }
+    if (pMay_load && known && strcmp(name, current) != 0) {
+        // the first time, or this player has another device now
+        if (dirty) {
+            dirty = 0;
+            SaveZoom(current, to_save);
+        }
+        Text_Copy(current, sizeof(current), name);
+        gCamera_zoom = LoadZoom(name);
+    } else if (pOwn_change) {
+        dirty = 1;
+        to_save = gCamera_zoom;
+        still_ms = 0;
+    } else if (dirty) {
+        still_ms += pTime_difference;
+        if (still_ms >= 600) {
+            // the key or d-pad has been let go for a moment
+            dirty = 0;
+            SaveZoom(current, to_save);
+        }
     }
 }
 

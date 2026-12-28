@@ -17,6 +17,7 @@ typedef struct {
     int id; /* 1, 2, 3 ... in the order of plugging in; never used again, also not when the same thing comes back */
     int kind;
     int connected;
+    int number; /* controller 1, 2 ... and keyboard 1, 2 ...: the lowest that was free when it was plugged in. One that comes back gets its number again */
     int by_key; /* a keyboard that is known since its first key press: that press counts */
     char name[64];
     void* handle; /* what the platform layer knows it by */
