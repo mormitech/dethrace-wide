@@ -637,9 +637,14 @@ static int Enqueue(tJob* job) {
     return ok;
 }
 
+/* Never NULL: without the few bytes for a job nothing else in the game would work either */
 static tJob* NewJob(int type) {
     tJob* j = (tJob*)calloc(1, sizeof(tJob));
 
+    if (j == NULL) {
+        fprintf(stderr, "No memory left\n");
+        abort();
+    }
     j->type = type;
     return j;
 }

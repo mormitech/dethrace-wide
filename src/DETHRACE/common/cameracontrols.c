@@ -7,6 +7,7 @@
 #include "harness/os.h"
 #include "input.h"
 #include "pd/sys.h"
+#include "harness/text.h"
 
 // dethrace-wide: the camera on the right stick of the controller, and the zoom that is kept between two starts of the game
 
@@ -93,21 +94,12 @@ void PollStickPitch(tU32 pTime_difference) {
 #endif
 
 // dethrace-wide: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart
-static int CameraZoomFile(char* path) {
-
-    if (OS_GetPrefPath(path, "dethrace")) {
-        strcpy(path, "./");
-    }
-    strcat(path, "camera.ini");
-    return 1;
-}
-
 void LoadCameraZoom(void) {
     char path[1024];
     char line[128];
     FILE* f;
 
-    CameraZoomFile(path);
+    Text_SettingsPath(path, sizeof(path), "camera.ini");
     f = fopen(path, "r");
     if (f == NULL) {
         return;
@@ -126,7 +118,7 @@ void SaveCameraZoom(void) {
     char path[1024];
     FILE* f;
 
-    CameraZoomFile(path);
+    Text_SettingsPath(path, sizeof(path), "camera.ini");
     f = fopen(path, "w");
     if (f != NULL) {
         fprintf(f, "zoom=%.4f\n", (double)gCamera_zoom);

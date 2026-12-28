@@ -11,6 +11,7 @@
 #include "harness/crashreports.h"
 #include "harness/os.h"
 #include "harness/trace.h"
+#include "harness/text.h"
 
 #include <errno.h>
 #include <io.h> /* _access_s, F_OK */
@@ -143,7 +144,7 @@ static BOOL print_addr2line_address_location(HANDLE const hProcess, const DWORD6
         program_name = module_info.ImageName;
     }
 
-    sprintf(addr2line_cmd, "\"%.256s\" -f -p -e %.256s %lx", path_addr2line, program_name, (long int)address);
+    snprintf(addr2line_cmd, sizeof(addr2line_cmd), "\"%.256s\" -f -p -e %.256s %lx", path_addr2line, program_name, (long int)address);
 
     system(addr2line_cmd);
     return TRUE;
@@ -342,7 +343,7 @@ static void make_report_dir(void) {
         s_report_dir[0] = '\0';
         return;
     }
-    strcat(s_report_dir, "\\");
+    Text_Add(s_report_dir, sizeof(s_report_dir), "\\");
 }
 
 // Keeps the 10 newest report folders and the 5 newest about lost runs (the names start with the time).
@@ -364,7 +365,8 @@ static void prune_reports(void) {
     }
     do {
         if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fd.cFileName[0] != '.' && strlen(fd.cFileName) < sizeof(names[0]) && count < 128) {
-            strcpy(names[count++], fd.cFileName);
+            Text_Copy(names[count], sizeof(names[count]), fd.cFileName);
+            count++;
         }
     } while (FindNextFileA(h, &fd));
     FindClose(h);
@@ -372,9 +374,9 @@ static void prune_reports(void) {
         for (j = i + 1; j < count; j++) {
             if (strcmp(names[j], names[i]) < 0) {
                 char t[64];
-                strcpy(t, names[i]);
-                strcpy(names[i], names[j]);
-                strcpy(names[j], t);
+                Text_Copy(t, sizeof(t), names[i]);
+                Text_Copy(names[i], sizeof(names[i]), names[j]);
+                Text_Copy(names[j], sizeof(names[j]), t);
             }
         }
     }
@@ -1660,12 +1662,12 @@ void OS_InstallSignalHandler(char* program_name) {
     if (env_addr2line != NULL) {
         errno_t e = _access_s(env_addr2line, F_OK);
         if (e == 0) {
-            strcpy(path_addr2line, env_addr2line);
+            Text_Copy(path_addr2line, sizeof(path_addr2line), env_addr2line);
         } else {
             fprintf(stderr, "ADDR2LINE does not exist (%s)\n", path_addr2line);
         }
     }
-    strcpy(windows_program_name, program_name);
+    Text_Copy(windows_program_name, sizeof(windows_program_name), program_name);
     {
         char* slash;
         DWORD n = GetModuleFileNameA(NULL, s_exe_dir, sizeof(s_exe_dir));
@@ -1787,12 +1789,12 @@ static void asan_report(const char* text) {
         char path[MAX_PATH + 160];
         char keep[sizeof(s_report_dir)];
 
-        strcpy(keep, s_report_dir);
+        Text_Copy(keep, sizeof(keep), s_report_dir);
         s_dir_suffix = "-asan";
         make_report_dir();
         s_dir_suffix = "";
         snprintf(path, sizeof(path), "%sdethrace-crash.log", s_report_dir[0] ? s_report_dir : s_exe_dir);
-        strcpy(s_report_dir, keep);
+        Text_Copy(s_report_dir, sizeof(s_report_dir), keep);
         s_asan_h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         asan_printf("dethrace AddressSanitizer report (bad memory accesses, each written when it happened; the game goes on)\nVersion: %s\nError: AddressSanitizer found a bad memory access\nProcess %lu\nCommand line: %s\n",
             Harness_CrashVersion(), (unsigned long)GetCurrentProcessId(), command_line());
@@ -1833,7 +1835,7 @@ void OS_DescribeAddress(void* address, char* out, size_t out_size) {
         char name[MAX_PATH];
 
         if (GetModuleFileNameA(mod, name, sizeof(name)) == 0) {
-            strcpy(name, "?");
+            Text_Copy(name, sizeof(name), "?");
         }
         snprintf(out, out_size, "%s+0x%llx", OS_Basename(name), (unsigned long long)((ULONG_PTR)address - (ULONG_PTR)mod));
     } else {

@@ -22,6 +22,7 @@ static const struct {
     { "mcp", Test_Mcp },
     { "memory", Test_Memory },
     { "netopponents", Test_NetOpponents },
+    { "text", Test_Text },
 };
 
 #define GROUPS ((int)(sizeof(gGroups) / sizeof(gGroups[0])))

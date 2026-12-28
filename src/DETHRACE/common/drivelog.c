@@ -707,7 +707,7 @@ static char* AddNumber(char* p, const char* at, int pType, int pIndex) {
             *p++ = (char)('0' + v);
             return p;
         }
-        return p + sprintf(p, "%d", v);
+        return p + snprintf(p, 16, "%d", v);
     }
     if (pType == 'f') {
         float v = ((const float*)at)[pIndex];
@@ -716,7 +716,7 @@ static char* AddNumber(char* p, const char* at, int pType, int pIndex) {
             *p++ = '0';
             return p;
         }
-        return p + sprintf(p, "%.9g", v);
+        return p + snprintf(p, 32, "%.9g", v);
     }
     return p + snprintf(p, 64, "%.3f", ((const double*)at)[pIndex]); // milliseconds: never near 64 characters
 }

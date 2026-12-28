@@ -12,7 +12,11 @@ void Bytes_Add(tBytes* b, const void* p, size_t n) {
         while (cap < b->n + n) {
             cap *= 2;
         }
-        b->d = (unsigned char*)realloc(b->d, cap);
+        unsigned char* d = (unsigned char*)realloc(b->d, cap);
+        if (d == NULL) {
+            return; /* no memory: the picture or the sound misses a piece, the game goes on */
+        }
+        b->d = d;
         b->cap = cap;
     }
     memcpy(b->d + b->n, p, n);
@@ -143,6 +147,9 @@ static void Deflate(const unsigned char* src, size_t n, tBytes* out) {
     unsigned b = 0;
     size_t k;
 
+    if (head == NULL) {
+        return;
+    }
     BByte(out, 0x78);
     BByte(out, 0x01);
     PutBits(&bits, 1, 1); /* last block */
@@ -266,6 +273,10 @@ void Image_Png(const tImg* img, tBytes* out) {
         PngChunk(out, "PLTE", img->pal, 768);
     }
     raw.d = (unsigned char*)malloc((stride + 1) * img->h);
+    if (raw.d == NULL) {
+        free(ihdr.d);
+        return;
+    }
     raw.n = (stride + 1) * img->h;
     for (y = 0; y < img->h; y++) {
         raw.d[(stride + 1) * y] = 0;
@@ -345,6 +356,11 @@ void Image_GifFrame(FILE* f, const tImg* img, int delay_cs) {
     size_t i;
     int prefix;
 
+    if (hkey == NULL || hval == NULL) {
+        free(hkey);
+        free(hval);
+        return; /* the film misses this picture */
+    }
     if (img->ch == 3) {
         /* no palette: a fixed 3-3-2 palette */
         int p;
@@ -356,6 +372,11 @@ void Image_GifFrame(FILE* f, const tImg* img, int delay_cs) {
         }
         pal = fixed_pal;
         owned = (unsigned char*)malloc(total);
+        if (owned == NULL) {
+            free(hkey);
+            free(hval);
+            return;
+        }
         for (i = 0; i < total; i++) {
             owned[i] = (unsigned char)((img->px[i * 3] & 0xe0) | ((img->px[i * 3 + 1] & 0xe0) >> 3) | (img->px[i * 3 + 2] >> 6));
         }

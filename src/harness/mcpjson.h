@@ -11,7 +11,7 @@ typedef struct {
     size_t cap;
 } tSb;
 
-void SbReserve(tSb* sb, size_t extra);
+int SbReserve(tSb* sb, size_t extra); // 0: there is no memory for it, the text stays as it was
 void SbAppend(tSb* sb, const char* s);
 void SbPrintf(tSb* sb, const char* fmt, ...);
 void SbJsonString(tSb* sb, const char* s); /* with the quotes */

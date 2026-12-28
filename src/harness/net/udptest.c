@@ -59,7 +59,7 @@ static int Round(int pLag, int pJitter, double pLoss, double pMax_ms) {
         return 0;
     }
     Expect(Udp_Port(host) != 0, "the host knows its port");
-    sprintf(address, "127.0.0.1:%d", Udp_Port(host));
+    snprintf(address, sizeof(address), "127.0.0.1:%d", Udp_Port(host));
     for (i = 0; i < CLIENTS; i++) {
         client[i] = Udp_Open(0, 1, &error);
         up[i] = client[i] != NULL ? Udp_Connect(client[i], address, 1) : -1;
@@ -184,7 +184,7 @@ static void Loose(void) {
     }
     c = Udp_Open(Udp_Port(a), 4, &error);
     Expect(c == NULL && error == eUdp_error_port_taken, "a port that is taken is reported");
-    sprintf(address, "127.0.0.1:%d", Udp_Port(a));
+    snprintf(address, sizeof(address), "127.0.0.1:%d", Udp_Port(a));
     Expect(!Udp_SendLoose(b, "nonsense:99999999", 1, question, sizeof(question)) && !Udp_SendLoose(b, "127.0.0.1:", 1, question, sizeof(question))
             && Udp_Connect(b, "", 1) < 0,
         "a wrong address is refused");

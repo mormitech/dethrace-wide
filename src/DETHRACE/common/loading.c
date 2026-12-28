@@ -1,4 +1,5 @@
 #include "loading.h"
+#include "harness/text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -4040,7 +4041,9 @@ int RestoreOptions(void) {
             } else if (!strcmp(token, "PlayerName")) {
                 fgets(line, 80, f);
                 s = strtok(line, "\n\r");
-                strcpy(gProgram_state.player_name[(int)arg], s);
+                if (s != NULL && arg >= 0 && (int)arg < COUNT_OF(gProgram_state.player_name)) { // dethrace-wide: an empty name, or one written by hand
+                    Text_Copy(gProgram_state.player_name[(int)arg], sizeof(gProgram_state.player_name[0]), s);
+                }
             } else if (!strcmp(token, "EVolume")) {
                 gProgram_state.effects_volume = (int)arg;
             } else if (!strcmp(token, "MVolume")) {
@@ -4071,7 +4074,9 @@ int RestoreOptions(void) {
             else if (!strcmp(token, "NetName")) {
                 fgets(line, 80, f);
                 s = strtok(line, "\n\r");
-                strcpy(gNet_player_name, s);
+                if (s != NULL) {
+                    Text_Copy(gNet_player_name, sizeof(gNet_player_name), s);
+                }
             } else if (!strcmp(token, "NETGAMETYPE")) {
                 gLast_game_type = (tNet_game_type)arg;
             } else if (!strcmp(token, "NETSETTINGS")) {

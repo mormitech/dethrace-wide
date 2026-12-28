@@ -1,5 +1,6 @@
 #include "globvars.h"
 #include "netcodec.h"
+#include "harness/text.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -153,7 +154,7 @@ int NetCodec_Test(void) {
 
     memset(&contents, 0, sizeof(contents));
     contents.header.type = NETMSGID_HEADUP;
-    strcpy(contents.data.headup.text, "A\001B\377\370C%s");
+    Text_Copy(contents.data.headup.text, sizeof(contents.data.headup.text), "A\001B\377\370C%s");
     Codec_StartWriting(&c, bytes, sizeof(bytes));
     Codec_Contents(&c, &contents, 0);
     Codec_StartReading(&c, bytes, c.at);

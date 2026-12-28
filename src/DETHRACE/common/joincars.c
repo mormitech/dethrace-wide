@@ -8,6 +8,7 @@
 #include "seatinput.h"
 #include "sound.h"
 #include "utility.h"
+#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -232,9 +233,9 @@ int Join_CarsScreen(void) {
             Join_DrawBox(i);
             Join_BoxPlace(i, &x, &y);
             if (gJoin[i].ready) {
-                strcpy(s, "READY");
+                Text_Copy(s, sizeof(s), "READY");
             } else {
-                sprintf(s, "%s WHEN READY", Join_OKKey(&gJoin[i]));
+                snprintf(s, sizeof(s), "%s WHEN READY", Join_OKKey(&gJoin[i]));
             }
             Join_Text(x + 7, y + 55, gJoin[i].ready ? GREEN : WHITE, s);
         }

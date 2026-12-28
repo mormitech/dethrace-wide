@@ -35,8 +35,14 @@ static void Put(tBuf* b, const char* fmt, ...) {
         n = (int)sizeof(tmp) - 1;
     }
     if (b->n + (size_t)n + 1 > b->cap) {
-        b->cap = (b->n + (size_t)n + 1) * 2 + 256;
-        b->d = (char*)realloc(b->d, b->cap);
+        size_t cap = (b->n + (size_t)n + 1) * 2 + 256;
+        char* d = (char*)realloc(b->d, cap);
+
+        if (d == NULL) {
+            return; // no memory: without this piece of the text
+        }
+        b->d = d;
+        b->cap = cap;
     }
     memcpy(b->d + b->n, tmp, (size_t)n);
     b->n += (size_t)n;

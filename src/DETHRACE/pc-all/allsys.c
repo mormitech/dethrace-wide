@@ -34,6 +34,7 @@
 #include "seatinput.h"
 #include "sound.h"
 #include "utility.h"
+#include "harness/text.h"
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -765,11 +766,13 @@ void PDSetFileVariables(void) {
 void PDBuildAppPath(char* pThe_path) {
     int pos;
 
-    getcwd(pThe_path, 256);
+    if (getcwd(pThe_path, 255) == NULL) { // dethrace-wide: the name of the folder is too long
+        strcpy(pThe_path, ".");
+    }
     // strcat(pThe_path, "\\");
     strcat(pThe_path, "/");
-    strcpy(gNetwork_profile_fname, pThe_path);
-    strcat(gNetwork_profile_fname, "NETWORK.INI");
+    Text_Copy(gNetwork_profile_fname, sizeof(gNetwork_profile_fname), pThe_path);
+    Text_Add(gNetwork_profile_fname, sizeof(gNetwork_profile_fname), "NETWORK.INI");
 }
 
 // IDA: void __usercall PDForEveryFile(char *pThe_path@<EAX>, void (*pAction_routine)(char*)@<EDX>)

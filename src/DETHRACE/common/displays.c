@@ -12,6 +12,7 @@
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
+#include "harness/text.h"
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
 #endif
@@ -978,7 +979,7 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
         gQueued_headups[gQueued_headup_count].flash_rate = pFlash_rate;
         gQueued_headups[gQueued_headup_count].lifetime = pLifetime;
         gQueued_headups[gQueued_headup_count].font_index = pFont_index;
-        strcpy(gQueued_headups[gQueued_headup_count].text, pText);
+        Text_Copy(gQueued_headups[gQueued_headup_count].text, sizeof(gQueued_headups[0].text), pText);
         gQueued_headup_count++;
         index = -1;
     } else {
@@ -995,7 +996,7 @@ int NewTextHeadupSlot2(int pSlot_index, int pFlash_rate, int pLifetime, int pFon
             } else {
                 the_headup->type = eHeadup_coloured_text;
             }
-            strcpy(the_headup->data.text_info.text, pText);
+            Text_Copy(the_headup->data.text_info.text, sizeof(the_headup->data.text_info.text), pText);
 
             the_headup->slot_index = pSlot_index;
             the_headup->justification = headup_slot->justification;
@@ -1217,7 +1218,7 @@ void ChangeHeadupText(int pHeadup_index, char* pNew_text) {
         return;
     }
     the_headup = &gHeadups[pHeadup_index];
-    strcpy(the_headup->data.text_info.text, pNew_text);
+    Text_Copy(the_headup->data.text_info.text, sizeof(the_headup->data.text_info.text), pNew_text);
     MungeHeadupWidth(the_headup);
 }
 

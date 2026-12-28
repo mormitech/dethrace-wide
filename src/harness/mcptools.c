@@ -1,4 +1,5 @@
 #include "mcptools.h"
+#include "harness/text.h"
 
 #include "harness/camstick.h"
 #include "harness/camtune.h"
@@ -926,7 +927,7 @@ static int CrashReportFile(tJson* j, int args, tSb* text) {
             is_error = 1;
         } else {
             if (!CrashReports_Sha256(id, fname, sha)) {
-                strcpy(sha, "");
+                Text_Copy(sha, sizeof(sha), "");
             }
             SbAppend(text, "{\"id\":");
             SbJsonString(text, id);

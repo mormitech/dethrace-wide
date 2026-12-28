@@ -9,6 +9,7 @@
 #include "network.h"
 #include "session.h"
 #include "utility.h"
+#include "harness/text.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,30 +29,30 @@ int Level(unsigned int pBits) {
 }
 
 // dethrace-wide: the score of this player in words. pFlash is 0 while something that flashes is not to be seen
-void NetScoreText(int pIndex, int pFlash, char* pText) {
+void NetScoreText(int pIndex, int pFlash, char* pText, size_t pSize) {
 
     if (abs(gNet_players[pIndex].score) == 1000000) {
         if (pFlash) {
-            strcpy(pText, GetMiscString(kMiscString_WASTED_173));
+            Text_Copy(pText, pSize, GetMiscString(kMiscString_WASTED_173));
         } else {
             pText[0] = '\0';
         }
-    } else if (!GameType_ScoreText(pIndex, pText)) {
+    } else if (!GameType_ScoreText(pIndex, pText, pSize)) {
         switch (gCurrent_net_game->type) {
         case eNet_game_type_fight_to_death:
-            sprintf(pText, "%d%%", gNet_players[pIndex].score);
+            snprintf(pText, pSize, "%d%%", gNet_players[pIndex].score);
             break;
         case eNet_game_type_car_crusher:
         case eNet_game_type_carnage:
-            sprintf(pText, "%d", gNet_players[pIndex].score);
+            snprintf(pText, pSize, "%d", gNet_players[pIndex].score);
             break;
         case eNet_game_type_checkpoint:
-            sprintf(pText, "%d left", gNet_players[pIndex].score >> 16);
+            snprintf(pText, pSize, "%d left", gNet_players[pIndex].score >> 16);
             break;
         case eNet_game_type_tag:
         case eNet_game_type_foxy:
             if (gNet_players[pIndex].score < 0) {
-                sprintf(pText, "%s", GetMiscString(kMiscString_OUT));
+                snprintf(pText, pSize, "%s", GetMiscString(kMiscString_OUT));
             } else {
                 if (pIndex != gIt_or_fox || pFlash) {
                     TimerString(gNet_players[pIndex].score, pText, 0, 1);
@@ -62,10 +63,10 @@ void NetScoreText(int pIndex, int pFlash, char* pText) {
             break;
         case eNet_game_type_sudden_death:
             if (gNet_players[pIndex].score >= 0) {
-                sprintf(pText, "%s -%d-", GetMiscString(kMiscString_IN), gNet_players[pIndex].score);
+                snprintf(pText, pSize, "%s -%d-", GetMiscString(kMiscString_IN), gNet_players[pIndex].score);
             } else {
                 if (pFlash) {
-                    sprintf(pText, "%s", GetMiscString(kMiscString_OUT));
+                    snprintf(pText, pSize, "%s", GetMiscString(kMiscString_OUT));
                 } else {
                     pText[0] = '\0';
                 }
@@ -153,7 +154,7 @@ void Net_PlayerLeaves(int pIndex) {
         return;
     }
     p->player_status = ePlayer_status_loading;
-    sprintf(s, "%s %s", p->player_name, GetMiscString(kMiscString_HasLeftTheGame));
+    snprintf(s, sizeof(s), "%s %s", p->player_name, GetMiscString(kMiscString_HasLeftTheGame));
     NetSendHeadupToEverybody(s);
     if (gRace_winner != eRace_undecided) {
         return;

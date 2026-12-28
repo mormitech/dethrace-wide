@@ -14,6 +14,7 @@
 #include "structur.h"
 #include "utility.h"
 #include "globvrpb.h"
+#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -455,7 +456,7 @@ int GameType_NewCar(void) {
     return 1;
 }
 
-void GameType_Headups(char* pText) {
+void GameType_Headups(char* pText, size_t pSize) {
     SEAT_VAR static int last_lap;
     int score = gNet_players[gThis_net_player_index].score;
 
@@ -474,38 +475,38 @@ void GameType_Headups(char* pText) {
             }
             last_lap = gLap;
         }
-        sprintf(pText, "%s \xf8%d\xfa/%d %s \xf8%d\xfa/%d", GetMiscString(kMiscString_LAP), gLap, gTotal_laps, GetMiscString(kMiscString_CP), gCheckpoint, gCheckpoint_count);
+        snprintf(pText, pSize, "%s \xf8%d\xfa/%d %s \xf8%d\xfa/%d", GetMiscString(kMiscString_LAP), gLap, gTotal_laps, GetMiscString(kMiscString_CP), gCheckpoint, gCheckpoint_count);
         break;
     case eNet_game_type_clean_streets:
-        sprintf(pText, "LEFT \xf8%d\xfa", gTeam_left);
+        snprintf(pText, pSize, "LEFT \xf8%d\xfa", gTeam_left);
         if (gTeam_left > 0 && gTeam_left <= SHOW_LAST_PEDS) {
             gShow_peds_on_map = 1;
         }
         break;
     case eNet_game_type_wreck_opponents:
     case eNet_game_type_against_cops:
-        sprintf(pText, "LEFT \xf8%d\xfa CARS \xf8%d\xfa", gTeam_left, MAX(0, gTeam_lives));
+        snprintf(pText, pSize, "LEFT \xf8%d\xfa CARS \xf8%d\xfa", gTeam_left, MAX(0, gTeam_lives));
         break;
     case eNet_game_type_police_king:
-        sprintf(pText, "KING \xf8%d%%\xfa CARS \xf8%d\xfa", GameType_KingsStrength(), MAX(0, gTeam_lives));
+        snprintf(pText, pSize, "KING \xf8%d%%\xfa CARS \xf8%d\xfa", GameType_KingsStrength(), MAX(0, gTeam_lives));
         break;
     default:
         break;
     }
 }
 
-int GameType_ScoreText(int pIndex, char* pText) {
+int GameType_ScoreText(int pIndex, char* pText, size_t pSize) {
     int score = gNet_players[pIndex].score;
 
     if (gCurrent_net_game->type < FIRST_NEW) {
         return 0;
     }
     if (score < 0) {
-        strcpy(pText, GetMiscString(kMiscString_OUT));
+        Text_Copy(pText, pSize, GetMiscString(kMiscString_OUT));
     } else if (gCurrent_net_game->type == eNet_game_type_race) {
-        sprintf(pText, "%s %d", GetMiscString(kMiscString_LAP), gCheckpoint_count > 0 && score / gCheckpoint_count < gTotal_laps ? score / gCheckpoint_count + 1 : gTotal_laps);
+        snprintf(pText, pSize, "%s %d", GetMiscString(kMiscString_LAP), gCheckpoint_count > 0 && score / gCheckpoint_count < gTotal_laps ? score / gCheckpoint_count + 1 : gTotal_laps);
     } else {
-        sprintf(pText, "%d", score);
+        snprintf(pText, pSize, "%d", score);
     }
     return 1;
 }

@@ -45,7 +45,7 @@ float GameType_FriendlyFire(void); // what is left of the damage the players do 
 void GameType_RaceBegins(void);
 void GameType_Rules(void);                  // at the computer that decides, every frame
 int GameType_NewCar(void);                  // a player is wrecked: 1 if they get another one
-void GameType_Headups(char* pText);         // for the player of now: the line under the credits
-int GameType_ScoreText(int pIndex, char* pText); // 0: as the original does it
+void GameType_Headups(char* pText, size_t pSize);         // for the player of now: the line under the credits
+int GameType_ScoreText(int pIndex, char* pText, size_t pSize); // 0: as the original does it
 
 #endif

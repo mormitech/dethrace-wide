@@ -125,9 +125,9 @@ static void Ask(void) {
     question[2] = MAGIC & 255;
     question[3] = NET_PROTOCOL;
     for (i = 0; i < NET_PORTS && !gOnly_there; i++) {
-        sprintf(address, "255.255.255.255:%d", NET_DEFAULT_PORT + i);
+        snprintf(address, sizeof(address), "255.255.255.255:%d", NET_DEFAULT_PORT + i);
         Udp_SendLoose(gEnd, address, NET_DEFAULT_PORT, question, sizeof(question));
-        sprintf(address, "127.0.0.1:%d", NET_DEFAULT_PORT + i); // another copy at this computer; a call to all does not always come back
+        snprintf(address, sizeof(address), "127.0.0.1:%d", NET_DEFAULT_PORT + i); // another copy at this computer; a call to all does not always come back
         Udp_SendLoose(gEnd, address, NET_DEFAULT_PORT, question, sizeof(question));
     }
     if (gAlso_search[0] != '\0') {

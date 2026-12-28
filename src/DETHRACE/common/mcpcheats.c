@@ -6,6 +6,7 @@
 #include "powerup.h"
 #include "structur.h"
 #include "utility.h"
+#include "harness/text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -170,7 +171,7 @@ static int FindPowerup(tText* t, const char* pName) {
             continue;
         }
         McpGame_PowerupSlug(i, slug, sizeof(slug));
-        strcpy(words, want);
+        Text_Copy(words, sizeof(words), want);
         for (w = strtok(words, "_"); w != NULL; w = strtok(NULL, "_")) {
             hit = hit && strstr(slug, w) != NULL;
         }

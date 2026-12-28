@@ -10,6 +10,7 @@
 #define _GNU_SOURCE
 #include "harness/config.h"
 #include "harness/os.h"
+#include "harness/text.h"
 #include <arpa/inet.h>
 #include <assert.h>
 #include <ctype.h>
@@ -197,14 +198,14 @@ static void signal_handler(int sig, siginfo_t* siginfo, void* context) {
 
 void resolve_full_path(char* path, const char* argv0) {
     if (argv0[0] == '/') { // run with absolute path
-        strcpy(path, argv0);
+        Text_Copy(path, sizeof(_program_name), argv0);
     } else { // run with relative path
-        if (NULL == getcwd(path, PATH_MAX)) {
+        if (NULL == getcwd(path, sizeof(_program_name))) {
             perror("getcwd error");
             return;
         }
-        strcat(path, "/");
-        strcat(path, argv0);
+        Text_Add(path, sizeof(_program_name), "/");
+        Text_Add(path, sizeof(_program_name), argv0);
     }
 }
 
@@ -328,8 +329,8 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     }
     char buffer[512];
     char buffer2[512];
-    strcpy(buffer, pathname);
-    strcpy(buffer2, pathname);
+    Text_Copy(buffer, sizeof(buffer), pathname);
+    Text_Copy(buffer2, sizeof(buffer2), pathname);
     char* pDirName = dirname(buffer);
     char* pBaseName = basename(buffer2);
     DIR* pDir = opendir(pDirName);
@@ -338,9 +339,10 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     }
     for (struct dirent* pDirent = readdir(pDir); pDirent != NULL; pDirent = readdir(pDir)) {
         if (strcasecmp(pBaseName, pDirent->d_name) == 0) {
-            strcat(pDirName, "/");
-            strcat(pDirName, pDirent->d_name);
-            f = fopen(pDirName, mode);
+            char found[1024];
+
+            snprintf(found, sizeof(found), "%s/%s", pDirName, pDirent->d_name);
+            f = fopen(found, mode);
             break;
         }
     }
@@ -396,12 +398,12 @@ size_t OS_ConsoleReadPassword(char* pBuffer, size_t pBufferLen) {
 }
 
 char* OS_Dirname(const char* path) {
-    strcpy(name_buf, path);
+    Text_Copy(name_buf, sizeof(name_buf), path);
     return dirname(name_buf);
 }
 
 char* OS_Basename(const char* path) {
-    strcpy(name_buf, path);
+    Text_Copy(name_buf, sizeof(name_buf), path);
     return basename(name_buf);
 }
 

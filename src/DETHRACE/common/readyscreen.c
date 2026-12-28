@@ -16,6 +16,7 @@
 #include "pd/sys.h"
 #include "session.h"
 #include "sound.h"
+#include "harness/text.h"
 
 // dethrace-wide: before a network race: every player at this computer says that they are ready, and the host can throw somebody out
 
@@ -235,7 +236,7 @@ void DrawWayIn(void) {
     down_before = down;
     if (asked != 0) {
         if (harness_game_config.net_password[0] == '\0') {
-            strcpy(text, "NO PASSWORD! LET THE INTERNET IN? X, TAB: YES");
+            Text_Copy(text, sizeof(text), "NO PASSWORD! LET THE INTERNET IN? X, TAB: YES");
         } else {
             snprintf(text, sizeof(text), "LET THE INTERNET IN AT PORT %d? X, TAB: YES", net.port);
         }
@@ -243,7 +244,7 @@ void DrawWayIn(void) {
     } else {
         switch (Router_State()) {
         case eRouter_asking:
-            strcpy(text, "ASKING THE ROUTER...");
+            Text_Copy(text, sizeof(text), "ASKING THE ROUTER...");
             colour = 52;
             break;
         case eRouter_open:
@@ -254,15 +255,15 @@ void DrawWayIn(void) {
             }
             break;
         case eRouter_open_inside:
-            strcpy(text, "NO WAY IN: THE PROVIDER SHARES YOUR ADDRESS");
+            Text_Copy(text, sizeof(text), "NO WAY IN: THE PROVIDER SHARES YOUR ADDRESS");
             colour = 4;
             break;
         case eRouter_none:
-            strcpy(text, "THE ROUTER DOES NOT ANSWER, SEE THE README");
+            Text_Copy(text, sizeof(text), "THE ROUTER DOES NOT ANSWER, SEE THE README");
             colour = 4;
             break;
         case eRouter_refused:
-            strcpy(text, "THE ROUTER REFUSES, SEE THE README");
+            Text_Copy(text, sizeof(text), "THE ROUTER REFUSES, SEE THE README");
             colour = 4;
             break;
         case eRouter_taken:

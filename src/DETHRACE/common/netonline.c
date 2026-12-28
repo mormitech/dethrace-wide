@@ -16,6 +16,7 @@
 #include "pd/sys.h"
 #include "session.h"
 #include "utility.h"
+#include "harness/text.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -240,7 +241,7 @@ static void ComputerGone(int pComputer, tNet_reason pReason) {
             if (Net_IsGone(i)) {
                 continue; // everybody knows
             }
-            sprintf(s, "%s %s", gNet_players[i].player_name, GetMiscString(pReason == eNet_reason_lost ? kMiscString_IS_NO_LONGER_RESPONDING : kMiscString_HasLeftTheGame));
+            snprintf(s, sizeof(s), "%s %s", gNet_players[i].player_name, GetMiscString(pReason == eNet_reason_lost ? kMiscString_IS_NO_LONGER_RESPONDING : kMiscString_HasLeftTheGame));
             NetSendHeadupToEverybody(s);
         }
     }
@@ -441,7 +442,7 @@ static void SayAbout(int pComputer, const char* pBefore, const char* pAfter) {
             if (computer > 0 && computer < NET_COMPUTERS && computer != pComputer && !told[computer]) {
                 told[computer] = 1;
                 message = NetBuildMessage(NETMSGID_HEADUP, 0);
-                strcpy(message->contents.data.headup.text, s);
+                Text_Copy(message->contents.data.headup.text, sizeof(message->contents.data.headup.text), s);
                 NetGuaranteedSendMessageToPlayer(gCurrent_net_game, message, gNet_players[j].ID, NULL);
             }
         }
@@ -721,7 +722,7 @@ void NetOnline_State(tNet_online_state* pState) {
     pState->me = gMe;
     pState->refused = gRefused;
     pState->reason = gReason;
-    strcpy(pState->other_version, gOther_version);
+    Text_Copy(pState->other_version, sizeof(pState->other_version), gOther_version);
     for (i = 0; i < NET_COMPUTERS; i++) {
         pState->computers += gComputers[i].known;
     }

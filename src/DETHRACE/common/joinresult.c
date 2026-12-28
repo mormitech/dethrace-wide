@@ -9,6 +9,7 @@
 #include "session.h"
 #include "sound.h"
 #include "structur.h"
+#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -52,19 +53,19 @@ static void DrawTable(const int* pOrder) {
         colour = seat < 0 ? GREY : Split_PlayersColour(seat, gCurrent_palette);
         y = INSIDE_TOP + 20 + i * 13;
         BrPixelmapRectangleFill(gBack_screen, INSIDE_LEFT + 7, y - 2, 11, 11, colour);
-        sprintf(s, "%d", seat + 1);
+        snprintf(s, sizeof(s), "%d", seat + 1);
         TransBrPixelmapText(gBack_screen, INSIDE_LEFT + 7 + (11 - Join_TextWidth(s)) / 2, y, 0, gFont_7, s);
         snprintf(s, sizeof(s), "%.12s", p->player_name);
         Join_Text(INSIDE_LEFT + 22, y, pOrder[i] == Net_RaceWinner() || Net_RaceWinner() == eRace_everybody_won ? GREEN : WHITE, s);
         if (Seat_IsGone(seat)) {
             RightText(INSIDE_LEFT + 152, y, GREY, "LEFT");
         } else {
-            sprintf(s, "+%d", Net_RacePoints(pOrder[i]));
+            snprintf(s, sizeof(s), "+%d", Net_RacePoints(pOrder[i]));
             RightText(INSIDE_LEFT + 152, y, WHITE, s);
         }
-        sprintf(s, "%d", p->games_score);
+        snprintf(s, sizeof(s), "%d", p->games_score);
         RightText(INSIDE_LEFT + 196, y, WHITE, s);
-        sprintf(s, "%d OF %d", p->won, p->played);
+        snprintf(s, sizeof(s), "%d OF %d", p->won, p->played);
         RightText(INSIDE_LEFT + 242, y, WHITE, s);
     }
 }
@@ -75,8 +76,8 @@ static void DrawEndChoices(int pFirst, int pChoice, int pNext) {
 
     snprintf(s[eEnd_next], sizeof(s[0]), "NEXT TRACK: %s", gRace_list[pNext].name);
     snprintf(s[eEnd_same], sizeof(s[0]), "AGAIN: %s", gRace_list[gJoin_played].name);
-    strcpy(s[eEnd_other_game], "OTHER GAME OR CARS");
-    strcpy(s[eEnd_leave], "MAIN MENU");
+    Text_Copy(s[eEnd_other_game], sizeof(s[eEnd_other_game]), "OTHER GAME OR CARS");
+    Text_Copy(s[eEnd_leave], sizeof(s[eEnd_leave]), "MAIN MENU");
     for (i = pFirst; i < eEnd_count; i++) {
         y = INSIDE_TOP + 80 + i * 13;
         while (Join_TextWidth(s[i]) > INSIDE_RIGHT - INSIDE_LEFT - 34) {
@@ -150,7 +151,7 @@ int JoinScreen_EndOfRace(void) {
     if (winner >= 0) {
         snprintf(title, sizeof(title), "%.12s WINS", gNet_players[winner].player_name);
     } else {
-        strcpy(title, winner == eRace_everybody_won ? "YOU HAVE WON" : winner == eRace_nobody_won ? GameType_IsTeam() ? "YOU HAVE LOST" : "NOBODY WINS" : "RACE ENDED");
+        Text_Copy(title, sizeof(title), winner == eRace_everybody_won ? "YOU HAVE WON" : winner == eRace_nobody_won ? GameType_IsTeam() ? "YOU HAVE LOST" : "NOBODY WINS" : "RACE ENDED");
     }
     Join_OpenScreen();
     while (!done) {

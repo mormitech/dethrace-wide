@@ -8,6 +8,7 @@
 #include "pd/sys.h"
 #include "seatinput.h"
 #include "sound.h"
+#include "harness/text.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,14 +24,6 @@ static int gJoin_loaded;
 char gJoin_address[UDP_ADDRESS_TEXT]; // of a game on the internet, as it was typed
 
 // Names, and which way the screen is split. The file is for people too: any name can be written there
-
-static void JoinFile(char* pPath) {
-
-    if (OS_GetPrefPath(pPath, "dethrace")) {
-        strcpy(pPath, "./");
-    }
-    strcat(pPath, "splitscreen.ini");
-}
 
 void Join_LoadPlayers(void) {
     char path[1024];
@@ -48,10 +41,10 @@ void Join_LoadPlayers(void) {
         if (i == 0 && gProgram_state.player_name[0][0] != '\0') {
             snprintf(gJoin[i].name, sizeof(gJoin[i].name), "%.12s", gProgram_state.player_name[0]);
         } else {
-            sprintf(gJoin[i].name, "PLAYER %d", i + 1);
+            snprintf(gJoin[i].name, sizeof(gJoin[i].name), "PLAYER %d", i + 1);
         }
     }
-    JoinFile(path);
+    Text_SettingsPath(path, sizeof(path), "splitscreen.ini");
     f = fopen(path, "r");
     if (f == NULL) {
         return;
@@ -61,7 +54,7 @@ void Join_LoadPlayers(void) {
             for (k = 0; name[k] != '\0'; k++) {
                 name[k] = name[k] >= ' ' && name[k] <= '~' ? (char)toupper((unsigned char)name[k]) : ' ';
             }
-            strcpy(gJoin[i - 1].name, name);
+            Text_Copy(gJoin[i - 1].name, sizeof(gJoin[i - 1].name), name);
         } else if (sscanf(line, "address=%63[^\r\n]", gJoin_address) == 1) {
             Join_CleanLine(gJoin_address, 1);
         } else if (sscanf(line, "split=%d", &i) == 1 && i >= 0 && i <= 2 && harness_game_config.split_direction == 0) {
@@ -76,7 +69,7 @@ void Join_SavePlayers(void) {
     FILE* f;
     int i;
 
-    JoinFile(path);
+    Text_SettingsPath(path, sizeof(path), "splitscreen.ini");
     f = fopen(path, "w");
     if (f == NULL) {
         return;
@@ -221,7 +214,7 @@ static const char* NameChoice(int pIndex) {
     static char name[16];
 
     if (pIndex < MAX_SEATS) {
-        sprintf(name, "PLAYER %d", pIndex + 1);
+        snprintf(name, sizeof(name), "PLAYER %d", pIndex + 1);
         return name;
     }
     return gOpponents[pIndex - MAX_SEATS].abbrev_name;
@@ -299,7 +292,7 @@ void Join_DrawBox(int pIndex) {
         Join_Frame(x + 3, y + 2, x + BOX_WIDTH - 3, y + BOX_HEIGHT - 2, colour);
     }
     BrPixelmapRectangleFill(gBack_screen, x + 6, y + 6, 11, 11, colour);
-    sprintf(s, "%d", pIndex + 1);
+    snprintf(s, sizeof(s), "%d", pIndex + 1);
     TransBrPixelmapText(gBack_screen, x + 6 + (11 - Join_TextWidth(s)) / 2, y + 8, 0, gFont_7, s);
     Join_Text(x + 21, y + 8, WHITE, p->name);
 }
@@ -368,16 +361,16 @@ int Join_PlayersScreen(void) {
                 if (gJoin[i].ready) {
                     Join_Text(x + 7, y + 53, GREEN, "READY");
                 } else {
-                    sprintf(s, "%s WHEN READY", Join_OKKey(&gJoin[i]));
+                    snprintf(s, sizeof(s), "%s WHEN READY", Join_OKKey(&gJoin[i]));
                     Join_Text(x + 7, y + 53, WHITE, s);
                 }
             }
         }
         players = Join_CountPlayers(&ready);
         if (players == 2) {
-            sprintf(s, "X OR TAB: SCREEN %s", directions[harness_game_config.split_direction]);
+            snprintf(s, sizeof(s), "X OR TAB: SCREEN %s", directions[harness_game_config.split_direction]);
         } else {
-            strcpy(s, players < 2 ? "AT LEAST TWO PLAYERS" : "ON WE GO WHEN ALL ARE READY");
+            Text_Copy(s, sizeof(s), players < 2 ? "AT LEAST TWO PLAYERS" : "ON WE GO WHEN ALL ARE READY");
         }
         Join_DrawHelp("UP, DOWN: NAME   LEFT, RIGHT: PLACE   B: BACK", s);
         Join_ShowFrame();

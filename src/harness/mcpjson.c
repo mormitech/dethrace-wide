@@ -8,22 +8,29 @@
 
 #ifndef __EMSCRIPTEN__
 
-void SbReserve(tSb* sb, size_t extra) {
+int SbReserve(tSb* sb, size_t extra) {
 
     if (sb->len + extra + 1 > sb->cap) {
         size_t cap = sb->cap ? sb->cap : 1024;
         while (cap < sb->len + extra + 1) {
             cap *= 2;
         }
-        sb->data = (char*)realloc(sb->data, cap);
+        char* data = (char*)realloc(sb->data, cap);
+        if (data == NULL) {
+            return 0;
+        }
+        sb->data = data;
         sb->cap = cap;
     }
+    return 1;
 }
 
 void SbAppend(tSb* sb, const char* s) {
     size_t n = strlen(s);
 
-    SbReserve(sb, n);
+    if (!SbReserve(sb, n)) {
+        return;
+    }
     memcpy(sb->data + sb->len, s, n + 1);
     sb->len += n;
 }
@@ -87,7 +94,9 @@ void SbBase64(tSb* sb, const unsigned char* d, size_t n) {
     static const char tab[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     size_t i;
 
-    SbReserve(sb, n / 3 * 4 + 8);
+    if (!SbReserve(sb, n / 3 * 4 + 8)) {
+        return;
+    }
     for (i = 0; i < n; i += 3) {
         unsigned v = (unsigned)d[i] << 16;
         char q[4];

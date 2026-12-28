@@ -66,6 +66,9 @@ char* Harness_McpAnswer(char* body) {
     const char* m;
     char id_text[64] = "null";
 
+    if (j == NULL) {
+        return NULL;
+    }
     j->p = body;
     root = JValue(j, 0);
     if (j->error || root < 0 || j->nodes[root].type != J_OBJ) {
@@ -437,6 +440,9 @@ static int ServeClient(tClient* c) {
             char* body = (char*)malloc(content_len + 1);
             char* reply;
 
+            if (body == NULL) {
+                return 0;
+            }
             memcpy(body, c->buf + header_len, content_len);
             body[content_len] = 0;
             reply = Harness_McpAnswer(body);
@@ -549,8 +555,12 @@ void Harness_McpPoll(void) {
 #endif
         for (i = 0; i < MAX_CLIENTS; i++) {
             if (gClients[i].fd == MCP_INVALID) {
-                gClients[i].fd = fd;
                 gClients[i].buf = (char*)malloc(REQUEST_MAX + 20000);
+                if (gClients[i].buf == NULL) {
+                    MCP_CLOSE(fd);
+                    break;
+                }
+                gClients[i].fd = fd;
                 gClients[i].len = 0;
                 break;
             }

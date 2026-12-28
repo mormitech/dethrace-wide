@@ -5,6 +5,7 @@
 #include "netcodec.h"
 #include "network.h"
 #include "session.h"
+#include "harness/text.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -238,7 +239,7 @@ void NetOn_ReadProof(int pComputer, const tUdp_event* e) {
     if (i == COUNT_OF(gWrong)) { // a new one, in a free place or instead of the one that was wrong the fewest times
         i = fewest;
         gWrong[i].count = 0;
-        strcpy(gWrong[i].address, address);
+        Text_Copy(gWrong[i].address, sizeof(gWrong[i].address), address);
     }
     gWrong[i].count++;
     Refuse(p, eNet_reason_password);

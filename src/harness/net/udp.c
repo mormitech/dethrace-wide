@@ -1,5 +1,6 @@
 #include "harness/udp.h"
 #include "harness/trace.h"
+#include "harness/text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,7 +207,7 @@ static void AddressText(const ENetAddress* pAddress, char* pText) {
     char ip[UDP_ADDRESS_TEXT - 8];
 
     if (enet_address_get_host_ip(pAddress, ip, sizeof(ip)) != 0) {
-        strcpy(ip, "?");
+        Text_Copy(ip, sizeof(ip), "?");
     }
     snprintf(pText, UDP_ADDRESS_TEXT, "%s:%d", ip, pAddress->port);
 }

@@ -1,15 +1,9 @@
 #include "harness/winstate.h"
 #include "harness/os.h"
+#include "harness/text.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static void state_path(char* path) {
-    if (OS_GetPrefPath(path, "dethrace")) {
-        strcpy(path, "./");
-    }
-    strcat(path, "window.ini");
-}
 
 int WinState_Load(tWinState* state) {
     char path[1024];
@@ -18,7 +12,7 @@ int WinState_Load(tWinState* state) {
     FILE* f;
 
     memset(state, 0, sizeof(*state));
-    state_path(path);
+    Text_SettingsPath(path, sizeof(path), "window.ini");
     f = fopen(path, "r");
     if (f == NULL) {
         return 0;
@@ -55,7 +49,7 @@ void WinState_Save(const tWinState* state) {
     if (state->w < 320 || state->h < 200) {
         return;
     }
-    state_path(path);
+    Text_SettingsPath(path, sizeof(path), "window.ini");
     f = fopen(path, "w");
     if (f == NULL) {
         return;

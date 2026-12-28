@@ -14,6 +14,7 @@
 #include "harness/config.h"
 #include "harness/os.h"
 #include "harness/trace.h"
+#include "harness/text.h"
 
 #include <errno.h> /* errno, strerror */
 #include <shlobj.h>
@@ -33,13 +34,12 @@ char* OS_GetFirstFileInDirectory(char* path) {
     char with_extension[256];
     WIN32_FIND_DATA find_data;
 
-    strcpy(with_extension, path);
-    strcat(with_extension, "\\*.???");
+    snprintf(with_extension, sizeof(with_extension), "%s\\*.???", path);
     directory_handle = FindFirstFile(with_extension, &find_data);
     if (directory_handle == INVALID_HANDLE_VALUE) {
         return NULL;
     }
-    strcpy(last_found_file, find_data.cFileName);
+    Text_Copy(last_found_file, sizeof(last_found_file), find_data.cFileName);
     return last_found_file;
 }
 
@@ -51,7 +51,7 @@ char* OS_GetNextFileInDirectory(void) {
     }
 
     while (FindNextFile(directory_handle, &find_data)) {
-        strcpy(last_found_file, find_data.cFileName);
+        Text_Copy(last_found_file, sizeof(last_found_file), find_data.cFileName);
         return last_found_file;
     }
     FindClose(directory_handle);

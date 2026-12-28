@@ -17,6 +17,7 @@
 #include "split.h"
 #include "structur.h"
 #include "utility.h"
+#include "harness/text.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -155,8 +156,8 @@ int Session_SeatPlayers(int pCount, const int* pCars) {
         gProgram_state.cockpit_on = 0;
         gProgram_state.car_name[0] = '\0';
         gProgram_state.current_car_index = pCars[i];
-        sprintf(gProgram_state.player_name[0], "PLAYER %d", i + 1);
-        strcpy(gProgram_state.player_name[1], gProgram_state.player_name[0]);
+        snprintf(gProgram_state.player_name[0], sizeof(gProgram_state.player_name[0]), "PLAYER %d", i + 1);
+        Text_Copy(gProgram_state.player_name[1], sizeof(gProgram_state.player_name[1]), gProgram_state.player_name[0]);
         gLocal_net_ID = Session_IDOfSeat(i);
         gThis_net_player_index = -1;
         Seat_Leave();
@@ -171,13 +172,12 @@ void Session_NamePlayers(char (*pNames)[32]) {
     int i;
 
     if (gSession_own_name[0] == '\0') {
-        strcpy(gSession_own_name, gProgram_state.player_name[0]);
+        Text_Copy(gSession_own_name, sizeof(gSession_own_name), gProgram_state.player_name[0]);
     }
     for (i = 0; i < gSeat_count; i++) {
         int seat = Seat_Switch(i);
 
-        strncpy(gProgram_state.player_name[0], pNames[i], sizeof(gProgram_state.player_name[0]) - 1);
-        gProgram_state.player_name[0][sizeof(gProgram_state.player_name[0]) - 1] = '\0';
+        Text_Copy(gProgram_state.player_name[0], sizeof(gProgram_state.player_name[0]), pNames[i]);
         Seat_Switch(seat);
     }
 }
@@ -298,7 +298,7 @@ void Session_Ended(void) {
         Split_Finish();
     }
     if (gSession_own_name[0] != '\0') {
-        strcpy(gProgram_state.player_name[0], gSession_own_name);
+        Text_Copy(gProgram_state.player_name[0], sizeof(gProgram_state.player_name[0]), gSession_own_name);
         gSession_own_name[0] = '\0';
     }
 }

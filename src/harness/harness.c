@@ -11,6 +11,7 @@
 #include "harness/mcp.h"
 #include "harness/perf.h"
 #include "version.h"
+#include "harness/text.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -390,21 +391,21 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
         int consumed = -1;
 
         if (strcasecmp(argv[i], "--game") == 0) {
-            if (i < *argc + 1) {
+            if (i + 1 < *argc) {
                 val = argv[i + 1];
-                for (i = 0; i < harness_game_config.game_dirs_count; i++) {
-                    if (strcmp(harness_game_config.game_dirs[i].name, val) == 0) {
-                        safe_strcpy(harness_game_config.selected_dir, harness_game_config.game_dirs[i].directory);
+                for (j = 0; j < harness_game_config.game_dirs_count; j++) {
+                    if (strcmp(harness_game_config.game_dirs[j].name, val) == 0) {
+                        safe_strcpy(harness_game_config.selected_dir, harness_game_config.game_dirs[j].directory);
                         break;
                     }
                 }
-                if (i == harness_game_config.game_dirs_count) {
+                if (j == harness_game_config.game_dirs_count) {
                     LOG_PANIC2("Failed to find game %s", val);
                 }
                 consumed = 2;
             }
         } else if (strcasecmp(argv[i], "--dir") == 0) {
-            if (i < *argc + 1) {
+            if (i + 1 < *argc) {
                 safe_strcpy(harness_game_config.selected_dir, argv[i + 1]);
                 consumed = 2;
             }
@@ -614,12 +615,12 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             harness_game_config.no_bind = 1;
             consumed = 1;
         } else if (strstr(argv[i], "--network-adapter-name") != NULL) {
-            if (i < *argc + 1) {
+            if (i + 1 < *argc) {
                 safe_strcpy(harness_game_config.network_adapter_name, argv[i + 1]);
                 consumed = 2;
             }
         } else if (strcasecmp(argv[i], "--platform") == 0) {
-            if (i < *argc + 1) {
+            if (i + 1 < *argc) {
                 safe_strcpy(harness_game_config.platform_name, argv[i + 1]);
                 consumed = 2;
             }
@@ -647,6 +648,10 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
 #define MATCH_NAME(s, n) strcmp(name, s) == 0
 
     if (strcmp(section, "Games") == 0) {
+        if (harness_game_config.game_dirs_count >= (int)(sizeof(harness_game_config.game_dirs) / sizeof(harness_game_config.game_dirs[0]))) {
+            LOG_WARN2("Too many games in dethrace.ini, without this one: %s", name);
+            return 1;
+        }
         safe_strcpy(harness_game_config.game_dirs[harness_game_config.game_dirs_count].name, name);
         safe_strcpy(harness_game_config.game_dirs[harness_game_config.game_dirs_count].directory, value);
         harness_game_config.game_dirs_count++;
@@ -742,10 +747,7 @@ int Harness_ProcessIniFile(void) {
     if (ini_parse("dethrace.ini", Harness_Ini_Callback, NULL) == 0) {
         LOG_INFO("Loading ini file ./dethrace.ini");
     } else {
-        if (OS_GetPrefPath(path, "dethrace")) {
-            strcpy(path, "./");
-        }
-        strcat(path, "dethrace.ini");
+        Text_SettingsPath(path, sizeof(path), "dethrace.ini");
         LOG_INFO2("Loading ini file %s", path);
 
         if (ini_parse(path, Harness_Ini_Callback, NULL) < 0) {
@@ -765,7 +767,7 @@ int Harness_ProcessIniFile(void) {
             }
             // if no default found, and we have some game dirs, default to first one
             if (i == harness_game_config.game_dirs_count) {
-                safe_strcpy(harness_game_config.selected_dir, harness_game_config.game_dirs[i].directory);
+                safe_strcpy(harness_game_config.selected_dir, harness_game_config.game_dirs[0].directory);
             }
         }
     }

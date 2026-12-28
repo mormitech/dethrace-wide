@@ -25,5 +25,6 @@ void Test_GameType(void);
 void Test_Mcp(void);
 void Test_Memory(void);
 void Test_NetOpponents(void);
+void Test_Text(void);
 
 #endif

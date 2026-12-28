@@ -13,6 +13,7 @@
 #include "session.h"
 #include "sound.h"
 #include "structur.h"
+#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -63,15 +64,15 @@ static void DrawPause(int pSeat, int pChoice, int pSure) {
     int i, y;
 
     snprintf(title, sizeof(title), "PAUSED BY %.12s", name);
-    strcpy(s[ePause_go_on], "GO ON");
-    strcpy(s[ePause_replay], "ACTION REPLAY");
-    strcpy(s[ePause_options], "OPTIONS");
+    Text_Copy(s[ePause_go_on], sizeof(s[ePause_go_on]), "GO ON");
+    Text_Copy(s[ePause_replay], sizeof(s[ePause_replay]), "ACTION REPLAY");
+    Text_Copy(s[ePause_options], sizeof(s[ePause_options]), "OPTIONS");
     snprintf(s[ePause_leave], sizeof(s[0]), Seat_CountHere() > 2 ? "%.12s LEAVES, THE OTHERS GO ON" : "%.12s GIVES UP", name);
-    strcpy(s[ePause_end_race], "END THE RACE");
-    strcpy(s[ePause_main_menu], "MAIN MENU");
-    strcpy(s[ePause_quit], "QUIT");
+    Text_Copy(s[ePause_end_race], sizeof(s[ePause_end_race]), "END THE RACE");
+    Text_Copy(s[ePause_main_menu], sizeof(s[ePause_main_menu]), "MAIN MENU");
+    Text_Copy(s[ePause_quit], sizeof(s[ePause_quit]), "QUIT");
     if (pSure) {
-        strcat(s[pChoice], ": SURE?");
+        Text_Add(s[pChoice], sizeof(s[pChoice]), ": SURE?");
     }
     Join_DrawBackground(title);
     Join_Frame(INSIDE_LEFT + 2, INSIDE_TOP + 5, INSIDE_RIGHT - 2, INSIDE_BOTTOM - 5, colour);

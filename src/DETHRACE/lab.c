@@ -36,6 +36,7 @@
 #include "spark.h"
 #include "structur.h"
 #include "weather.h"
+#include "harness/text.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -338,7 +339,7 @@ static void ShowPlayers(void) {
             seat >= 0 && SEAT_VALUE(int, seat, gShow_peds_on_map) ? "pedestrians on the map, " : "", p->car->knackered ? "wrecked, " : "", p->car->disabled ? "not in the race, " : "", p->played, p->won, p->games_score,
             seat >= 0 && SEAT_VALUE(tU32, seat, gRace_finished) ? ", finished" : "");
         if (strcmp(line, shown[i]) != 0) {
-            strcpy(shown[i], line);
+            Text_Copy(shown[i], sizeof(shown[i]), line);
             setvbuf(stdout, NULL, _IOLBF, 0);
             printf("%8.3f  %s  (score %d, at %.2f %.2f %.2f, credits %d, reason %d)\n", gLab_race_start < 0.0 ? 0.0 : (gLab_time - gLab_race_start) / 1000.0, line, p->score,
                 p->car->car_master_actor->t.t.mat.m[3][0], p->car->car_master_actor->t.t.mat.m[3][1], p->car->car_master_actor->t.t.mat.m[3][2],

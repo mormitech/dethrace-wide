@@ -1,4 +1,5 @@
 #include "split.h"
+#include "harness/text.h"
 
 #include "gametype.h"
 #include "globvars.h"
@@ -998,9 +999,9 @@ void Split_DrawScores(void) {
         }
         place = gNet_players[i].last_score_index;
         if (Seat_IsGone(Session_SeatOfPlayer(i))) {
-            strcpy(text, "LEFT");
+            Text_Copy(text, sizeof(text), "LEFT");
         } else {
-            NetScoreText(i, flash, text);
+            NetScoreText(i, flash, text, sizeof(text));
         }
         snprintf(name, sizeof(name), "%s", gNet_players[i].player_name);
         ClipName(name, font, width - margin - DRTextWidth(font, text));

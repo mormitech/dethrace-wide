@@ -2,6 +2,7 @@
 #include "harness/lab.h"
 #endif
 #include "harness/camtune.h"
+#include "harness/text.h"
 #include "network.h"
 #include "netopponents.h"
 #include "brender.h"
@@ -259,7 +260,7 @@ void NetSendHeadupToAllPlayers(char* pMessage) {
     if (gNet_mode) {
         Session_ShowToOthers(pMessage);
         the_contents = NetGetBroadcastContents(NETMSGID_HEADUP, 0);
-        strcpy(the_contents->data.headup.text, pMessage);
+        Text_Copy(the_contents->data.headup.text, sizeof(the_contents->data.headup.text), pMessage);
     }
 }
 
@@ -274,7 +275,7 @@ void NetSendHeadupToEverybody(char* pMessage) {
         }
         Session_ShowToOthers(pMessage);
         the_contents = NetGetBroadcastContents(NETMSGID_HEADUP, 0);
-        strcpy(the_contents->data.headup.text, pMessage);
+        Text_Copy(the_contents->data.headup.text, sizeof(the_contents->data.headup.text), pMessage);
     }
 }
 
@@ -290,7 +291,7 @@ void NetSendHeadupToPlayer(char* pMessage, tPlayer_ID pPlayer) {
             }
         } else {
             message = NetBuildMessage(NETMSGID_HEADUP, 0);
-            strcpy(message->contents.data.headup.text, pMessage);
+            Text_Copy(message->contents.data.headup.text, sizeof(message->contents.data.headup.text), pMessage);
             NetGuaranteedSendMessageToPlayer(gCurrent_net_game, message, pPlayer, 0);
         }
     }
@@ -788,7 +789,7 @@ tNet_game_details* NetHostGame(tNet_game_type pGame_type, tNet_game_options* pOp
 
         gCurrent_net_game = game;
         gNeed_to_send_start_race = 0;
-        strcpy(game->host_name, pHost_name);
+        Text_Copy(game->host_name, sizeof(game->host_name), pHost_name);
         game->host_ID = NetExtractPlayerID(game);
         game->num_players = gSeat_count;
         memcpy(&game->options, pOptions, sizeof(tNet_game_options));
@@ -2236,7 +2237,7 @@ void ReceivedCarDetails(tNet_contents* pContents) {
         for (j = 0; j < pContents->data.car_details.count; j++) {
             if (i == pContents->data.car_details.details[j].car_index) {
                 gCar_details[i].ownership = eCar_owner_someone;
-                strcpy(gCar_details[i].name, pContents->data.car_details.details[j].owner);
+                Text_Copy(gCar_details[i].name, sizeof(gCar_details[i].name), pContents->data.car_details.details[j].owner);
             }
         }
     }

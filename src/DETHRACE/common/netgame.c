@@ -814,7 +814,7 @@ void DoNetworkHeadups(int pCredits) {
         break;
     default:
         s[0] = '\0';
-        GameType_Headups(s);
+        GameType_Headups(s, sizeof(s));
         // break;
     }
     ChangeHeadupText(gNet_ped_headup, s);
@@ -949,7 +949,7 @@ void DoNetScores2(int pOnly_sort_scores) {
                 }
                 TransDRPixelmapText(gBack_screen, x + gCurrent_graf_data->net_head_name_x_marg, gCurrent_graf_data->net_head_name_y, &gFonts[kFont_NEWHITE], gNet_players[index].player_name, right_edge);
             }
-            NetScoreText(index, flash_state, s);
+            NetScoreText(index, flash_state, s, sizeof(s));
             len = DRTextWidth(&gFonts[kFont_NEWHITE], s);
             TransDRPixelmapText(gBack_screen, x + gCurrent_graf_data->net_head_score_x - len, gCurrent_graf_data->net_head_score_y, &gFonts[kFont_NEWHITE], s, right_edge);
             DRPixelmapRectangleMaskedCopy(gBack_screen, x + gCurrent_graf_data->net_head_num_x, gCurrent_graf_data->net_head_num_y, gDigits_pix, 0, i * gCurrent_graf_data->net_head_num_height, gDigits_pix->width, gCurrent_graf_data->net_head_num_height);

@@ -1,5 +1,6 @@
 #include "harness/router.h"
 #include "harness/perf.h"
+#include "harness/text.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -261,7 +262,7 @@ static void ReadSearch(void) {
         }
         if (i == gRouter_count && i < MOST_ROUTERS) {
             gRouters[i].address = at;
-            strcpy(gRouters[i].path, path);
+            Text_Copy(gRouters[i].path, sizeof(gRouters[i].path), path);
             gRouter_count++;
         }
     }

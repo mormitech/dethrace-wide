@@ -68,6 +68,8 @@ target_sources(harness PRIVATE
     devices.c
     keyboards.c
     secret.c
+    text.c
+    include/harness/text.h
     include/harness/secret.h
     os/rawkeyboards.c
     drive.c

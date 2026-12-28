@@ -18,6 +18,7 @@
 #include "seatinput.h"
 #include "session.h"
 #include "structur.h"
+#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -140,7 +141,7 @@ int JoinScreen_SeatAll(void) {
 
     for (i = 0; i < MAX_SEATS; i++) { // without gaps, see Join_PlayersScreen
         if (gJoin[i].device != 0) {
-            strcpy(names[count], gJoin[i].name);
+            Text_Copy(names[count], sizeof(names[count]), gJoin[i].name);
             cars[count++] = gJoin[i].car;
         }
     }
@@ -185,11 +186,11 @@ void JoinScreen_Internet(void) {
     };
 
     Join_LoadPlayers();
-    strcpy(lines[0].text, gJoin_address);
+    Text_Copy(lines[0].text, sizeof(lines[0].text), gJoin_address);
     snprintf(lines[1].text, lines[1].size, "%s", harness_game_config.net_password);
     if (Join_TypingScreen("ADDRESS AND PASSWORD", lines, 2, NULL, CheckInternet)) {
-        strcpy(gJoin_address, lines[0].text);
-        strcpy(harness_game_config.net_password, lines[1].text); // not saved
+        Text_Copy(gJoin_address, sizeof(gJoin_address), lines[0].text);
+        Text_Copy(harness_game_config.net_password, sizeof(harness_game_config.net_password), lines[1].text); // not saved
         Join_SavePlayers();
     }
 }
@@ -211,7 +212,7 @@ int JoinScreen_AskPassword(const char* pWhy) {
     if (!Join_TypingScreen("PASSWORD", &line, 1, pWhy, CheckPassword)) {
         return 0;
     }
-    strcpy(harness_game_config.net_password, line.text);
+    Text_Copy(harness_game_config.net_password, sizeof(harness_game_config.net_password), line.text);
     return 1;
 }
 
@@ -423,7 +424,7 @@ static int SetUpGame(int pSame_players) {
     gJoin_game.count = 0;
     for (i = 0; i < MAX_SEATS; i++) {
         if (gJoin[i].device != 0) {
-            strcpy(gJoin_game.names[gJoin_game.count], gJoin[i].name);
+            Text_Copy(gJoin_game.names[gJoin_game.count], sizeof(gJoin_game.names[gJoin_game.count]), gJoin[i].name);
             gJoin_game.device[gJoin_game.count] = gJoin[i].device;
             gJoin_game.keys[gJoin_game.count] = gJoin[i].keys;
             gJoin_game.cars[gJoin_game.count] = gJoin[i].car;

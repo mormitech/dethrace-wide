@@ -5,6 +5,7 @@
 #include "netcodec.h"
 #include "netchat.h"
 #include "network.h"
+#include "harness/text.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -169,7 +170,7 @@ int NetOn_Send(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress,
             result = -1;
         } else {
             if (!gComputers[0].connected && gComputers[0].since == 0.0) {
-                strcpy(gHost_address, gFound[to->addr_in.address]);
+                Text_Copy(gHost_address, sizeof(gHost_address), gFound[to->addr_in.address]);
                 gComputers[0].peer = Udp_Connect(gEnd, gHost_address, NET_DEFAULT_PORT);
                 gComputers[0].since = Perf_NowMs();
                 gReason = gComputers[0].peer < 0 ? eNet_reason_lost : eNet_reason_none;

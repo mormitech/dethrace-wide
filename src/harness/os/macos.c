@@ -2,6 +2,7 @@
 
 #include "harness/config.h"
 #include "harness/os.h"
+#include "harness/text.h"
 #include <arpa/inet.h>
 #include <assert.h>
 #include <dirent.h>
@@ -173,14 +174,14 @@ static uint8_t alternate_stack[SIGSTKSZ];
 
 void resolve_full_path(char* path, const char* argv0) {
     if (argv0[0] == '/') { // run with absolute path
-        strcpy(path, argv0);
+        Text_Copy(path, sizeof(_program_name), argv0);
     } else { // run with relative path
-        if (NULL == getcwd(path, PATH_MAX)) {
+        if (NULL == getcwd(path, sizeof(_program_name))) {
             perror("getcwd error");
             return;
         }
-        strcat(path, "/");
-        strcat(path, argv0);
+        Text_Add(path, sizeof(_program_name), "/");
+        Text_Add(path, sizeof(_program_name), argv0);
     }
 }
 
@@ -315,12 +316,12 @@ size_t OS_ConsoleReadPassword(char* pBuffer, size_t pBufferLen) {
 }
 
 char* OS_Dirname(const char* path) {
-    strcpy(name_buf, path);
+    Text_Copy(name_buf, sizeof(name_buf), path);
     return dirname(name_buf);
 }
 
 char* OS_Basename(const char* path) {
-    strcpy(name_buf, path);
+    Text_Copy(name_buf, sizeof(name_buf), path);
     return basename(name_buf);
 }
 

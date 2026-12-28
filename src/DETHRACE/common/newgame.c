@@ -31,6 +31,7 @@
 #include "structur.h"
 #include "utility.h"
 #include "world.h"
+#include "harness/text.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -898,7 +899,7 @@ tJoin_or_host_result JoinOrHostGame(tNet_game_details** pGame_to_join) {
     DisposeFont(10);
     DisposeFont(3);
     DisposeFont(12);
-    strcpy(gProgram_state.player_name[0], gNet_player_name);
+    Text_Copy(gProgram_state.player_name[0], sizeof(gProgram_state.player_name[0]), gNet_player_name);
     SaveOptions();
     switch (result) {
     case 0:

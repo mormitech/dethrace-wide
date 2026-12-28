@@ -20,6 +20,7 @@
 #include "session.h"
 #include "split.h"
 #include "utility.h"
+#include "harness/text.h"
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
 #endif
@@ -245,7 +246,7 @@ void Chat_Say(const char* pText) {
     if (Session_IsOnline()) {
         message = NetBuildMessage(NETMSGID_CHAT, 0);
         message->contents.data.chat.player = gNet_players[player].ID;
-        strcpy(message->contents.data.chat.text, text);
+        Text_Copy(message->contents.data.chat.text, sizeof(message->contents.data.chat.text), text);
         NetGuaranteedSendMessageToAllPlayers(gCurrent_net_game, message, NULL);
     }
 }
@@ -441,8 +442,8 @@ static void DrawLines(int pBottom) {
         }
         name_font = gName_fonts[gLines[i].colour];
         LoadFont(name_font);
-        strcpy(name, gLines[i].name);
-        strcpy(text, gLines[i].text);
+        Text_Copy(name, sizeof(name), gLines[i].name);
+        Text_Copy(text, sizeof(text), gLines[i].text);
         Fit(name_font, name);
         Fit(font, text);
         indent = Width(name_font, name) + gFonts[font].height / 2;

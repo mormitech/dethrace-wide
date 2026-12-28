@@ -3,6 +3,7 @@
 
 #include "harness/config.h"
 #include "harness/os.h"
+#include "harness/text.h"
 #include <dirent.h>
 #include <errno.h>
 #include <libgen.h>
@@ -56,8 +57,8 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     }
     char buffer[512];
     char buffer2[512];
-    strcpy(buffer, pathname);
-    strcpy(buffer2, pathname);
+    Text_Copy(buffer, sizeof(buffer), pathname);
+    Text_Copy(buffer2, sizeof(buffer2), pathname);
     char* pDirName = dirname(buffer);
     char* pBaseName = basename(buffer2);
     DIR* pDir = opendir(pDirName);
@@ -66,9 +67,10 @@ FILE* OS_fopen(const char* pathname, const char* mode) {
     }
     for (struct dirent* pDirent = readdir(pDir); pDirent != NULL; pDirent = readdir(pDir)) {
         if (strcasecmp(pBaseName, pDirent->d_name) == 0) {
-            strcat(pDirName, "/");
-            strcat(pDirName, pDirent->d_name);
-            f = fopen(pDirName, mode);
+            char found[1024];
+
+            snprintf(found, sizeof(found), "%s/%s", pDirName, pDirent->d_name);
+            f = fopen(found, mode);
             break;
         }
     }
@@ -87,12 +89,12 @@ size_t OS_ConsoleReadPassword(char* pBuffer, size_t pBufferLen) {
 }
 
 char* OS_Dirname(const char* path) {
-    strcpy(name_buf, path);
+    Text_Copy(name_buf, sizeof(name_buf), path);
     return dirname(name_buf);
 }
 
 char* OS_Basename(const char* path) {
-    strcpy(name_buf, path);
+    Text_Copy(name_buf, sizeof(name_buf), path);
     return basename(name_buf);
 }
 
@@ -104,7 +106,7 @@ char* OS_GetWorkingDirectory(char* argv0) {
 int OS_GetPrefPath(char* dest, char* app) {
     (void)app;
     mkdir("/pref", 0755);
-    strcpy(dest, "/pref/");
+    Text_Copy(dest, sizeof("/pref/"), "/pref/");
     return 0;
 }
 
