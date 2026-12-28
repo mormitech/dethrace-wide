@@ -151,6 +151,10 @@ target_sources(dethrace PRIVATE
     common/netcars.c
     common/netcars.h
     common/netonline.c
+    common/netjoin.c
+    common/netmessages.c
+    common/netparts.h
+    common/netsearch.c
     common/netonline.h
     common/seat.c
     common/seat.h
