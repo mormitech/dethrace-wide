@@ -29,7 +29,7 @@ br_uint_32 Claim4ByteAlignment(br_uint_8 type);
 
 void InstallDRMemCalls(void);
 
-// dethrace-wide heap guard (see drmem.c): checked a little every frame, and all of it at quit
+// mormiRace heap guard (see drmem.c): checked a little every frame, and all of it at quit
 void DRHeapGuard_Frame(void);
 
 void DRHeapGuard_FullCheck(const char* pWhen);

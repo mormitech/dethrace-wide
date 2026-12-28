@@ -1,4 +1,4 @@
-// dethrace-wide: watches the memory that the game asks for, and says which block was written past its end or after it was freed
+// mormiRace: watches the memory that the game asks for, and says which block was written past its end or after it was freed
 #include "heapguard.h"
 #include "drmem.h"
 #include "harness/camtune.h"
@@ -11,7 +11,7 @@
 #include <string.h>
 
 #if defined(DETHRACE_FIX_BUGS)
-/* ---- dethrace-wide heap guard ----------------------------------------------------------------------------------------------------------
+/* ---- mormiRace heap guard ----------------------------------------------------------------------------------------------------------
  * Every block BRender allocates gets a header (magic, size, type, where it was allocated from) and a trailer of known bytes. A freed block is
  * not given back at once: it is filled with a known byte and kept in a queue for a while. A little of this is checked every frame, and all of it
  * when the game quits and when a block is freed. A block written outside (overrun, underrun) or after it was freed is reported with the

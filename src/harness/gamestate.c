@@ -1,4 +1,4 @@
-// dethrace-wide: the race as JSON for the MCP tools (gamestate.h)
+// mormiRace: the race as JSON for the MCP tools (gamestate.h)
 
 #include "harness/gamestate.h"
 

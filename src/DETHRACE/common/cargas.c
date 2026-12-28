@@ -1,4 +1,4 @@
-// dethrace-wide: gas that comes in gently with the trigger of the controller
+// mormiRace: gas that comes in gently with the trigger of the controller
 
 #include "cargas.h"
 #include "globvars.h"

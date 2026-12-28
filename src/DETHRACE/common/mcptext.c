@@ -1,4 +1,4 @@
-// dethrace-wide: what the tools for the game over MCP are made of: building the answer, and finding a car by its name
+// mormiRace: what the tools for the game over MCP are made of: building the answer, and finding a car by its name
 
 #include "globvrpb.h"
 #include "mcpparts.h"

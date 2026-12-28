@@ -1,7 +1,7 @@
 #ifndef COPSNET_H
 #define COPSNET_H
 
-// dethrace-wide: the police in a game with several players, for opponent.c
+// mormiRace: the police in a game with several players, for opponent.c
 
 #include "globvars.h"
 

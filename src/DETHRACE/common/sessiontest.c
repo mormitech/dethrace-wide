@@ -1,4 +1,4 @@
-// dethrace-wide: several players at this computer without a network, as far as that works without the game's files (part of DETHRACE_SEAT_TEST=1)
+// mormiRace: several players at this computer without a network, as far as that works without the game's files (part of DETHRACE_SEAT_TEST=1)
 
 #include "globvars.h"
 #include "globvrpb.h"

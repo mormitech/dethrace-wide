@@ -205,7 +205,7 @@ typedef enum tNet_game_type {
     eNet_game_type_sudden_death = 4,
     eNet_game_type_tag = 5,
     eNet_game_type_foxy = 6,
-    eNet_game_type_race = 7, // from here on dethrace-wide's own, see gametype.h
+    eNet_game_type_race = 7, // from here on mormiRace's own, see gametype.h
     eNet_game_type_clean_streets = 8,
     eNet_game_type_wreck_opponents = 9,
     eNet_game_type_against_cops = 10,
@@ -1125,7 +1125,7 @@ typedef struct tNet_message_join {
     tNet_message_type type;
     tNet_game_player_info player_info;
 #if _MSC_VER != 1020
-    // dethrace-wide: several players at one computer join together or not at all
+    // mormiRace: several players at one computer join together or not at all
     int group_index;
     int group_count;
 #endif
@@ -1176,7 +1176,7 @@ typedef struct tNet_message_start_race {
     int next_race;
     tGrid_spec car_list[6];
 #if _MSC_VER != 1020
-    // dethrace-wide: the computer's opponents (netopponents.c)
+    // mormiRace: the computer's opponents (netopponents.c)
     int opponent_count;
     tGrid_spec opponents[5];
 #endif
@@ -1219,7 +1219,7 @@ typedef struct tNet_message_cop_info {
     br_scalar d[4];
     tU8 damage[12];
 #if _MSC_VER != 1020
-    tU8 flags; // dethrace-wide: netopponents.c
+    tU8 flags; // mormiRace: netopponents.c
 #endif
 } tNet_message_cop_info;
 
@@ -1371,7 +1371,7 @@ typedef struct tNet_message_crush_point {
     br_vector3 energy_vector;
 } tNet_message_crush_point;
 
-// dethrace-wide
+// mormiRace
 typedef struct tNet_message_chat {
     tU8 contents_size;
     tNet_message_type type;
@@ -1435,7 +1435,7 @@ typedef struct tNet_message {    // size: 0x17c
     tU32 magic_number;           // @0x4
     tU32 guarantee_number;       // @0x8
     tPlayer_ID sender;           // @0xc
-    int version;                 // @0x10  dethrace-wide: the original never reads it. The ID of the player whom it is for, or NET_FOR_ALL
+    int version;                 // @0x10  mormiRace: the original never reads it. The ID of the player whom it is for, or NET_FOR_ALL
     tU32 senders_time_stamp;     // @0x14
     tU16 num_contents;           // @0x18
     tU16 overall_size;           // @0x1a
@@ -1746,7 +1746,7 @@ typedef struct tProgram_state {         // size: 0x356c
     tFrank_anne frank_or_anniness;      // @0xa8
     tAuto_parts_reply auto_parts_reply; // @0xac
 #ifdef DETHRACE_FIX_BUGS
-    tCar_spec* own_car; // dethrace-wide: the car of the active seat (docs/MULTIPLAYER.md); a car never moves in memory
+    tCar_spec* own_car; // mormiRace: the car of the active seat (docs/MULTIPLAYER.md); a car never moves in memory
 #else
     tCar_spec current_car;              // @0xb0
 #endif

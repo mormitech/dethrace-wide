@@ -5,7 +5,7 @@
 
 extern br_scalar gCamera_zoom;
 extern br_angle gCamera_yaw;
-// dethrace-wide: game controller camera tilt. Stick position -1..1 (up is negative), and the angle in radians the outside camera is orbited up (positive) or down around the car
+// mormiRace: game controller camera tilt. Stick position -1..1 (up is negative), and the angle in radians the outside camera is orbited up (positive) or down around the car
 extern float gGamepad_camera_tilt;
 extern float gCamera_pitch;
 extern br_vector3 gView_direction;

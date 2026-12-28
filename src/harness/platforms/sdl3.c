@@ -456,7 +456,7 @@ static void SDL3_Harness_CreateWindow(const char* title, int width, int height, 
         extra_window_flags |= SDL_WINDOW_FULLSCREEN;
     }
 
-    // dethrace-wide: come back the way the window was left (--window / --full-screen win)
+    // mormiRace: come back the way the window was left (--window / --full-screen win)
     if (!harness_game_config.window_mode_forced && WinState_Load(&win_state)) {
         window_width = win_state.w;
         window_height = win_state.h;

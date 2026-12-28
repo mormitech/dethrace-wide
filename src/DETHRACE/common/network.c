@@ -73,7 +73,7 @@ tNet_message* gTo_host_stack;
 tU32 gLast_flush_message = 0;
 
 // GLOBAL: CARM95 0x0050d248
-// dethrace-wide: as many as there are messages. It was 33, and a new message was read from behind the end
+// mormiRace: as many as there are messages. It was 33, and a new message was read from behind the end
 int gRace_only_flags[NETMSGID_NONE + 1] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
     1, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1,
@@ -336,7 +336,7 @@ void DoNextJoinPoll(void) {
 
 #ifdef DETHRACE_FIX_BUGS
     if (gNet_link->found != NULL) {
-        // dethrace-wide: whoever is found has said everything already, and nobody has to be asked one after the other
+        // mormiRace: whoever is found has said everything already, and nobody has to be asked one after the other
         tNet_game_details found;
         tNet_game_details* game;
         int i;
@@ -544,7 +544,7 @@ void LoadCarN(int pIndex, tNet_game_player_info* pPlayer) {
     int switched_res;
 
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: another player at this computer. Their car is drawn from outside and has no cockpit, so it is loaded like that of a network player
+    // mormiRace: another player at this computer. Their car is drawn from outside and has no cockpit, so it is loaded like that of a network player
     if (Session_SeatOfID(pPlayer->ID) > 0) {
         pPlayer->car = &gSeat_cars[Session_SeatOfID(pPlayer->ID)];
     } else
@@ -772,7 +772,7 @@ tNet_game_details* NetHostGame(tNet_game_type pGame_type, tNet_game_options* pOp
     tNet_game_details* game;
     void* host_address;
 #ifdef DETHRACE_FIX_BUGS
-    tNet_game_player_info me[MAX_SEATS]; // dethrace-wide: everybody at this computer
+    tNet_game_player_info me[MAX_SEATS]; // mormiRace: everybody at this computer
     int seat;
 
     memset(me, 0, sizeof(me));
@@ -871,7 +871,7 @@ int NetJoinGame(tNet_game_details* pDetails, char* pPlayer_name, int pCar_index)
         gHost_died = 0;
 #ifdef DETHRACE_FIX_BUGS
         ReenableNetService();
-        for (seat = 0; seat < gSeat_count; seat++) { // dethrace-wide: everybody at this computer
+        for (seat = 0; seat < gSeat_count; seat++) { // mormiRace: everybody at this computer
             the_message = NetBuildMessage(NETMSGID_JOIN, 0);
             the_message->contents.data.join.group_index = seat;
             the_message->contents.data.join.group_count = gSeat_count;
@@ -934,7 +934,7 @@ tU32 NetExtractGameID(tNet_game_details* pDetails) {
 tPlayer_ID NetExtractPlayerID(tNet_game_details* pDetails) {
 
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: it was the clock at the start, which two computers can share, and the same for everybody at one of them
+    // mormiRace: it was the clock at the start, which two computers can share, and the same for everybody at one of them
     return Session_IDOfSeat(gSeat_active);
 #else
     return PDNetExtractPlayerID(pDetails);
@@ -1423,7 +1423,7 @@ static void DenyJoin(int pNumber, void* pSender_address) {
     NetGuaranteedSendMessageToAddress(gCurrent_net_game, message, pSender_address, NULL);
 }
 
-// dethrace-wide: the players of one computer come in one message each, right after each other, and are taken in together or not at all
+// mormiRace: the players of one computer come in one message each, right after each other, and are taken in together or not at all
 void ReceivedJoin(tNet_contents* pContents, void* pSender_address) {
     static tNet_game_player_info group[MAX_SEATS];
     static tPD_net_player_info from;
@@ -1621,7 +1621,7 @@ void ReceivedLeave(tNet_contents* pContents, tNet_message* pMessage) {
     for (i = 0; i < gNumber_of_net_players; i++) {
         others += player >= 0 && i != player && NetOnline_ComputerOf(i) == NetOnline_ComputerOf(player) && !Net_IsGone(i);
     }
-    // dethrace-wide: one of several players at a computer. The others there play on, and as long as they do, the place in the list stays
+    // mormiRace: one of several players at a computer. The others there play on, and as long as they do, the place in the list stays
     if (others > 0 && NetOnline_IsConnected(NetOnline_ComputerOf(player))) {
         Net_PlayerLeaves(player);
         return;
@@ -1977,7 +1977,7 @@ void ReceivedHostReply(tNet_contents* pContents) {
 
 #ifdef DETHRACE_FIX_BUGS
     if (gProgram_state.racing) {
-        // dethrace-wide: this computer was away in the middle of a race (netonline.c, BringUpToDate)
+        // mormiRace: this computer was away in the middle of a race (netonline.c, BringUpToDate)
         if (!pContents->data.heres_where_we_at.race_has_started || pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
             if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
                 gPending_race = pContents->data.heres_where_we_at.race_index;
@@ -1992,7 +1992,7 @@ void ReceivedHostReply(tNet_contents* pContents) {
 #endif
     if (pContents->data.heres_where_we_at.race_index != gProgram_state.current_race_index) {
 #ifndef DETHRACE_FIX_BUGS
-        NetLeaveGame(gCurrent_net_game); // dethrace-wide: this is in the middle of whatever screen is shown; DoGame does it when that has ended
+        NetLeaveGame(gCurrent_net_game); // mormiRace: this is in the middle of whatever screen is shown; DoGame does it when that has ended
 #endif
         NetFullScreenMessage(kMiscString_RACE_CHANGED_DURING_LOADING, 0);
         gProgram_state.prog_status = eProg_idling;
@@ -2037,7 +2037,7 @@ int PlayerIsInList(tPlayer_ID pID) {
 // FUNCTION: CARM95 0x00448874
 void ReceivedTimeSync(tNet_contents* pContents, tNet_message* pMessage, tU32 pReceive_time) {
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: the original only ever put the clock forward, to the packet that was fastest. netonline.c has added the time the packet took;
+    // mormiRace: the original only ever put the clock forward, to the packet that was fastest. netonline.c has added the time the packet took;
     // the rest is noise in both directions. A big difference (the race has just begun) is taken over, a small one is worked off millisecond by millisecond.
     static float average;
     float ahead = (tS32)(pMessage->senders_time_stamp - pContents->data.time_sync.race_start_time - pReceive_time);
@@ -2083,7 +2083,7 @@ void ReceivedDisableCar(tNet_contents* pContents) {
 #ifdef DETHRACE_FIX_BUGS
     int i;
 
-    // dethrace-wide: the original never sent it. The host has thrown out one of the players here (Net_ThrowOut)
+    // mormiRace: the original never sent it. The host has thrown out one of the players here (Net_ThrowOut)
     for (i = 0; gNet_mode == eNet_mode_client && i < gNumber_of_net_players; i++) {
         if (gNet_players[i].ID == pContents->data.disable_car.player) {
             Net_PlayerLeaves(i);
@@ -2109,7 +2109,7 @@ void ReceivedScores(tNet_contents* pContents) {
     }
 }
 
-static int gWasted_news; // dethrace-wide: the others at this computer read the message after the first one has counted it
+static int gWasted_news; // mormiRace: the others at this computer read the message after the first one has counted it
 
 // IDA: void __usercall ReceivedWasted(tNet_contents *pContents@<EAX>)
 // FUNCTION: CARM95 0x00448981
@@ -2592,7 +2592,7 @@ int NetGuaranteedSendMessageToAllPlayers(tNet_game_details* pDetails, tNet_messa
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (gThis_net_player_index != i) {
 #ifdef DETHRACE_FIX_BUGS
-            // dethrace-wide: another player at this computer. What the message says about the game is known here already; only news for the player counts
+            // mormiRace: another player at this computer. What the message says about the game is known here already; only news for the player counts
             if (Session_SeatOfPlayer(i) >= 0) {
                 if (type == NETMSGID_RACEOVER || type == NETMSGID_WASTED || type == NETMSGID_HEADUP) {
                     Session_Deliver(Session_SeatOfPlayer(i), pMessage);

@@ -1,7 +1,7 @@
 #ifndef READYSCREEN_H
 #define READYSCREEN_H
 
-// dethrace-wide: the part of the screen before a network race that is ours, for racestrt.c
+// mormiRace: the part of the screen before a network race that is ours, for racestrt.c
 
 #include "dr_types.h"
 #include "seat.h"

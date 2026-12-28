@@ -2,7 +2,7 @@
 #define HARNESS_CAMSTICK_H
 
 /*
- * dethrace-wide: the manual camera, from the right stick to degrees. Every number is in gCamTune (groups stick, stick_yaw and stick_pitch),
+ * mormiRace: the manual camera, from the right stick to degrees. Every number is in gCamTune (groups stick, stick_yaw and stick_pitch),
  * one set for sideways (yaw) and one for up/down (pitch).
  *
  *   raw stick -> CamStick_Filter (dead zones, axis lock) -> CamStick_Step (curve, speed, easing, acceleration limit) -> degrees this poll

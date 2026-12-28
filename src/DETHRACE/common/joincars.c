@@ -1,4 +1,4 @@
-// dethrace-wide: the screen where the players at this computer choose their cars. The pictures are the original's little films of a car being stolen
+// mormiRace: the screen where the players at this computer choose their cars. The pictures are the original's little films of a car being stolen
 
 #include "drmem.h"
 #include "flicplay.h"

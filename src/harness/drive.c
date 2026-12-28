@@ -1,4 +1,4 @@
-// dethrace-wide: driving by command, for the MCP tools: gas, brake and steering for some seconds, and what the car does meanwhile
+// mormiRace: driving by command, for the MCP tools: gas, brake and steering for some seconds, and what the car does meanwhile
 
 #include "harness/drive.h"
 

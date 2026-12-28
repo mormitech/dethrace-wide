@@ -1,4 +1,4 @@
-// dethrace-wide: which unfinished features are on (features.h). To put one into the final versions, change its stage here
+// mormiRace: which unfinished features are on (features.h). To put one into the final versions, change its stage here
 
 #include "harness/features.h"
 #include "version.h"

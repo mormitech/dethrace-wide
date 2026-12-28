@@ -1,7 +1,7 @@
 #ifndef HARNESS_ROUTER_H
 #define HARNESS_ROUTER_H
 
-/* dethrace-wide: asks the home router to let the others in from the internet (UPnP). Only when the player wants it; the opening is closed again at the end,
+/* mormiRace: asks the home router to let the others in from the internet (UPnP). Only when the player wants it; the opening is closed again at the end,
  * and if the game cannot do that any more, the router does after two hours. Never waits, except for a moment in Router_Close. */
 
 typedef enum tRouter_state {

@@ -1,7 +1,7 @@
 #ifndef MCPTOOLS_H
 #define MCPTOOLS_H
 
-/* dethrace-wide, for the MCP server only: what the tools do, without the connection. */
+/* mormiRace, for the MCP server only: what the tools do, without the connection. */
 
 #include "mcpjson.h"
 

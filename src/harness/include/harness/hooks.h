@@ -10,7 +10,7 @@ typedef enum tHarness_window_type {
 } tHarness_window_type;
 
 // Platform implementation functions
-// Game controller state (added by dethrace-wide). Sticks -1..1 (up and left are negative),
+// Game controller state (added by mormiRace). Sticks -1..1 (up and left are negative),
 // triggers 0..1, buttons as the bits below.
 enum {
     eGamepad_a = 1 << 0,

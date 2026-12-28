@@ -1,4 +1,4 @@
-// dethrace-wide: one world, several cameras (view.h). Everything that is changed for a camera is written down here and put back afterwards
+// mormiRace: one world, several cameras (view.h). Everything that is changed for a camera is written down here and put back afterwards
 
 #include "view.h"
 

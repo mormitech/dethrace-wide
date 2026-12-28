@@ -936,7 +936,7 @@ void RememberSafePosition(tCar_spec* car, tU32 pTime) {
     time_count = 0;
 }
 
-// dethrace-wide: the chance is a whole percentage. For short frames it was rounded to 0 and the damage never had an effect
+// mormiRace: the chance is a whole percentage. For short frames it was rounded to 0 and the damage never had an effect
 #ifdef DETHRACE_FIX_BUGS
 #define DAMAGE_PERIOD gTick_period
 #else
@@ -1003,7 +1003,7 @@ void ControlOurCar(tU32 pTime_difference) {
         }
 #ifdef DETHRACE_FIX_BUGS
         {
-            // dethrace-wide: always in steps of 1 ms, so a key held for the same time turns the wheels the same at every frame rate
+            // mormiRace: always in steps of 1 ms, so a key held for the same time turns the wheels the same at every frame rate
             tCar_controls keys = car->keys;
             tU32 ms;
 
@@ -1025,7 +1025,7 @@ void ControlOurCar(tU32 pTime_difference) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide, gas pedal: how far the controller's trigger is pulled (0..1), 0 = not at all, or fully, which is the original full power
+// mormiRace, gas pedal: how far the controller's trigger is pulled (0..1), 0 = not at all, or fully, which is the original full power
 SEAT_VAR float gGas_pull;
 SEAT_VAR float gReverse_pull; // the same for the brake trigger, which is the gas in reverse
 SEAT_VAR static int gGas_gentle; // the last physics step was a GentleGas one
@@ -1089,7 +1089,7 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
         if (fabs(c->curvature) > c->maxcurve / 2.0f && c->gear < 2 && c->gear && c->traction_control) {
             ts = 0.7f;
 #ifdef DETHRACE_FIX_BUGS
-            // dethrace-wide: a small pull stays small in a tight turn too
+            // mormiRace: a small pull stays small in a tight turn too
             if (seat >= 0 && !gentle && c->joystick.acc >= 0 && c->joystick.acc / 54613.0 < ts) {
                 ts = c->joystick.acc / 54613.0;
             }
@@ -1123,7 +1123,7 @@ void CalcEngineForce(tCar_spec* c, br_scalar dt) {
             c->brake_force = c->initial_brake;
 #ifdef DETHRACE_FIX_BUGS
         } else if (c->joystick.dec > 0) {
-            // dethrace-wide, analog brake: hold the force at the trigger's level, no extra ramp
+            // mormiRace, analog brake: hold the force at the trigger's level, no extra ramp
 #endif
         } else {
             c->brake_force += c->brake_increase * dt;
@@ -1194,7 +1194,7 @@ void PrepareCars(tU32 pFrame_start_time) {
                 car->keys.horn = 0;
             }
 #ifdef DETHRACE_FIX_BUGS
-            // dethrace-wide: not every crash went through CrashEarnings to the smoke, and was forgotten here. A car from another computer smokes when its
+            // mormiRace: not every crash went through CrashEarnings to the smoke, and was forgotten here. A car from another computer smokes when its
             // damage arrives (GetNetPos)
             if (gNet_mode == eNet_mode_none) {
                 SetSmokeLastDamageLevel(car);
@@ -1236,7 +1236,7 @@ void FinishCars(tU32 pLast_frame_time, tU32 pTime) {
         if (car->speed > 0.0001f) {
             if (gLast_mechanics_time > pLast_frame_time && (gCar_to_view == car || Split_IsPlayersCar(car))) {
 #ifdef DETHRACE_FIX_BUGS
-                // dethrace-wide: old_v stays the velocity before the step. The original writes the mix back into it, so with more than one drawn
+                // mormiRace: old_v stays the velocity before the step. The original writes the mix back into it, so with more than one drawn
                 // frame per step every frame mixed the last mix again: the direction, and the camera with it, ran ahead and stopped in every step.
                 br_vector3 mix;
 
@@ -1847,7 +1847,7 @@ void ToggleControls(void) {
     }
 }
 
-// dethrace-wide: turn_speed was added once per frame, so the keys steered twice as fast at twice the frame rate. Now it is per time,
+// mormiRace: turn_speed was added once per frame, so the keys steered twice as fast at twice the frame rate. Now it is per time,
 // as it was at 120 frames per second. STEER_DT is for what happens once when a key goes down, not in every frame.
 #ifdef DETHRACE_FIX_BUGS
 #define STEER_FRAMES(dt) ((br_scalar)((dt) / (WIDE_TUNED_FRAME_MS / 1000.0)))
@@ -1980,7 +1980,7 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
     c->curvature += c->turn_speed * STEER_FRAMES(dt);
 #ifdef DETHRACE_FIX_BUGS
     if (c->joystick.left >= 0 || c->joystick.right >= 0) {
-        // dethrace-wide, analog steering (game controller): the original sets the wheel straight to the stick's position,
+        // mormiRace, analog steering (game controller): the original sets the wheel straight to the stick's position,
         // which at speed turns the car far too hard for even a light touch. Now the stick's range is spread over a
         // smaller turn at speed (about 50% at 50 mph, 20% at 100 mph), and the wheel moves towards the target at a limited rate, like the keys do.
         double mph = fabs(c->speedo_speed) * WIDE_MPH_PER_SPEEDO;
@@ -3746,7 +3746,7 @@ void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_c
         }
     }
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: what a wall does to a car that is driven at another computer comes from there; here it would only be a guess
+    // mormiRace: what a wall does to a car that is driven at another computer comes from there; here it would only be a guess
     if (gNet_mode != eNet_mode_client || (car2 == NULL && NetCarIsDrivenHere(c))) {
 #else
     if (gNet_mode != eNet_mode_client || car2 == NULL) {
@@ -5693,9 +5693,9 @@ void RestoreCameraPosition(int i) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide, game controller: the camera heading may only turn so fast. The original follows the car's velocity
+// mormiRace, game controller: the camera heading may only turn so fast. The original follows the car's velocity
 // direction straight away, so when a sliding car's velocity swings suddenly the camera jumped with it.
-// dethrace-wide: set when the crash camera ended, so the next SwingCamera keeps the camera's real view
+// mormiRace: set when the crash camera ended, so the next SwingCamera keeps the camera's real view
 SEAT_VAR int gCamera_rebase = 0;
 // the car now drives away from the side that such an unfinished swing was heading for: nothing may move the camera on towards that side
 SEAT_VAR int gCamera_swing_stale = 0;
@@ -5740,7 +5740,7 @@ void NormalPositionExternalCamera(tCar_spec* c, tU32 pTime) {
     m2 = &gCamera->t.t.mat;
     m1 = &c->car_master_actor->t.t.mat;
 #ifdef DETHRACE_FIX_BUGS
-    tCam_now view; // dethrace-wide: where it was, and what moves it (carcamera.c)
+    tCam_now view; // mormiRace: where it was, and what moves it (carcamera.c)
 
     CamView_Begin(&view);
 #endif
@@ -5930,7 +5930,7 @@ void MoveWithWheels(tCar_spec* c, br_vector3* vn, int manual_swing) {
     SEAT_VAR static int move_with_wheels = 1;
 
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: with the controller as the active device the camera stays put while the wheels turn at a standstill, like GTA.
+    // mormiRace: with the controller as the active device the camera stays put while the wheels turn at a standstill, like GTA.
     // The keyboard keeps the original behaviour.
     if (gGamepad_connected) {
         return;
@@ -5972,7 +5972,7 @@ void MoveWithWheels(tCar_spec* c, br_vector3* vn, int manual_swing) {
 #ifdef DETHRACE_FIX_BUGS
 #endif
 
-// dethrace-wide: the swing's speed (omega) was an angle per frame. Now it is the angle per WIDE_CAM_FRAME_MS and the way it turns in a
+// mormiRace: the swing's speed (omega) was an angle per frame. Now it is the angle per WIDE_CAM_FRAME_MS and the way it turns in a
 // frame is added up ms by ms, so the same swing takes the same time and the same course at every frame rate.
 #ifdef DETHRACE_FIX_BUGS
 #define SWING_MS WIDE_CAM_FRAME_MS
@@ -5999,12 +5999,12 @@ void SwingCamera(tCar_spec* c, br_matrix34* m1, br_matrix34* m2, br_vector3* vn,
     // GLOBAL: CARM95 0x514e90
     SEAT_VAR static br_vector3 old_vn;
 #ifdef DETHRACE_FIX_BUGS
-    tSwing_now swing; // dethrace-wide: a controller has its own rules, camswing.c
+    tSwing_now swing; // mormiRace: a controller has its own rules, camswing.c
 #endif
 #ifdef DETHRACE_FIX_BUGS
     Swing_Begin(&swing, c, vn, pTime);
 #endif
-    // dethrace-wide: live tuning; the keyboard keeps the original numbers
+    // mormiRace: live tuning; the keyboard keeps the original numbers
     tSwing_speeds t = {
         gGamepad_connected ? gCamTune.swing_start_deg_per_ms : 0.03,
         gGamepad_connected ? gCamTune.swing_accel_deg_per_ms : 0.03,

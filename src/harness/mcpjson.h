@@ -1,7 +1,7 @@
 #ifndef MCPJSON_H
 #define MCPJSON_H
 
-/* dethrace-wide, for the MCP server only: a growing string for building replies, and a small JSON reader. */
+/* mormiRace, for the MCP server only: a growing string for building replies, and a small JSON reader. */
 
 #include <stddef.h>
 

@@ -1,7 +1,7 @@
 #ifndef HARNESS_UDP_H
 #define HARNESS_UDP_H
 
-// dethrace-wide: packets between computers. Knows nothing about the game; the library behind it (ENet) is only seen by net/udp.c.
+// mormiRace: packets between computers. Knows nothing about the game; the library behind it (ENet) is only seen by net/udp.c.
 //
 // One end is opened on a port and takes others in (the host of a game), the others connect to it. Every packet is sent either guaranteed (arrives once and
 // in order) or fast (may get lost or overtake each other, never comes twice; whoever reads it puts it in order by its time). A guaranteed packet that is late

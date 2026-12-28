@@ -375,7 +375,7 @@ int S3CreateTypeStructs(tS3_channel* chan) {
 
 int S3ReleaseTypeStructs(tS3_channel* chan) {
     if (chan->type_struct_sample) {
-        // dethrace-wide: a sound that is still loaded must not be played from freed memory
+        // mormiRace: a sound that is still loaded must not be played from freed memory
         AudioBackend_StopSample(chan->type_struct_sample);
         S3MemFree(chan->type_struct_sample);
         chan->type_struct_sample = NULL;

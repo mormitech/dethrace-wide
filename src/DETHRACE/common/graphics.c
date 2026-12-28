@@ -280,7 +280,7 @@ tClip_details gShadow_clip_planes[8];
 
 // GLOBAL: CARM95 0x0053e5f8
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: more with a split screen, where the players can be in different streets
+// mormiRace: more with a split screen, where the players can be in different streets
 br_actor* gLollipops[400];
 #define LOLLIPOP_COUNT (Split_On() ? COUNT_OF(gLollipops) : 100)
 #else
@@ -2103,7 +2103,7 @@ void DrawView(tU32 the_time) {
     CalculateConcussion(the_time);
     BrPixelmapRectangleFill(gDepth_buffer, 0, 0, gRender_screen->width, gRender_screen->height, 0xFFFFFFFF);
 #ifdef DETHRACE_FIX_BUGS
-    // Added by dethrace-wide: clear the strips around the 3D view across the whole (wider) screen,
+    // Added by mormiRace: clear the strips around the 3D view across the whole (wider) screen,
     // and skip any strip with no size. A strip of negative size is not rejected by BRender's
     // clipping, and its fill loop then runs off the end of the screen buffer.
     if (gRender_indent && !gMap_mode && !Split_On()) {

@@ -2,7 +2,7 @@
 #define HARNESS_GAMESTATE_H
 
 /*
- * dethrace-wide: a snapshot of the race for the MCP tools game_get_state and game_get_map. The game fills it once per frame
+ * mormiRace: a snapshot of the race for the MCP tools game_get_state and game_get_map. The game fills it once per frame
  * (PollCarControls); the MCP server only formats it. Distances are in game units; speeds in mph. Heading convention: forward is
  * (-sin h, -cos h) in x/z, so turning left raises h and turning right lowers it. Bearings are relative to the car: 0 = ahead,
  * positive = to the right, negative = to the left.

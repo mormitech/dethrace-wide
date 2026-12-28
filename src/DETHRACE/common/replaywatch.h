@@ -1,7 +1,7 @@
 #ifndef REPLAYWATCH_H
 #define REPLAYWATCH_H
 
-// dethrace-wide: whose car the replay shows, for replay.c
+// mormiRace: whose car the replay shows, for replay.c
 
 #include "dr_types.h"
 

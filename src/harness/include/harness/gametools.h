@@ -2,7 +2,7 @@
 #define HARNESS_GAMETOOLS_H
 
 /*
- * dethrace-wide: the MCP tools that need the game's own data (cheats, cars, race, opponents, map). The MCP server parses the
+ * mormiRace: the MCP tools that need the game's own data (cheats, cars, race, opponents, map). The MCP server parses the
  * request and formats the answer, the game (mcpgame.c) does the work: it fills in gGame_tool. All of it runs on the game thread.
  */
 

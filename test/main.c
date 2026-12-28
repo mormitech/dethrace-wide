@@ -1,4 +1,4 @@
-// dethrace-wide: runs the groups named on the command line, or all of them. CTest runs each group by itself (test/CMakeLists.txt).
+// mormiRace: runs the groups named on the command line, or all of them. CTest runs each group by itself (test/CMakeLists.txt).
 
 #include "brender.h"
 #include "test.h"

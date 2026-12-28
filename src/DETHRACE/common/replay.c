@@ -375,7 +375,7 @@ void MoveToStartOfReplay(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: the original has no replay in a game with several players. Here it has the whole screen, and shows the car of one player after the
+// mormiRace: the original has no replay in a game with several players. Here it has the whole screen, and shows the car of one player after the
 // other. With everybody at this computer the race waits meanwhile. If others play too, it cannot wait: then there is a replay when the race is over.
 
 int gWanted = -1; // by which seat
@@ -739,7 +739,7 @@ void InitializeActionReplay(void) {
 void DoActionReplay(tU32 pFrame_period) {
 
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: one recorded frame per drawn frame is slow motion when the race was recorded at a higher frame rate than the replay is
+    // mormiRace: one recorded frame per drawn frame is slow motion when the race was recorded at a higher frame rate than the replay is
     // drawn at. Now as many are played as fit into the time that has passed.
     static tU32 last_real_time;
     static double behind;

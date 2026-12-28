@@ -570,7 +570,7 @@ void DrawColumnHeading__newgame(int pStr_index, int pX) {
         pX + DRTextWidth(&gFonts[kFont_GRYLIT], GetMiscString(pStr_index)));
 }
 
-// dethrace-wide: below the list, the way to a game on the internet and to the password
+// mormiRace: below the list, the way to a game on the internet and to the password
 unsigned gInternet_down;
 int gInternet_clicked;
 
@@ -1404,7 +1404,7 @@ void SetOptions(tNet_game_type pGame_type, tNet_game_options* pGame_options) {
     pGame_options->race_sequence_type = gNet_settings[0].race_sequence_type;
 }
 
-// dethrace-wide: the picture of the screen has the original's seven types in it. With more than these the list scrolls: all lines are written over it
+// mormiRace: the picture of the screen has the original's seven types in it. With more than these the list scrolls: all lines are written over it
 
 int gType_top; // the type in the first line
 
@@ -1914,7 +1914,7 @@ int DoMultiPlayerStart(void) {
     tNet_game_options new_game_options;
     int start_rank;
     int car_index;
-    int joined; // dethrace-wide: dethrace uses "result", but that type has no numbers below 0 here, and a failed join would count as joined
+    int joined; // mormiRace: dethrace uses "result", but that type has no numbers below 0 here, and a failed join would count as joined
 #ifdef DETHRACE_FIX_BUGS
     int i;
 #endif

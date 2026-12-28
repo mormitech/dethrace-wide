@@ -1,4 +1,4 @@
-// dethrace-wide: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
+// mormiRace: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
 // CSV file, so that movement can be measured and compared at any frame rate. For development only: cmake -DDETHRACE_PLATFORM_LAB=ON, see docs/LAB.md.
 #include "harness/lab.h"
 #include "brender.h"

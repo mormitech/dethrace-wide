@@ -1,7 +1,7 @@
 # Code layout
 
 Which files are dethrace's is in [tools/original-files.txt](../tools/original-files.txt). Every other file is ours and says at its top what it is for.
-In dethrace's files our changes are marked `// dethrace-wide:`.
+In dethrace's files our changes are marked `// mormiRace:`.
 
 ## Where is ...?
 

@@ -1,4 +1,4 @@
-// dethrace-wide: one picture per player, and the cockpit on a wide screen
+// mormiRace: one picture per player, and the cockpit on a wide screen
 
 #include "splitview.h"
 #include "displays.h"
@@ -51,7 +51,7 @@ int WsScreenOffsetX(void) {
     return (gGraf_specs[gGraf_spec_index].phys_width - gGraf_specs[gGraf_spec_index].total_width) / 2;
 }
 
-// dethrace-wide: a frame is made in four steps: everything moves once (UpdateForDrawing), then each view (DrawView) and what lies on top
+// mormiRace: a frame is made in four steps: everything moves once (UpdateForDrawing), then each view (DrawView) and what lies on top
 // of it (DrawHud) is drawn, and at last the frame is shown. The original does it all in RenderAFrame.
 void UpdateForDrawing(tU32 the_time) {
 #ifdef DETHRACE_FIX_BUGS

@@ -1,4 +1,4 @@
-// dethrace-wide: the sound of the lab. Nothing is heard; with LAB_SOUND=<file> every start, stop and change is written down with the simulated time,
+// mormiRace: the sound of the lab. Nothing is heard; with LAB_SOUND=<file> every start, stop and change is written down with the simulated time,
 // so that a script can check who hears what. Without it there is no sound, as in audio/null.c. See docs/LAB.md.
 #include "brender.h"
 #include "harness/audio.h"

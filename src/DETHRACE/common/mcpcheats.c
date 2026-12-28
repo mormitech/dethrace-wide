@@ -1,4 +1,4 @@
-// dethrace-wide, MCP: the game's cheats and power-ups: cheat_list and cheat
+// mormiRace, MCP: the game's cheats and power-ups: cheat_list and cheat
 
 #include "controls.h"
 #include "crush.h"

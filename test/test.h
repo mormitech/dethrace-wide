@@ -1,7 +1,7 @@
 #ifndef TEST_H
 #define TEST_H
 
-// dethrace-wide: the unit tests. They need no files of the game and no window. How to run them and add one: docs/TESTING.md
+// mormiRace: the unit tests. They need no files of the game and no window. How to run them and add one: docs/TESTING.md
 
 #include <stddef.h>
 

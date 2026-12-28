@@ -6,7 +6,7 @@
 # Before: notes in docs/RELEASE_NOTES.md, main is pushed and green on GitHub, and "git tag v1.2.4". Needs Xcode, cmake, ninja; for --publish also gh.
 # Everything is made in /private/tmp/dethrace-mac-release, so the program does not contain the name of anybody's home folder. SDL is kept there for the next time.
 set -euo pipefail
-REPO=mormitech/dethrace-wide
+REPO=mormitech/mormiRace
 R=$(cd "$(dirname "$0")/.." && pwd); V=${1:?which version?}; PUBLISH=0; FROM="refs/tags/$V"
 case "${2:-}" in --publish) PUBLISH=1 ;; "") ;; *) FROM=$2 ;; esac
 W=${DETHRACE_RELEASE_FOLDER:-/private/tmp/dethrace-mac-release}; mkdir -p "$W"; W=$(cd "$W" && pwd -P)

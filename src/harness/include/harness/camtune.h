@@ -2,7 +2,7 @@
 #define HARNESS_CAMTUNE_H
 
 /*
- * dethrace-wide: live tuning of the automatic camera alignment.
+ * mormiRace: live tuning of the automatic camera alignment.
  *
  * Every number that decides how the outside camera follows the car, when it swings round for reverse and forward, and when it gives
  * way to the player, lives in gCamTune. The defaults come from harness/wide_tuning.h. The MCP server (harness/mcp.c, switch --mcp-port)

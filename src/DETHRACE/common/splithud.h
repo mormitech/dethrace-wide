@@ -1,7 +1,7 @@
 #ifndef SPLITHUD_H
 #define SPLITHUD_H
 
-// dethrace-wide: the instruments on a split screen, for displays.c
+// mormiRace: the instruments on a split screen, for displays.c
 
 #include "dr_types.h"
 

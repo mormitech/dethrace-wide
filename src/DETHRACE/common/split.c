@@ -1,4 +1,4 @@
-// dethrace-wide: the split screen (split.h): where each player's picture is, and drawing one after the other. The instruments are in splithud.c,
+// mormiRace: the split screen (split.h): where each player's picture is, and drawing one after the other. The instruments are in splithud.c,
 // the pedestrians in splitpeds.c, the cockpit in splitview.c
 
 #include "split.h"

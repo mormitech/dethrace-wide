@@ -1,7 +1,7 @@
 #ifndef HARNESS_PERF_H
 #define HARNESS_PERF_H
 
-// Frame time recorder (added by dethrace-wide). While the game's info display (the I key) is on, every
+// Frame time recorder (added by mormiRace). While the game's info display (the I key) is on, every
 // frame is timed in memory. A frame that takes more than 10% longer than usual is kept as a "hitch", together
 // with what the game and the computer were doing: files opened, disk reads, CPU use, page faults and how long
 // the frame waited in the display. Nothing is written to disk while recording: the report is written when

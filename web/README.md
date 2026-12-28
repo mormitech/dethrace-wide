@@ -1,4 +1,4 @@
-# dethrace-wide in the browser (work in progress)
+# mormiRace in the browser (work in progress)
 
 The engine, compiled to WebAssembly with Emscripten, drawn into a canvas through SDL2 (WebGL). Same software renderer as the desktop game.
 

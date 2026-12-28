@@ -3466,7 +3466,7 @@ void FunkThoseTronics(void) {
                             } else {
                                 if (the_funk->texture_animation_data.frames_info.period <= f_time_diff) {
 #ifdef DETHRACE_FIX_BUGS
-                                    // dethrace-wide: counts from when the picture was due, not from the frame that showed it
+                                    // mormiRace: counts from when the picture was due, not from the frame that showed it
                                     if (the_funk->texture_animation_data.frames_info.period >= 1.f) {
                                         float rest = fmodf(f_time_diff, the_funk->texture_animation_data.frames_info.period);
                                         int pictures = (int)((f_time_diff - rest) / the_funk->texture_animation_data.frames_info.period + 0.5f);
@@ -3514,7 +3514,7 @@ void FunkThoseTronics(void) {
                             }
 #ifdef DETHRACE_FIX_BUGS
                             if (iteration_count > 0 && old_last_time != 0 && the_time - old_last_time < 1000) {
-                                // dethrace-wide: counts from when the picture was due, not from the frame that showed it
+                                // mormiRace: counts from when the picture was due, not from the frame that showed it
                                 int rest = (the_time - old_last_time) % the_funk->texture_animation_data.flic_info.flic_descriptor.frame_period;
 
                                 if (the_funk->time_mode != eTime_mode_accurate) {

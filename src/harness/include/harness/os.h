@@ -32,7 +32,7 @@ extern const char* Harness_CrashVersion(void);
 
 extern void OS_RemoveSignalHandler(void);
 
-// Added by dethrace-wide: a report that is not a crash (the heap guard found a block that was written outside). Windows: its own folder next to the crash
+// Added by mormiRace: a report that is not a crash (the heap guard found a block that was written outside). Windows: its own folder next to the crash
 // reports; elsewhere it goes to stderr.
 // Called every frame: keeps the last-sign-of-life marker of the running program up to date (Windows; nothing elsewhere)
 void OS_Heartbeat(void);

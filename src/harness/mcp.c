@@ -1,4 +1,4 @@
-// dethrace-wide: the MCP server: a small web server on this computer only, through which a program can ask about the game and steer it.
+// mormiRace: the MCP server: a small web server on this computer only, through which a program can ask about the game and steer it.
 // It runs in the game's loop, without a thread. The tools are in mcptools.c, reading and writing JSON in mcpjson.c
 
 #include "harness/mcp.h"
@@ -114,7 +114,7 @@ char* Harness_McpAnswer(char* body) {
         SbJsonString(&out, Harness_CrashVersion());
         SbAppend(&out,
             "},"
-            "\"instructions\":\"Live tuning of the automatic outside camera in Carmageddon (dethrace-wide). Start with camera_help, then camera_list_params. "
+            "\"instructions\":\"Live tuning of the automatic outside camera in Carmageddon (mormiRace). Start with camera_help, then camera_list_params. "
             "Change values with camera_set_params while the player drives; use camera_get_recent to see what the camera just did. The drive tool steers the car for a few seconds at a time. game_get_state and game_get_map give the race as data (road, cars, checkpoints); race_info, opponents_info and map_info tell about the race, cheat_list and cheat turn on cheats and power-ups, car_get, car_set and car_compare read, change and compare cars; game_info tells the game version; game_files hands out saved screenshots, gifs and videos; telemetry_get reads the telemetry of a drive that the player saved from the developer wheel. "
             "When the feel is right, camera_export_changes gives the lines for wide_tuning.h.\"}}");
     } else if (strcmp(m, "ping") == 0) {

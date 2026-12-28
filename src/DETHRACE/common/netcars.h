@@ -1,7 +1,7 @@
 #ifndef NETCARS_H
 #define NETCARS_H
 
-// dethrace-wide: cars and things that somebody else's computer decides about. What it says is old when it arrives: this puts it right for now.
+// mormiRace: cars and things that somebody else's computer decides about. What it says is old when it arrives: this puts it right for now.
 // docs/NETWORK.md, "Late news"
 
 #include "dr_types.h"

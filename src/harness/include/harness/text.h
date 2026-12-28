@@ -1,7 +1,7 @@
 #ifndef HARNESS_TEXT_H
 #define HARNESS_TEXT_H
 
-// dethrace-wide: copying text without writing past the end of its place. What does not fit is cut off, and the text always ends with a zero.
+// mormiRace: copying text without writing past the end of its place. What does not fit is cut off, and the text always ends with a zero.
 // Our own code uses these and snprintf, never strcpy, strcat or sprintf: tools/rules.py makes sure of it.
 
 #include <stddef.h>

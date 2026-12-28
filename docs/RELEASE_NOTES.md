@@ -1,4 +1,6 @@
-## Dethrace Wide
+## mormiRace
+
+The new name of Dethrace Wide. The program, its settings and its saved games keep their old names and places.
 
 ### New in 1.2.4: camera distance in split screen, and many fixes
 1.2.3 and 1.2.4 can play together in a network game, but only the computers with 1.2.4 have the fixes.
@@ -89,4 +91,4 @@ Carmageddon on a modern PC: **true widescreen**, **unlocked frame rate**, and **
 - Skipping the end of a race before the bonus count started lost the time bonus. It is paid now.
 
 ### Install
-Download the build for your system below. Windows x64 or x86 zip, macOS dmg (Apple silicon and Intel), Linux x64 or arm64. You need your own copy of Carmageddon. See the [README](https://github.com/mormitech/dethrace-wide#readme) for all features and the controller layout.
+Download the build for your system below. Windows x64 or x86 zip, macOS dmg (Apple silicon and Intel), Linux x64 or arm64. You need your own copy of Carmageddon. See the [README](https://github.com/mormitech/mormiRace#readme) for all features and the controller layout.

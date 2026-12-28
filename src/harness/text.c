@@ -1,4 +1,4 @@
-// dethrace-wide: copying text without writing past the end of its place, and where the files with the player's settings are
+// mormiRace: copying text without writing past the end of its place, and where the files with the player's settings are
 
 #include "harness/text.h"
 #include "harness/os.h"

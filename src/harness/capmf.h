@@ -1,7 +1,7 @@
 #ifndef CAPMF_H
 #define CAPMF_H
 
-/* dethrace-wide, for the recording on Windows only: H.264 mp4 without ffmpeg, by the system's Media Foundation. */
+/* mormiRace, for the recording on Windows only: H.264 mp4 without ffmpeg, by the system's Media Foundation. */
 
 #ifdef _WIN32
 

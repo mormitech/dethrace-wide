@@ -1,7 +1,7 @@
 #ifndef MCPPARTS_H
 #define MCPPARTS_H
 
-// dethrace-wide: what the parts of the tools for the game over MCP (mcpgame.c and the files below) share
+// mormiRace: what the parts of the tools for the game over MCP (mcpgame.c and the files below) share
 
 #include "dr_types.h"
 #include "globvars.h"

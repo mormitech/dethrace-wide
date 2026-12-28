@@ -2,7 +2,7 @@
 #define HARNESS_CAPTURE_H
 
 /*
- * dethrace-wide: screenshots and screen recordings of the running game (developer tools, used by the MCP server and the roster).
+ * mormiRace: screenshots and screen recordings of the running game (developer tools, used by the MCP server and the roster).
  *
  * The game calls Capture_Frame() with every finished frame, just before it is put on the screen. A screenshot is taken from the
  * next frame; a recording (GIF, or a video through ffmpeg when it is installed) adds frames at a steady rate until it is stopped,

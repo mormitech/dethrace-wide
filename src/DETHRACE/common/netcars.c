@@ -1,4 +1,4 @@
-// dethrace-wide: puts the news about far cars right (netcars.h): works out where the car is by now with the same physics, and hides small corrections
+// mormiRace: puts the news about far cars right (netcars.h): works out where the car is by now with the same physics, and hides small corrections
 
 #include "netcars.h"
 #include "brender.h"

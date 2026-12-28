@@ -1,7 +1,7 @@
 #ifndef GAMEPAD_H
 #define GAMEPAD_H
 
-// dethrace-wide: the controller, for allsys.c
+// mormiRace: the controller, for allsys.c
 
 #include "dr_types.h"
 

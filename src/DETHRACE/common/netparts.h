@@ -1,7 +1,7 @@
 #ifndef NETPARTS_H
 #define NETPARTS_H
 
-// dethrace-wide: what the parts of playing with other computers share: netonline.c and the files below. The rest of the game uses netonline.h
+// mormiRace: what the parts of playing with other computers share: netonline.c and the files below. The rest of the game uses netonline.h
 
 #include "dr_types.h"
 #include "harness/secret.h"

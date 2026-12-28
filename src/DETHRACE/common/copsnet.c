@@ -1,4 +1,4 @@
-// dethrace-wide: police in a game with several players: whom they hunt, and which of them come back
+// mormiRace: police in a game with several players: whom they hunt, and which of them come back
 
 #include "copsnet.h"
 #include "car.h"
@@ -180,7 +180,7 @@ static void ForgetCar(tOpponent_spec* pSpec, tCar_spec** pPrey, tCar_spec* pCar)
     }
 }
 
-// dethrace-wide: the car is about to go (its player has left the race), and nobody may chase it or bear it a grudge any more
+// mormiRace: the car is about to go (its player has left the race), and nobody may chase it or bear it a grudge any more
 void Opponents_ForgetCar(tCar_spec* pCar) {
     tCar_spec* c;
     int i;

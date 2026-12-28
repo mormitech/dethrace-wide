@@ -1,7 +1,7 @@
 #ifndef HARNESS_SECRET_H
 #define HARNESS_SECRET_H
 
-/* dethrace-wide: numbers nobody can guess, and the proof that somebody knows a password without saying it. */
+/* mormiRace: numbers nobody can guess, and the proof that somebody knows a password without saying it. */
 
 #define SECRET_SALT 16
 #define SECRET_SIZE 32

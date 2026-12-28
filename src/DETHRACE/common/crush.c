@@ -1163,7 +1163,7 @@ int DoCrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
             }
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: a wall hit shortly after the start has a victim but no culprit (last_hit_by is still NULL); the DOS program read address 8 there and went on, a
+        // mormiRace: a wall hit shortly after the start has a victim but no culprit (last_hit_by is still NULL); the DOS program read address 8 there and went on, a
         // modern system faults (reported from v1.0.27: DoCrashEarnings, culprit->driver with culprit NULL)
         if (!mutual_culpability && (!victim || !culprit || culprit->driver < eDriver_net_human)) {
 #else
@@ -1225,7 +1225,7 @@ int DoCrashEarnings(tCar_spec* pCar1, tCar_spec* pCar2) {
                     victim->pre_car_col_knackered = 1;
                     credits = 100 * (int)((sqr(0.7 / victim->car_model_actors[victim->principal_car_actor].crush_data.softness_factor) * gWasted_creds[gProgram_state.skill_level] + 50.0f) / 100.0);
                     if (gNet_mode != eNet_mode_none && NetPlayerFromCar(victim) == NULL) {
-                        NetOpponents_Wrecked(victim, culprit); // dethrace-wide: an opponent or a cop
+                        NetOpponents_Wrecked(victim, culprit); // mormiRace: an opponent or a cop
                     } else if (gNet_mode != eNet_mode_none) {
                         message = NetBuildMessage(NETMSGID_WASTED, 0);
                         message->contents.data.wasted.victim = NetPlayerFromCar(victim)->ID;

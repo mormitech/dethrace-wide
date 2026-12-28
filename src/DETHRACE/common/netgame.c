@@ -47,7 +47,7 @@ int gGame_scores[6] = { 1, 2, 3, 4, 6, 10 };
 int gPed_target;
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: a race is decided once. In the original the winner could still wreck their car in the seconds after it: then they lost, and all
+// mormiRace: a race is decided once. In the original the winner could still wreck their car in the seconds after it: then they lost, and all
 // points were given a second time
 int gRace_winner = eRace_undecided;
 int gScores_before[6]; // the points everybody had when the race began
@@ -93,7 +93,7 @@ void SendCarData(tU32 pNext_frame_time) {
         return;
     }
 #ifdef DETHRACE_FIX_BUGS
-    if (time > last_time && last_time + 30 > time) { // dethrace-wide: every step of the physics, 25 per second
+    if (time > last_time && last_time + 30 > time) { // mormiRace: every step of the physics, 25 per second
 #else
     if (time > last_time && last_time + 80 > time) {
 #endif
@@ -186,7 +186,7 @@ void SendCarData(tU32 pNext_frame_time) {
 #endif
     } else if (gNet_mode == eNet_mode_client) {
 #ifdef DETHRACE_FIX_BUGS
-        for (i = 0; i < gNumber_of_net_players; i++) { // dethrace-wide: everybody at this computer
+        for (i = 0; i < gNumber_of_net_players; i++) { // mormiRace: everybody at this computer
             if (Session_SeatOfPlayer(i) < 0 || gNet_players[i].car->disabled) {
                 continue;
             }
@@ -309,7 +309,7 @@ void ReceivedMechanics(tNet_contents* pContents) {
                 CopyMechanics(car, pContents);
             }
 #ifdef DETHRACE_FIX_BUGS
-            else { // dethrace-wide: the place is from before a crash, but what the player does now counts
+            else { // mormiRace: the place is from before a crash, but what the player does now counts
                 car->message.keys = pContents->data.mech.keys;
                 car->curvature = pContents->data.mech.curvature * car->maxcurve / 32767.0f;
             }
@@ -697,7 +697,7 @@ void RepositionPlayer(int pIndex) {
     car->last_car_car_collision = GetRaceTime() + 100;
     SignalToStartRace2(pIndex);
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: for the player whose car it is, there can be several here
+    // mormiRace: for the player whose car it is, there can be several here
     if (Seat_OfCar(car) >= 0) {
         int from = Seat_Switch(Seat_OfCar(car));
 
@@ -1060,7 +1060,7 @@ void EverybodysLost(void) {
 #endif
 }
 
-// dethrace-wide: all players together have won
+// mormiRace: all players together have won
 void DeclareTeamWin(void) {
     tNet_message* the_message;
     int i;

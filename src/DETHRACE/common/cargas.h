@@ -1,7 +1,7 @@
 #ifndef CARGAS_H
 #define CARGAS_H
 
-// dethrace-wide: driving with the controller, for car.c
+// mormiRace: driving with the controller, for car.c
 
 #include "dr_types.h"
 

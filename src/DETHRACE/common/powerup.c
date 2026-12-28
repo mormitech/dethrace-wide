@@ -455,7 +455,7 @@ void CloseDownPowerUps(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: the icons appear and go, once per frame. DrawPowerups only draws them.
+// mormiRace: the icons appear and go, once per frame. DrawPowerups only draws them.
 void UpdatePowerupIcons(tU32 pTime) {
     int i;
     int shown;
@@ -1195,7 +1195,7 @@ void ResetInstantHandbrake(tPowerup* pPowerup, tCar_spec* pCar) {
 void DoBouncey(tPowerup* pPowerup, tU32 pPeriod) {
 
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: right before a step of the physics, so the car bounces as often at every frame rate
+    // mormiRace: right before a step of the physics, so the car bounces as often at every frame rate
     if (gTick_period == 0) {
         return;
     }

@@ -29,7 +29,7 @@
 #define F_OK 0
 #endif
 
-// dethrace-wide: what Windows does when the program crashes: the report, the dump, and the marker of a run that ends without a word
+// mormiRace: what Windows does when the program crashes: the report, the dump, and the marker of a run that ends without a word
 
 static int stack_nbr = 0;
 static char windows_program_name[1024];
@@ -37,7 +37,7 @@ static char path_addr2line[1024];
 
 static LPTOP_LEVEL_EXCEPTION_FILTER prevUnhandledExceptionFilter;
 
-// Added by dethrace-wide: everything the crash handler prints also goes to dethrace-crash.log (next to the program) and to a copy in a folder every local
+// Added by mormiRace: everything the crash handler prints also goes to dethrace-crash.log (next to the program) and to a copy in a folder every local
 // account can read (C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\); the start of it goes into the Windows Application event log.
 // The report is written with static buffers and WriteFile only (no malloc, no stdio): after heap corruption the heap cannot be used.
 static HANDLE s_hlog = INVALID_HANDLE_VALUE;

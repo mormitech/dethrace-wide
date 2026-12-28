@@ -1,4 +1,4 @@
-// dethrace-wide: players of a network game: who leaves or is thrown out, the scores of our game types, and the dents of their cars
+// mormiRace: players of a network game: who leaves or is thrown out, the scores of our game types, and the dents of their cars
 
 #include "netplayers.h"
 #include "gametype.h"
@@ -19,7 +19,7 @@
 // Players at other computers who have left while somebody else there plays on
 static tPlayer_ID gGone[COUNT_OF(gNet_players)];
 
-// dethrace-wide: three bits can say 7, but the tables of the physics end at 5
+// mormiRace: three bits can say 7, but the tables of the physics end at 5
 int Level(unsigned int pBits) {
 #ifdef DETHRACE_FIX_BUGS
     return MIN((int)(pBits & 7), 5);
@@ -28,7 +28,7 @@ int Level(unsigned int pBits) {
 #endif
 }
 
-// dethrace-wide: the score of this player in words. pFlash is 0 while something that flashes is not to be seen
+// mormiRace: the score of this player in words. pFlash is 0 while something that flashes is not to be seen
 void NetScoreText(int pIndex, int pFlash, char* pText, size_t pSize) {
 
     if (abs(gNet_players[pIndex].score) == 1000000) {

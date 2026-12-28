@@ -1,4 +1,4 @@
-// dethrace-wide: drawing for the controller's wheel (devroster.c): lines, words and the pictures on it
+// mormiRace: drawing for the controller's wheel (devroster.c): lines, words and the pictures on it
 
 #include "depth.h"
 #include "devparts.h"

@@ -1,4 +1,4 @@
-// dethrace-wide: writes a video with the encoder that Windows has (Media Foundation). On other systems ffmpeg does it, see capture.c
+// mormiRace: writes a video with the encoder that Windows has (Media Foundation). On other systems ffmpeg does it, see capture.c
 
 #define COBJMACROS
 #include "capmf.h"

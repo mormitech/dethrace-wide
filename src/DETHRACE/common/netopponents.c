@@ -1,4 +1,4 @@
-// dethrace-wide: opponents and cops in a game with several players (netopponents.h): choosing them, telling the others about them, and moving them there
+// mormiRace: opponents and cops in a game with several players (netopponents.h): choosing them, telling the others about them, and moving them there
 
 #include "netopponents.h"
 #include "brender.h"

@@ -1,4 +1,4 @@
-// dethrace-wide: whose car the replay shows, when several players race at this computer
+// mormiRace: whose car the replay shows, when several players race at this computer
 
 #include "replaywatch.h"
 #include "car.h"

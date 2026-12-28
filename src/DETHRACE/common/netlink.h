@@ -1,7 +1,7 @@
 #ifndef NETLINK_H
 #define NETLINK_H
 
-// dethrace-wide: what carries the messages of a session to other computers. All sending and receiving goes through gNet_link.
+// mormiRace: what carries the messages of a session to other computers. All sending and receiving goes through gNet_link.
 
 #include "dr_types.h"
 

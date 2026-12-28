@@ -1,4 +1,4 @@
-// dethrace-wide: the list of keyboards and controllers (devices.h)
+// mormiRace: the list of keyboards and controllers (devices.h)
 
 #include "harness/devices.h"
 #include "harness/text.h"

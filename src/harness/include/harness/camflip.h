@@ -2,7 +2,7 @@
 #define HARNESS_CAMFLIP_H
 
 /*
- * dethrace-wide: the camera's way to the other side of the car when the car starts to reverse, or to go forwards again, in two stages
+ * mormiRace: the camera's way to the other side of the car when the car starts to reverse, or to go forwards again, in two stages
  * (game controller only). Stage 1 brings the camera quickly through most of the way, there it waits until the car has gone further, then
  * stage 2 does the rest. The speed always changes softly, also when the car stops half way.
  * All angles in degrees, all numbers are live settings (group 'flip', see harness/camtune.c). The steps do not depend on the frame rate.

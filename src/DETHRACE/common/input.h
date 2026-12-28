@@ -29,9 +29,9 @@ extern int gThe_length;
 extern tU32 gLast_roll;
 extern int gLast_key_down;
 extern int gKey_mapping[67];
-// dethrace-wide: 1 while a game controller is connected
+// mormiRace: 1 while a game controller is connected
 extern int gGamepad_connected;
-// dethrace-wide: analog controller values for driving, after dead zones. steer -1 (left)..1 (right), the rest 0..1
+// mormiRace: analog controller values for driving, after dead zones. steer -1 (left)..1 (right), the rest 0..1
 extern float gGamepad_steer;
 extern float gGamepad_acc;
 extern float gGamepad_raw_rt, gGamepad_raw_lt; // the triggers as the controller gives them

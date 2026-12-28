@@ -1,4 +1,4 @@
-// dethrace-wide: playing with other computers (netonline.h): the connection itself, from opening to closing, and how much each computer may send.
+// mormiRace: playing with other computers (netonline.h): the connection itself, from opening to closing, and how much each computer may send.
 // Its parts: netsearch.c finds games, netjoin.c lets computers in, netmessages.c passes the messages on; netparts.h is what they share
 
 #include "netonline.h"

@@ -1,4 +1,4 @@
-// dethrace-wide: remembers the size and the place of the window in window.ini
+// mormiRace: remembers the size and the place of the window in window.ini
 
 #include "harness/winstate.h"
 #include "harness/os.h"

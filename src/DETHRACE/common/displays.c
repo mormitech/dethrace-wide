@@ -496,7 +496,7 @@ void DoPSPowerupHeadups(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: messages come, move and go here, once per frame. DoHeadups only draws them.
+// mormiRace: messages come, move and go here, once per frame. DoHeadups only draws them.
 void UpdateHeadups(tU32 pThe_time) {
     // half a pixel per ms: keep the half that is left, or the big messages come in slower the shorter the frames are
     SEAT_VAR static tU32 fancy_rest;
@@ -1374,7 +1374,7 @@ void PoshDrawLine(float pAngle, br_pixelmap* pDestn, int pX1, int pY1, int pX2, 
     }
 }
 
-// dethrace-wide: the car whose pictures are drawn, NULL = the player's own
+// mormiRace: the car whose pictures are drawn, NULL = the player's own
 const tCar_spec* gInstruments_of;
 
 // IDA: void __usercall DoInstruments(tU32 pThe_time@<EAX>)

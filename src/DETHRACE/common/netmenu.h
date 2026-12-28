@@ -1,7 +1,7 @@
 #ifndef NETMENU_H
 #define NETMENU_H
 
-// dethrace-wide: our additions to the menus of a network game, for newgame.c
+// mormiRace: our additions to the menus of a network game, for newgame.c
 
 #include "dr_types.h"
 

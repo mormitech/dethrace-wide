@@ -1,4 +1,4 @@
-// dethrace-wide: the wheel of a controller in a race (devroster.h): opening and closing it, choosing with the stick, and what its items do.
+// mormiRace: the wheel of a controller in a race (devroster.h): opening and closing it, choosing with the stick, and what its items do.
 // The hand is in devhand.c, the pictures in devicons.c
 
 #include "devroster.h"
@@ -384,7 +384,7 @@ static void DrawRing(const tWheel* w) {
 
 // The label above the wheel, and the version of the build
 static void DrawTitle(const tWheel* w) {
-    const char* title = harness_game_config.developer ? "DEVELOPER" : "DETHRACE WIDE";
+    const char* title = harness_game_config.developer ? "DEVELOPER" : "MORMIRACE";
     int width = Dev_TextWidth(kFont_ORANGHED, title);
     int h = Dev_FontHeight(kFont_ORANGHED) + 6 * w->s;
     int py = w->cy - w->edge - h - 6 * w->s;

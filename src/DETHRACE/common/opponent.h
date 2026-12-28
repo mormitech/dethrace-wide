@@ -8,7 +8,7 @@
 
 #define CAR_SPEC_GET_SPEED_FACTOR(CAR_SPEC) (CAR_SPEC_IS_ROZZER(CAR_SPEC) ? gCop_speed_factor : gOpponent_speed_factor)
 
-// dethrace-wide
+// mormiRace
 #define KING 0 // which of the cops is the police king, in that game
 int Cops_Renew(int pCop); // 0: the players are everywhere, later
 

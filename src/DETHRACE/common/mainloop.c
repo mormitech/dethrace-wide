@@ -120,7 +120,7 @@ void ToggleInfo(void) {
     } else {
         gInfo_on = !gInfo_on;
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: record frame times while the info display is on, and write the report when it is turned off
+        // mormiRace: record frame times while the info display is on, and write the report when it is turned off
         Perf_SetEnabled(gInfo_on);
 #endif
         if (gInfo_on) {
@@ -139,7 +139,7 @@ void ToggleInfo(void) {
 // FUNCTION: CARM95 0x004706fa
 void CalculateFrameRate(void) {
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: the frames of the last quarter of a second. The original averages the rate of single frames, which is wrong
+    // mormiRace: the frames of the last quarter of a second. The original averages the rate of single frames, which is wrong
     // when they take 2 or 3 whole milliseconds, and changes too fast to be read.
     static tU32 since;
     static int frames;
@@ -535,7 +535,7 @@ void UpdateFramePeriod(tU32* pCamera_period) {
             gFrame_period += error;
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: take the time that really passed. The average above is in whole milliseconds, so with short frames the game
+        // mormiRace: take the time that really passed. The average above is in whole milliseconds, so with short frames the game
         // would run up to a quarter too slow, or too fast after a longer one. Never 0, the period is divided by.
         // A long stop (over 500 ms) is handled above.
         if (new_tick_count - gActual_last_tick_count <= 500) {
@@ -684,7 +684,7 @@ static void MoveCamera(tU32 pCamera_period) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: a frame with several players at this computer. MainGameLoop does everything for the first one, and what happens once for all; at the
+// mormiRace: a frame with several players at this computer. MainGameLoop does everything for the first one, and what happens once for all; at the
 // same moments these do for each of the others what belongs to a player.
 
 static void PlayerStarts(tU32 pUnused) {

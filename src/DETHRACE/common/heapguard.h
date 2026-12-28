@@ -1,7 +1,7 @@
 #ifndef HEAPGUARD_H
 #define HEAPGUARD_H
 
-// dethrace-wide: the guard around the blocks of memory, for drmem.c
+// mormiRace: the guard around the blocks of memory, for drmem.c
 
 #include "dr_types.h"
 

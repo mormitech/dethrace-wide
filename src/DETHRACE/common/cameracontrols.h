@@ -1,7 +1,7 @@
 #ifndef CAMERACONTROLS_H
 #define CAMERACONTROLS_H
 
-// dethrace-wide: the camera on the controller, for controls.c
+// mormiRace: the camera on the controller, for controls.c
 
 #include "dr_types.h"
 

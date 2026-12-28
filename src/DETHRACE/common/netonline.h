@@ -1,7 +1,7 @@
 #ifndef NETONLINE_H
 #define NETONLINE_H
 
-// dethrace-wide: gLink_network (netlink.h) over UDP. The host is the centre: every computer is connected to the host only, and what a player says to all goes
+// mormiRace: gLink_network (netlink.h) over UDP. The host is the centre: every computer is connected to the host only, and what a player says to all goes
 // through the host, which also checks that they may say it. docs/NETWORK.md
 //
 // In pd_net_info a player has the number of their computer (the host is 0) with port 0. A game that was found has a number in the list of found games and

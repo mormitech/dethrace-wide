@@ -49,7 +49,7 @@ ma_sound cda_sound;
 int cda_sound_initialized;
 int ma_engine_initialized;
 
-// dethrace-wide: everything that is played also goes to the video that is recorded (capture.c)
+// mormiRace: everything that is played also goes to the video that is recorded (capture.c)
 static ma_data_converter gCapture_converter;
 static int gCapture_ready;
 

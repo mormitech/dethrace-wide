@@ -1,4 +1,4 @@
-// dethrace-wide: a video with made-up pictures and sound, without the game's files: DETHRACE_CAPTURE_TEST=1, also in CI. In every second there is one white
+// mormiRace: a video with made-up pictures and sound, without the game's files: DETHRACE_CAPTURE_TEST=1, also in CI. In every second there is one white
 // picture and at the same moment a short beep, so sound and picture can be compared in the file. On the way the pictures stop for a while, as when a
 // race is loaded, and the sound stops for a while, as when the sound device is changed: the beeps after that must still be in their places.
 

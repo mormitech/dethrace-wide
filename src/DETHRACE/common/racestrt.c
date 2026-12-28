@@ -2695,7 +2695,7 @@ void DrawAnItem__racestrt(int pX, int pY_index, int pFont_index, char* pText) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: the original said "ready" for everybody as soon as they were here. Now each player does it, and can take it back. A, Space or Enter
+// mormiRace: the original said "ready" for everybody as soon as they were here. Now each player does it, and can take it back. A, Space or Enter
 // is "ready" as long as neither of the screen's buttons is chosen; left, right and down go to the buttons, up goes back.
 // A game that was started with options (--host, --connect) goes on by itself, as before; so does one without a network.
 unsigned gReady_down[MAX_SEATS];

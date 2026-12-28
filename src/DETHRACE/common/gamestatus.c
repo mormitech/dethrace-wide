@@ -1,4 +1,4 @@
-// dethrace-wide: what goes on in the race, for the MCP tools, the recorded drives and the crash report (harness/gamestate.h)
+// mormiRace: what goes on in the race, for the MCP tools, the recorded drives and the crash report (harness/gamestate.h)
 
 #include "gamestatus.h"
 #include "finteray.h"
@@ -13,7 +13,7 @@
 
 #ifdef DETHRACE_FIX_BUGS
 
-// dethrace-wide: fills the race snapshot for the MCP tools game_get_state and game_get_map
+// mormiRace: fills the race snapshot for the MCP tools game_get_state and game_get_map
 static double GsHeading(const br_vector3* pForward) {
 
     return atan2(-pForward->v[0], -pForward->v[2]) * 180.0 / 3.14159265358979;

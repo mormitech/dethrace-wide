@@ -1654,7 +1654,7 @@ void CheckOtherRacingKeys(void) {
         gLast_repair_time = GetTotalTime();
         gRepair_last_time = 1;
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: damage and price are whole numbers. Repaired in steps of the same size at every frame rate, it takes as long and costs as much
+        // mormiRace: damage and price are whole numbers. Repaired in steps of the same size at every frame rate, it takes as long and costs as much
         if (!NeedToExpandBoundingBox && gTick_period != 0) {
 #else
         if (!NeedToExpandBoundingBox) {
@@ -1972,7 +1972,7 @@ void GetPowerup(int pNum) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: more keys, on every computer, for keyboards without Insert, Delete, End and Page Down (a MacBook's).
+// mormiRace: more keys, on every computer, for keyboards without Insert, Delete, End and Page Down (a MacBook's).
 // The original's keys work too. A key that the player has given to something else keeps that.
 static int KeyIsTaken(int pKey) {
     static const int numbers[] = { KEYMAP_EDITMODE_0, KEYMAP_EDITMODE_1, KEYMAP_EDITMODE_2, KEYMAP_EDITMODE_3, KEYMAP_EDITMODE_4,
@@ -2025,7 +2025,7 @@ static void Shortcuts(void) {
     }
 }
 
-// dethrace-wide: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
+// mormiRace: the keys of a player with a split screen, as CheckSystemKeys for the first one. Quitting, help, sound and so on are the first player's.
 void CheckPlayersKeys(void) {
     SEAT_VAR static int down[10];
     static const struct {
@@ -2231,13 +2231,13 @@ void PollCarControls(tU32 pTime_difference) {
             }
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide, game controller: the left stick and triggers are analog, using the game's joystick inputs (0..65535)
+        // mormiRace, game controller: the left stick and triggers are analog, using the game's joystick inputs (0..65535)
         gGas_pull = 0.0f;
         gReverse_pull = 0.0f;
         if (gGamepad_connected) {
             if (gGamepad_acc > 0.0f && !gRace_finished && !gProgram_state.current_car.knackered && !gWait_for_it) {
                 {
-                    // dethrace-wide, gas pedal: the trigger asks for a speed (its pull times the car's top speed); the engine pushes toward it and no
+                    // mormiRace, gas pedal: the trigger asks for a speed (its pull times the car's top speed); the engine pushes toward it and no
                     // further, instead of adding speed for as long as the trigger is held. The push itself is worked out in every physics step, see
                     // GentleGas in car.c. A (nearly) full pull is full power. In reverse this trigger is the brake and the
                     // other one the gas (gReverse_pull).
@@ -2332,7 +2332,7 @@ void PollCarControls(tU32 pTime_difference) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: milliseconds since the controller last moved the camera
+// mormiRace: milliseconds since the controller last moved the camera
 SEAT_VAR static float gYaw_idle_ms;
 #endif
 
@@ -2435,7 +2435,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             gCamera_reset = 0;
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide, game controller: the right stick swings the camera sideways and orbits it up or down (stick up = camera up);
+        // mormiRace, game controller: the right stick swings the camera sideways and orbits it up or down (stick up = camera up);
         // when released it eases back. All its numbers are live settings, see harness/camstick.h.
         if (gGamepad_connected) {
             PollStickYaw(pTime_difference, swirl_mode);
@@ -2444,7 +2444,7 @@ static void PollCameraControlsOriginal(tU32 pTime_difference) {
             CamStick_Stop();
             gCamera_pitch = 0.0f;
         }
-        // dethrace-wide, game controller: when the camera is not being swung and the car is driving,
+        // mormiRace, game controller: when the camera is not being swung and the car is driving,
         // it eases back to the view straight behind the car
         gYaw_idle_ms = (flag || left || right || CamStick_Moving(eCamStick_yaw)) ? 0.0f : gYaw_idle_ms + pTime_difference;
         {

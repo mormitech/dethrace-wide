@@ -1,4 +1,4 @@
-// dethrace-wide: does the exchange of the seats work in this build? It hangs on the compiler and the linker, so every system has to prove it.
+// mormiRace: does the exchange of the seats work in this build? It hangs on the compiler and the linker, so every system has to prove it.
 // This is a file of its own: the compiler must not see that Seat_Enter changes variables that nobody else can reach.
 
 #include "globvars.h"

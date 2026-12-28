@@ -1,7 +1,7 @@
 #ifndef SEATINPUT_H
 #define SEATINPUT_H
 
-// dethrace-wide: which player uses which keyboard or controller (docs/MULTIPLAYER.md).
+// mormiRace: which player uses which keyboard or controller (docs/MULTIPLAYER.md).
 // With one player nothing has to be given out: all keyboards and the first controller are theirs, as always.
 // With several players each one has the device that was given to them, in the race. In menus every device works.
 

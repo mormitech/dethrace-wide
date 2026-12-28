@@ -1,4 +1,4 @@
-# dethrace-wide: the automatic tests, see docs/TESTING.md. "ctest" runs them all.
+# mormiRace: the automatic tests, see docs/TESTING.md. "ctest" runs them all.
 
 # The unit tests: a program of its own, made of the game's compiled files without its main(). So the tested code is exactly what the game has, and the
 # game contains nothing of the tests.

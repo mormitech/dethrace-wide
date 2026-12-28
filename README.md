@@ -1,14 +1,18 @@
-# Dethrace Wide
+# mormiRace
 
 **Carmageddon (1997) on a modern PC: true widescreen, unlocked frame rate, and full game controller support. All in the original software renderer.**
 
-Dethrace Wide is a fork of [Dethrace](https://github.com/dethrace-labs/dethrace), the open source rebuild of the Carmageddon engine. It keeps the original look of the game (the pixel-art software renderer, no OpenGL needed) and adds the things you expect from a game today. It runs on Windows, macOS and Linux.
+mormiRace is a fork of [Dethrace](https://github.com/dethrace-labs/dethrace), the open source rebuild of the Carmageddon engine. It keeps the original look of the game (the pixel-art software renderer, no OpenGL needed) and adds the things you expect from a game today. It runs on Windows, macOS and Linux.
+
+mormiRace was called Dethrace Wide up to version 1.2.4. The program itself, its settings file and its folders are still called `dethrace`, so your settings and saved games stay where they are.
 
 You need your own copy of Carmageddon (for example from [GOG](https://www.gog.com/game/carmageddon_max_pack)). This project contains no game data.
 
+This is a free, unofficial fan project. It is not connected with or approved by the owners of Carmageddon; the name is only used to say which game it runs.
+
 ## The easy way: DOSlib
 
-[DOSlib](https://github.com/mormitech/dos-library) is a desktop app that finds your Carmageddon, installs Dethrace Wide with its widescreen art, sets up the resolution for your screen, and keeps both up to date. Download it, point it at your games folder, press Play.
+[DOSlib](https://github.com/mormitech/dos-library) is a desktop app that finds your Carmageddon, installs mormiRace with its widescreen art, sets up the resolution for your screen, and keeps both up to date. Download it, point it at your games folder, press Play.
 
 ## Features
 

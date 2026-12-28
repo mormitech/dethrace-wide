@@ -1,4 +1,4 @@
-// dethrace-wide, playing with other computers: who is let in: versions, the password, those who were thrown out, and coming back
+// mormiRace, playing with other computers: who is let in: versions, the password, those who were thrown out, and coming back
 
 #include "globvrpb.h"
 #include "harness/config.h"

@@ -1,4 +1,4 @@
-// dethrace-wide: the instruments of each player on a split screen
+// mormiRace: the instruments of each player on a split screen
 
 #include "splithud.h"
 #include "displays.h"
@@ -8,7 +8,7 @@
 #include "pd/sys.h"
 #include "split.h"
 
-// dethrace-wide: the number of the picture of a character in the font, or -1. The original took what is in the memory behind the font for one that
+// mormiRace: the number of the picture of a character in the font, or -1. The original took what is in the memory behind the font for one that
 // it doesn't have, and in a network game the text can be somebody else's.
 int Letter(const tDR_font* pFont, unsigned char pCh) {
     int chr = pCh - pFont->offset;

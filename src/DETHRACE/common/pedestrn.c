@@ -1037,7 +1037,7 @@ void DetachPedActorFromCar(br_actor* pActor) {
     SetPedPos(ActorToPedestrianData(pActor));
 }
 
-// dethrace-wide: the next picture counts from when this one was due, not from the frame that showed it
+// mormiRace: the next picture counts from when this one was due, not from the frame that showed it
 #ifdef DETHRACE_FIX_BUGS
 #define VARIABLE_FROM_NOW (the_time - pPedestrian->last_frame > 2.f * frame_period + 100.f)
 #else
@@ -1327,7 +1327,7 @@ int MungePedestrianAction(tPedestrian_data* pPedestrian, float pDanger_level) {
         return 0;
     }
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: they make up their mind (partly by chance) as often at every frame rate
+    // mormiRace: they make up their mind (partly by chance) as often at every frame rate
     if (gTick_period == 0) {
         return 0;
     }
@@ -1388,7 +1388,7 @@ void MakeFlagWavingBastardWaveHisFlagWhichIsTheProbablyTheLastThingHeWillEverDo(
     }
 }
 
-// dethrace-wide: falls with the speed in the middle of the frame, which is exact for any frame rate
+// mormiRace: falls with the speed in the middle of the frame, which is exact for any frame rate
 #ifdef DETHRACE_FIX_BUGS
 #define FALL_MIDDLE (grav_times_period / 2.f)
 #else
@@ -1426,7 +1426,7 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
             terminal_speed = the_action->initial_speed;
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: speeds up in steps of 1 ms, so it walks the same way at every frame rate
+        // mormiRace: speeds up in steps of 1 ms, so it walks the same way at every frame rate
         if (gPedestrian_speed_factor == 1.f) {
             tU32 ms;
 
@@ -1454,7 +1454,7 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
                 pPedestrian->current_speed = terminal_speed;
             }
 #ifdef DETHRACE_FIX_BUGS
-            // dethrace-wide: this slows down again and again, so the fast and slow pedestrians power-ups depended on the frame rate
+            // mormiRace: this slows down again and again, so the fast and slow pedestrians power-ups depended on the frame rate
             if (gTick_period != 0 || gPedestrian_speed_factor > 1.f)
 #endif
             {
@@ -2211,7 +2211,7 @@ void CheckPedestrianDeathScenario(tPedestrian_data* pPedestrian) {
                             }
                         }
 #ifdef DETHRACE_FIX_BUGS
-                        // dethrace-wide: a light tap in the controller when the player's own car hits a pedestrian (not for power-ups, the
+                        // mormiRace: a light tap in the controller when the player's own car hits a pedestrian (not for power-ups, the
                         // electric ray, or a pedestrian hit by something the player pushed)
                         if (the_car->driver == eDriver_local_human && !proximity_rayed && !billiards_shot && pPedestrian->ref_number < 100) {
                             SeatInput_VibratePedestrian(the_car);
@@ -4033,7 +4033,7 @@ void DoPedReport(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: ends and records the rays, once per frame. RenderProximityRays draws them, once for every view.
+// mormiRace: ends and records the rays, once per frame. RenderProximityRays draws them, once for every view.
 void UpdateProximityRays(void) {
     int i;
     tU32 the_time;

@@ -1,4 +1,4 @@
-// dethrace-wide: before a network race: every player at this computer says that they are ready, and the host can throw somebody out
+// mormiRace: before a network race: every player at this computer says that they are ready, and the host can throw somebody out
 
 #include "readyscreen.h"
 #include "controls.h"

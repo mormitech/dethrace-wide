@@ -1,4 +1,4 @@
-// dethrace-wide: does every player get their own device, and only that? With made-up keyboards and controllers, so every system can check it
+// mormiRace: does every player get their own device, and only that? With made-up keyboards and controllers, so every system can check it
 // (part of DETHRACE_SEAT_TEST=1).
 
 #include "cameracontrols.h"

@@ -111,7 +111,7 @@ void ResetOilSpills(void) {
     }
 }
 
-// dethrace-wide: the car is about to go (its player has left the race)
+// mormiRace: the car is about to go (its player has left the race)
 void Oil_ForgetCar(tCar_spec* pCar) {
     int i;
 

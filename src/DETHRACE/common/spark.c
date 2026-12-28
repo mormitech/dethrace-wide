@@ -147,7 +147,7 @@ SEAT_VAR br_matrix34 gSmoke_camera_to_world;
 // Bugfix: At higher FPS, flame animation runs too quickly, so introduce a new frame timer
 #define FLAME_ANIMATION_FRAME_INTERVAL 40
 
-// dethrace-wide: the ragged edges of smoke and fire were drawn anew in every frame. Now they keep their shape for one step of
+// mormiRace: the ragged edges of smoke and fire were drawn anew in every frame. Now they keep their shape for one step of
 // WIDE_TICK_MS, whatever the frame rate. gSmoke_shape tells the clouds apart.
 static int gSmoke_shape;
 
@@ -470,7 +470,7 @@ void ReplaySparks(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_ac
 // The sparks of this frame: one that ends in it is drawn a last time
 static int gSparks_shown;
 
-// dethrace-wide: moving and drawing are two steps. This one runs once per frame, RenderSparks once for every view.
+// mormiRace: moving and drawing are two steps. This one runs once per frame, RenderSparks once for every view.
 void UpdateSparks(tU32 pTime) {
     int i;
     int step;
@@ -1090,7 +1090,7 @@ void MungeShrapnel(tU32 pTime) {
             continue;
         }
 #ifdef DETHRACE_FIX_BUGS
-        // dethrace-wide: in steps of 1 ms, so the pieces fly the same way at every frame rate
+        // mormiRace: in steps of 1 ms, so the pieces fly the same way at every frame rate
         first = (int)gShrapnel[i].time_sync > 0;
         ms = first ? (int)gShrapnel[i].time_sync : (int)pTime;
         gShrapnel[i].time_sync = 0;
@@ -1175,7 +1175,7 @@ void DrMatrix34Rotate(br_matrix34* mat, br_angle r, br_vector3* a) {
 }
 
 #if defined(DETHRACE_FIX_BUGS)
-// dethrace-wide: the buffers SmokeCircle draws into, so that no line can run outside them (v1.0.26 crashed reading far past the back screen)
+// mormiRace: the buffers SmokeCircle draws into, so that no line can run outside them (v1.0.26 crashed reading far past the back screen)
 static tU8* gSmoke_scr_lo;
 static tU8* gSmoke_scr_hi;
 static tU16* gSmoke_dep_lo;
@@ -1247,7 +1247,7 @@ void SmokeLine(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16*
 }
 
 #if defined(DETHRACE_FIX_BUGS)
-// dethrace-wide: SmokeLine, but a line that would leave the screen or depth buffer is dropped (and reported once per run of bad frames)
+// mormiRace: SmokeLine, but a line that would leave the screen or depth buffer is dropped (and reported once per run of bad frames)
 static void SmokeLineSafe(int l, int x, br_scalar zbuff, int r_squared, tU8* scr_ptr, tU16* depth_ptr, tU8* shade_ptr, br_scalar r_multiplier, br_scalar z_multiplier, br_scalar shade_offset) {
     tU8* s = scr_ptr + gOffset;
     tU16* d = depth_ptr + (gProgram_state.cockpit_on ? gOffset : 0);
@@ -1320,7 +1320,7 @@ void SmokeCircle(br_vector3* o, br_scalar r, br_scalar extra_z, br_scalar streng
     gSmoke_last_circle.aspect = pAspect;
     gSmoke_last_circle.scr_pixels = pRender_screen->pixels;
     gSmoke_last_circle.dep_pixels = pDepth_buffer->pixels;
-    // dethrace-wide: a position, radius or aspect that is not a sane number (behind the camera, infinite) must not turn into a wild pointer
+    // mormiRace: a position, radius or aspect that is not a sane number (behind the camera, infinite) must not turn into a wild pointer
     if (!isfinite(o->v[0]) || !isfinite(o->v[1]) || !isfinite(o->v[2]) || !isfinite(r) || !isfinite(pAspect) || !isfinite(strength) || !isfinite(extra_z) || fabsf(o->v[0]) > 100000.0f
         || fabsf(o->v[1]) > 100000.0f || fabsf(r) > 100000.0f) {
         return;
@@ -1715,7 +1715,7 @@ void DustRotate(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: moves the smoke, once per frame. RenderSmoke draws it, once for every view.
+// mormiRace: moves the smoke, once per frame. RenderSmoke draws it, once for every view.
 void UpdateSmoke(tU32 pTime) {
     const br_scalar slower = expf(-0.002f);
     int i;
@@ -2984,7 +2984,7 @@ void ConditionalSmokeColumn(tCar_spec* pCar, int pDamage_index, int pColour) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: splashes are made in rounds, 120 a second (WIDE_TUNED_FRAME_MS), at every frame rate. The original made one per frame, with a
+// mormiRace: splashes are made in rounds, 120 a second (WIDE_TUNED_FRAME_MS), at every frame rate. The original made one per frame, with a
 // fixed chance of a drop for the player's car, so the amount of water depended on the frame rate.
 #define SPLASH_PERIOD splash_ms
 SEAT_VAR static int gSplash_rounds; // rounds that this frame stands for
@@ -3537,7 +3537,7 @@ void DoModelThing(br_actor* actor, br_model* pModel, br_material* material, void
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: it moved every time it was drawn. Now once per step of the game, however often and for how many players it is drawn
+// mormiRace: it moved every time it was drawn. Now once per step of the game, however often and for how many players it is drawn
 void MungeItCars(void) {
     br_model* first;
     br_model* second;

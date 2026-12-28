@@ -1,7 +1,7 @@
 #ifndef CARCAMERA_H
 #define CARCAMERA_H
 
-// dethrace-wide: the parts of the camera behind the car that are ours, for car.c
+// mormiRace: the parts of the camera behind the car that are ours, for car.c
 
 #include "dr_types.h"
 

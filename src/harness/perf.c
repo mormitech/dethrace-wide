@@ -1,4 +1,4 @@
-// dethrace-wide: the recorder of frame times (perf.h) and its report
+// mormiRace: the recorder of frame times (perf.h) and its report
 
 #include "harness/perf.h"
 

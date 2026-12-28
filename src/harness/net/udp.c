@@ -1,4 +1,4 @@
-// dethrace-wide: connections to other computers over UDP, with the library ENet: guaranteed and fast packets, and packets without a connection
+// mormiRace: connections to other computers over UDP, with the library ENet: guaranteed and fast packets, and packets without a connection
 
 #include "harness/udp.h"
 #include "harness/text.h"

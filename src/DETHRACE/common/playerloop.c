@@ -1,4 +1,4 @@
-// dethrace-wide: what the main loop does for each player at this computer, and the steps between two pictures
+// mormiRace: what the main loop does for each player at this computer, and the steps between two pictures
 
 #include "playerloop.h"
 #include "car.h"
@@ -22,7 +22,7 @@
 
 #ifdef DETHRACE_FIX_BUGS
 
-// dethrace-wide: WIDE_TICK_MS for every step of the physics that this frame does, 0 in the frames in between. What the original did
+// mormiRace: WIDE_TICK_MS for every step of the physics that this frame does, 0 in the frames in between. What the original did
 // once per frame, and what cannot be divided into parts of time, is done in these steps, so it does not depend on the frame rate.
 void UpdateTick(void) {
     static tU32 waiting;
@@ -42,7 +42,7 @@ void UpdateTick(void) {
     }
 }
 
-// dethrace-wide: the original counts at least 10 ms per frame for the camera, so its speed depended on the frame rate. Its settings were
+// mormiRace: the original counts at least 10 ms per frame for the camera, so its speed depended on the frame rate. Its settings were
 // tuned like that at 120 frames per second. Now it runs at that speed at every frame rate; what is left of a millisecond is kept.
 tU32 CameraPeriod(tU32 pPeriod) {
     SEAT_VAR static double rest;

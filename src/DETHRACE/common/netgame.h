@@ -56,13 +56,13 @@ void NetScoreText(int pIndex, int pFlash, char* pText, size_t pSize);
 
 void DoNetScores2(int pOnly_sort_scores);
 
-// dethrace-wide: who won the race of now (index in gNet_players), and the points a player got for it. For the computer that decides
+// mormiRace: who won the race of now (index in gNet_players), and the points a player got for it. For the computer that decides
 enum {
     eRace_everybody_won = -3,
     eRace_undecided = -2,
     eRace_nobody_won = -1
 };
-// dethrace-wide: a player at this computer gives up and the others go on, by the rules of the game; the last one who is left has won
+// mormiRace: a player at this computer gives up and the others go on, by the rules of the game; the last one who is left has won
 void Net_PlayerLeaves(int pIndex);
 void Net_ThrowOut(int pIndex);
 int Net_IsGone(int pIndex); // left the game while others at the same computer play on
@@ -127,7 +127,7 @@ void DefaultNetName(void);
 
 void NetSendPointCrush(tCar_spec* pCar, tU16 pCrush_point_index, br_vector3* pEnergy_vector);
 
-// dethrace-wide
+// mormiRace
 int NetCarIsDrivenHere(tCar_spec* pCar); // by a player at this computer
 int NetDentIsDecidedHere(tCar_spec* pCar, int pHit_a_car);
 void NetSendDent(tCar_spec* pCar, int pModel_index, int pCrush_point_index, br_vector3* pEnergy_vector);

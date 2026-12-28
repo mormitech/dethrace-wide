@@ -1,7 +1,7 @@
 #ifndef CAPSOUND_H
 #define CAPSOUND_H
 
-/* dethrace-wide, for the recording only: the sound of a video, kept in step with the pictures. */
+/* mormiRace, for the recording only: the sound of a video, kept in step with the pictures. */
 
 #include "capimage.h"
 #include "harness/capture.h"

@@ -11,7 +11,7 @@ void S3BindListenerPositionBRender(br_vector3* pos);
 void S3BindListenerVelocityBRender(br_vector3* vel);
 void S3BindListenerLeftBRender(br_vector3* left);
 
-// dethrace-wide: several players with one pair of speakers. Every sound is played once, as the listener nearest to it hears it, and where it is to the
+// mormiRace: several players with one pair of speakers. Every sound is played once, as the listener nearest to it hears it, and where it is to the
 // left or the right of them counts half. With 0 listeners it is the one bound above, as in the original.
 #define S3_LISTENERS 4
 typedef struct tS3_listener {

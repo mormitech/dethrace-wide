@@ -1,4 +1,4 @@
-// dethrace-wide: pedestrians for each picture of a split screen, and in a network game
+// mormiRace: pedestrians for each picture of a split screen, and in a network game
 
 #include "globvars.h"
 #include "graphics.h"
@@ -69,7 +69,7 @@ void TurnPedestriansToView(void) {
 
 #endif
 
-// dethrace-wide: how many can still be run over
+// mormiRace: how many can still be run over
 int PedestriansLeft(void) {
     br_vector3 place;
     int left = 0;
@@ -95,7 +95,7 @@ void PedestriansKeep(int pCount, tPlayer_ID pMurderer) {
     }
 }
 
-// dethrace-wide: the car is about to go (its player has left the race)
+// mormiRace: the car is about to go (its player has left the race)
 void Peds_ForgetCar(tCar_spec* pCar) {
     br_actor* actor;
     tNon_car_spec* ncar;

@@ -708,7 +708,7 @@ static char smk_render_palette(struct smk_video_t* s, unsigned char* p, unsigned
             size--;
 
             /* overflow: see if we write/read beyond 256colors.
-                dethrace-wide: without the check of overlapping entries, as in libsmacker's own fix of 22 February 2026 (acad48d): the copy is made
+                mormiRace: without the check of overlapping entries, as in libsmacker's own fix of 22 February 2026 (acad48d): the copy is made
                 from another buffer, and the check refused good films and left their colours wrong */
             if (i + count > 256 || src + count > 256) {
                 fprintf(stderr, "libsmacker::palette_render(s,p,size) - ERROR: overflow, 0x40 attempt to copy %d entries from %d to %d\n", count, src, i);

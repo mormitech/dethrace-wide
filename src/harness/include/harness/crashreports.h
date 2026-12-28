@@ -1,7 +1,7 @@
 #ifndef HARNESS_CRASHREPORTS_H
 #define HARNESS_CRASHREPORTS_H
 
-/* Added by dethrace-wide: the crash reports the game wrote (Windows: C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\), for the MCP tools.
+/* Added by mormiRace: the crash reports the game wrote (Windows: C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\), for the MCP tools.
  * Read-only. Reports and files are named by id and name from the listing; no free paths are accepted. */
 
 #include <stddef.h>

@@ -2,8 +2,8 @@
 #define HARNESS_WIDE_TUNING_H
 
 /*
- * dethrace-wide: every number that was picked by feel, in one place, so it is easy to find and change.
- * Times are in milliseconds, speeds in the units noted. These only affect the dethrace-wide additions
+ * mormiRace: every number that was picked by feel, in one place, so it is easy to find and change.
+ * Times are in milliseconds, speeds in the units noted. These only affect the mormiRace additions
  * (game controller, camera, recorder); the original game's own values are not here.
  */
 

@@ -1,7 +1,7 @@
 #ifndef SESSION_H
 #define SESSION_H
 
-// dethrace-wide: a session is one game with several players and the rules of the original network game (docs/MULTIPLAYER.md). Some of its players
+// mormiRace: a session is one game with several players and the rules of the original network game (docs/MULTIPLAYER.md). Some of its players
 // sit at this computer (seats, see seat.h), others elsewhere. The network is an optional part of it, see netlink.h.
 
 #include "dr_types.h"

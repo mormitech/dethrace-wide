@@ -1,4 +1,4 @@
-// dethrace-wide, playing with other computers: finding games, here on the network and at an address
+// mormiRace, playing with other computers: finding games, here on the network and at an address
 
 #include "globvrpb.h"
 #include "harness/perf.h"

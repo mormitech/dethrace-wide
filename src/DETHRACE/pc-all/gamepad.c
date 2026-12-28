@@ -1,4 +1,4 @@
-// dethrace-wide: the controller: its sticks, triggers and buttons become the keys and the steering of the game
+// mormiRace: the controller: its sticks, triggers and buttons become the keys and the steering of the game
 
 #include "gamepad.h"
 #include "devroster.h"
@@ -17,7 +17,7 @@
 
 #ifdef DETHRACE_FIX_BUGS
 
-// Added by dethrace-wide: game controller, used like in GTA. Sticks and triggers are turned
+// Added by mormiRace: game controller, used like in GTA. Sticks and triggers are turned
 // into the game's own key actions, so it follows the player's key mapping and works in menus too.
 static void PressAction(int* pKeys, int pMark, int pKeymap_index) {
     int key = gKey_mapping[pKeymap_index];

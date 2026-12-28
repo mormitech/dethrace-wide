@@ -1,4 +1,4 @@
-// dethrace-wide: part of DETHRACE_NET_TEST=1. Every message goes there and back, and rubbish does no harm.
+// mormiRace: part of DETHRACE_NET_TEST=1. Every message goes there and back, and rubbish does no harm.
 
 #include "globvars.h"
 #include "harness/text.h"

@@ -217,7 +217,7 @@ tU32 gTime_stamp_for_this_munging;
 // GLOBAL: CARM95 0x00530c90
 tS16 gMobile_section;
 
-// dethrace-wide: the original's opponents know one player. Here it is one of all of them, for whichever opponent or cop is being dealt with
+// mormiRace: the original's opponents know one player. Here it is one of all of them, for whichever opponent or cop is being dealt with
 tCar_spec* gPrey; // in a game of one always the car of the player
 tCar_spec* gOpponents_prey[COUNT_OF(gProgram_state.AI_vehicles.opponents)];
 tCar_spec* gCops_prey[COUNT_OF(gProgram_state.AI_vehicles.cops)];
@@ -1607,7 +1607,7 @@ void TeleportOpponentToNearestSafeLocation(tOpponent_spec* pOpponent_spec) {
     while (!found_safe_place) {
         BrVector3Copy(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t, &gProgram_state.AI_vehicles.path_nodes[gProgram_state.AI_vehicles.path_sections[pOpponent_spec->next_sections[section_counter].section_no].node_indices[pOpponent_spec->next_sections[section_counter].direction]].p);
         CalcOpponentConspicuousnessWithAViewToCheatingLikeFuck(pOpponent_spec);
-        // dethrace-wide: with players all over a small track there may be no place that nobody sees
+        // mormiRace: with players all over a small track there may be no place that nobody sees
         if ((pOpponent_spec->player_to_oppo_d > gIn_view_distance && !SeenByOthers(&pOpponent_spec->car_spec->car_master_actor->t.t.translate.t))
             || (gNet_mode != eNet_mode_none && ++tries > 100)) {
             found_safe_place = 1;
@@ -1854,7 +1854,7 @@ int IsNetCarActive(br_vector3* pPoint) {
     br_vector3 tv;
 
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: the original calculates only the cars within 69 metres itself, the others jump from message to message. Six cars are no work today
+    // mormiRace: the original calculates only the cars within 69 metres itself, the others jump from message to message. Six cars are no work today
     if (Session_IsOnline()) {
         return 1;
     }
@@ -2639,7 +2639,7 @@ void SetInitialCopPositions(void) {
     }
 }
 
-// dethrace-wide: was a part of InitOpponents
+// mormiRace: was a part of InitOpponents
 void InitCop(int i) {
 
     gProgram_state.AI_vehicles.cops[i].car_spec->car_ID = i + 0x300;
@@ -2736,7 +2736,7 @@ void InitOpponents(tRace_info* pRace_info) {
     for (i = 0, opponent_number = 0; i < gProgram_state.AI_vehicles.number_of_opponents; i++, opponent_number++) {
         PossibleService();
         if (gNet_mode != eNet_mode_none) {
-            // dethrace-wide: there that list has the players
+            // mormiRace: there that list has the players
             gProgram_state.AI_vehicles.opponents[i].car_spec = NetOpponents_Car(i);
             gProgram_state.AI_vehicles.opponents[i].index = NetOpponents_Index(i);
         } else {
@@ -3952,7 +3952,7 @@ int ConsistencyCheck(void) {
     sections_referenced_by_nodes_array = NULL;
     if (gProgram_state.AI_vehicles.number_of_path_nodes == 0 || gProgram_state.AI_vehicles.number_of_path_sections == 0) {
         // Fix -Wmaybe-uninitialized warning (nodes_referenced_by_sections_array and sections_referenced_by_nodes_array might be reference uninitialized)
-        // dethrace-wide: the arenas of the network game have no opponents, so no paths either. That is not a failure (the game stopped here)
+        // mormiRace: the arenas of the network game have no opponents, so no paths either. That is not a failure (the game stopped here)
         failed = gProgram_state.AI_vehicles.number_of_path_nodes != gProgram_state.AI_vehicles.number_of_path_sections;
         goto cleanup;
     }

@@ -1,7 +1,7 @@
 #ifndef JOINPARTS_H
 #define JOINPARTS_H
 
-// dethrace-wide: what the parts of the screens for several players (join*.c) share. The rest of the game uses joinscreen.h
+// mormiRace: what the parts of the screens for several players (join*.c) share. The rest of the game uses joinscreen.h
 
 #include "dr_types.h"
 #include "harness/devices.h"

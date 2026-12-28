@@ -367,7 +367,7 @@ tFollow_path_result ProcessFollowPath(tOpponent_spec* pOpponent_spec, tProcess_o
         not_our_dir = (br_vector3*)&car_spec->car_master_actor->t.t.mat.m[2];
 #ifdef DETHRACE_FIX_BUGS
         if (pOpponent_spec->physics_me) {
-            // dethrace-wide: they steer by the car's heading in the physics, not by the in-between one that is drawn
+            // mormiRace: they steer by the car's heading in the physics, not by the in-between one that is drawn
             not_our_dir = (br_vector3*)&car_spec->oldmat.m[2];
         }
 #endif
@@ -469,7 +469,7 @@ tFollow_path_result ProcessFollowPath(tOpponent_spec* pOpponent_spec, tProcess_o
             desired_speed = data->desired_speed * effective_speed_factor;
             error = desired_speed - speed;
 #ifdef DETHRACE_FIX_BUGS
-            // dethrace-wide: the original adds the whole error once per frame, so opponents pushed the pedal harder at a higher frame rate
+            // mormiRace: the original adds the whole error once per frame, so opponents pushed the pedal harder at a higher frame rate
             acc = data->prev_acc + error * (float)(gFrame_period_for_this_munging / WIDE_TUNED_FRAME_MS)
                 + (error - data->prev_acc_error) * (float)(1000.0 / WIDE_TUNED_FRAME_MS * 0.1);
 #else

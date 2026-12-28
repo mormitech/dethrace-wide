@@ -1,7 +1,7 @@
 #ifndef HARNESS_KEYBOARDS_H
 #define HARNESS_KEYBOARDS_H
 
-/* dethrace-wide: several keyboards, each for its own player. The system usually makes one of all keyboards. Windows also tells which one a key is on
+/* mormiRace: several keyboards, each for its own player. The system usually makes one of all keyboards. Windows also tells which one a key is on
    ("raw input"); the other systems do not, or only with a special permission. Then there is one keyboard, and two players can share it.
 
    A keyboard is in the list of devices from its first key press on: much that says it is a keyboard is a mouse or a headset with a button. */

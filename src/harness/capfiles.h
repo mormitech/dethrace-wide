@@ -1,7 +1,7 @@
 #ifndef CAPFILES_H
 #define CAPFILES_H
 
-/* dethrace-wide, for the recording only: where the files go, finding ffmpeg, and reading saved files for the MCP client. */
+/* mormiRace, for the recording only: where the files go, finding ffmpeg, and reading saved files for the MCP client. */
 
 #ifdef _WIN32
 #define CAP_POPEN _popen

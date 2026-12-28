@@ -1,4 +1,4 @@
-// dethrace-wide: how the camera behind the car swings when a controller drives: it does not chase a car that spins, waits before it goes to the
+// mormiRace: how the camera behind the car swings when a controller drives: it does not chase a car that spins, waits before it goes to the
 // other side of a car that reverses, and never takes the view from the player. SwingCamera (car.c) calls these in this order.
 
 #include "camswing.h"
@@ -43,7 +43,7 @@ SEAT_VAR static tSwing gSwing;
 // still goes that way
 SEAT_VAR int gCamera_swing_cut = 0;
 
-// dethrace-wide, two stages: the camera sets off for the side where the car drives to now (harness/camflip.h)
+// mormiRace, two stages: the camera sets off for the side where the car drives to now (harness/camflip.h)
 void StartTwoStageFlip(tCar_spec* c, const br_vector3* pTravel, double pAlign) {
 
     gCamera_sign = pAlign < 0.0;

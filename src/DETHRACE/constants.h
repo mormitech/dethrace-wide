@@ -848,7 +848,7 @@ enum {
     NETMSGID_GAMESCORES = 0x1d,
     NETMSGID_OILSPILL = 0x1e,
     NETMSGID_CRUSHPOINT = 0x1f,
-    NETMSGID_CHAT = 0x20, // dethrace-wide
+    NETMSGID_CHAT = 0x20, // mormiRace
     NETMSGID_WEATHER = 0x21,
     NETMSGID_NONE = 0x22,
 };

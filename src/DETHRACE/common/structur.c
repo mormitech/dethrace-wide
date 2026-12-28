@@ -69,7 +69,7 @@ int gOpponent_mix[10][5] = {
 SEAT_VAR tU32 gLast_checkpoint_time;
 
 // GLOBAL: CARM95 0x00551dbc
-SEAT_VAR tRace_over_reason gRace_over_reason; // dethrace-wide: one player wins, another at the same computer loses
+SEAT_VAR tRace_over_reason gRace_over_reason; // mormiRace: one player wins, another at the same computer loses
 
 #ifdef DETHRACE_FIX_BUGS
 // This avoids the main menu fading out and reappearing when starting the game with -nocutscenes
@@ -266,7 +266,7 @@ void CheckCheckpoints(void) {
     // in single-player mode (=eNet_mode_none), only the player will be checked,
     // in multi-player, the host + clients will be tested, there are no drone opponents there
 #ifdef DETHRACE_FIX_BUGS
-    // dethrace-wide: there can be opponents now. They drive along, and pass no checkpoints
+    // mormiRace: there can be opponents now. They drive along, and pass no checkpoints
     for (cat = 0; cat <= (gNet_mode != eNet_mode_none ? eVehicle_net_player : eVehicle_self); cat++) {
 #else
     for (cat = 0; cat <= gNet_mode; cat++) {

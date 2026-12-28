@@ -1,4 +1,4 @@
-// dethrace-wide: -quickstart, --local-players, --host and --connect: from the command line straight into a race
+// mormiRace: -quickstart, --local-players, --host and --connect: from the command line straight into a race
 
 #include "devroster.h"
 #ifdef DETHRACE_PLATFORM_LAB

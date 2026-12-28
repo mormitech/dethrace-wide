@@ -1,7 +1,7 @@
 #ifndef SEAT_H
 #define SEAT_H
 
-// dethrace-wide: a seat is everything that one player at this computer has: car, camera, controls, HUD, credits, messages (docs/MULTIPLAYER.md).
+// mormiRace: a seat is everything that one player at this computer has: car, camera, controls, HUD, credits, messages (docs/MULTIPLAYER.md).
 // Seat 0 is active unless the code is between Seat_Enter and Seat_Leave.
 
 #include "dr_types.h"

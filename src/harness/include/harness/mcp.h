@@ -2,7 +2,7 @@
 #define HARNESS_MCP_H
 
 /*
- * dethrace-wide: a small MCP (Model Context Protocol) server inside the game, for tuning the automatic camera while the game runs.
+ * mormiRace: a small MCP (Model Context Protocol) server inside the game, for tuning the automatic camera while the game runs.
  *
  * Off by default. Start the game with --mcp-port=7777 (or just --mcp for that port) and connect an MCP client to
  *   http://127.0.0.1:7777/mcp

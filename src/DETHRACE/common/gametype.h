@@ -1,7 +1,7 @@
 #ifndef GAMETYPE_H
 #define GAMETYPE_H
 
-// dethrace-wide: game types the original does not have. The original's seven are looked up by their number in many tables (texts, race lists, costs);
+// mormiRace: game types the original does not have. The original's seven are looked up by their number in many tables (texts, race lists, costs);
 // a new one takes from there what belongs to the type it is most like, and the rest is here. docs/MULTIPLAYER.md, "New game types"
 
 #include "dr_types.h"

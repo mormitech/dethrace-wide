@@ -14,7 +14,7 @@
 #include "harness/udp.h"
 
 extern int Harness_Init(int* argc, char* argv[]);
-extern void Harness_Quit(void); // dethrace-wide: was int, and in the web version a call with the wrong type stops the program
+extern void Harness_Quit(void); // mormiRace: was int, and in the web version a call with the wrong type stops the program
 extern int original_main(int pArgc, char* pArgv[]);
 extern int Seat_Test(void);
 extern int NetCodec_Test(void);

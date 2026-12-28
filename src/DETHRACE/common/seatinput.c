@@ -1,4 +1,4 @@
-// dethrace-wide: which player uses which keyboard or controller (seatinput.h), and what each of them presses now
+// mormiRace: which player uses which keyboard or controller (seatinput.h), and what each of them presses now
 
 #include "seatinput.h"
 #include "constants.h"

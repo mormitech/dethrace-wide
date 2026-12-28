@@ -1,4 +1,4 @@
-// dethrace-wide: the screen after a race with several players: the points, and what comes next
+// mormiRace: the screen after a race with several players: the points, and what comes next
 
 #include "displays.h"
 #include "gametype.h"

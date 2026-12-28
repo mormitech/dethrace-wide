@@ -483,7 +483,7 @@ if(DETHRACE_ASAN AND WIN32)
     set_target_properties(dethrace PROPERTIES OUTPUT_NAME "dethrace-asan")
 endif()
 
-# dethrace-wide: the warnings that are off for the original code are on for our own files, which are all that original-files.txt does not have
+# mormiRace: the warnings that are off for the original code are on for our own files, which are all that original-files.txt does not have
 if(NOT MSVC_42_FOR_RECCMP)
     file(STRINGS "${CMAKE_SOURCE_DIR}/tools/original-files.txt" original_files)
     get_target_property(our_files dethrace SOURCES)

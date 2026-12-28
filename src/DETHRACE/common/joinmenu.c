@@ -1,4 +1,4 @@
-// dethrace-wide: what all screens for several players are made of: the frame, words, and the buttons of every device
+// mormiRace: what all screens for several players are made of: the frame, words, and the buttons of every device
 
 #include "displays.h"
 #include "flicplay.h"

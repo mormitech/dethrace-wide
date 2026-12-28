@@ -1,4 +1,4 @@
-// dethrace-wide: the pointer of the controller's wheel (devroster.c): the game's own severed hand (HANDX.PIX / HANDPX.PIX), rotated so the finger points outwards
+// mormiRace: the pointer of the controller's wheel (devroster.c): the game's own severed hand (HANDX.PIX / HANDPX.PIX), rotated so the finger points outwards
 
 #include "devparts.h"
 #include "graphics.h"

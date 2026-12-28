@@ -4041,7 +4041,7 @@ int RestoreOptions(void) {
             } else if (!strcmp(token, "PlayerName")) {
                 fgets(line, 80, f);
                 s = strtok(line, "\n\r");
-                if (s != NULL && arg >= 0 && (int)arg < COUNT_OF(gProgram_state.player_name)) { // dethrace-wide: an empty name, or one written by hand
+                if (s != NULL && arg >= 0 && (int)arg < COUNT_OF(gProgram_state.player_name)) { // mormiRace: an empty name, or one written by hand
                     Text_Copy(gProgram_state.player_name[(int)arg], sizeof(gProgram_state.player_name[0]), s);
                 }
             } else if (!strcmp(token, "EVolume")) {

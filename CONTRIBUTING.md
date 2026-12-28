@@ -1,4 +1,4 @@
-# Working on dethrace-wide
+# Working on mormiRace
 
 This is a fork of [dethrace](https://github.com/dethrace-labs/dethrace). A fault that is there too is best reported there.
 
@@ -12,8 +12,8 @@ system, and how many players. On Windows add the crash report, if there is one: 
 You need CMake, Ninja, a C compiler and SDL2.
 
 ```sh
-git clone --recursive https://github.com/mormitech/dethrace-wide
-cd dethrace-wide
+git clone --recursive https://github.com/mormitech/mormiRace
+cd mormiRace
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 ```
@@ -38,7 +38,7 @@ GitHub checks the same, except the drives, and builds for Windows and Linux. A w
 **Two kinds of files.** `tools/original-files.txt` lists the files that are dethrace's; all others are ours.
 
 - In dethrace's files we change as little as possible, so that its new versions can be taken over. A change sits in `#ifdef DETHRACE_FIX_BUGS`, has a comment
-  `// dethrace-wide:`, and is best only a call to a file of ours. These files are not formatted anew. dethrace's own rules:
+  `// mormiRace:`, and is best only a call to a file of ours. These files are not formatted anew. dethrace's own rules:
   [CONTRIBUTING.md](https://github.com/dethrace-labs/dethrace/blob/main/CONTRIBUTING.md).
 - Our files: where things are is in [docs/CODE_LAYOUT.md](docs/CODE_LAYOUT.md). What the parts of a feature share is in a header `...parts.h`.
 

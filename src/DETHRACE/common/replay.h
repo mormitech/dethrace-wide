@@ -50,7 +50,7 @@ void MoveToStartOfReplay(void);
 
 void ToggleReplay(void);
 
-// dethrace-wide: in a game with several players
+// mormiRace: in a game with several players
 int Replay_AfterRace(void);    // the race is over and there is something to see
 void Replay_Want(int pSeat);   // begins at the end of this frame, with the car of this seat
 

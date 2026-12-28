@@ -296,7 +296,7 @@ int Harness_Init(int* argc, char* argv[]) {
     harness_game_config.physics_per_frame = 0;
     harness_game_config.local_players = 1;
     harness_game_config.game_type = -1;
-    // dethrace-wide: no frame cap by default. The display's vsync paces the game (120 Hz, 144 Hz...)
+    // mormiRace: no frame cap by default. The display's vsync paces the game (120 Hz, 144 Hz...)
     harness_game_config.fps = 0;
     // do not freeze timer
     harness_game_config.freeze_timer = 0;
@@ -310,7 +310,7 @@ int Harness_Init(int* argc, char* argv[]) {
     harness_game_config.start_full_screen = 1;
     // Disable gore check emulation
     harness_game_config.gore_check = 0;
-    // dethrace-wide: the volume sliders in Options are available by default
+    // mormiRace: the volume sliders in Options are available by default
     harness_game_config.sound_options = 1;
     // Skip binding socket to allow local network testing
     harness_game_config.no_bind = 0;
@@ -343,7 +343,7 @@ int Harness_Init(int* argc, char* argv[]) {
     if ((harness_game_config.net_host || harness_game_config.net_connect[0] != '\0') && !Feature_On(eFeature_network_play)) {
         fprintf(stderr, "%s\n", gNo_network_play);
         if (gHarness_platform.ShowErrorMessage != NULL) {
-            gHarness_platform.ShowErrorMessage("Dethrace Wide", gNo_network_play);
+            gHarness_platform.ShowErrorMessage("mormiRace", gNo_network_play);
         }
         return 1;
     }

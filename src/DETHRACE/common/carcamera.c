@@ -1,4 +1,4 @@
-// dethrace-wide: angles and speeds for the camera behind the car, and which cars each picture of a split screen shows
+// mormiRace: angles and speeds for the camera behind the car, and which cars each picture of a split screen shows
 
 #include "carcamera.h"
 #include "car.h"
@@ -19,7 +19,7 @@
 
 SEAT_VAR static tCar_spec* gCamera_slip_car;
 
-// dethrace-wide: the physics moves the cars in steps of 40 ms, ahead of the time that is drawn. The original draws where a car is between two
+// mormiRace: the physics moves the cars in steps of 40 ms, ahead of the time that is drawn. The original draws where a car is between two
 // steps, but not how far it has turned: SimpleRotate ignores negative angles, so cars turned in 25 jumps per second. This turns the car back
 // by pTime seconds, around its centre of mass like RotateCar. Only for drawing: PrepareCars puts the matrix of the physics back.
 void TurnBackForDrawing(tCar_spec* car, br_scalar pTime) {
@@ -108,7 +108,7 @@ void LimitCameraTurn(br_vector3* heading, const br_vector3* from, double max_rad
     heading->v[2] = (br_scalar)z;
 }
 
-// dethrace-wide: the camera follows the way the car goes. When a wheel hits a kerb that direction flickers by a degree or two from one step of
+// mormiRace: the camera follows the way the car goes. When a wheel hits a kerb that direction flickers by a degree or two from one step of
 // the physics to the next, and the whole picture shook with it. So the camera turns with the car itself, without any delay, and only the
 // angle between the car and the way it goes is evened out, by WIDE_CAM_SLIP_MAX_DEG at most: in slides and spins it follows as before.
 void SteadyTravelDirection(tCar_spec* c, br_matrix34* pCar_mat, br_vector3* pDirection, tU32 pTime) {
@@ -139,7 +139,7 @@ void SteadyTravelDirection(tCar_spec* c, br_matrix34* pCar_mat, br_vector3* pDir
     pDirection->v[2] = (br_scalar)-cos(car_h);
 }
 
-// dethrace-wide: the turn (in the sense of DrVector3RotateY) that takes the heading "from" onto the heading "to"
+// mormiRace: the turn (in the sense of DrVector3RotateY) that takes the heading "from" onto the heading "to"
 br_angle SignedYaw(const br_vector3* from, const br_vector3* to) {
     double cr = from->v[0] * to->v[2] - from->v[2] * to->v[0];
     double dt = from->v[0] * to->v[0] + from->v[2] * to->v[2];
@@ -154,7 +154,7 @@ br_angle SignedYaw(const br_vector3* from, const br_vector3* to) {
     return (t1.v[0] * to->v[0] + t1.v[2] * to->v[2]) >= (t2.v[0] * to->v[0] + t2.v[2] * to->v[2]) ? da : (br_angle)(-da);
 }
 
-// dethrace-wide: what moved the view, degree by degree and by cause, for the developer's tools and the recorded drive
+// mormiRace: what moved the view, degree by degree and by cause, for the developer's tools and the recorded drive
 
 typedef struct { // from the last frame
     double view;

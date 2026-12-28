@@ -227,7 +227,7 @@ static const char *get_pipe_chunk_type_name(tPipe_chunk_type type)
 #define PIPING_REQUIRE(V)
 #endif
 
-// dethrace-wide: these places are kept from one car, always the same, whoever of the players here is active
+// mormiRace: these places are kept from one car, always the same, whoever of the players here is active
 #ifdef DETHRACE_FIX_BUGS
 #define REDUCED_FROM (gSeat_count > 1 ? &gSeat_cars[0] : &gProgram_state.current_car)
 #else
@@ -1108,7 +1108,7 @@ void DisposePiping(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: somebody has come or gone during a race. What was recorded has the old numbers of the cars
+// mormiRace: somebody has come or gone during a race. What was recorded has the old numbers of the cars
 void Piping_CarsChanged(void) {
     tCar_spec* car;
     int cat, i;

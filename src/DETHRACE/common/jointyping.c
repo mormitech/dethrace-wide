@@ -1,4 +1,4 @@
-// dethrace-wide: a screen for typing. A keyboard types; a controller chooses from letters on the screen
+// mormiRace: a screen for typing. A keyboard types; a controller chooses from letters on the screen
 
 #include "flicplay.h"
 #include "globvars.h"

@@ -1,7 +1,7 @@
 #ifndef CAMSWING_H
 #define CAMSWING_H
 
-// dethrace-wide: how the camera behind the car swings when a controller drives, for SwingCamera (car.c)
+// mormiRace: how the camera behind the car swings when a controller drives, for SwingCamera (car.c)
 
 #include "dr_types.h"
 

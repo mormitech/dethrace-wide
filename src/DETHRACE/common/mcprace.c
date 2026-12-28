@@ -1,4 +1,4 @@
-// dethrace-wide, MCP: what goes on: race_info, opponents_info, network_info, players_info and map_info
+// mormiRace, MCP: what goes on: race_info, opponents_info, network_info, players_info and map_info
 
 #include "controls.h"
 #include "globvrpb.h"

@@ -1,4 +1,4 @@
-// dethrace-wide, playing with other computers: the messages of the game, in packets and out of them
+// mormiRace, playing with other computers: the messages of the game, in packets and out of them
 
 #include "globvrpb.h"
 #include "harness/perf.h"

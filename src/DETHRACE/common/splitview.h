@@ -1,7 +1,7 @@
 #ifndef SPLITVIEW_H
 #define SPLITVIEW_H
 
-// dethrace-wide: the pictures of a split screen, for graphics.c
+// mormiRace: the pictures of a split screen, for graphics.c
 
 #include "dr_types.h"
 

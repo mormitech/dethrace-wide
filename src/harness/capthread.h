@@ -1,7 +1,7 @@
 #ifndef CAPTHREAD_H
 #define CAPTHREAD_H
 
-/* dethrace-wide, for the recording only: threads, the same way on every system. */
+/* mormiRace, for the recording only: threads, the same way on every system. */
 
 #ifdef _WIN32
 #include <windows.h>

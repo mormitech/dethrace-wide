@@ -439,7 +439,7 @@ void DisposePratcam(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// dethrace-wide: plays the driver's film, once per frame. DoPratcam only draws it.
+// mormiRace: plays the driver's film, once per frame. DoPratcam only draws it.
 void UpdatePratcam(tU32 pThe_time) {
     int i;
     tU32 old_last_time;

@@ -925,7 +925,7 @@ tU32 GetTotalTime(void) {
 
     if (gAction_replay_mode) {
         return gLast_replay_frame_time;
-    } else if (Session_IsOnline()) { // dethrace-wide: a game with everybody at this computer waits while the menu is open, like one alone
+    } else if (Session_IsOnline()) { // mormiRace: a game with everybody at this computer waits while the menu is open, like one alone
         return PDGetTotalTime();
     }
 

@@ -1,4 +1,4 @@
-// dethrace-wide: keeps the last minute of the drive and writes it to a file (drivelog.h). A new column needs a line in kFields and in tDrive_row.
+// mormiRace: keeps the last minute of the drive and writes it to a file (drivelog.h). A new column needs a line in kFields and in tDrive_row.
 
 #include "drivelog.h"
 #include "brender.h"

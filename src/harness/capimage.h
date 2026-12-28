@@ -1,7 +1,7 @@
 #ifndef CAPIMAGE_H
 #define CAPIMAGE_H
 
-/* dethrace-wide, for the recording only: pictures, and writing them as png and gif. */
+/* mormiRace, for the recording only: pictures, and writing them as png and gif. */
 
 #include <stddef.h>
 #include <stdio.h>

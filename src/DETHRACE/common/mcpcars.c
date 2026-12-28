@@ -1,4 +1,4 @@
-// dethrace-wide, MCP: the attributes of cars: car_get, car_set and car_compare
+// mormiRace, MCP: the attributes of cars: car_get, car_set and car_compare
 
 #include "car.h"
 #include "crush.h"

@@ -1,4 +1,4 @@
-// dethrace-wide: screenshots and recordings (capture.h). The game only copies its picture; a thread of its own writes the files
+// mormiRace: screenshots and recordings (capture.h). The game only copies its picture; a thread of its own writes the files
 
 #include "harness/capture.h"
 #include "capfiles.h"

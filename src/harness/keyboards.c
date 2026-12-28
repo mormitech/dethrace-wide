@@ -1,4 +1,4 @@
-// dethrace-wide: which keys are down on each keyboard, for several players with a keyboard each
+// mormiRace: which keys are down on each keyboard, for several players with a keyboard each
 
 #include "harness/keyboards.h"
 

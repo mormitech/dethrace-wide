@@ -1,4 +1,4 @@
-// dethrace-wide: snow and rain in the 3D world (weather.h)
+// mormiRace: snow and rain in the 3D world (weather.h)
 
 #include "weather.h"
 

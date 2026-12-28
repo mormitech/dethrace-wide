@@ -1,4 +1,4 @@
-// dethrace-wide: six ends in one program, one of them the host, over a bad connection: DETHRACE_NET_TEST=1, also in CI. Everything guaranteed has to
+// mormiRace: six ends in one program, one of them the host, over a bad connection: DETHRACE_NET_TEST=1, also in CI. Everything guaranteed has to
 // arrive once and in order, also when it goes from one client through the host to all others; nothing fast may arrive twice.
 
 #include "harness/perf.h"

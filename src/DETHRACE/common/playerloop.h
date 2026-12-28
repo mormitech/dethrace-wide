@@ -1,7 +1,7 @@
 #ifndef PLAYERLOOP_H
 #define PLAYERLOOP_H
 
-// dethrace-wide: the players at this computer, for mainloop.c
+// mormiRace: the players at this computer, for mainloop.c
 
 #include "dr_types.h"
 

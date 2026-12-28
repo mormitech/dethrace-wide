@@ -1,4 +1,4 @@
-// dethrace-wide: who plays at this computer, and with which device: the screen for it, and the file with the names
+// mormiRace: who plays at this computer, and with which device: the screen for it, and the file with the names
 
 #include "displays.h"
 #include "globvars.h"

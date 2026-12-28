@@ -1,7 +1,7 @@
 #ifndef DEVPARTS_H
 #define DEVPARTS_H
 
-// dethrace-wide: what the parts of the controller's wheel share. The rest of the game uses devroster.h
+// mormiRace: what the parts of the controller's wheel share. The rest of the game uses devroster.h
 
 #include "dr_types.h"
 

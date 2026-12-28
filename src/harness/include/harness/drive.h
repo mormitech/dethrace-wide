@@ -2,7 +2,7 @@
 #define HARNESS_DRIVE_H
 
 /*
- * dethrace-wide: car controls for the MCP "drive" tool. The MCP server (harness library) writes the command here, the game's
+ * mormiRace: car controls for the MCP "drive" tool. The MCP server (harness library) writes the command here, the game's
  * pad poll (PollCarControls) applies it and fills in the telemetry.
  */
 

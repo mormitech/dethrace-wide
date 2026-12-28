@@ -1,4 +1,4 @@
-// dethrace-wide: the menu in a race with several players
+// mormiRace: the menu in a race with several players
 
 #include "flicplay.h"
 #include "globvars.h"

@@ -1,7 +1,7 @@
 #ifndef JOINSCREEN_H
 #define JOINSCREEN_H
 
-// dethrace-wide: setting up a game with several players at this computer (docs/MULTIPLAYER.md). Everybody presses a button on their keyboard or
+// mormiRace: setting up a game with several players at this computer (docs/MULTIPLAYER.md). Everybody presses a button on their keyboard or
 // controller to join, then player 1 chooses the game, then everybody their car. The screens use the pictures of the original's menus.
 
 #include "dr_types.h"

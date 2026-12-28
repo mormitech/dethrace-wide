@@ -1,4 +1,4 @@
-// dethrace-wide: the camera on the right stick of the controller, and the zoom that is kept between two starts of the game
+// mormiRace: the camera on the right stick of the controller, and the zoom that is kept between two starts of the game
 
 #include "cameracontrols.h"
 #include "controls.h"
@@ -19,7 +19,7 @@ SEAT_VAR static float gPitch_idle_ms;
 
 #ifdef DETHRACE_FIX_BUGS
 
-// dethrace-wide: the right stick, sideways. Right swings the camera the way the right key does.
+// mormiRace: the right stick, sideways. Right swings the camera the way the right key does.
 void PollStickYaw(tU32 pTime_difference, int pSwirl_mode) {
     SEAT_VAR static double rest; // the part of an angle unit left from the last poll, so slow movements are not rounded away
     double step = CamStick_Step(eCamStick_yaw, gGamepad_camera_yaw, pTime_difference);
@@ -49,7 +49,7 @@ void PollStickYaw(tU32 pTime_difference, int pSwirl_mode) {
     CAM_APPLIED(y0, pSwirl_mode);
 }
 
-// dethrace-wide: the right stick, up and down, and the way back
+// mormiRace: the right stick, up and down, and the way back
 void PollStickPitch(tU32 pTime_difference) {
     SEAT_VAR static float return_ms;
     float deg = gCamera_pitch * 57.29578f;
@@ -97,7 +97,7 @@ void PollStickPitch(tU32 pTime_difference) {
 
 #endif
 
-// dethrace-wide: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart. In a split
+// mormiRace: the camera distance set with the zoom keys and the d-pad is kept in a small file and used again after a restart. In a split
 // screen it belongs to what somebody plays with, not to the number of the player: a line for the controller, one for the keyboard, and so on.
 // "zoom" is the distance of somebody who plays alone.
 #define ZOOM_ALONE "zoom"
@@ -205,7 +205,7 @@ void RememberCameraZoom(tU32 pTime_difference, int pOwn_change, int pMay_load) {
 
 #ifdef DETHRACE_FIX_BUGS
 
-// dethrace-wide: looking back from the cockpit borrows the outside camera while the right stick is pressed, then the cockpit comes back
+// mormiRace: looking back from the cockpit borrows the outside camera while the right stick is pressed, then the cockpit comes back
 void LookBackFromCockpit(void) {
     SEAT_VAR static int borrowed = 0;
 

@@ -399,7 +399,7 @@ void PDRevertPalette(void) {
 }
 
 #ifdef DETHRACE_FIX_BUGS
-// Added by dethrace-wide: what the game is doing, for the frame time report (see Perf_context_hook)
+// Added by mormiRace: what the game is doing, for the frame time report (see Perf_context_hook)
 static void PerfContext(char* buffer, int size) {
     snprintf(buffer, (size_t)size, "racing %d, cockpit %d, view %d, map %d, speed %.0f, position %.1f %.1f, camera mode %d, replay %d",
         gProgram_state.racing, gProgram_state.cockpit_on, (int)gProgram_state.which_view, gMap_mode,
@@ -410,7 +410,7 @@ static void PerfContext(char* buffer, int size) {
 extern void Smoke_CrashContext(void (*print)(const char* fmt, ...));
 extern void NetOnline_CrashContext(void (*print)(const char* fmt, ...));
 
-// Added by dethrace-wide: game state for the crash report (see OS_crash_context_hook)
+// Added by mormiRace: game state for the crash report (see OS_crash_context_hook)
 static void CrashContext(void (*print)(const char* fmt, ...)) {
     print("Screen asked for: %dx%d, full screen %d\n", harness_game_config.screen_width, harness_game_config.screen_height, harness_game_config.start_full_screen);
     print("Graf spec %d: total %dx%d, phys %dx%d\n", gGraf_spec_index, gGraf_specs[gGraf_spec_index].total_width, gGraf_specs[gGraf_spec_index].total_height,
@@ -766,7 +766,7 @@ void PDSetFileVariables(void) {
 void PDBuildAppPath(char* pThe_path) {
     int pos;
 
-    if (getcwd(pThe_path, 255) == NULL) { // dethrace-wide: the name of the folder is too long
+    if (getcwd(pThe_path, 255) == NULL) { // mormiRace: the name of the folder is too long
         strcpy(pThe_path, ".");
     }
     // strcat(pThe_path, "\\");
@@ -912,7 +912,7 @@ void PDAllocateActionReplayBuffer(char** pBuffer, tU32* pBuffer_size) {
 
     // TODO: tidy up
 #if defined(DETHRACE_FIX_BUGS) && !defined(__EMSCRIPTEN__)
-    // dethrace-wide: every frame is recorded, so with many frames per second the replay would only reach back a few seconds
+    // mormiRace: every frame is recorded, so with many frames per second the replay would only reach back a few seconds
     lba = 60000000;
 #else
     lba = 15000000;

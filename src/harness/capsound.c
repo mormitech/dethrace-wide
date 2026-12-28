@@ -1,4 +1,4 @@
-// dethrace-wide: the sound of a video: the audio thread adds what it plays, the thread that writes the video takes it away
+// mormiRace: the sound of a video: the audio thread adds what it plays, the thread that writes the video takes it away
 
 #include "capsound.h"
 

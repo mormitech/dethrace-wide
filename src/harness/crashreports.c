@@ -1,4 +1,4 @@
-// dethrace-wide: finds and reads the crash reports on this computer (crashreports.h), and hides the password in them
+// mormiRace: finds and reads the crash reports on this computer (crashreports.h), and hides the password in them
 
 #include "harness/crashreports.h"
 

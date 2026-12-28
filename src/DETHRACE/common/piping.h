@@ -149,7 +149,7 @@ void ResetPiping(void);
 
 void InitialisePiping(void);
 
-void Piping_CarsChanged(void); // dethrace-wide
+void Piping_CarsChanged(void); // mormiRace
 
 void DisposePiping(void);
 
