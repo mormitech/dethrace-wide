@@ -1,5 +1,4 @@
 #include "playerloop.h"
-#include "mainloop.h"
 #include "car.h"
 #include "controls.h"
 #include "depth.h"
@@ -8,15 +7,16 @@
 #include "graphics.h"
 #include "harness/wide_tuning.h"
 #include "input.h"
+#include "joinscreen.h"
+#include "mainloop.h"
 #include "netgame.h"
 #include "pd/sys.h"
 #include "powerup.h"
+#include "seatinput.h"
+#include "session.h"
 #include "split.h"
 #include "structur.h"
-#include "seatinput.h"
 #include "utility.h"
-#include "joinscreen.h"
-#include "session.h"
 
 // dethrace-wide: what the main loop does for each player at this computer, and the steps between two pictures
 

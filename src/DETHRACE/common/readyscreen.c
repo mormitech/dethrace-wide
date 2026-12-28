@@ -1,22 +1,22 @@
 #include "readyscreen.h"
+#include "controls.h"
 #include "displays.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "grafdata.h"
 #include "harness/config.h"
+#include "harness/devices.h"
 #include "harness/router.h"
+#include "harness/text.h"
 #include "input.h"
 #include "intrface.h"
 #include "netgame.h"
-#include "controls.h"
-#include "network.h"
 #include "netonline.h"
-#include "harness/devices.h"
-#include "seatinput.h"
+#include "network.h"
 #include "pd/sys.h"
+#include "seatinput.h"
 #include "session.h"
 #include "sound.h"
-#include "harness/text.h"
 
 // dethrace-wide: before a network race: every player at this computer says that they are ready, and the host can throw somebody out
 
@@ -318,7 +318,7 @@ int ReadyScreen(const tInterface_spec* pSpec) {
     }
     memcpy(areas, pSpec->mouse_areas, pSpec->number_of_mouse_areas * sizeof(areas[0]));
     memset(&areas[pSpec->number_of_mouse_areas], 0, sizeof(areas[0]));
-    areas[pSpec->number_of_mouse_areas] = (tMouse_area) { { 36, 72 }, { 28, 67 }, { 288, 576 }, { 165, 396 }, -1, -1, 0, ReadyClick };
+    areas[pSpec->number_of_mouse_areas] = (tMouse_area){ { 36, 72 }, { 28, 67 }, { 288, 576 }, { 165, 396 }, -1, -1, 0, ReadyClick };
     spec.mouse_areas = areas;
     spec.number_of_mouse_areas++;
     memset(gReady_down, 0xff, sizeof(gReady_down));

@@ -2,9 +2,9 @@
 
 #include "harness/camtune.h"
 
+#include "harness/seat_var.h"
 #include <math.h>
 #include <string.h>
-#include "harness/seat_var.h"
 
 SEAT_VAR tCamStick_state gCamStick;
 
@@ -28,8 +28,8 @@ typedef struct {
     double deadzone, full_at, curve, curve_amount, min_speed, speed, ease_in, ease_in_ms, ease_out, ease_out_ms, max_accel, invert;
 } tSettings;
 
-#define SETTINGS(axis) \
-    { gCamTune.stick_##axis##_deadzone, gCamTune.stick_##axis##_full_at, gCamTune.stick_##axis##_curve, gCamTune.stick_##axis##_curve_amount, \
+#define SETTINGS(axis)                                                                                                                         \
+    { gCamTune.stick_##axis##_deadzone, gCamTune.stick_##axis##_full_at, gCamTune.stick_##axis##_curve, gCamTune.stick_##axis##_curve_amount,  \
         gCamTune.stick_##axis##_min_speed, gCamTune.stick_##axis##_speed, gCamTune.stick_##axis##_ease_in, gCamTune.stick_##axis##_ease_in_ms, \
         gCamTune.stick_##axis##_ease_out, gCamTune.stick_##axis##_ease_out_ms, gCamTune.stick_##axis##_max_accel, gCamTune.stick_##axis##_invert }
 
@@ -124,7 +124,8 @@ static double StepOnce(int pAxis, double pInput, double pMs) {
     double a = fabs(pInput);
     double wanted = 0.0;
     double method, time, speed, limit;
-    int dir = pInput > 0.0 ? 1 : pInput < 0.0 ? -1 : 0;
+    int dir = pInput > 0.0 ? 1 : pInput < 0.0 ? -1
+                                              : 0;
 
     if (dir != 0) {
         wanted = s.min_speed + (s.speed - s.min_speed) * Curve(a > 1.0 ? 1.0 : a, s.curve, s.curve_amount);
@@ -188,7 +189,8 @@ void CamStick_Stop(void) {
 
 static double Clamp(double v, double lo, double hi) {
 
-    return v < lo ? lo : v > hi ? hi : v;
+    return v < lo ? lo : v > hi ? hi
+                                : v;
 }
 
 void CamStick_Command(double pX, double pY, double pSeconds) {

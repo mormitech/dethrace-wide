@@ -107,8 +107,14 @@ void Capture_Status(char* pMessage, size_t pMessage_size) {
 /* the worker: all encoding and file writing happens here, so the game never waits for it                             */
 /* ---------------------------------------------------------------------------------------------------------------- */
 
-enum { KIND_GIF, KIND_FFMPEG, KIND_MF };
-enum { JOB_START, JOB_FRAME, JOB_SHOT, JOB_STOP, JOB_QUIT };
+enum { KIND_GIF,
+    KIND_FFMPEG,
+    KIND_MF };
+enum { JOB_START,
+    JOB_FRAME,
+    JOB_SHOT,
+    JOB_STOP,
+    JOB_QUIT };
 
 typedef struct tJob {
     struct tJob* next;
@@ -229,7 +235,8 @@ static void WriteSound(int last) {
     if (W.sound == NULL || W.failed) {
         return;
     }
-    CapSound_Take(W.sound, &W.pcm, last ? to : to > SOUND_SLACK * 2 ? to - SOUND_SLACK * 2 : 0);
+    CapSound_Take(W.sound, &W.pcm, last ? to : to > SOUND_SLACK * 2 ? to - SOUND_SLACK * 2
+                                                                    : 0);
     n = W.pcm.n / SOUND_FRAME;
     if (W.sound_written + n > to) {
         n = to > W.sound_written ? to - W.sound_written : 0;
@@ -446,7 +453,9 @@ static void FinishWork(const char* why) {
         SetNotice("Recording failed");
     } else {
         snprintf(gLast_text, sizeof(gLast_text), "Recording saved (%s): %s (%s%s, %dx%d, %u frames, %.1f s, %ld KB)", why, W.path,
-            W.kind == KIND_GIF ? "gif" : "video", W.kind == KIND_GIF ? "" : sound ? " with sound" : " without sound", W.w, W.h, W.frames, W.last_pts / 1000.0, size > 0 ? size / 1024 : 0);
+            W.kind == KIND_GIF ? "gif" : "video", W.kind == KIND_GIF ? "" : sound ? " with sound"
+                                                                                  : " without sound",
+            W.w, W.h, W.frames, W.last_pts / 1000.0, size > 0 ? size / 1024 : 0);
         SetNotice(W.kind == KIND_GIF ? "Gif saved" : "Video saved");
     }
     if (gSaving > 0) {
@@ -795,7 +804,8 @@ unsigned Capture_RequestShot(int pScale, int pSave) {
     unsigned serial;
 
     StartWorker();
-    gShot_scale = pScale < 1 ? 1 : pScale > 4 ? 4 : pScale;
+    gShot_scale = pScale < 1 ? 1 : pScale > 4 ? 4
+                                              : pScale;
     gShot_save = pSave;
     gShot_wanted = 1;
     if (!gExit_hooked) {
@@ -881,7 +891,8 @@ int Capture_Start(const char* pMedia, double pSeconds, int pScale, char* pMessag
     memset(&gRec, 0, sizeof(gRec));
     gRec.kind = job->kind;
     gRec.fps = video ? VIDEO_FPS : GIF_FPS;
-    gRec.scale = pScale < 1 ? (video ? 1 : 2) : pScale > 4 ? 4 : pScale;
+    gRec.scale = pScale < 1 ? (video ? 1 : 2) : pScale > 4 ? 4
+                                                           : pScale;
     gRec.limit_ms = pSeconds > 0 ? (unsigned)(pSeconds * 1000) : 0;
     Capture_NewPath(gRec.path, sizeof(gRec.path), video ? "mp4" : "gif");
     job->fps = gRec.fps;

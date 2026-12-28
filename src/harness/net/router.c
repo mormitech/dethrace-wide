@@ -20,8 +20,8 @@
 #include <sys/socket.h>
 #endif
 
-#define LEASE 7200        /* seconds; asked for again after half of it */
-#define SEARCH_TIME 3000  /* ms */
+#define LEASE 7200       /* seconds; asked for again after half of it */
+#define SEARCH_TIME 3000 /* ms */
 #define REQUEST_TIME 4000
 #define CLOSE_TIME 1500
 #define MOST_ROUTERS 4
@@ -38,7 +38,7 @@ typedef enum tStep {
 static tRouter_state gState;
 static tStep gStep;
 static int gPort;
-static int gUsers;       /* of ENet */
+static int gUsers; /* of ENet */
 static double gSince, gRenew;
 static int gLease;
 static int gMapped;
@@ -50,8 +50,8 @@ static struct {
     char path[200];
 } gRouters[MOST_ROUTERS]; /* who has answered; tried one after the other */
 static int gRouter_count, gRouter;
-static char gControl[200];  /* path for the orders */
-static char gService[80];   /* the type of the service */
+static char gControl[200]; /* path for the orders */
+static char gService[80];  /* the type of the service */
 static char gRequest[1600];
 static int gRequest_size, gRequest_sent;
 static char gAnswer[65536];

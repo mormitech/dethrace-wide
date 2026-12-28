@@ -17,12 +17,12 @@
 
 // The first byte of every packet of a connection
 enum {
-    ePacket_hello = 1,   // to the host: who we are. The first thing a computer says
-    ePacket_welcome = 2, // the answer: your number
-    ePacket_refuse = 3,  // or: no, and why. The connection ends then
+    ePacket_hello = 1,    // to the host: who we are. The first thing a computer says
+    ePacket_welcome = 2,  // the answer: your number
+    ePacket_refuse = 3,   // or: no, and why. The connection ends then
     ePacket_question = 5, // host: there is a password; prove that you know it
     ePacket_proof = 6,
-    ePacket_game = 4     // messages of the game: route, sender, their clock, how many, and the messages
+    ePacket_game = 4 // messages of the game: route, sender, their clock, how many, and the messages
 };
 
 #define MAGIC 0x57527844 // "DxRW"
@@ -32,14 +32,14 @@ enum {
 #define SEARCH_SIZE 200 // a question is as long as its answer, so that nobody can use a host to flood somebody else
 #define HELLO_TIME 5000.0
 #define JOIN_TIME 30000.0 // ms that a computer may be connected without a player in the game
-#define SILENT 5000      // ms, then the players see that a computer is not heard from. harness/udp.h gives up after 15 seconds
-#define TRY_AGAIN 3000   // ms, then a client knocks again: its address may have changed
+#define SILENT 5000       // ms, then the players see that a computer is not heard from. harness/udp.h gives up after 15 seconds
+#define TRY_AGAIN 3000    // ms, then a client knocks again: its address may have changed
 #define MOST_CONTENTS 200
 #define MOST_WAITING 64
-#define MOST_BAD 50 // so many senseless messages, and the computer is out
-#define OUT_TIME 1000.0 // ms that a refused computer has to hear why
+#define MOST_BAD 50       // so many senseless messages, and the computer is out
+#define OUT_TIME 1000.0   // ms that a refused computer has to hear why
 #define SILENT_AFTER 5000 // ms without an answer from the address where a player looks for a game
-#define MOST_WRONG 10 // passwords from one address
+#define MOST_WRONG 10     // passwords from one address
 // What one computer may send: a player drives with well under 100 packets a second. Whoever comes back from a gap has a lot at once
 #define PACKETS_PER_SECOND 500.0
 #define PACKETS_AT_ONCE 3000.0
@@ -64,8 +64,8 @@ typedef struct tComputer {
     tLimit packets, bytes, headups;
     int asked; // for the password
     tU8 question[SECRET_SALT];
-    tU32 secret; // belongs to the number: whoever comes back shows both
-    tU32 newest;  // clock of the newest fast packet
+    tU32 secret;                 // belongs to the number: whoever comes back shows both
+    tU32 newest;                 // clock of the newest fast packet
     tPD_net_player_info address; // what the game is given as "from where"
 } tComputer;
 
@@ -121,7 +121,7 @@ extern tUdp* gEnd;
 extern int gHosting;
 extern int gMe;
 extern tComputer gComputers[NET_COMPUTERS]; // [0] is the host
-extern int gAgain;       // client: a second connection to the host, because the first one has gone silent
+extern int gAgain;                          // client: a second connection to the host, because the first one has gone silent
 extern char gHost_address[UDP_ADDRESS_TEXT];
 extern tLimit gAnswers;
 extern tNet_reason gReason;

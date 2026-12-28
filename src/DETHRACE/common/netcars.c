@@ -9,12 +9,12 @@
 #include <math.h>
 #include <string.h>
 
-#define STEPS 32          // of 40 ms: older news than 1.2 s is taken as it is
-#define EARLY 8           // messages that are for one of the next steps
-#define TRACKS 48         // cars and things that move at a time
-#define GLIDE_MS 90.0f    // the picture is off by a third of the correction after this long
-#define JUMP 12.0f        // metres: a bigger difference is not hidden, the car was somewhere else
-#define JUMP_TURN 0.6f    // cosine of the angle
+#define STEPS 32       // of 40 ms: older news than 1.2 s is taken as it is
+#define EARLY 8        // messages that are for one of the next steps
+#define TRACKS 48      // cars and things that move at a time
+#define GLIDE_MS 90.0f // the picture is off by a third of the correction after this long
+#define JUMP 12.0f     // metres: a bigger difference is not hidden, the car was somewhere else
+#define JUMP_TURN 0.6f // cosine of the angle
 
 typedef struct tMoment {
     tU32 time;

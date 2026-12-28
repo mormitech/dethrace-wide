@@ -20,14 +20,22 @@ typedef struct {
     int ready;
     HMODULE mfplat;
     HMODULE mfrw;
-    HRESULT(WINAPI* MFStartup)(ULONG, DWORD);
-    HRESULT(WINAPI* MFShutdown)(void);
-    HRESULT(WINAPI* MFCreateMediaType)(IMFMediaType**);
-    HRESULT(WINAPI* MFCreateSample)(IMFSample**);
-    HRESULT(WINAPI* MFCreateMemoryBuffer)(DWORD, IMFMediaBuffer**);
-    HRESULT(WINAPI* MFCreateAttributes)(IMFAttributes**, UINT32);
-    HRESULT(WINAPI* MFCreateSinkWriterFromURL)(LPCWSTR, IMFByteStream*, IMFAttributes*, IMFSinkWriter**);
-    HRESULT(WINAPI* CoInitializeEx)(LPVOID, DWORD);
+    HRESULT(WINAPI* MFStartup)
+    (ULONG, DWORD);
+    HRESULT(WINAPI* MFShutdown)
+    (void);
+    HRESULT(WINAPI* MFCreateMediaType)
+    (IMFMediaType**);
+    HRESULT(WINAPI* MFCreateSample)
+    (IMFSample**);
+    HRESULT(WINAPI* MFCreateMemoryBuffer)
+    (DWORD, IMFMediaBuffer**);
+    HRESULT(WINAPI* MFCreateAttributes)
+    (IMFAttributes**, UINT32);
+    HRESULT(WINAPI* MFCreateSinkWriterFromURL)
+    (LPCWSTR, IMFByteStream*, IMFAttributes*, IMFSinkWriter**);
+    HRESULT(WINAPI* CoInitializeEx)
+    (LPVOID, DWORD);
 } tMfApi;
 
 static tMfApi gMf;
@@ -197,7 +205,8 @@ int MfOpen(tMfVideo* v, const char* path, int w, int h, int fps, int sound) {
 
 static unsigned char ClampByte(int v) {
 
-    return (unsigned char)(v < 0 ? 0 : v > 255 ? 255 : v);
+    return (unsigned char)(v < 0 ? 0 : v > 255 ? 255
+                                               : v);
 }
 
 /* The frame (any size, it is cropped to the video size) to NV12 */

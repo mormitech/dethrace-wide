@@ -7,9 +7,9 @@
  */
 
 typedef struct {
-    const char* name;  /* cheat or attribute; NULL = not given */
-    const char* car;   /* one car */
-    const char* cars;  /* several, separated by commas */
+    const char* name; /* cheat or attribute; NULL = not given */
+    const char* car;  /* one car */
+    const char* cars; /* several, separated by commas */
     const char* group;
     int has_value;
     double value;

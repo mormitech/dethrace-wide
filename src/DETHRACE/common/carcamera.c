@@ -1,17 +1,17 @@
 #include "carcamera.h"
-#include "harness/camstick.h"
 #include "car.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "graphics.h"
+#include "harness/camstick.h"
+#include "harness/camtune.h"
 #include "harness/wide_tuning.h"
+#include "input.h"
 #include "opponent.h"
 #include "split.h"
 #include "view.h"
 #include "world.h"
 #include <math.h>
-#include "input.h"
-#include "harness/camtune.h"
 
 // dethrace-wide: angles and speeds for the camera behind the car, and which cars each picture of a split screen shows
 
@@ -291,7 +291,9 @@ void CamView_End(tCam_now* n, tCar_spec* c, br_matrix34* m2) {
 
     f->rt = gGamepad_raw_rt;
     f->lt = gGamepad_raw_lt;
-    f->gas = c->keys.acc ? 1.0f : gGas_pull > 0.0f ? gGas_pull : c->joystick.acc > 0 ? c->joystick.acc / 65535.0f : 0.0f;
+    f->gas = c->keys.acc ? 1.0f : gGas_pull > 0.0f ? gGas_pull
+        : c->joystick.acc > 0                      ? c->joystick.acc / 65535.0f
+                                                   : 0.0f;
     f->push = c->M > 0.0f ? c->acc_force / c->M : 0.0f;
     f->speed_mph = c->speedo_speed * WIDE_MPH_PER_SPEEDO;
     f->revs = c->revs;

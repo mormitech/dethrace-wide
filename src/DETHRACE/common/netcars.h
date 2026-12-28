@@ -14,13 +14,13 @@ void NetCars_Forget(tCollision_info* pCar); // it was put somewhere else on purp
 void NetCars_Draw(tCollision_info* pCar, tU32 pTime);
 
 typedef struct tNet_car_stats {
-    int news;          // how many states were worked in
-    int age;           // ms, of the last one when it was
-    float corrected;   // metres: by how much the last one differed from here
-    float average;     // metres
-    float worst;       // metres, in this race
-    int jumps;         // corrections too big to glide
-    float offset;      // metres between the picture and the car
+    int news;        // how many states were worked in
+    int age;         // ms, of the last one when it was
+    float corrected; // metres: by how much the last one differed from here
+    float average;   // metres
+    float worst;     // metres, in this race
+    int jumps;       // corrections too big to glide
+    float offset;    // metres between the picture and the car
 } tNet_car_stats;
 
 void NetCars_Stats(const tCollision_info* pCar, tNet_car_stats* pStats);

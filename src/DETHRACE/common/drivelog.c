@@ -1,9 +1,10 @@
 #include "drivelog.h"
-#include "carcamera.h"
 #include "brender.h"
 #include "car.h"
+#include "carcamera.h"
 #include "globvars.h"
 #include "globvrkm.h"
+#include "globvrpb.h"
 #include "grafdata.h"
 #include "harness/camtune.h"
 #include "harness/capture.h"
@@ -12,17 +13,16 @@
 #include "harness/gamestate.h"
 #include "harness/perf.h"
 #include "harness/wide_tuning.h"
+#include "input.h"
+#include "mainloop.h"
 #include "netcars.h"
 #include "netonline.h"
+#include "opponent.h"
+#include "pd/sys.h"
+#include "racestrt.h"
 #include "session.h"
 #include "weather.h"
-#include "racestrt.h"
 #include <math.h>
-#include "mainloop.h"
-#include "opponent.h"
-#include "globvrpb.h"
-#include "input.h"
-#include "pd/sys.h"
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -44,6 +44,7 @@ typedef struct {
 #define I(F, N) { #F, offsetof(tDrive_row, F), N, 'i' }
 #define R(F, N) { #F, offsetof(tDrive_row, F), N, 'f' }
 
+// clang-format off: a table, easier to read like this
 static const tField kFields[] = {
     { "real_ms", offsetof(tDrive_row, real_ms), 1, 'd' },
     I(game_ms, 1), I(frame_ms, 1), I(camera_ms, 1), I(ahead_ms, 1), I(cockpit, 1),
@@ -77,11 +78,12 @@ static const tField kFields[] = {
     I(net_score, DRIVELOG_PLAYERS), I(net_wasted, DRIVELOG_PLAYERS), I(net_news, DRIVELOG_PLAYERS), I(net_age, DRIVELOG_PLAYERS), I(net_jumps, DRIVELOG_PLAYERS),
     R(net_corrected, DRIVELOG_PLAYERS), R(net_offset, DRIVELOG_PLAYERS),
 };
+// clang-format on
 
 static tDrive_row* gBlocks[MOST_BLOCKS]; // block n is at n % MOST_BLOCKS, NULL: not there
-static unsigned gFirst_block; // the oldest one that is there
-static unsigned gRow_total;   // rows ever written; row n is in block n / BLOCK_ROWS
-static unsigned gFirst_row;   // the oldest one of this race
+static unsigned gFirst_block;            // the oldest one that is there
+static unsigned gRow_total;              // rows ever written; row n is in block n / BLOCK_ROWS
+static unsigned gFirst_row;              // the oldest one of this race
 static tHarness_gamepad gPad;
 static int gPad_there;
 static br_uint_32 gKeys_now[8];
@@ -375,7 +377,8 @@ static void LogNetwork(tDrive_row* r) {
     if (!Session_IsMultiplayer()) {
         return;
     }
-    r->net = !Session_IsOnline() ? 0 : gNet_mode == eNet_mode_host ? 1 : 2;
+    r->net = !Session_IsOnline() ? 0 : gNet_mode == eNet_mode_host ? 1
+                                                                   : 2;
     r->net_me = gThis_net_player_index;
     NetOnline_State(&here);
     for (i = 0; i < gNumber_of_net_players && i < DRIVELOG_PLAYERS; i++) {
@@ -384,7 +387,8 @@ static void LogNetwork(tDrive_row* r) {
         tUdp_stats way;
         br_vector3 pos;
 
-        r->net_computer[i] = Session_SeatOfPlayer(i) < 0 ? NetOnline_ComputerOf(i) : gNet_mode == eNet_mode_host ? 0 : here.me;
+        r->net_computer[i] = Session_SeatOfPlayer(i) < 0 ? NetOnline_ComputerOf(i) : gNet_mode == eNet_mode_host ? 0
+                                                                                                                 : here.me;
         r->net_score[i] = p->score;
         if (p->car == NULL || p->car->car_master_actor == NULL) {
             continue;

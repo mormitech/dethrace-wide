@@ -1,8 +1,8 @@
-#include "mcpparts.h"
 #include "car.h"
 #include "crush.h"
 #include "globvrpb.h"
 #include "loading.h"
+#include "mcpparts.h"
 #include "utility.h"
 #include <math.h>
 #include <stdio.h>
@@ -11,7 +11,7 @@
 
 // dethrace-wide, MCP: the attributes of cars: car_get, car_set and car_compare
 
-#define FILE_MPH (4.0 / 9.0)     // mph to m/s the way ReadMechanicsData does it
+#define FILE_MPH (4.0 / 9.0) // mph to m/s the way ReadMechanicsData does it
 
 #define RED_LINE_REVS 6000.0
 
@@ -548,7 +548,8 @@ int McpToolCarGet(tText* t, const tGame_tool_args* a) {
     McpGame_Put(t, "{\"car\":");
     McpGame_PutString(t, label);
     McpGame_Put(t, ",\"driver\":");
-    McpGame_PutString(t, index >= PLAYERS ? gNet_players[index - PLAYERS].player_name : index == 0 ? gProgram_state.player_name[gProgram_state.frank_or_anniness] : c->driver_name);
+    McpGame_PutString(t, index >= PLAYERS ? gNet_players[index - PLAYERS].player_name : index == 0 ? gProgram_state.player_name[gProgram_state.frank_or_anniness]
+                                                                                                   : c->driver_name);
     McpGame_Put(t, ",\"file\":");
     McpGame_PutString(t, c->name);
     McpGame_Put(t, ",\n\"state\":{");
@@ -848,7 +849,7 @@ int McpToolCarCompare(tText* t, const tGame_tool_args* a) {
             McpGame_Put(t, "]");
         }
         McpGame_Put(t, "},\n\"note\":\"One value per car, in the order of cars. in_race false: read from the car's file, so without upgrades and changes. "
-               "Opponents far from you, or following their path, do not use the engine values: the computer moves them.\"}");
+                       "Opponents far from you, or following their path, do not use the engine values: the computer moves them.\"}");
     }
     for (k = 0; k < count; k++) {
         free(list[k].owned);

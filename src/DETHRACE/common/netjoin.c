@@ -1,11 +1,11 @@
-#include "netparts.h"
 #include "globvrpb.h"
 #include "harness/config.h"
 #include "harness/perf.h"
+#include "harness/text.h"
 #include "netcodec.h"
+#include "netparts.h"
 #include "network.h"
 #include "session.h"
-#include "harness/text.h"
 #include <stdlib.h>
 #include <string.h>
 

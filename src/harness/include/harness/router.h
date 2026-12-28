@@ -11,7 +11,7 @@ typedef enum tRouter_state {
     eRouter_open_inside, /* open, but the router itself has no address in the internet: the provider shares one between many homes (or there are two routers) */
     eRouter_none,        /* no router answers: it can't do this, or it is switched off there */
     eRouter_refused,
-    eRouter_taken        /* the port goes to another computer already */
+    eRouter_taken /* the port goes to another computer already */
 } tRouter_state;
 
 void Router_Open(int pPort);

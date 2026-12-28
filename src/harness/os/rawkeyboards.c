@@ -8,7 +8,7 @@
 #include <windows.h>
 
 /* What no device is behind: remote desktop, the keyboard on the screen, programs that press keys */
-#define NO_DEVICE ((void*)(INT_PTR)-1)
+#define NO_DEVICE ((void*)(INT_PTR) - 1)
 
 #ifndef RIDEV_DEVNOTIFY
 #define RIDEV_DEVNOTIFY 0x00002000

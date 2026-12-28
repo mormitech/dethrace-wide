@@ -1,7 +1,7 @@
 #include "globvars.h"
 #include "globvrkm.h"
-#include "seat.h"
 #include "harness/features.h"
+#include "seat.h"
 #include "seatinput.h"
 #include "session.h"
 #include <stdio.h>

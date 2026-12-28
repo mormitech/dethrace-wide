@@ -19,7 +19,12 @@ void SbNumber(tSb* sb, double v);
 void SbBase64(tSb* sb, const unsigned char* d, size_t n);
 
 /* The reader works in place, on a copy of the request: set p and call JValue(j, 0), which gives the number of the outermost node, or -1 */
-enum { J_NULL, J_BOOL, J_NUM, J_STR, J_ARR, J_OBJ };
+enum { J_NULL,
+    J_BOOL,
+    J_NUM,
+    J_STR,
+    J_ARR,
+    J_OBJ };
 
 typedef struct {
     int type;
@@ -40,7 +45,7 @@ typedef struct {
 } tJson;
 
 int JValue(tJson* j, int depth);
-int JGet(tJson* j, int obj, const char* key); /* the node with that key, -1 if there is none */
+int JGet(tJson* j, int obj, const char* key);                     /* the node with that key, -1 if there is none */
 double JNumberOr(tJson* j, int obj, const char* key, double def); /* def: there is none, or it is not a number */
 
 #endif

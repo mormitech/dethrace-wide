@@ -150,7 +150,9 @@ char* GameState_Brief(void) {
         }
         Put(&b, "\n");
     }
-    Put(&b, "race: %s, lap %d/%d, next cp %d/%d", s->finished ? "finished" : phase.stopped != NULL && !phase.goes_on ? "paused" : "running", s->lap, s->laps, s->checkpoint, s->checkpoints);
+    Put(&b, "race: %s, lap %d/%d, next cp %d/%d", s->finished ? "finished" : phase.stopped != NULL && !phase.goes_on ? "paused"
+                                                                                                                     : "running",
+        s->lap, s->laps, s->checkpoint, s->checkpoints);
     if (s->checkpoints > 0) {
         Bearing(bear, sizeof(bear), s->cp_bearing);
         Put(&b, ": %.0fu %s", s->cp_dist, bear);

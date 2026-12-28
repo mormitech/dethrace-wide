@@ -3,9 +3,9 @@
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
 #endif
-#include "netonline.h"
 #include "netcars.h"
 #include "netgame.h"
+#include "netonline.h"
 
 #include "depth.h"
 #include "displays.h"
@@ -50,23 +50,23 @@ int gQuickstart_instant = 0;
 #define ROSTER_HOLD_MS 500 // LB must be held this long before the wheel comes in (a short press is free for another action)
 #define ROSTER_FADE_MS 130 // fade in and fade out
 
-int gRoster_selected = -1; // the slot the pointer is at, -1 = no pointer (the stick is not touched): releasing LB then does nothing
+int gRoster_selected = -1;          // the slot the pointer is at, -1 = no pointer (the stick is not touched): releasing LB then does nothing
 static float gRoster_rest_x = 0.0f; // where the untouched stick rests: a worn one is a few percent off the middle
 static float gRoster_rest_y = 0.0f;
 static int gRoster_session = 0; // 1 from the moment the wheel opened until LB is released (DevRosterClose leaves it alone)
 static int gRoster_lb_down = 0;
 static tU32 gRoster_lb_time = 0;
-static int gRoster_missed = 0; // pad polls that did not reach DevRosterInput (a menu, the pad went quiet)
+static int gRoster_missed = 0;     // pad polls that did not reach DevRosterInput (a menu, the pad went quiet)
 static float gRoster_alpha = 0.0f; // 0 = invisible, 1 = fully in
-float gRoster_angle = 0.0f; // where the pointer is on the ring: 0 = up, clockwise, radians
+float gRoster_angle = 0.0f;        // where the pointer is on the ring: 0 = up, clockwise, radians
 static int gRoster_prev_rb = 0;
 static tU32 gRoster_strong_time = 0; // when the stick was last pushed clearly (>= 0.5)
-static int gRoster_pending = -1; // an item chosen by releasing LB, run once the wheel has faded out (it must not be in a screenshot)
+static int gRoster_pending = -1;     // an item chosen by releasing LB, run once the wheel has faded out (it must not be in a screenshot)
 
 #define ROSTER_OPTION_COUNT 3
-static int gRoster_record_option = 0; // 0 video, 1 gif, 2 screenshot (RB cycles it)
+static int gRoster_record_option = 0;  // 0 video, 1 gif, 2 screenshot (RB cycles it)
 static int gRoster_weather_option = 0; // 0 snow, 1 rain (RB cycles it)
-static int gFps_shown = 0; // the frames per second in the top right corner
+static int gFps_shown = 0;             // the frames per second in the top right corner
 static const char* gRoster_weather_names[2] = { "SNOW", "RAIN" };
 static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF", "SCREENSHOT" };
 
@@ -92,13 +92,15 @@ void Dev_ToggleVsync(void) {
 }
 
 void Dev_NextWeather(void) {
-    int next = gWeather == eWeather_none ? eWeather_snow : gWeather == eWeather_snow ? eWeather_rain : eWeather_none;
+    int next = gWeather == eWeather_none ? eWeather_snow : gWeather == eWeather_snow ? eWeather_rain
+                                                                                     : eWeather_none;
 
     if (!harness_game_config.developer) {
         return;
     }
     WeatherSet(next);
-    NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, next == eWeather_snow ? "Snow on" : next == eWeather_rain ? "Rain on" : "Rain off");
+    NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED, next == eWeather_snow ? "Snow on" : next == eWeather_rain ? "Rain on"
+                                                                                                                            : "Rain off");
 }
 
 static void RosterRunItem(int pIndex) {
@@ -106,17 +108,15 @@ static void RosterRunItem(int pIndex) {
     int seat;
 
     switch (pIndex) {
-    case ROSTER_ITEM_WEATHER:
-        {
-            // the shown weather on, or off when it is already the one that falls; choosing the other one changes over
-            int chosen = gRoster_weather_option == 1 ? eWeather_rain : eWeather_snow;
-            int on = gWeather != chosen;
+    case ROSTER_ITEM_WEATHER: {
+        // the shown weather on, or off when it is already the one that falls; choosing the other one changes over
+        int chosen = gRoster_weather_option == 1 ? eWeather_rain : eWeather_snow;
+        int on = gWeather != chosen;
 
-            WeatherSet(on ? chosen : eWeather_none);
-            NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED,
-                chosen == eWeather_rain ? (on ? "Rain on" : "Rain off") : (on ? "Snow on" : "Snow off"));
-        }
-        break;
+        WeatherSet(on ? chosen : eWeather_none);
+        NewTextHeadupSlot(eHeadupSlot_misc, 0, 2000, -kFont_ORANGHED,
+            chosen == eWeather_rain ? (on ? "Rain on" : "Rain off") : (on ? "Snow on" : "Snow off"));
+    } break;
     case ROSTER_ITEM_RECORD:
         if (Capture_Active()) {
             Capture_Stop(msg, sizeof(msg));
@@ -261,8 +261,8 @@ typedef struct {
     int cy;
     int s; // screen pixels per pixel of a 480 line display
     int radius;
-    int rin;  // where the slots begin
-    int edge; // of the thin circle around all
+    int rin;    // where the slots begin
+    int edge;   // of the thin circle around all
     int bright; // colours
     int dark;
     int fill;

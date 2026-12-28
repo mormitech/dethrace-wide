@@ -31,21 +31,21 @@ int GameType_KingsStrength(void);                   // 0 to 100
 void GameType_ChooseLaps(int pLaps); // 0: as many as the track has
 int GameType_ChosenLaps(void);
 int GameType_Laps(void);
-void GameType_PassedCheckpoint(int pPlayer);                      // remembers where, for a new car
+void GameType_PassedCheckpoint(int pPlayer);             // remembers where, for a new car
 const br_matrix34* GameType_PlaceForNewCar(int pPlayer); // NULL: at the start
 
 // The team
-#define TEAM_LIVES 3 // new cars for each player
-extern int gTeam_left;  // to be run over or wrecked
-extern int gTeam_lives; // new cars the team still has, -1: any number
+#define TEAM_LIVES 3           // new cars for each player
+extern int gTeam_left;         // to be run over or wrecked
+extern int gTeam_lives;        // new cars the team still has, -1: any number
 int GameType_TeamStatus(void); // both in one number, for the other computers
 void GameType_SetTeamStatus(int pStatus);
 float GameType_FriendlyFire(void); // what is left of the damage the players do to each other
 
 void GameType_RaceBegins(void);
-void GameType_Rules(void);                  // at the computer that decides, every frame
-int GameType_NewCar(void);                  // a player is wrecked: 1 if they get another one
-void GameType_Headups(char* pText, size_t pSize);         // for the player of now: the line under the credits
+void GameType_Rules(void);                                     // at the computer that decides, every frame
+int GameType_NewCar(void);                                     // a player is wrecked: 1 if they get another one
+void GameType_Headups(char* pText, size_t pSize);              // for the player of now: the line under the credits
 int GameType_ScoreText(int pIndex, char* pText, size_t pSize); // 0: as the original does it
 
 #endif

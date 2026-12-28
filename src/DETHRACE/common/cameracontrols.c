@@ -5,9 +5,9 @@
 #include "harness/camstick.h"
 #include "harness/camtune.h"
 #include "harness/os.h"
+#include "harness/text.h"
 #include "input.h"
 #include "pd/sys.h"
-#include "harness/text.h"
 
 // dethrace-wide: the camera on the right stick of the controller, and the zoom that is kept between two starts of the game
 

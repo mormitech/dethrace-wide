@@ -1,15 +1,15 @@
-#include "joinparts.h"
-#include "gametype.h"
 #include "displays.h"
+#include "gametype.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/text.h"
+#include "joinparts.h"
 #include "netgame.h"
 #include "seatinput.h"
 #include "session.h"
 #include "sound.h"
 #include "structur.h"
-#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -17,7 +17,11 @@
 
 #ifdef DETHRACE_FIX_BUGS
 
-enum { eEnd_next, eEnd_same, eEnd_other_game, eEnd_leave, eEnd_count };
+enum { eEnd_next,
+    eEnd_same,
+    eEnd_other_game,
+    eEnd_leave,
+    eEnd_count };
 
 // The players by their points, the best first
 static void SortPlayers(int* pOrder) {
@@ -151,7 +155,8 @@ int JoinScreen_EndOfRace(void) {
     if (winner >= 0) {
         snprintf(title, sizeof(title), "%.12s WINS", gNet_players[winner].player_name);
     } else {
-        Text_Copy(title, sizeof(title), winner == eRace_everybody_won ? "YOU HAVE WON" : winner == eRace_nobody_won ? GameType_IsTeam() ? "YOU HAVE LOST" : "NOBODY WINS" : "RACE ENDED");
+        Text_Copy(title, sizeof(title), winner == eRace_everybody_won ? "YOU HAVE WON" : winner == eRace_nobody_won ? GameType_IsTeam() ? "YOU HAVE LOST" : "NOBODY WINS"
+                                                                                                                    : "RACE ENDED");
     }
     Join_OpenScreen();
     while (!done) {
@@ -164,7 +169,8 @@ int JoinScreen_EndOfRace(void) {
             } else if (pressed & (eMenu_up | eMenu_down)) {
                 DRS3StartSound(gEffects_outlet, 3000);
                 choice += pressed & eMenu_down ? 1 : -1;
-                choice = choice < first ? eEnd_count - 1 : choice >= eEnd_count ? first : choice;
+                choice = choice < first ? eEnd_count - 1 : choice >= eEnd_count ? first
+                                                                                : choice;
             } else if ((pressed & (eMenu_left | eMenu_right)) && first == eEnd_next) {
                 DRS3StartSound(gEffects_outlet, 3000);
                 choice = eEnd_next;

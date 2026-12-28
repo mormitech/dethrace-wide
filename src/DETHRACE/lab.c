@@ -1,33 +1,34 @@
 // dethrace-wide: the lab. The real game without a window, on a simulated clock, with scripted driving. It writes one line per drawn frame to a
 // CSV file, so that movement can be measured and compared at any frame rate. For development only: cmake -DDETHRACE_PLATFORM_LAB=ON, see docs/LAB.md.
-#include "common/replay.h"
+#include "harness/lab.h"
 #include "brender.h"
-#include "crush.h"
+#include "car.h"
 #include "common/drivelog.h"
+#include "common/replay.h"
 #include "constants.h"
+#include "controls.h"
+#include "crush.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/camtune.h"
 #include "harness/capture.h"
 #include "harness/config.h"
 #include "harness/devices.h"
+#include "harness/hooks.h"
 #include "harness/keyboards.h"
 #include "harness/perf.h"
-#include "car.h"
-#include "input.h"
-#include "pd/sys.h"
-#include "harness/camtune.h"
-#include "harness/hooks.h"
-#include "harness/lab.h"
+#include "harness/text.h"
 #include "harness/wide_tuning.h"
+#include "input.h"
 #include "mainloop.h"
 #include "netcars.h"
 #include "netgame.h"
 #include "netonline.h"
 #include "network.h"
 #include "opponent.h"
-#include "controls.h"
+#include "pd/sys.h"
 #include "pedestrn.h"
 #include "powerup.h"
 #include "seat.h"
@@ -36,7 +37,6 @@
 #include "spark.h"
 #include "structur.h"
 #include "weather.h"
-#include "harness/text.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -51,8 +51,8 @@ static double gLab_time = 1000.0; // ms, the moment the picture is shown
 static double gLab_late;          // ms, by how much the game starts its frame later than that (LAB_JITTER)
 static double gLab_real = -1.0;   // LAB_REALTIME: this much real time had passed at 0
 static int RealTime(void);
-static int gLab_reads;            // of the clock since the last picture
-static int gLab_waits;            // the game waits for the clock, as when it fades the screen
+static int gLab_reads; // of the clock since the last picture
+static int gLab_waits; // the game waits for the clock, as when it fades the screen
 static double gLab_race_start = -1.0;
 static double gLab_steer, gLab_gas;
 static double gLab_look_x, gLab_look_y; // the right stick: LAB_LOOK
@@ -63,7 +63,7 @@ static struct {
 static struct {
     unsigned buttons;
     double until;
-    int stick; // what is done with the list of messages
+    int stick;             // what is done with the list of messages
 } gLab_buttons[MAX_SEATS]; // LAB_DO: press_<player><button>
 static int gLab_key;
 static double gLab_key_until;
@@ -475,7 +475,8 @@ static void Chase(void) {
     ahead = -(x * me->m[2][0] + z * me->m[2][2]); // a car looks along its -z
     side = x * me->m[0][0] + z * me->m[0][2];
     gLab_steer = atan2(side, ahead) * 1.5;
-    gLab_steer = gLab_steer > 1.0 ? 1.0 : gLab_steer < -1.0 ? -1.0 : gLab_steer;
+    gLab_steer = gLab_steer > 1.0 ? 1.0 : gLab_steer < -1.0 ? -1.0
+                                                            : gLab_steer;
 }
 
 static void Script(double pSeconds) {
@@ -502,8 +503,7 @@ static int Lab_ReadGamepad(void* pHandle, tHarness_gamepad* pState) {
         if (pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) {
             pState->buttons = MenuHolds() ? gLab_menu_buttons[i] : 0;
         }
-        if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until
-                || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
+        if ((pHandle == &gLab_pads[i] || (i == 0 && pHandle == &gLab_steer)) && (gLab_time < gLab_buttons[i].until || (gLab_buttons[i].buttons == eGamepad_start && gLab_time > gLab_buttons[i].until + 1000.0 && gLab_time < gLab_buttons[i].until + 1200.0))) {
             pState->buttons = gLab_buttons[i].buttons;
             if (pState->buttons == eGamepad_left_shoulder && getenv("LAB_WHEEL") != NULL && gLab_time > gLab_buttons[i].until - 1500.0) { // points at this item
                 pState->right_x = sinf(atoi(getenv("LAB_WHEEL")) * 0.785398f);

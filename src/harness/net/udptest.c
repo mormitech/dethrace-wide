@@ -1,5 +1,5 @@
-#include "harness/udp.h"
 #include "harness/perf.h"
+#include "harness/udp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,7 +29,7 @@ static void Put(unsigned char* p, int pFrom, int pNumber) {
 }
 
 static int Round(int pLag, int pJitter, double pLoss, double pMax_ms) {
-    static int next[CLIENTS + 1][CLIENTS + 1];     // [who got it][from whom]: the guaranteed number expected next
+    static int next[CLIENTS + 1][CLIENTS + 1]; // [who got it][from whom]: the guaranteed number expected next
     static unsigned char fast[CLIENTS + 1][CLIENTS + 1][MESSAGES];
     tUdp* host;
     tUdp* client[CLIENTS] = { NULL };

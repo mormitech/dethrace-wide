@@ -19,7 +19,7 @@ int Chat_Input(int pRB, float pStick_y, int pUp, int pDown);
 int Chat_IsOpen(void);
 void Chat_Close(void);
 
-void Chat_Draw(void); // in the race, over the finished picture
+void Chat_Draw(void);  // in the race, over the finished picture
 void Chat_Lobby(void); // in the waiting room, after the keys were read: takes them away from the screen while somebody types
 void Chat_DrawLobby(void);
 

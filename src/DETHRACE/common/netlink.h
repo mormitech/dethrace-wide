@@ -6,7 +6,7 @@
 // dethrace-wide: what carries the messages of a session to other computers. All sending and receiving goes through gNet_link.
 
 typedef struct tNet_link {
-    int online; // 0: there is nobody else, no socket is opened and messages go nowhere
+    int online;     // 0: there is nobody else, no socket is opened and messages go nowhere
     int guarantees; // 1: a guaranteed message arrives, or the connection is lost; nothing has to be repeated or confirmed by the game
     int (*header_size)(void);
     int (*open)(void); // 0 = it worked

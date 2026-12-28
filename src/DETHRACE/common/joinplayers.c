@@ -1,14 +1,14 @@
-#include "joinparts.h"
 #include "displays.h"
 #include "globvars.h"
 #include "graphics.h"
 #include "harness/config.h"
 #include "harness/keyboards.h"
 #include "harness/os.h"
+#include "harness/text.h"
+#include "joinparts.h"
 #include "pd/sys.h"
 #include "seatinput.h"
 #include "sound.h"
-#include "harness/text.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>

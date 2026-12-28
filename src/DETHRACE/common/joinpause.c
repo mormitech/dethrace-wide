@@ -1,9 +1,10 @@
-#include "joinparts.h"
 #include "flicplay.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/text.h"
 #include "harness/trace.h"
+#include "joinparts.h"
 #include "main.h"
 #include "mainmenu.h"
 #include "options.h"
@@ -13,7 +14,6 @@
 #include "session.h"
 #include "sound.h"
 #include "structur.h"
-#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -21,7 +21,14 @@
 
 #ifdef DETHRACE_FIX_BUGS
 
-enum { ePause_go_on, ePause_replay, ePause_options, ePause_leave, ePause_end_race, ePause_main_menu, ePause_quit, ePause_count };
+enum { ePause_go_on,
+    ePause_replay,
+    ePause_options,
+    ePause_leave,
+    ePause_end_race,
+    ePause_main_menu,
+    ePause_quit,
+    ePause_count };
 
 // Who holds Start or Escape. Escape is a key of the whole keyboard, whichever half the player has
 int JoinScreen_WhoPaused(int pSeat) {

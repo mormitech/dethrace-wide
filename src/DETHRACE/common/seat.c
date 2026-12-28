@@ -59,7 +59,8 @@ __declspec(no_sanitize_address)
 #else
 __attribute__((no_sanitize("address")))
 #endif
-static void CopyBlock(char* pTo, const char* pFrom, size_t pSize) {
+static void
+CopyBlock(char* pTo, const char* pFrom, size_t pSize) {
     volatile char* to = pTo; // volatile: else the compiler makes a memcpy of it, which is checked
     size_t i;
 

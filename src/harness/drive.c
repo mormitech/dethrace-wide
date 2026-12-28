@@ -10,7 +10,8 @@ SEAT_VAR static int gRecover_pending;
 
 static double Clamp(double v, double lo, double hi) {
 
-    return v < lo ? lo : v > hi ? hi : v;
+    return v < lo ? lo : v > hi ? hi
+                                : v;
 }
 
 #ifdef DETHRACE_FIX_BUGS

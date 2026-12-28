@@ -1,6 +1,6 @@
 #include "globvars.h"
-#include "netcodec.h"
 #include "harness/text.h"
+#include "netcodec.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>

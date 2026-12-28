@@ -2,15 +2,16 @@
 #include "brender.h"
 #include "constants.h"
 #include "controls.h"
-#include "harness/devices.h"
 #include "displays.h"
-#include "graphics.h"
 #include "globvars.h"
 #include "globvrbm.h"
 #include "globvrkm.h"
 #include "globvrpb.h"
 #include "grafdata.h"
+#include "graphics.h"
+#include "harness/devices.h"
 #include "harness/hooks.h"
+#include "harness/text.h"
 #include "input.h"
 #include "netgame.h"
 #include "network.h"
@@ -20,7 +21,6 @@
 #include "session.h"
 #include "split.h"
 #include "utility.h"
-#include "harness/text.h"
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
 #endif
@@ -32,13 +32,13 @@
 
 #define TEXT_SIZE sizeof(((tNet_message_chat*)0)->text)
 #define LINES 4
-#define SHOWN_FOR 7000   // ms
+#define SHOWN_FOR 7000 // ms
 #define SURE_FOR 10000 // ms in which the host can choose a player once more to throw them out
-#define HOLD 150         // ms: how long RB is held before the list opens
-#define STEP 170         // ms from one phrase to the next while the stick is held
-#define SAVED_UP 4       // so many messages at once,
-#define NEXT_ONE 1500    // then one in this time (ms)
-#define AT_ONCE 8        // phrases on the screen
+#define HOLD 150       // ms: how long RB is held before the list opens
+#define STEP 170       // ms from one phrase to the next while the stick is held
+#define SAVED_UP 4     // so many messages at once,
+#define NEXT_ONE 1500  // then one in this time (ms)
+#define AT_ONCE 8      // phrases on the screen
 
 extern char* gAbuse_text[10];
 extern char gString[84];

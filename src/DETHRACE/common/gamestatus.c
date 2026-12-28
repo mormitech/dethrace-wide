@@ -1,9 +1,9 @@
 #include "gamestatus.h"
+#include "finteray.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/camtune.h"
 #include "harness/gamestate.h"
-#include "finteray.h"
 #include "opponent.h"
 #include "pedestrn.h"
 #include <stdlib.h>

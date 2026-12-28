@@ -1,22 +1,22 @@
 #include "netonline.h"
-#include "netparts.h"
-#include "globvars.h"
 #include "displays.h"
+#include "globvars.h"
 #include "globvrpb.h"
 #include "harness/config.h"
 #include "harness/features.h"
 #include "harness/os.h"
 #include "harness/perf.h"
 #include "harness/router.h"
+#include "harness/text.h"
 #include "harness/trace.h"
 #include "netcodec.h"
 #include "netgame.h"
 #include "netlink.h"
+#include "netparts.h"
 #include "network.h"
 #include "pd/sys.h"
 #include "session.h"
 #include "utility.h"
-#include "harness/text.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -41,10 +41,10 @@ tUdp* gEnd;
 int gHosting;
 int gMe = -1;
 tComputer gComputers[NET_COMPUTERS]; // [0] is the host
-int gAgain = -1;       // client: a second connection to the host, because the first one has gone silent
+int gAgain = -1;                     // client: a second connection to the host, because the first one has gone silent
 static const char* gHost_gone_text;
-static int gNo_port; // the wanted one is used by another program
-static int gAgain_ready;      // and it stands
+static int gNo_port;     // the wanted one is used by another program
+static int gAgain_ready; // and it stands
 static double gAgain_since;
 char gHost_address[UDP_ADDRESS_TEXT];
 tLimit gAnswers;
@@ -463,13 +463,15 @@ static void Attack(int pCount) {
     for (i = 0; i < pCount && gEnd != NULL; i++) {
         tU32 r = NetCodec_RandomContents(&contents);
         int type = contents.header.type;
-        tPlayer_ID who = r % 8 == 0 ? ids[r >> 8 & 3] : r % 8 < 5 ? mine : gNet_players[(r >> 8) % gNumber_of_net_players].ID;
+        tPlayer_ID who = r % 8 == 0 ? ids[r >> 8 & 3] : r % 8 < 5 ? mine
+                                                                  : gNet_players[(r >> 8) % gNumber_of_net_players].ID;
 
         if (type == NETMSGID_HOSTICIDE || type == NETMSGID_LEAVE || (type == NETMSGID_GAMEPLAY && contents.data.gameplay.mess == eNet_gameplay_host_paused)
             || (getenv("LAB_NET_WORST") == NULL
                 && (type == NETMSGID_NEWPLAYERLIST || type == NETMSGID_STARTRACE || type == NETMSGID_RACEOVER || type == NETMSGID_DISABLECAR))) {
             continue; // the game would be over
         }
+        // clang-format off: a table, easier to read like this
         switch (type) {
         case NETMSGID_CRUSHPOINT: o->data.crush.id = who; break;
         case NETMSGID_CHAT: o->data.chat.player = who; break;
@@ -484,13 +486,16 @@ static void Attack(int pCount) {
         case NETMSGID_NONCARPOSITION: o->data.non_car_position.ID = r >> 12 & 127; break;
         default: break;
         }
+        // clang-format on
         m = NetAllocateMessage(sizeof(tNet_message));
         m->contents = contents;
         m->sender = r % 32 == 1 ? who : mine;
         m->version = r % 16 == 2 ? (int)r : NET_FOR_ALL;
         m->senders_time_stamp = PDGetTotalTime();
         m->num_contents = 1;
-        NetOn_SendContents(m, r >> 20 & 1 ? TO_ALL : r >> 20 & 2 ? 0 : (int)(r >> 24), r >> 4 & 1);
+        NetOn_SendContents(m, r >> 20 & 1 ? TO_ALL : r >> 20 & 2 ? 0
+                                                                 : (int)(r >> 24),
+            r >> 4 & 1);
         m->guarantee_number = 0;
         NetDisposeMessage(gCurrent_net_game, m);
         if (r % 500 == 0) { // no message at all

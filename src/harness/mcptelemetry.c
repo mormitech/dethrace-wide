@@ -53,8 +53,8 @@ int Mcp_Telemetry(tSb* text, tJson* j, int args) {
     int have_columns = 0;
     int time_column = -1;
     int found = 0;
-    int rows = 0;  /* in the part asked for */
-    int left = 0;  /* after "every" */
+    int rows = 0; /* in the part asked for */
+    int left = 0; /* after "every" */
     int shown = 0;
     double first_ms = 0;
     double last_ms = 0;
@@ -87,7 +87,8 @@ int Mcp_Telemetry(tSb* text, tJson* j, int args) {
     }
     every = every < 1 ? 1 : every;
     offset = offset < 0 ? 0 : offset;
-    limit = limit < 1 ? 1 : limit > 5000 ? 5000 : limit;
+    limit = limit < 1 ? 1 : limit > 5000 ? 5000
+                                         : limit;
     SbAppend(text, "file ");
     SbAppend(text, file);
     SbAppend(text, "\n");

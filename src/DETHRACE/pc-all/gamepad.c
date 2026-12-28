@@ -1,14 +1,14 @@
 #include "gamepad.h"
-#include "drivelog.h"
 #include "devroster.h"
-#include "replay.h"
-#include "netchat.h"
+#include "drivelog.h"
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/camstick.h"
 #include "harness/camtune.h"
 #include "harness/wide_tuning.h"
 #include "input.h"
+#include "netchat.h"
+#include "replay.h"
 #include "seatinput.h"
 #include <errno.h>
 #include <sys/stat.h>

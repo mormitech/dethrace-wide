@@ -17,7 +17,7 @@ typedef struct {
     tCrash_file files[8];
 } tCrash_report;
 
-const char* CrashReports_Dir(void); /* the folder the reports are in, "" when this platform has none */
+const char* CrashReports_Dir(void);                   /* the folder the reports are in, "" when this platform has none */
 int CrashReports_List(tCrash_report* pOut, int pMax); /* newest first; returns the count */
 /* Fills in what the text log says: version, exception, top stack frame, and whether the report was written to its end. */
 void CrashReports_Summary(const tCrash_report* pReport, char* pVersion, size_t pVersion_size, char* pError, size_t pError_size, char* pTop, size_t pTop_size, int* pComplete);

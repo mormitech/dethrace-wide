@@ -1,9 +1,9 @@
 #include "copsnet.h"
-#include "opponent.h"
 #include "car.h"
-#include "globvrpb.h"
 #include "gametype.h"
+#include "globvrpb.h"
 #include "netopponents.h"
+#include "opponent.h"
 #include <float.h>
 
 // dethrace-wide: police in a game with several players: whom they hunt, and which of them come back

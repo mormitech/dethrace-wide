@@ -2,8 +2,8 @@
 
 #include "harness/camtune.h"
 
-#include <math.h>
 #include "harness/seat_var.h"
+#include <math.h>
 
 #define ARRIVED_DEG 0.3 /* closer than this counts as there */
 #define SUBSTEP_MS 1.0  /* the movement is worked out in steps of at most this, so it is the same at every frame rate */
@@ -16,12 +16,14 @@ SEAT_VAR tCam_flip gCamFlip;
 static double Wrap(double pA) {
 
     pA = fmod(pA, 360.0);
-    return pA > 180.0 ? pA - 360.0 : pA < -180.0 ? pA + 360.0 : pA;
+    return pA > 180.0 ? pA - 360.0 : pA < -180.0 ? pA + 360.0
+                                                 : pA;
 }
 
 static double Clamp(double pV, double pLow, double pHigh) {
 
-    return pV < pLow ? pLow : pV > pHigh ? pHigh : pV;
+    return pV < pLow ? pLow : pV > pHigh ? pHigh
+                                         : pV;
 }
 
 /* the angle that stage 1 leaves for stage 2 */

@@ -31,9 +31,9 @@ typedef struct tNet_online_state {
     int open;
     int hosting;
     int port;
-    int me;           // the number of this computer, 0 = host, -1 = not in a game
-    int computers;    // connected, without this one
-    int refused;      // messages thrown away because something in them could not be, or was not allowed
+    int me;        // the number of this computer, 0 = host, -1 = not in a game
+    int computers; // connected, without this one
+    int refused;   // messages thrown away because something in them could not be, or was not allowed
     tNet_reason reason;
     char other_version[32]; // of the host, if it was the reason
 } tNet_online_state;
@@ -62,13 +62,13 @@ const char* NetOnline_Note(int pIndex, int* pSeconds_ago); // what happened, old
 void NetOnline_CrashContext(void (*print)(const char* fmt, ...));
 int NetOnline_IsConnected(int pComputer);
 int NetOnline_NeedsPassword(const tNet_game_details* pGame); // a game that was found
-int NetOnline_Failed(void); // the host refused us or cannot be reached
+int NetOnline_Failed(void);                                  // the host refused us or cannot be reached
 int NetOnline_StatsOf(int pComputer, tUdp_stats* pStats);
 int NetOnline_ComputerOf(int pPlayer_index); // -1: this one
-void NetOnline_Kick(int pComputer); // and nobody from that address comes back into this game
-const char* NetOnline_WhyNot(void); // the reason why there is no game, for the player
-const char* NetOnline_HostGoneText(void); // in place of the usual message, or NULL
-void NetOnline_Service(void);       // looks after silent connections; NetService calls it
-void NetOnline_ChangeAddress(void); // for testing
+void NetOnline_Kick(int pComputer);          // and nobody from that address comes back into this game
+const char* NetOnline_WhyNot(void);          // the reason why there is no game, for the player
+const char* NetOnline_HostGoneText(void);    // in place of the usual message, or NULL
+void NetOnline_Service(void);                // looks after silent connections; NetService calls it
+void NetOnline_ChangeAddress(void);          // for testing
 
 #endif

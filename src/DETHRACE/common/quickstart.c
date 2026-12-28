@@ -9,12 +9,12 @@
 #include "graphics.h"
 #include "harness/config.h"
 #include "init.h"
+#include "joinscreen.h"
 #include "loading.h"
 #include "newgame.h"
 #include "pd/sys.h"
 #include "racestrt.h"
 #include "world.h"
-#include "joinscreen.h"
 #include <stdlib.h>
 #include <time.h>
 

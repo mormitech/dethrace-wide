@@ -65,7 +65,8 @@ void Codec_Int(tCodec* c, int* p, int pLowest, int pHighest) {
         c->bad = 1;
         return;
     }
-    value = Bytes(c, value, range < 0x100 ? 1 : range < 0x10000 ? 2 : 4);
+    value = Bytes(c, value, range < 0x100 ? 1 : range < 0x10000 ? 2
+                                                                : 4);
     if (value > range) {
         c->bad = 1;
         value = 0;
@@ -98,7 +99,8 @@ void Codec_Float(tCodec* c, float* p) {
 
 // What is too much for the game: a place far outside every map, a car as fast as a shot. Shortened instead of refused, on both sides
 static void Limit(float* p, float pMost) {
-    *p = *p > pMost ? pMost : *p < -pMost ? -pMost : *p;
+    *p = *p > pMost ? pMost : *p < -pMost ? -pMost
+                                          : *p;
 }
 
 static void Place(tCodec* c, float* p) {
@@ -170,7 +172,8 @@ static void Direction(tCodec* c, float* p) { // -1 to 1
             return;
         }
         value = (int)lroundf(*p * 32000.0f);
-        value = value < -32000 ? -32000 : value > 32000 ? 32000 : value;
+        value = value < -32000 ? -32000 : value > 32000 ? 32000
+                                                        : value;
     }
     Codec_Int(c, &value, -32000, 32000);
     if (!c->writing) {

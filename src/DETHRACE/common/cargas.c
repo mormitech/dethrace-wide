@@ -1,7 +1,7 @@
 #include "cargas.h"
 #include "globvars.h"
-#include "input.h"
 #include "harness/wide_tuning.h"
+#include "input.h"
 #include <math.h>
 #include <stdlib.h>
 
@@ -39,7 +39,8 @@ void GentleGasForce(tCar_spec* c) {
     if (most > grip) {
         most = grip;
     }
-    left = left < 0.0f ? 0.0f : left > 1.0f ? 1.0f : left;
+    left = left < 0.0f ? 0.0f : left > 1.0f ? 1.0f
+                                            : left;
     c->acc_force = way * most * powf(pull, WIDE_GAS_CURVE) * left;
     c->torque = c->acc_force * (float)c->gear / c->force_torque_ratio;
 }

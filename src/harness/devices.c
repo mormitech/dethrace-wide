@@ -43,7 +43,8 @@ int Devices_Plugged(int pKind, void* pHandle, const char* pName) {
     d->kind = pKind;
     d->connected = 1;
     d->handle = pHandle;
-    Text_Copy(d->name, sizeof(d->name), pName != NULL && pName[0] != '\0' ? pName : pKind == eDevice_gamepad ? "Controller" : "Keyboard");
+    Text_Copy(d->name, sizeof(d->name), pName != NULL && pName[0] != '\0' ? pName : pKind == eDevice_gamepad ? "Controller"
+                                                                                                             : "Keyboard");
     LOG_INFO("%s connected: %s (device %d)", pKind == eDevice_gamepad ? "Game controller" : "Keyboard", d->name, d->id);
     return d->id;
 }

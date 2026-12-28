@@ -1,6 +1,6 @@
-#include "pedestrn.h"
 #include "globvars.h"
 #include "graphics.h"
+#include "pedestrn.h"
 #include "shortcut.h"
 #include "trig.h"
 #include "view.h"

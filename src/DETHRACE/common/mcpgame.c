@@ -1,7 +1,7 @@
 #include "mcpgame.h"
-#include "mcpparts.h"
 #include "displays.h"
 #include "globvrpb.h"
+#include "mcpparts.h"
 #include "netgame.h"
 #include "session.h"
 #include <string.h>
@@ -21,9 +21,12 @@ void McpGame_Phase(tGame_phase* p) {
     static const char* types[] = { "fight to death", "car crusher", "carnage", "checkpoint stampede", "sudden death", "tag", "foxy", "race", "clean the streets" };
 
     p->race = RaceRuns();
-    p->stopped = gInterface_within_race_mode ? "menu" : gAction_replay_mode ? "action replay" : gHost_has_paused ? "host" : NULL;
+    p->stopped = gInterface_within_race_mode ? "menu" : gAction_replay_mode ? "action replay"
+        : gHost_has_paused                                                  ? "host"
+                                                                            : NULL;
     p->goes_on = p->stopped != NULL && gNet_mode == eNet_mode_client && !gHost_has_paused; // only the host stops the others
-    p->game = !Session_IsMultiplayer() ? "single player" : Session_IsOnline() ? "network" : "split screen";
+    p->game = !Session_IsMultiplayer() ? "single player" : Session_IsOnline() ? "network"
+                                                                              : "split screen";
     if (Session_IsMultiplayer() && gCurrent_net_game != NULL) {
         int type = (int)gCurrent_net_game->type;
 

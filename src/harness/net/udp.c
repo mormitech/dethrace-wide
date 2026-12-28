@@ -1,6 +1,6 @@
 #include "harness/udp.h"
-#include "harness/trace.h"
 #include "harness/text.h"
+#include "harness/trace.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -17,13 +17,13 @@ typedef enum {
 
 typedef struct tCam_flip {
     int stage;
-    int side;          /* +1 or -1: the way round */
-    int forward;       /* 1 = back behind the car (flip_forward_ settings), 0 = to the front (flip_reverse_ settings) */
-    int paused;        /* the car stopped: the camera stops softly and waits */
-    double left;       /* what is left to the new side, in the direction of side */
-    double velocity;   /* degrees per ms, + = to a larger heading */
-    double metres;     /* how far the car has gone since the camera reached the end of stage 1 */
-    double waited_ms;  /* how long the car has driven on since then */
+    int side;         /* +1 or -1: the way round */
+    int forward;      /* 1 = back behind the car (flip_forward_ settings), 0 = to the front (flip_reverse_ settings) */
+    int paused;       /* the car stopped: the camera stops softly and waits */
+    double left;      /* what is left to the new side, in the direction of side */
+    double velocity;  /* degrees per ms, + = to a larger heading */
+    double metres;    /* how far the car has gone since the camera reached the end of stage 1 */
+    double waited_ms; /* how long the car has driven on since then */
 } tCam_flip;
 
 extern tCam_flip gCamFlip;

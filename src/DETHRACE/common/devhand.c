@@ -6,7 +6,7 @@
 
 // dethrace-wide: the pointer of the controller's wheel (devroster.c): the game's own severed hand (HANDX.PIX / HANDPX.PIX), rotated so the finger points outwards
 
-#define HAND_FRAME 3 // the frame with the finger most upright
+#define HAND_FRAME 3  // the frame with the finger most upright
 #define HAND_TIP_X 36 // the finger tip and the middle of the wrist in the picture (these are the game's cursor hot spot)
 #define HAND_TIP_Y 5
 #define HAND_WRIST_X 39

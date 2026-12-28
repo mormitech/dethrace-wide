@@ -29,7 +29,7 @@ void Dev_DrawPointer(int pCx, int pCy, int pRadius, int pScale);
 
 // devroster.c
 extern int gRoster_selected; // the slot the pointer is at, -1 = no pointer (the stick is not touched): releasing LB then does nothing
-extern float gRoster_angle; // where the pointer is on the ring: 0 = up, clockwise, radians
+extern float gRoster_angle;  // where the pointer is on the ring: 0 = up, clockwise, radians
 int Dev_ItemIsThere(int pIndex);
 
 #endif

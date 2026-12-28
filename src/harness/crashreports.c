@@ -324,6 +324,7 @@ static void ShaBlock(tSha* s, const unsigned char* p) {
 
         w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
+    // clang-format off: as the standard has it, easier to compare
     a = s->h[0]; b = s->h[1]; c = s->h[2]; d = s->h[3]; e = s->h[4]; f = s->h[5]; g = s->h[6]; h = s->h[7];
     for (i = 0; i < 64; i++) {
         uint32_t t1 = h + (ROR(e, 6) ^ ROR(e, 11) ^ ROR(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i];
@@ -332,6 +333,7 @@ static void ShaBlock(tSha* s, const unsigned char* p) {
         h = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
     }
     s->h[0] += a; s->h[1] += b; s->h[2] += c; s->h[3] += d; s->h[4] += e; s->h[5] += f; s->h[6] += g; s->h[7] += h;
+    // clang-format on
 }
 
 static void ShaAdd(tSha* s, const unsigned char* d, size_t n) {
@@ -382,7 +384,14 @@ int CrashReports_Sha256(const char* pId, const char* pName, char* pHex65) {
         return 1;
     }
     memset(&s, 0, sizeof(s));
-    s.h[0] = 0x6a09e667; s.h[1] = 0xbb67ae85; s.h[2] = 0x3c6ef372; s.h[3] = 0xa54ff53a; s.h[4] = 0x510e527f; s.h[5] = 0x9b05688c; s.h[6] = 0x1f83d9ab; s.h[7] = 0x5be0cd19;
+    s.h[0] = 0x6a09e667;
+    s.h[1] = 0xbb67ae85;
+    s.h[2] = 0x3c6ef372;
+    s.h[3] = 0xa54ff53a;
+    s.h[4] = 0x510e527f;
+    s.h[5] = 0x9b05688c;
+    s.h[6] = 0x1f83d9ab;
+    s.h[7] = 0x5be0cd19;
     while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
         ShaAdd(&s, buf, n);
     }

@@ -1,11 +1,11 @@
-#include "mcpparts.h"
 #include "controls.h"
 #include "globvrpb.h"
+#include "mcpparts.h"
 #include "netcars.h"
+#include "netgame.h"
 #include "netonline.h"
 #include "pedestrn.h"
 #include "powerup.h"
-#include "netgame.h"
 #include "session.h"
 #include "structur.h"
 #include "utility.h"
@@ -120,7 +120,7 @@ int McpToolOpponents(tText* t, const tGame_tool_args* a) {
         McpGame_Put(t, "]}");
     }
     McpGame_Put(t, "],\n\"damage_order\":\"engine, transmission, driver, steering, brakes (front left, front right, rear left, rear right), wheels (same order); percent\","
-           "\"units\":\"distance in game units, bearing in degrees from your car's nose, + = right\"}");
+                   "\"units\":\"distance in game units, bearing in degrees from your car's nose, + = right\"}");
     return 0;
 }
 
@@ -141,7 +141,9 @@ int McpToolNetwork(tText* t, const tGame_tool_args* a) {
     NetOnline_State(&s);
     i = (int)gCurrent_net_game->type;
     McpGame_Put(t, "{\"game\":\"%s\",\"type\":\"%s\",\"players_here\":%d,\"computers_connected\":%d,\"port\":%d,\"messages_refused\":%d,\n\"players\":[",
-        !Session_IsOnline() ? "everybody at this computer" : gNet_mode == eNet_mode_host ? "host" : "connected to a host", i >= 0 && i < COUNT_OF(kinds) ? kinds[i] : "?", gSeat_count,
+        !Session_IsOnline() ? "everybody at this computer" : gNet_mode == eNet_mode_host ? "host"
+                                                                                         : "connected to a host",
+        i >= 0 && i < COUNT_OF(kinds) ? kinds[i] : "?", gSeat_count,
         s.computers, s.hosting ? s.port : 0, s.refused);
     for (i = 0; i < gNumber_of_net_players; i++) {
         const tNet_game_player_info* p = &gNet_players[i];
@@ -287,7 +289,7 @@ int McpToolPlayers(tText* t, const tGame_tool_args* a) {
         McpGame_Put(t, "]}");
     }
     McpGame_Put(t, "],\n\"damage_order\":\"engine, transmission, driver, steering, brakes (front left, front right, rear left, rear right), wheels (same order); percent\","
-           "\"units\":\"distance in game units, bearing in degrees from your car's nose, + = right\"}");
+                   "\"units\":\"distance in game units, bearing in degrees from your car's nose, + = right\"}");
     return 0;
 }
 

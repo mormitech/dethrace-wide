@@ -1,7 +1,7 @@
-#include "netparts.h"
 #include "globvrpb.h"
 #include "harness/perf.h"
 #include "netcodec.h"
+#include "netparts.h"
 #include "network.h"
 #include <stdio.h>
 #include <string.h>
@@ -18,7 +18,7 @@ int gSearching;
 static double gLast_search;
 static char gAlso_search[UDP_ADDRESS_TEXT];
 static int gOnly_there;
-static tNet_search gSearch_state;    // of the address the player typed
+static tNet_search gSearch_state; // of the address the player typed
 static double gSearch_heard;
 
 /* ---- Searching ---- */

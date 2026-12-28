@@ -160,7 +160,8 @@ int SeatInput_Give(int pSeat, int pDevice, int pKeys) {
     }
     gSeat_input[pSeat].device = pDevice;
     gSeat_input[pSeat].keys = pKeys;
-    LOG_INFO("player %d uses %s%s", pSeat + 1, d->name, pKeys == eKeys_left ? " (left half)" : pKeys == eKeys_right ? " (right half)" : "");
+    LOG_INFO("player %d uses %s%s", pSeat + 1, d->name, pKeys == eKeys_left ? " (left half)" : pKeys == eKeys_right ? " (right half)"
+                                                                                                                    : "");
     return 1;
 }
 

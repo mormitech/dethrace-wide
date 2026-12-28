@@ -7,11 +7,11 @@
 #include "harness/capture.h"
 
 #define SOUND_RATE CAPTURE_SOUND_RATE
-#define SOUND_FRAME 4                   /* bytes: two channels of 16 bits */
-#define SOUND_SLACK (SOUND_RATE / 5)    /* the sound may be this much off the clock before it is put right */
+#define SOUND_FRAME 4                /* bytes: two channels of 16 bits */
+#define SOUND_SLACK (SOUND_RATE / 5) /* the sound may be this much off the clock before it is put right */
 
 typedef struct {
-    tBytes data;         /* not yet taken by the worker */
+    tBytes data;             /* not yet taken by the worker */
     unsigned long long have; /* samples since the first picture, with those that were taken */
     int started;
     unsigned start_ms;

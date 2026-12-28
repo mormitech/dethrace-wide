@@ -16,7 +16,7 @@ typedef struct {
 
 #define MAX_CARS_IN_ANSWER 64
 
-#define MPH_FACTOR 15525.0       // speedo_speed to mph
+#define MPH_FACTOR 15525.0 // speedo_speed to mph
 
 #define ME (&gProgram_state.current_car)
 

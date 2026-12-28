@@ -14,6 +14,6 @@ void WatchEnds(void);
 
 // replay.c
 extern int gWatched; // whose car, index in gNet_players; -1 = not in a game with several players
-extern int gWanted; // by which seat
+extern int gWanted;  // by which seat
 
 #endif

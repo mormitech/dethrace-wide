@@ -4,13 +4,13 @@
 #include "brucetrk.h"
 #include "finteray.h"
 #include "globvars.h"
-#include "split.h"
 #include "globvrpb.h"
 #include "graphics.h"
 #include "network.h"
 #include "pd/sys.h"
 #include "raycast.h"
 #include "spark.h"
+#include "split.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -30,25 +30,25 @@
 typedef struct {
     int first; // in gFlakes
     int count;
-    float size;    // edge of the box
-    float ahead;   // how far in front of the camera its centre is, as a part of the size
-    float flake;   // diameter of a flake
-    float fall;    // units per second
+    float size;  // edge of the box
+    float ahead; // how far in front of the camera its centre is, as a part of the size
+    float flake; // diameter of a flake
+    float fall;  // units per second
 } tSnow_box;
 
 typedef struct {
     float x, y, z; // place in the box, 0..1
     float phase;
-    float reach;   // how far away it is still drawn, as a part of the box: makes the snow thin out instead of ending at a wall
-    float scale;   // of the flake's diameter
+    float reach; // how far away it is still drawn, as a part of the box: makes the snow thin out instead of ending at a wall
+    float scale; // of the flake's diameter
 } tFlake;
 
 #define SNOW_BOXES 3
 #define SNOW_FLAKES (800 + 2400 + 3200)
-#define SNOW_FALL_CLASSES 4      // flakes fall at one of this many speeds
-#define SNOW_NEAREST 0.22f       // nothing closer to the camera than this: one flake would fill the view
-#define SNOW_SHUTTER 0.018f      // seconds a flake is "exposed": at speed it becomes a short streak
-#define SNOW_STREAK_LENGTH 3     // at most this many diameters
+#define SNOW_FALL_CLASSES 4  // flakes fall at one of this many speeds
+#define SNOW_NEAREST 0.22f   // nothing closer to the camera than this: one flake would fill the view
+#define SNOW_SHUTTER 0.018f  // seconds a flake is "exposed": at speed it becomes a short streak
+#define SNOW_STREAK_LENGTH 3 // at most this many diameters
 #define SNOW_MAX_PIXELS 24
 
 static const tSnow_box gSnow_boxes[SNOW_BOXES] = {
@@ -59,8 +59,8 @@ static const tSnow_box gSnow_boxes[SNOW_BOXES] = {
 
 // Rain uses the same places as the snow, but falls fast and is drawn as streaks: where the drop was a moment ago, seen from the moving
 // camera, to where it is now. Driving therefore leans it towards you.
-#define RAIN_SHUTTER 0.045f   // seconds a drop is "exposed": the length of the streak
-#define RAIN_WIDTH 0.0024f    // of a streak; at least one pixel of the original mode, at most three
+#define RAIN_SHUTTER 0.045f // seconds a drop is "exposed": the length of the streak
+#define RAIN_WIDTH 0.0024f  // of a streak; at least one pixel of the original mode, at most three
 
 static const tSnow_box gRain_boxes[SNOW_BOXES] = {
     { 0, 500, 2.6f, 0.40f, RAIN_WIDTH, 1.45f },

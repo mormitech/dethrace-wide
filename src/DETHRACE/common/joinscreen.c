@@ -1,5 +1,5 @@
 #include "joinscreen.h"
-#include "joinparts.h"
+#include "cutscene.h"
 #include "errors.h"
 #include "flicplay.h"
 #include "globvars.h"
@@ -7,9 +7,10 @@
 #include "graphics.h"
 #include "harness/config.h"
 #include "harness/features.h"
+#include "harness/text.h"
 #include "harness/trace.h"
 #include "intrface.h"
-#include "cutscene.h"
+#include "joinparts.h"
 #include "loading.h"
 #include "netlink.h"
 #include "network.h"
@@ -18,15 +19,14 @@
 #include "seatinput.h"
 #include "session.h"
 #include "structur.h"
-#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
 #ifdef DETHRACE_FIX_BUGS
 
-int gJoin_again;  // the same players set up another game
-int gJoin_played; // the race before
-static int gJoin_shared; // these players play together with others at other computers
+int gJoin_again;                  // the same players set up another game
+int gJoin_played;                 // the race before
+static int gJoin_shared;          // these players play together with others at other computers
 static int gJoin_network_pending; // the same, chosen while a race was running
 tJoin_game gJoin_game;
 
@@ -34,10 +34,10 @@ tJoin_game gJoin_game;
 
 #define KINDS 3
 #define KIND_HEIGHT 44
-#define KIND_AREA(i)                                                                                                                  \
-    {                                                                                                                                 \
-        { INSIDE_LEFT, 2 * INSIDE_LEFT }, { INSIDE_TOP + 1 + (i) * (KIND_HEIGHT + 1), (INSIDE_TOP + 1 + (i) * (KIND_HEIGHT + 1)) * 12 / 5 }, \
-            { INSIDE_RIGHT, 2 * INSIDE_RIGHT }, { INSIDE_TOP + (i + 1) * (KIND_HEIGHT + 1) - 1, (INSIDE_TOP + (i + 1) * (KIND_HEIGHT + 1) - 1) * 12 / 5 }, i, 0, 0, NULL \
+#define KIND_AREA(i)                                                                                                                                                 \
+    {                                                                                                                                                                \
+        { INSIDE_LEFT, 2 * INSIDE_LEFT }, { INSIDE_TOP + 1 + (i) * (KIND_HEIGHT + 1), (INSIDE_TOP + 1 + (i) * (KIND_HEIGHT + 1)) * 12 / 5 },                         \
+        { INSIDE_RIGHT, 2 * INSIDE_RIGHT }, { INSIDE_TOP + (i + 1) * (KIND_HEIGHT + 1) - 1, (INSIDE_TOP + (i + 1) * (KIND_HEIGHT + 1) - 1) * 12 / 5 }, i, 0, 0, NULL \
     }
 
 static void DrawKind(int pCurrent_choice, int pCurrent_mode) {
@@ -86,7 +86,8 @@ static int KindScreen(void) {
         last = result;
     }
     gJoin_shared = result == 2;
-    return result == 0 ? eJoin_started : result == 1 || result == 2 ? eJoin_network : eJoin_cancelled;
+    return result == 0 ? eJoin_started : result == 1 || result == 2 ? eJoin_network
+                                                                    : eJoin_cancelled;
 }
 
 // Several players here, and others at other computers. The original's network menus do the rest; they ask here for what belongs to the players

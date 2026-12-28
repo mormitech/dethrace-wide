@@ -1,12 +1,12 @@
-#include "mcpparts.h"
 #include "controls.h"
 #include "crush.h"
 #include "displays.h"
 #include "globvrkm.h"
+#include "harness/text.h"
+#include "mcpparts.h"
 #include "powerup.h"
 #include "structur.h"
 #include "utility.h"
-#include "harness/text.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

@@ -3,9 +3,9 @@
 
 #include "harness/camtune.h"
 #include "harness/capture.h"
+#include "harness/config.h"
 #include "harness/gamestate.h"
 #include "harness/os.h"
-#include "harness/config.h"
 
 #include <ctype.h>
 #include <stdarg.h>

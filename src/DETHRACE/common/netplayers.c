@@ -1,15 +1,15 @@
 #include "netplayers.h"
-#include "netgame.h"
 #include "gametype.h"
-#include "netopponents.h"
 #include "globvars.h"
 #include "globvrpb.h"
+#include "harness/text.h"
 #include "harness/trace.h"
+#include "netgame.h"
 #include "netonline.h"
+#include "netopponents.h"
 #include "network.h"
 #include "session.h"
 #include "utility.h"
-#include "harness/text.h"
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
@@ -121,7 +121,8 @@ static void SetGone(int pIndex) {
 int LastPlace(void) {
     tNet_game_type type = gCurrent_net_game->type;
 
-    return type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death || type >= eNet_game_type_race ? -1 : -1000000;
+    return type == eNet_game_type_checkpoint ? 1000000 : type == eNet_game_type_tag || type == eNet_game_type_sudden_death || type >= eNet_game_type_race ? -1
+                                                                                                                                                          : -1000000;
 }
 
 void Net_PlayerLeaves(int pIndex) {

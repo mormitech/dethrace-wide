@@ -2,7 +2,9 @@
 #include "constants.h"
 #include "displays.h"
 #include "globvars.h"
+#include "globvrpb.h"
 #include "harness/features.h"
+#include "harness/text.h"
 #include "netgame.h"
 #include "netopponents.h"
 #include "network.h"
@@ -13,15 +15,13 @@
 #include "sound.h"
 #include "structur.h"
 #include "utility.h"
-#include "globvrpb.h"
-#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 
 #define FIRST_NEW eNet_game_type_race
-#define SHOW_LAST_PEDS 100    // so few left: they are on the map
-#define NOBODY_FINDS_THEM 3   // so few left ...
-#define PATIENCE 120000       // ... and nobody run over for so long: they are somewhere no car gets to
+#define SHOW_LAST_PEDS 100  // so few left: they are on the map
+#define NOBODY_FINDS_THEM 3 // so few left ...
+#define PATIENCE 120000     // ... and nobody run over for so long: they are somewhere no car gets to
 
 static const struct {
     const char* name;
@@ -45,13 +45,13 @@ static int gLeft_before;
 static tU32 gLast_success;
 
 // Against the police
-#define COPS_TO_WRECK 8          // and
-#define COPS_PER_PLAYER 4        // more for each player
-#define NEXT_COP 6000            // ms after a wreck, until another one comes
-#define KINGS_COPS 4             // cops with him
-#define KINGS_ARMOUR 1.0f        // times as much as another car, and
+#define COPS_TO_WRECK 8   // and
+#define COPS_PER_PLAYER 4 // more for each player
+#define NEXT_COP 6000     // ms after a wreck, until another one comes
+#define KINGS_COPS 4      // cops with him
+#define KINGS_ARMOUR 1.0f // times as much as another car, and
 #define KINGS_ARMOUR_PER_PLAYER 1.0f
-#define KING_COMES 12000         // ms after the start
+#define KING_COMES 12000 // ms after the start
 static int gCops_wrecked;
 static int gCops_come;
 static int gCop_counted[COUNT_OF(gProgram_state.AI_vehicles.cops)];
@@ -129,7 +129,8 @@ int GameType_WithOpponents(void) {
 
 int GameType_WithCops(void) {
 
-    return GameType_Is(eNet_game_type_against_cops) ? COUNT_OF(gProgram_state.AI_vehicles.cops) : GameType_Is(eNet_game_type_police_king) ? 1 + KINGS_COPS : 0;
+    return GameType_Is(eNet_game_type_against_cops) ? COUNT_OF(gProgram_state.AI_vehicles.cops) : GameType_Is(eNet_game_type_police_king) ? 1 + KINGS_COPS
+                                                                                                                                          : 0;
 }
 
 int GameType_Hunt(void) {
@@ -184,7 +185,8 @@ int GameType_KingsStrength(void) {
 
 void GameType_ChooseLaps(int pLaps) {
 
-    gLaps_wanted = pLaps < 0 ? 0 : pLaps > 99 ? 99 : pLaps;
+    gLaps_wanted = pLaps < 0 ? 0 : pLaps > 99 ? 99
+                                              : pLaps;
 }
 
 int GameType_ChosenLaps(void) {
@@ -258,7 +260,8 @@ void GameType_RaceBegins(void) {
     memset(gKings_bruises, 0, sizeof(gKings_bruises));
     if (Fight()) {
         gTeam_lives = TEAM_LIVES * gNumber_of_net_players;
-        gTeam_left = GameType_WithOpponents() ? NetOpponents_Count() : GameType_Is(eNet_game_type_against_cops) ? CopsToWreck() : 1;
+        gTeam_left = GameType_WithOpponents() ? NetOpponents_Count() : GameType_Is(eNet_game_type_against_cops) ? CopsToWreck()
+                                                                                                                : 1;
     }
     if (GameType_Is(eNet_game_type_race)) {
         gTotal_laps = GameType_Laps();

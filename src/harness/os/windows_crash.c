@@ -10,8 +10,8 @@
 #include "harness/config.h"
 #include "harness/crashreports.h"
 #include "harness/os.h"
-#include "harness/trace.h"
 #include "harness/text.h"
+#include "harness/trace.h"
 
 #include <errno.h>
 #include <io.h> /* _access_s, F_OK */
@@ -43,8 +43,8 @@ static LPTOP_LEVEL_EXCEPTION_FILTER prevUnhandledExceptionFilter;
 static HANDLE s_hlog = INVALID_HANDLE_VALUE;
 static HANDLE s_hlog_shared = INVALID_HANDLE_VALUE;
 static char s_exe_dir[MAX_PATH];
-static char s_report_dir[MAX_PATH + 96]; // with a trailing backslash, empty when the folder could not be made
-static char s_report_text[65536];        // the text written so far: for the files that are opened later, and its start for the event log
+static char s_report_dir[MAX_PATH + 96];             // with a trailing backslash, empty when the folder could not be made
+static char s_report_text[65536];                    // the text written so far: for the files that are opened later, and its start for the event log
 static HANDLE s_hlog_session = INVALID_HANDLE_VALUE; // the marker file of this run, open since the start: gets the text first
 static size_t s_report_len = 0;
 
@@ -492,6 +492,7 @@ static void report_to_event_log(DWORD code) {
 
 // ---- The crash report is written by a thread made in advance (so a stack overflow or a damaged heap does not stop it), the crashing thread waits for it ----
 
+// clang-format off: a table, easier to read like this
 static const char* exception_name(DWORD code) {
     switch (code) {
     case EXCEPTION_ACCESS_VIOLATION: return "EXCEPTION_ACCESS_VIOLATION";
@@ -521,10 +522,14 @@ static const char* exception_name(DWORD code) {
     default: return "Unrecognized exception";
     }
 }
+// clang-format on
 
 #ifdef _MSC_VER
 #define CRASH_TRY __try
-#define CRASH_EXCEPT(what) __except (EXCEPTION_EXECUTE_HANDLER) { crash_printf("(%s failed: the program crashed while writing this part)\n", what); }
+#define CRASH_EXCEPT(what)                                                                \
+    __except (EXCEPTION_EXECUTE_HANDLER) {                                                \
+        crash_printf("(%s failed: the program crashed while writing this part)\n", what); \
+    }
 #else
 #define CRASH_TRY
 #define CRASH_EXCEPT(what)
@@ -551,7 +556,7 @@ static HANDLE s_text_event; // part one of the report is written
 static HANDLE s_done_event;
 static HANDLE s_worker;
 static volatile LONG s_report_started;
-static volatile LONG s_essentials_done; // the text and the dump are on disk
+static volatile LONG s_essentials_done;           // the text and the dump are on disk
 static HANDLE s_session_h = INVALID_HANDLE_VALUE; // the marker file of this run, see below
 static void session_end(void);
 static void session_end_with_program(void);
@@ -1031,7 +1036,6 @@ static void write_report_text(void) {
         }
     }
     CRASH_EXCEPT("log lines")
-
 }
 
 // Part two: files, memory map, event log entry, dump, symbols. These use the heap. After heap corruption the crashed thread still holds the heap's lock and
@@ -1246,7 +1250,8 @@ static LONG WINAPI windows_exception_handler(EXCEPTION_POINTERS* ExceptionInfo) 
 #ifdef DETHRACE_ASAN
 __attribute__((no_sanitize("address")))
 #endif
-static LONG CALLBACK heap_corruption_handler(EXCEPTION_POINTERS* ExceptionInfo) {
+static LONG CALLBACK
+heap_corruption_handler(EXCEPTION_POINTERS* ExceptionInfo) {
     if (ExceptionInfo->ExceptionRecord->ExceptionCode == 0xc0000374) {
         report_crash(ExceptionInfo->ExceptionRecord, ExceptionInfo->ContextRecord);
     }

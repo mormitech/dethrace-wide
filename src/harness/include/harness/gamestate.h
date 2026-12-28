@@ -48,10 +48,12 @@ typedef struct {
     int walls_valid;
     double wall[8]; /* distance to the nearest obstacle in 8 directions: 0 = ahead, then every 45 degrees clockwise (2 = right, 4 = behind, 6 = left); 99 = nothing within range */
     int drop_ahead; /* the ground ends a few units ahead of the car */
-    int collisions;     /* counted since the race started */
-    int cp_serial;      /* changes every time a checkpoint is passed */
+    int collisions; /* counted since the race started */
+    int cp_serial;  /* changes every time a checkpoint is passed */
     int nbpeds;
-    struct { double dist, bearing; } peds[5];
+    struct {
+        double dist, bearing;
+    } peds[5];
     int ncars;
     tGs_car cars[GS_MAX_CARS];
 } tGame_state;
@@ -68,18 +70,18 @@ typedef struct {
         double width, length;
         int one_way, type;
         int min_speed[2], max_speed[2];
-    } * sections;
+    }* sections;
     int ncp;
     double cp[10][5]; /* x, y, z of the centre, then the size */
 } tGame_map;
 
 /* What is going on, also while the race stands still and the snapshot above is not renewed */
 typedef struct {
-    int race;              /* there is a race, running or not */
-    const char* stopped;   /* "menu", "action replay", "host" (a client waits for the host); NULL = it runs */
-    int goes_on;           /* the menu is open here, but the race goes on for the others */
-    const char* game;      /* "single player", "split screen" or "network" */
-    const char* type;      /* of a multiplayer game, else NULL */
+    int race;            /* there is a race, running or not */
+    const char* stopped; /* "menu", "action replay", "host" (a client waits for the host); NULL = it runs */
+    int goes_on;         /* the menu is open here, but the race goes on for the others */
+    const char* game;    /* "single player", "split screen" or "network" */
+    const char* type;    /* of a multiplayer game, else NULL */
     int players_here, players;
 } tGame_phase;
 

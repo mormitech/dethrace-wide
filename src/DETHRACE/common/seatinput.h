@@ -34,9 +34,9 @@ enum {
     eMenu_down = 2,
     eMenu_left = 4,
     eMenu_right = 8,
-    eMenu_ok = 16,     // A, Start; space for the left half of a keyboard, Enter for the right one
-    eMenu_back = 32,   // B, Q, Backspace
-    eMenu_other = 64,  // X, Tab
+    eMenu_ok = 16,      // A, Start; space for the left half of a keyboard, Enter for the right one
+    eMenu_back = 32,    // B, Q, Backspace
+    eMenu_other = 64,   // X, Tab
     eMenu_escape = 128, // on any keyboard
     eMenu_start = 256   // on a controller; it is eMenu_ok too
 };

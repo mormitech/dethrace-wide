@@ -128,35 +128,35 @@ extern tCam_tune gCamTune;
 typedef struct tCam_telemetry {
     int valid;
     int gamepad_connected;
-    int camera_mode;             /* -2 .. 1, see NormalPositionExternalCamera */
-    int camera_sign;             /* 1 = the camera is in front of the car (reverse), 0 = behind it */
+    int camera_mode; /* -2 .. 1, see NormalPositionExternalCamera */
+    int camera_sign; /* 1 = the camera is in front of the car (reverse), 0 = behind it */
     int flying;
-    int spinning;                /* the camera is holding its heading because the car is out of control */
-    int swinging;                /* a swing is under way */
-    int flip_pending;            /* the car goes the other way and the camera is waiting to swing */
-    double flip_wait_ms;         /* how long it has been waiting */
-    double flip_delay_ms;        /* how long it will wait in total */
-    double speedo_speed;         /* signed, speedo units */
-    double speed;                /* absolute, physics units */
-    double align;                /* -dot(car axis, velocity direction): +1 forward, -1 backwards, 0 sideways */
-    double car_yaw_rate;         /* radians a second */
-    double camera_yaw_deg;       /* the player's own camera offset, degrees */
-    double swing_deg_per_frame;  /* current swing step */
-    double heading_error_deg;    /* angle between where the camera looks and where it wants to look */
-    double target_heading_deg;   /* where the automatic camera wants to look, player offset included */
-    int flip_stage;              /* 0 none, 1 first stage, 2 waiting for the car to go further, 3 second stage (harness/camflip.h) */
-    int flip_swinging;           /* the running swing is the slow flip swing */
-    int swung_now;               /* this frame a swing turned the view (also its first frame) */
-    double offset_view_deg;      /* what the player offset adds to the view heading (target minus base) */
-    int spin_reason;             /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
+    int spinning;               /* the camera is holding its heading because the car is out of control */
+    int swinging;               /* a swing is under way */
+    int flip_pending;           /* the car goes the other way and the camera is waiting to swing */
+    double flip_wait_ms;        /* how long it has been waiting */
+    double flip_delay_ms;       /* how long it will wait in total */
+    double speedo_speed;        /* signed, speedo units */
+    double speed;               /* absolute, physics units */
+    double align;               /* -dot(car axis, velocity direction): +1 forward, -1 backwards, 0 sideways */
+    double car_yaw_rate;        /* radians a second */
+    double camera_yaw_deg;      /* the player's own camera offset, degrees */
+    double swing_deg_per_frame; /* current swing step */
+    double heading_error_deg;   /* angle between where the camera looks and where it wants to look */
+    double target_heading_deg;  /* where the automatic camera wants to look, player offset included */
+    int flip_stage;             /* 0 none, 1 first stage, 2 waiting for the car to go further, 3 second stage (harness/camflip.h) */
+    int flip_swinging;          /* the running swing is the slow flip swing */
+    int swung_now;              /* this frame a swing turned the view (also its first frame) */
+    double offset_view_deg;     /* what the player offset adds to the view heading (target minus base) */
+    int spin_reason;            /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
     int crash_hold;
-    double view_heading_deg;     /* where the camera really looks, forward = (-sin h, -cos h) like the drive tool */
-    double base_heading_deg;     /* the automatic heading before the player offset is applied */
+    double view_heading_deg; /* where the camera really looks, forward = (-sin h, -cos h) like the drive tool */
+    double base_heading_deg; /* the automatic heading before the player offset is applied */
     double stick_x;
     double stick_y;
-    double camera_pitch_deg;     /* how far the player raised (+) or lowered (-) the camera */
+    double camera_pitch_deg; /* how far the player raised (+) or lowered (-) the camera */
     double frame_ms;
-    unsigned updated_ms;         /* game clock (ms) of the last update; old = the camera is not in use now */
+    unsigned updated_ms; /* game clock (ms) of the last update; old = the camera is not in use now */
 } tCam_telemetry;
 
 extern tCam_telemetry gCamTelemetry;
@@ -165,7 +165,7 @@ typedef struct tCam_param {
     const char* name;
     const char* group;
     const char* unit;
-    const char* macro;       /* the #define in wide_tuning.h that holds the default */
+    const char* macro; /* the #define in wide_tuning.h that holds the default */
     const char* description;
     double def;
     double min;
@@ -179,7 +179,7 @@ const tCam_param* CamTune_Find(const char* pName);
 /* Sets a value, clamped to its range. Returns 0 if the name is unknown. *pApplied gets the value that was used. */
 int CamTune_Set(const char* pName, double pValue, double* pApplied);
 void CamTune_Reset(const char* pName); /* NULL = all */
-int CamTune_Changed(void);              /* how many values differ from the default */
+int CamTune_Changed(void);             /* how many values differ from the default */
 
 /* Text for the MCP tool that explains the algorithm */
 const char* CamTune_Algorithm(void);
@@ -209,7 +209,7 @@ typedef struct tCam_sample {
     float d_follow, d_swing, d_flip_swing, d_crash, d_collision, d_external, d_stick, d_correction;
     float d_follow_auto, d_follow_stick, d_follow_corr, d_unattributed, d_follow_jump;
     unsigned char flip_stage; /* as in tCam_telemetry */
-    unsigned char state; /* 1 crash hold, 2 turn capped, 4 travel direction valid; bits 4-7 = camera mode + 2 */
+    unsigned char state;      /* 1 crash hold, 2 turn capped, 4 travel direction valid; bits 4-7 = camera mode + 2 */
 } tCam_sample;
 
 /* One row per rendered frame, in every camera mode. Angles are world headings in degrees, like the drive tool's heading
@@ -231,19 +231,19 @@ typedef struct tCam_frame {
     float swing_dpf;
     float stick_x, stick_y;
     signed char mode;
-    unsigned char flags; /* 1 side (in front), 2 spin hold, 4 crash hold, 8 flying, 16 turn capped, 32 travel valid, 64 swing running, 128 external camera not in use (cockpit) */
+    unsigned char flags;       /* 1 side (in front), 2 spin hold, 4 crash hold, 8 flying, 16 turn capped, 32 travel valid, 64 swing running, 128 external camera not in use (cockpit) */
     unsigned char spin_reason; /* 0 none, 1 sliding, 2 fast rotation, 3 crash */
     /* added at the end: d_follow split in VIEW degrees (same sign as the view; the three add up to d_follow in a follow frame), and the check */
     float d_follow_auto, d_follow_stick, d_follow_corr;
-    float d_follow_jump; /* the part of the view turn that came from the offset, but not from the stick or the correction (a flip, view kept, ...) */
-    float pitch;                 /* the player's up/down angle, degrees */
+    float d_follow_jump;              /* the part of the view turn that came from the offset, but not from the stick or the correction (a flip, view kept, ...) */
+    float pitch;                      /* the player's up/down angle, degrees */
     float stick_yaw_v, stick_pitch_v; /* how fast the stick turns the camera now, degrees a second */
-    unsigned char flip_stage;    /* as in tCam_telemetry */
-    float d_unattributed; /* offset, side and base changes that no code branch named (shadow check, see CAM_CHECK); should be 0 */
-    float rt, lt;      /* the triggers as the controller gives them, 0..1 */
-    float gas;         /* the pull the engine works with: 0..1, 1 = full power */
-    float push;        /* what the driven wheels push the car with in the last physics step, m/s^2, negative = they brake it */
-    float speed_mph;   /* forwards, as in the last physics step */
+    unsigned char flip_stage;         /* as in tCam_telemetry */
+    float d_unattributed;             /* offset, side and base changes that no code branch named (shadow check, see CAM_CHECK); should be 0 */
+    float rt, lt;                     /* the triggers as the controller gives them, 0..1 */
+    float gas;                        /* the pull the engine works with: 0..1, 1 = full power */
+    float push;                       /* what the driven wheels push the car with in the last physics step, m/s^2, negative = they brake it */
+    float speed_mph;                  /* forwards, as in the last physics step */
     float revs;
     signed char gear;
 } tCam_frame;
@@ -253,7 +253,7 @@ extern const char* gCamTune_idle_why;
 
 /* the frame being built: the camera code adds to it, CamTune_EndFrame() closes it */
 extern tCam_frame gCamFrame;
-extern float gCamPending_stick;      /* changes made by PollCameraControls since the last frame */
+extern float gCamPending_stick; /* changes made by PollCameraControls since the last frame */
 extern float gCamPending_correction;
 void CamTune_EndFrame(void);
 /* why the view is about to jump outside the camera update; the next frame row names it and clears it */
@@ -269,12 +269,12 @@ void CamTune_UnattributedBase(double pDeg, const char* pPoint);
    "might" have changed something, that would hide it from the check). A new place that writes gCamera_yaw or gCamera_sign does the same. */
 #define CAM_SYNC() CamTune_Accept((int)gCamera_yaw, gCamera_sign)
 /* the player's stick or key moved the offset: report the degrees (not during the circling after the race, then it only accepts itself) */
-#define CAM_APPLIED(y0, circling) \
-    do { \
-        if (!(circling)) { \
+#define CAM_APPLIED(y0, circling)                                                                                            \
+    do {                                                                                                                     \
+        if (!(circling)) {                                                                                                   \
             gCamPending_stick += (float)((short)(unsigned short)((br_angle)gCamera_yaw - (br_angle)(y0)) * 360.0 / 65536.0); \
-        } \
-        CAM_SYNC(); \
+        }                                                                                                                    \
+        CAM_SYNC();                                                                                                          \
     } while (0)
 #define CAM_WHY(s) (gCamTune_why = (s))
 

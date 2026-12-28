@@ -1,13 +1,13 @@
 #include "camswing.h"
-#include "carcamera.h"
 #include "car.h"
-#include "input.h"
+#include "carcamera.h"
 #include "globvrkm.h"
 #include "harness/camflip.h"
 #include "harness/camtune.h"
 #include "harness/wide_tuning.h"
-#include <math.h>
+#include "input.h"
 #include "seat.h"
+#include <math.h>
 
 // dethrace-wide: how the camera behind the car swings when a controller drives: it does not chase a car that spins, waits before it goes to the
 // other side of a car that reverses, and never takes the view from the player. SwingCamera (car.c) calls these in this order.
@@ -100,10 +100,13 @@ int Swing_Guard(tSwing_now* n, tCar_spec* c, br_vector3* vn, tU32 pTime, br_scal
         }
         wild = gSwing.crash_hold || (fabs(c->speedo_speed) > gCamTune.spin_min_speed && fabs(ts) < gCamTune.spin_min_align)
             || BrVector3Length(&c->omega) > gCamTune.spin_yaw_rate;
-        gSwing.spin_reason = gSwing.crash_hold ? 3 : BrVector3Length(&c->omega) > gCamTune.spin_yaw_rate ? 2 : 1;
+        gSwing.spin_reason = gSwing.crash_hold ? 3 : BrVector3Length(&c->omega) > gCamTune.spin_yaw_rate ? 2
+                                                                                                         : 1;
         if (wild) {
             if (!gSwing.spinning) {
-                CamTune_Event("spin guard ON (%s): align %.2f, yaw rate %.2f rad/s, speed %.4f", gSwing.spin_reason == 3 ? "crash" : gSwing.spin_reason == 2 ? "fast rotation" : "sliding", n->align, BrVector3Length(&c->omega), c->speedo_speed);
+                CamTune_Event("spin guard ON (%s): align %.2f, yaw rate %.2f rad/s, speed %.4f", gSwing.spin_reason == 3 ? "crash" : gSwing.spin_reason == 2 ? "fast rotation"
+                                                                                                                                                             : "sliding",
+                    n->align, BrVector3Length(&c->omega), c->speedo_speed);
             }
             gSwing.crash_only = gSwing.spin_reason == 3 && (!gSwing.spinning || gSwing.crash_only);
             gSwing.spinning = 1;
@@ -179,7 +182,8 @@ void Swing_WaitForFlip(tSwing_now* n, tCar_spec* c, br_vector3* vn, tU32 pTime, 
     }
     if (hold || gCar_flying || fabs(c->speedo_speed) <= (n->two_stage ? gCamTune.flip_start_speed : gCamTune.flip_min_speed)) {
         if (gSwing.pad_flip_ms > 0) {
-            CamTune_Event("flip wait reset after %d ms (%s)", gSwing.pad_flip_ms, hold ? "player moved the camera" : gCar_flying ? "car is flying" : "car too slow");
+            CamTune_Event("flip wait reset after %d ms (%s)", gSwing.pad_flip_ms, hold ? "player moved the camera" : gCar_flying ? "car is flying"
+                                                                                                                                 : "car too slow");
         }
         gSwing.pad_flip_ms = 0;
         if (hold || gCar_flying) {
@@ -371,7 +375,8 @@ int Swing_FlipStep(const tSwing_now* n, tCar_spec* c, br_vector3* vn, tU32 pTime
         gSwing.was_paused = paused;
     }
     if (gCamFlip.stage != was) {
-        CamTune_Event(gCamFlip.stage == eCamFlip_waiting ? "FLIP stage 1 done: waiting for the car to go on" : gCamFlip.stage == eCamFlip_stage2 ? "FLIP stage 2" : "FLIP finished: camera is on the wanted heading");
+        CamTune_Event(gCamFlip.stage == eCamFlip_waiting ? "FLIP stage 1 done: waiting for the car to go on" : gCamFlip.stage == eCamFlip_stage2 ? "FLIP stage 2"
+                                                                                                                                                 : "FLIP finished: camera is on the wanted heading");
     }
     gCamTelemetry.swung_now = 1;
     gCamTelemetry.swing_deg_per_frame = fabs(turn);
@@ -416,7 +421,10 @@ int Swing_Turn(const tSwing_now* n, tCar_spec* c, br_vector3* vn, tU32 pTime, br
     if (turn < 3.14159265358979 && cos(turn) > cos_dtheta) {
         // only when there is something to turn: a standing car comes here every frame
         if (!gCamTelemetry.swinging) {
-            CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", gSwing.flip_swing ? "flip" : gCamera_reset ? "camera reset" : (c->speed < t->stationary && !manual_swing) ? "standstill" : gCamera_mode == -1 ? "mode -1" : "follow threshold",
+            CamTune_Event("swing START (%s): view %.1f deg, wanted %.1f deg", gSwing.flip_swing ? "flip" : gCamera_reset ? "camera reset"
+                    : (c->speed < t->stationary && !manual_swing)                                                        ? "standstill"
+                    : gCamera_mode == -1                                                                                 ? "mode -1"
+                                                                                                                         : "follow threshold",
                 atan2(-gView_direction.v[0], -gView_direction.v[2]) * 180.0 / 3.14159265358979, gCamTelemetry.target_heading_deg);
         }
         if (sin_dtheta <= 0.0f) {

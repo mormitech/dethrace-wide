@@ -8,8 +8,8 @@
 // The view in one frame, in degrees
 typedef struct {
     double began;
-    double view;  // after it has followed the car
-    float stick;  // turned by the player
+    double view;      // after it has followed the car
+    float stick;      // turned by the player
     float correction; // by the gentle drift back
     int look_back;
     int turn_capped;

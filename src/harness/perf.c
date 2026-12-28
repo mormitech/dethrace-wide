@@ -10,8 +10,8 @@
 #ifndef PSAPI_VERSION
 #define PSAPI_VERSION 2
 #endif
-#include <windows.h>
 #include <psapi.h>
+#include <windows.h>
 #else
 #include <sys/resource.h>
 #endif
@@ -341,7 +341,10 @@ void Perf_SwapEnd(void) {
         }
         if (frame_count > WARMUP_FRAMES && dt > typical_ms * HITCH_FACTOR) {
             double over = dt / typical_ms - 1.0;
-            buckets[over <= 0.25 ? 0 : over <= 0.5 ? 1 : over <= 1.0 ? 2 : over <= 3.0 ? 3 : 4]++;
+            buckets[over <= 0.25 ? 0 : over <= 0.5 ? 1
+                    : over <= 1.0                  ? 2
+                    : over <= 3.0                  ? 3
+                                                   : 4]++;
             record_hitch(f);
         } else {
             typical_ms += (dt - typical_ms) * 0.03;
@@ -439,13 +442,20 @@ void Perf_WriteReport(void) {
     Perf_WriteParts(f);
     for (i = 0; i < hitch_count; i++) {
         const tHitch* h = &hitches[i];
-        if (h->event_count > 0) with_file++;
-        if (h->frame.io_kb > 0 || h->frame.io_ops > 0) with_io++;
-        if (h->frame.swap_ms > h->frame.dt_ms * 0.6) with_swap++;
-        else if (h->frame.thread_cpu < 50.0f && h->frame.io_ops == 0 && h->event_count == 0) with_wait++;
-        else if (h->frame.thread_cpu >= 85.0f) with_busy++;
-        if (h->frame.sys_cpu > 85.0f) with_sys++;
-        if (h->frame.faults > 300) with_faults++;
+        if (h->event_count > 0)
+            with_file++;
+        if (h->frame.io_kb > 0 || h->frame.io_ops > 0)
+            with_io++;
+        if (h->frame.swap_ms > h->frame.dt_ms * 0.6)
+            with_swap++;
+        else if (h->frame.thread_cpu < 50.0f && h->frame.io_ops == 0 && h->event_count == 0)
+            with_wait++;
+        else if (h->frame.thread_cpu >= 85.0f)
+            with_busy++;
+        if (h->frame.sys_cpu > 85.0f)
+            with_sys++;
+        if (h->frame.faults > 300)
+            with_faults++;
     }
     if (hitch_count > 0) {
         fprintf(f, "\nWhat the hitches had in common:\n");

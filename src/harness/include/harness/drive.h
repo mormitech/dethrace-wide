@@ -7,10 +7,10 @@
  */
 
 typedef struct {
-    double throttle; /* 0..1 */
-    double brake;    /* 0..1: the brake pedal, which reverses once the car stands */
-    double steer;    /* -1 (left) .. 1 (right) */
-    int recover;     /* 1 = press the recover button once */
+    double throttle;   /* 0..1 */
+    double brake;      /* 0..1: the brake pedal, which reverses once the car stands */
+    double steer;      /* -1 (left) .. 1 (right) */
+    int recover;       /* 1 = press the recover button once */
     unsigned until_ms; /* the command lapses at this game-clock time */
     int active;
 } tDrive_command;
@@ -18,14 +18,14 @@ typedef struct {
 typedef struct {
     int valid;
     unsigned updated_ms;
-    int racing;        /* the car can be driven now (not finished, not wrecked, not waiting for the start) */
+    int racing; /* the car can be driven now (not finished, not wrecked, not waiting for the start) */
     int race_finished;
     int wrecked;
     int waiting_for_start;
-    double speed_mph;  /* signed: negative = going backwards */
+    double speed_mph; /* signed: negative = going backwards */
     int gear;
-    double x, y, z;    /* world position, game units */
-    double heading_deg; /* 0 = +z axis, clockwise seen from above */
+    double x, y, z;      /* world position, game units */
+    double heading_deg;  /* 0 = +z axis, clockwise seen from above */
     int command_applied; /* the drive command was in force during the last poll */
     int player_override; /* the player's own input took the place of part of the command */
 } tDrive_telemetry;

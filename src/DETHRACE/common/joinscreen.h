@@ -20,8 +20,8 @@ int JoinScreen_Shared(void);
 int JoinScreen_ChooseCars(tNet_game_options* pOptions, int pHost); // 0 = gone back
 int JoinScreen_FirstCar(void);
 char* JoinScreen_FirstName(void); // 32 characters; the list of games lets the first player change it
-int JoinScreen_SeatAll(void);      // before the game is hosted or joined
-void JoinScreen_AllSeated(void);   // after that
+int JoinScreen_SeatAll(void);     // before the game is hosted or joined
+void JoinScreen_AllSeated(void);  // after that
 // Where to look for a game on the internet, and the password for joining and hosting
 void JoinScreen_Internet(void);
 const char* JoinScreen_InternetAddress(void); // what was typed there last

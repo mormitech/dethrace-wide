@@ -16,18 +16,18 @@
 #include "session.h"
 #include "spark.h"
 #include "structur.h"
-#include "world.h"
 #include "utility.h"
+#include "world.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
-#define GRID_PLACES 8     // behind that there may be a wall, or no ground
-#define KINDS 2           // opponents, cops
-#define REST 500          // ms: how often a car that stands still is told about
+#define GRID_PLACES 8 // behind that there may be a wall, or no ground
+#define KINDS 2       // opponents, cops
+#define REST 500      // ms: how often a car that stands still is told about
 #define FLAG_WRECK 1
 #define FLAG_GONE 2
-#define FLAG_LIFE 4       // and up: which car it is that this one has been, counted
+#define FLAG_LIFE 4 // and up: which car it is that this one has been, counted
 
 typedef struct tNet_opponent {
     int index;

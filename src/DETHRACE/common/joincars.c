@@ -1,14 +1,14 @@
-#include "joinparts.h"
+#include "drmem.h"
 #include "flicplay.h"
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
-#include "drmem.h"
+#include "harness/text.h"
+#include "joinparts.h"
 #include "pd/sys.h"
 #include "seatinput.h"
 #include "sound.h"
 #include "utility.h"
-#include "harness/text.h"
 #include <stdio.h>
 #include <string.h>
 

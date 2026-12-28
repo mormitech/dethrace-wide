@@ -1,7 +1,7 @@
-#include "joinparts.h"
 #include "flicplay.h"
 #include "globvars.h"
 #include "graphics.h"
+#include "joinparts.h"
 #include "pd/sys.h"
 #include "seatinput.h"
 #include "sound.h"

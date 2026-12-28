@@ -1,9 +1,9 @@
-#include "devparts.h"
 #include "depth.h"
+#include "devparts.h"
 #include "displays.h"
 #include "globvars.h"
-#include "split.h"
 #include "graphics.h"
+#include "split.h"
 #include <math.h>
 
 // dethrace-wide: drawing for the controller's wheel (devroster.c): lines, words and the pictures on it
@@ -165,7 +165,11 @@ void Dev_DrawFpsIcon(int pCx, int pCy, int pSize, int pOn) {
 
             if (c != '.') {
                 Dev_FillBox(pCx - 17 * cell / 2 + x * cell, pCy - 15 * cell / 2 + y * cell, cell, cell,
-                    c == 'g' ? c_green : c == 'y' ? c_yellow : c == 'r' ? c_red : c == 'o' ? c_needle : c == 't' ? c_text : c_white);
+                    c == 'g' ? c_green : c == 'y' ? c_yellow
+                        : c == 'r'                ? c_red
+                        : c == 'o'                ? c_needle
+                        : c == 't'                ? c_text
+                                                  : c_white);
             }
         }
     }

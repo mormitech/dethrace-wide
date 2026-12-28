@@ -14,18 +14,18 @@
 
 typedef struct {
     // times, ms
-    double real_ms;     // the computer's precise clock, to see frames that came late
-    int game_ms;        // race time at the start of the frame
-    int frame_ms;       // gFrame_period
-    int camera_ms;      // the period of the camera
-    int ahead_ms;       // how far the physics is ahead of the drawn moment
+    double real_ms; // the computer's precise clock, to see frames that came late
+    int game_ms;    // race time at the start of the frame
+    int frame_ms;   // gFrame_period
+    int camera_ms;  // the period of the camera
+    int ahead_ms;   // how far the physics is ahead of the drawn moment
     int cockpit;
     // input as it came from the devices
-    int pad;            // a controller is connected
-    int pad_active;     // and the player uses it, not the keyboard
-    float pad_axis[6];  // left x, y, right x, y, left trigger, right trigger
+    int pad;           // a controller is connected
+    int pad_active;    // and the player uses it, not the keyboard
+    float pad_axis[6]; // left x, y, right x, y, left trigger, right trigger
     int pad_buttons;
-    int keys[8];        // the keyboard, one bit per key
+    int keys[8]; // the keyboard, one bit per key
     // the car, as the physics left it
     br_matrix34 mat;
     br_vector3 v, old_v, omega, oldomega, velocity_car_space, direction;
@@ -81,10 +81,10 @@ typedef struct {
     float cam_heading, cam_target, cam_travel, cam_offset;
     float cam_d_follow, cam_d_swing, cam_d_flip, cam_d_crash, cam_d_collision, cam_d_external, cam_d_stick, cam_d_correction, cam_d_unattributed;
     // a game with other computers; the player's number is the place in the row
-    int net;              // 0 = none, 1 = this computer is the host, 2 = connected to one
-    int net_me;           // the number of the player whose car the rest of the row is about
-    int net_sent, net_received; // bytes since the game was opened, with everything UDP carries but its own 28 bytes per packet
-    int net_computer[DRIVELOG_PLAYERS];  // where that player sits: 0 = the host, -1 = no such player
+    int net;                                                                                                                 // 0 = none, 1 = this computer is the host, 2 = connected to one
+    int net_me;                                                                                                              // the number of the player whose car the rest of the row is about
+    int net_sent, net_received;                                                                                              // bytes since the game was opened, with everything UDP carries but its own 28 bytes per packet
+    int net_computer[DRIVELOG_PLAYERS];                                                                                      // where that player sits: 0 = the host, -1 = no such player
     int net_ping[DRIVELOG_PLAYERS], net_jitter[DRIVELOG_PLAYERS], net_loss[DRIVELOG_PLAYERS], net_silence[DRIVELOG_PLAYERS]; // of the way to that computer
     float net_x[DRIVELOG_PLAYERS], net_y[DRIVELOG_PLAYERS], net_z[DRIVELOG_PLAYERS], net_heading[DRIVELOG_PLAYERS], net_mph[DRIVELOG_PLAYERS];
     int net_score[DRIVELOG_PLAYERS], net_wasted[DRIVELOG_PLAYERS];

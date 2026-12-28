@@ -25,6 +25,7 @@
 #include "netgame.h"
 #include "network.h"
 #include "opponent.h"
+#include "pd/sys.h"
 #include "pedestrn.h"
 #include "powerup.h"
 #include "seat.h"
@@ -32,14 +33,12 @@
 #include "trig.h"
 #include "utility.h"
 #include "world.h"
-#include "pd/sys.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define LINE 2 // black pixels between two views, at least
-
 
 static br_pixelmap* gSplit_back[MAX_SEATS];   // gBack_screen while a view is drawn
 static br_pixelmap* gSplit_render[MAX_SEATS]; // gRender_screen of the seats after the first
@@ -54,13 +53,13 @@ static struct {
     br_actor* camera;
     float aspect[2];
 } gFirst_seat;
-SEAT_VAR static int gSplit_map; // this player looks at the map
-SEAT_VAR static int gSplit_inside; // and sat inside the car before
+SEAT_VAR static int gSplit_map;     // this player looks at the map
+SEAT_VAR static int gSplit_inside;  // and sat inside the car before
 static br_pixelmap* gSplit_cockpit; // where a view from inside is drawn
 static int gSplit_mirror_of = -1;   // whose car's mirror the camera and the buffer are made for
 
-#define STRETCH 1.35f    // so much wider or higher than it should be a view from inside may get; the rest is cut off
-#define CUT_ABOVE 0.45f  // of what is cut off
+#define STRETCH 1.35f   // so much wider or higher than it should be a view from inside may get; the rest is cut off
+#define CUT_ABOVE 0.45f // of what is cut off
 SEAT_VAR static struct {
     tU32 at;
     int hidden;
