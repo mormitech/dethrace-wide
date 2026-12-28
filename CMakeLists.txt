@@ -51,7 +51,7 @@ option(DETHRACE_ASAN "Build with AddressSanitizer: finds bad memory accesses whe
 
 if(DETHRACE_ASAN)
     add_compile_definitions(DETHRACE_ASAN=1)
-    # -fsanitize-recover: the program goes on after a report (with halt_on_error=0, set in src/harness/os/windows.c)
+    # -fsanitize-recover: the program goes on after a report (with halt_on_error=0, set in src/harness/os/windows_crash.c)
     add_compile_options(-fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer)
 
     if(WIN32)
