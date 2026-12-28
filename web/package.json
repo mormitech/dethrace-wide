@@ -11,6 +11,6 @@
     "manifest": "node tools/manifest.mjs"
   },
   "devDependencies": {
-    "vite": "^7.0.0"
+    "vite": "^8.4.6"
   }
 }
