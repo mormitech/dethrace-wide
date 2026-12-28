@@ -155,8 +155,15 @@ target_sources(dethrace PRIVATE
     common/seattest.c
     common/session.c
     common/session.h
+    common/joincars.c
+    common/joinmenu.c
+    common/joinparts.h
+    common/joinpause.c
+    common/joinplayers.c
+    common/joinresult.c
     common/joinscreen.c
     common/joinscreen.h
+    common/jointyping.c
     common/split.c
     common/split.h
     common/sessiontest.c
