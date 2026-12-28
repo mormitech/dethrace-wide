@@ -1,3 +1,5 @@
+// dethrace-wide, playing with other computers: the messages of the game, in packets and out of them
+
 #include "globvrpb.h"
 #include "harness/perf.h"
 #include "harness/text.h"
@@ -8,8 +10,6 @@
 #include "network.h"
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide, playing with other computers: the messages of the game, in packets and out of them
 
 #ifdef DETHRACE_NET
 

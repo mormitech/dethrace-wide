@@ -1,10 +1,10 @@
 #ifndef HARNESS_DEVICES_H
 #define HARNESS_DEVICES_H
 
-#include "harness/hooks.h"
-
 /* dethrace-wide: every keyboard and controller at this computer. The platform layer (SDL) says what is plugged in and out; the game asks here.
    Which player uses which device is decided in common/seatinput.c. */
+
+#include "harness/hooks.h"
 
 #define DEVICES_MAX 16
 

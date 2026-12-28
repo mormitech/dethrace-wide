@@ -1,3 +1,5 @@
+// dethrace-wide: police in a game with several players: whom they hunt, and which of them come back
+
 #include "copsnet.h"
 #include "car.h"
 #include "gametype.h"
@@ -5,8 +7,6 @@
 #include "netopponents.h"
 #include "opponent.h"
 #include <float.h>
-
-// dethrace-wide: police in a game with several players: whom they hunt, and which of them come back
 
 #define STAYS_WITH_PREY 1.5f // as long as nobody else is so many times nearer
 

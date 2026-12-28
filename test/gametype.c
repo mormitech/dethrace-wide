@@ -1,3 +1,5 @@
+// The rules of the new game types that can be asked without a race
+
 #include "common/gametype.h"
 #include "common/globvars.h"
 #include "common/globvrpb.h"
@@ -7,8 +9,6 @@
 
 #include <stdlib.h>
 #include <string.h>
-
-// The rules of the new game types that can be asked without a race
 
 static tNet_game_details gGame;
 

@@ -1,10 +1,10 @@
 #ifndef NETCHAT_H
 #define NETCHAT_H
 
-#include "dr_types.h"
-
 // dethrace-wide: messages between the players, in the race and in the waiting room. Typed with the original's key, or a phrase from a list for
 // those with a controller: hold RB, choose with the right stick or the D-pad, let go. docs/MULTIPLAYER.md
+
+#include "dr_types.h"
 
 int Chat_Allowed(void); // the host can switch messages off for a game ("Abuse-o-Matic" in the game's options)
 void Chat_GameBegins(void);

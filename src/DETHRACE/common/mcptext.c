@@ -1,3 +1,5 @@
+// dethrace-wide: what the tools for the game over MCP are made of: building the answer, and finding a car by its name
+
 #include "globvrpb.h"
 #include "mcpparts.h"
 #include "session.h"
@@ -6,8 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide: what the tools for the game over MCP are made of: building the answer, and finding a car by its name
 
 static void PutBytes(tText* t, const char* s, size_t n) {
 

@@ -1,3 +1,5 @@
+// dethrace-wide: messages between the players (netchat.h): the list of phrases, the host's orders, and the lines on the screen
+
 #include "netchat.h"
 #include "brender.h"
 #include "constants.h"

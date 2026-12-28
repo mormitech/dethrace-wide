@@ -1,13 +1,13 @@
 #ifndef HARNESS_PERF_H
 #define HARNESS_PERF_H
 
-#include <stdio.h>
-
 // Frame time recorder (added by dethrace-wide). While the game's info display (the I key) is on, every
 // frame is timed in memory. A frame that takes more than 10% longer than usual is kept as a "hitch", together
 // with what the game and the computer were doing: files opened, disk reads, CPU use, page faults and how long
 // the frame waited in the display. Nothing is written to disk while recording: the report is written when
 // the info display is turned off, or when the game quits.
+
+#include <stdio.h>
 
 // Turns recording on or off. Turning it off writes dethrace-perf.txt
 void Perf_SetEnabled(int enabled);

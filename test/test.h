@@ -1,9 +1,9 @@
 #ifndef TEST_H
 #define TEST_H
 
-#include <stddef.h>
-
 // dethrace-wide: the unit tests. They need no files of the game and no window. How to run them and add one: docs/TESTING.md
+
+#include <stddef.h>
 
 // Counts a failure and says where it was; the test goes on
 #define CHECK(pOk) Test_Check((pOk) != 0, #pOk, __FILE__, __LINE__)

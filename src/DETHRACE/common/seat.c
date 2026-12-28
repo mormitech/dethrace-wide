@@ -1,3 +1,6 @@
+// dethrace-wide: exchanges the variables of the players (seat.h). All SEAT_VARs lie in one block of memory; every player has a copy of it, and
+// Seat_Enter puts theirs in place
+
 #include "seat.h"
 #include "globvars.h"
 #include "globvrkm.h"

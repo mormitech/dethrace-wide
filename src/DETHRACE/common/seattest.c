@@ -1,3 +1,6 @@
+// dethrace-wide: does the exchange of the seats work in this build? It hangs on the compiler and the linker, so every system has to prove it.
+// This is a file of its own: the compiler must not see that Seat_Enter changes variables that nobody else can reach.
+
 #include "globvars.h"
 #include "globvrkm.h"
 #include "harness/features.h"
@@ -5,9 +8,6 @@
 #include "seatinput.h"
 #include "session.h"
 #include <stdio.h>
-
-// dethrace-wide: does the exchange of the seats work in this build? It hangs on the compiler and the linker, so every system has to prove it.
-// This is a file of its own: the compiler must not see that Seat_Enter changes variables that nobody else can reach.
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,3 +1,5 @@
+/* dethrace-wide: the tools of the MCP server, except those that the game itself answers (gametools.h) */
+
 #include "mcptools.h"
 #include "harness/text.h"
 
@@ -17,8 +19,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* dethrace-wide: the tools of the MCP server, except those that the game itself answers (gametools.h) */
 
 #ifndef __EMSCRIPTEN__
 

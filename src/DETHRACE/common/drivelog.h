@@ -1,11 +1,11 @@
 #ifndef DRIVELOG_H
 #define DRIVELOG_H
 
-#include "dr_types.h"
-#include "harness/hooks.h"
-
 // dethrace-wide, developer mode: the last DRIVELOG_SECONDS of the drive, every drawn frame with the player's input, the times and the whole state
 // of the car and the camera. DriveLog_Save writes it to a text file that the lab can drive again (docs/LAB.md).
+
+#include "dr_types.h"
+#include "harness/hooks.h"
 
 #define DRIVELOG_SECONDS 60
 #define DRIVELOG_OTHERS 4

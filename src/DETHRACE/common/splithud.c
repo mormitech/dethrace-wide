@@ -1,3 +1,5 @@
+// dethrace-wide: the instruments of each player on a split screen
+
 #include "splithud.h"
 #include "displays.h"
 #include "globvars.h"
@@ -5,8 +7,6 @@
 #include "graphics.h"
 #include "pd/sys.h"
 #include "split.h"
-
-// dethrace-wide: the instruments of each player on a split screen
 
 // dethrace-wide: the number of the picture of a character in the font, or -1. The original took what is in the memory behind the font for one that
 // it doesn't have, and in a network game the text can be somebody else's.

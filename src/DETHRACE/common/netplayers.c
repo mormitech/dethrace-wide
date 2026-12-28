@@ -1,3 +1,5 @@
+// dethrace-wide: players of a network game: who leaves or is thrown out, the scores of our game types, and the dents of their cars
+
 #include "netplayers.h"
 #include "gametype.h"
 #include "globvars.h"
@@ -13,8 +15,6 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide: players of a network game: who leaves or is thrown out, the scores of our game types, and the dents of their cars
 
 // Players at other computers who have left while somebody else there plays on
 static tPlayer_ID gGone[COUNT_OF(gNet_players)];

@@ -1,3 +1,5 @@
+// dethrace-wide: who plays at this computer, and with which device: the screen for it, and the file with the names
+
 #include "displays.h"
 #include "globvars.h"
 #include "graphics.h"
@@ -12,8 +14,6 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: who plays at this computer, and with which device: the screen for it, and the file with the names
 
 #ifdef DETHRACE_FIX_BUGS
 

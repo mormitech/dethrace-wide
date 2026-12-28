@@ -1,3 +1,5 @@
+// dethrace-wide: the right stick of the controller as a camera movement: how it speeds up, runs and comes to rest (camstick.h)
+
 #include "harness/camstick.h"
 
 #include "harness/camtune.h"

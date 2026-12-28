@@ -1,11 +1,11 @@
 #ifndef NETCODEC_H
 #define NETCODEC_H
 
-#include "dr_types.h"
-
 // dethrace-wide: how the messages of the game look on the way to another computer. The structures in dr_types.h differ between compilers and systems, so
 // nothing is copied out of or into the memory as it lies: every value is written on its own, lowest byte first, and checked when it is read. A message that
 // does not fit is refused as a whole; nothing in it reaches the game.
+
+#include "dr_types.h"
 
 #define NET_PROTOCOL 5 // counts up whenever what is written here changes
 

@@ -1,11 +1,11 @@
+// The other two errors of 1.2.2: a table that was too short, and a pointer to memory that was given back
+
 #include "brender.h"
 #include "common/network.h"
 #include "common/piping.h"
 #include "test.h"
 
 #include <stddef.h>
-
-// The other two errors of 1.2.2: a table that was too short, and a pointer to memory that was given back
 
 void Test_Memory(void) {
     int type;

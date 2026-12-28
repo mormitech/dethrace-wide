@@ -1,3 +1,5 @@
+// dethrace-wide: -quickstart, --local-players, --host and --connect: from the command line straight into a race
+
 #include "devroster.h"
 #ifdef DETHRACE_PLATFORM_LAB
 #include "harness/lab.h"
@@ -17,8 +19,6 @@
 #include "world.h"
 #include <stdlib.h>
 #include <time.h>
-
-// dethrace-wide: -quickstart, --local-players, --host and --connect: from the command line straight into a race
 
 static unsigned QuickRandom(unsigned pRange) {
     static unsigned seed;

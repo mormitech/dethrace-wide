@@ -1,3 +1,5 @@
+// dethrace-wide, playing with other computers: finding games, here on the network and at an address
+
 #include "globvrpb.h"
 #include "harness/perf.h"
 #include "netcodec.h"
@@ -5,8 +7,6 @@
 #include "network.h"
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide, playing with other computers: finding games, here on the network and at an address
 
 #ifdef DETHRACE_NET
 

@@ -1,11 +1,11 @@
+// dethrace-wide: gas that comes in gently with the trigger of the controller
+
 #include "cargas.h"
 #include "globvars.h"
 #include "harness/wide_tuning.h"
 #include "input.h"
 #include <math.h>
 #include <stdlib.h>
-
-// dethrace-wide: gas that comes in gently with the trigger of the controller
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,10 +1,10 @@
+// The computer's cars in a network game: in messages they have a player ID of their own
+
+#include "common/netopponents.h"
 #include "common/globvars.h"
 #include "common/globvrpb.h"
-#include "common/netopponents.h"
 #include "common/opponent.h"
 #include "test.h"
-
-// The computer's cars in a network game: in messages they have a player ID of their own
 
 void Test_NetOpponents(void) {
     static tCar_spec opponents[2];

@@ -1,3 +1,5 @@
+// dethrace-wide, playing with other computers: who is let in: versions, the password, those who were thrown out, and coming back
+
 #include "globvrpb.h"
 #include "harness/config.h"
 #include "harness/perf.h"
@@ -8,8 +10,6 @@
 #include "session.h"
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide, playing with other computers: who is let in: versions, the password, those who were thrown out, and coming back
 
 #ifdef DETHRACE_NET
 

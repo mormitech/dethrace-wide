@@ -1,3 +1,6 @@
+// dethrace-wide: the MCP server: a small web server on this computer only, through which a program can ask about the game and steer it.
+// It runs in the game's loop, without a thread. The tools are in mcptools.c, reading and writing JSON in mcpjson.c
+
 #include "harness/mcp.h"
 #include "mcptools.h"
 

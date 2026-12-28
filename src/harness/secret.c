@@ -1,3 +1,5 @@
+// dethrace-wide: the password of a network game: it is never sent, only the proof of knowing it (SHA-256, HMAC)
+
 #ifdef _WIN32
 #define _CRT_RAND_S
 #endif

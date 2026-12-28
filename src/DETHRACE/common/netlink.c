@@ -1,3 +1,5 @@
+// dethrace-wide: the two simplest ways for messages (netlink.h): to nobody, when all players sit here, and the original's own network
+
 #include "netlink.h"
 #include "network.h"
 #include "pd/net.h"

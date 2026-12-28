@@ -1,10 +1,10 @@
 #ifndef HARNESS_TEXT_H
 #define HARNESS_TEXT_H
 
-#include <stddef.h>
-
 // dethrace-wide: copying text without writing past the end of its place. What does not fit is cut off, and the text always ends with a zero.
 // Our own code uses these and snprintf, never strcpy, strcat or sprintf: tools/check.py makes sure of it.
+
+#include <stddef.h>
 
 // pSize is the size of the whole place, as in Text_Copy(name, sizeof(name), other). An empty place (0) is left alone
 void Text_Copy(char* pTo, size_t pSize, const char* pFrom);

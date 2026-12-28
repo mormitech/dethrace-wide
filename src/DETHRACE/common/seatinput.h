@@ -1,12 +1,12 @@
 #ifndef SEATINPUT_H
 #define SEATINPUT_H
 
-#include "dr_types.h"
-#include "harness/hooks.h"
-
 // dethrace-wide: which player uses which keyboard or controller (docs/MULTIPLAYER.md).
 // With one player nothing has to be given out: all keyboards and the first controller are theirs, as always.
 // With several players each one has the device that was given to them, in the race. In menus every device works.
+
+#include "dr_types.h"
+#include "harness/hooks.h"
 
 enum {
     eKeys_all = 0,   // the whole keyboard, with the player's own keys (options menu); the only choice for a controller

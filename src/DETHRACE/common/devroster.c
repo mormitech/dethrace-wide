@@ -1,3 +1,6 @@
+// dethrace-wide: the wheel of a controller in a race (devroster.h): opening and closing it, choosing with the stick, and what its items do.
+// The hand is in devhand.c, the pictures in devicons.c
+
 #include "devroster.h"
 #include "devparts.h"
 #ifdef DETHRACE_PLATFORM_LAB

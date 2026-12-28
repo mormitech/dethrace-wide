@@ -1,9 +1,9 @@
 #ifndef NETLINK_H
 #define NETLINK_H
 
-#include "dr_types.h"
-
 // dethrace-wide: what carries the messages of a session to other computers. All sending and receiving goes through gNet_link.
+
+#include "dr_types.h"
 
 typedef struct tNet_link {
     int online;     // 0: there is nobody else, no socket is opened and messages go nowhere

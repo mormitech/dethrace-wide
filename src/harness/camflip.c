@@ -1,3 +1,5 @@
+// dethrace-wide: the camera's way to the other side of the car when it changes between driving and reversing (camflip.h)
+
 #include "harness/camflip.h"
 
 #include "harness/camtune.h"

@@ -1,3 +1,5 @@
+// dethrace-wide: what the main loop does for each player at this computer, and the steps between two pictures
+
 #include "playerloop.h"
 #include "car.h"
 #include "controls.h"
@@ -17,8 +19,6 @@
 #include "split.h"
 #include "structur.h"
 #include "utility.h"
-
-// dethrace-wide: what the main loop does for each player at this computer, and the steps between two pictures
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,3 +1,5 @@
+// dethrace-wide, MCP: the game's cheats and power-ups: cheat_list and cheat
+
 #include "controls.h"
 #include "crush.h"
 #include "displays.h"
@@ -10,8 +12,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide, MCP: the game's cheats and power-ups: cheat_list and cheat
 
 typedef enum {
     eCheat_credits,

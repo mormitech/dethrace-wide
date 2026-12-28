@@ -1,11 +1,11 @@
-#include "test.h"
+// dethrace-wide: runs the groups named on the command line, or all of them. CTest runs each group by itself (test/CMakeLists.txt).
+
 #include "brender.h"
+#include "test.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: runs the groups named on the command line, or all of them. CTest runs each group by itself (test/CMakeLists.txt).
 
 static const struct {
     const char* name;

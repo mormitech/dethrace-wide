@@ -1,3 +1,5 @@
+// dethrace-wide: drawing for the controller's wheel (devroster.c): lines, words and the pictures on it
+
 #include "depth.h"
 #include "devparts.h"
 #include "displays.h"
@@ -5,8 +7,6 @@
 #include "graphics.h"
 #include "split.h"
 #include <math.h>
-
-// dethrace-wide: drawing for the controller's wheel (devroster.c): lines, words and the pictures on it
 
 int Dev_NearestColour(int pR, int pG, int pB) {
 

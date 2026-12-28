@@ -1,10 +1,10 @@
 #ifndef NETOPPONENTS_H
 #define NETOPPONENTS_H
 
-#include "dr_types.h"
-
 // dethrace-wide: the computer's opponents and the cops in a game with several players. The original has them only in a game of one. The host drives
 // them (opponent.c) and tells the others where they are; there they are cars like those of far players (netcars.c). docs/MULTIPLAYER.md
+
+#include "dr_types.h"
 
 void NetOpponents_Choose(void);                            // the host, when the places on the grid are given out
 void NetOpponents_Tell(tNet_message_start_race* pMessage); // which ones, to the others

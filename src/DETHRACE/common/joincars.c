@@ -1,3 +1,5 @@
+// dethrace-wide: the screen where the players at this computer choose their cars. The pictures are the original's little films of a car being stolen
+
 #include "drmem.h"
 #include "flicplay.h"
 #include "globvars.h"
@@ -11,8 +13,6 @@
 #include "utility.h"
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: the screen where the players at this computer choose their cars. The pictures are the original's little films of a car being stolen
 
 #ifdef DETHRACE_FIX_BUGS
 

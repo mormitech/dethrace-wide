@@ -1,11 +1,11 @@
+// dethrace-wide: part of DETHRACE_NET_TEST=1. Every message goes there and back, and rubbish does no harm.
+
 #include "globvars.h"
 #include "harness/text.h"
 #include "netcodec.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: part of DETHRACE_NET_TEST=1. Every message goes there and back, and rubbish does no harm.
 
 static int gCodec_failed;
 static tU32 gCodec_random = 88172645u;

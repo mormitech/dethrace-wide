@@ -1,3 +1,6 @@
+// dethrace-wide: does every player get their own device, and only that? With made-up keyboards and controllers, so every system can check it
+// (part of DETHRACE_SEAT_TEST=1).
+
 #include "controls.h"
 #include "globvars.h"
 #include "globvrkm.h"
@@ -10,9 +13,6 @@
 #include "seatinput.h"
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: does every player get their own device, and only that? With made-up keyboards and controllers, so every system can check it
-// (part of DETHRACE_SEAT_TEST=1).
 
 #ifdef DETHRACE_FIX_BUGS
 

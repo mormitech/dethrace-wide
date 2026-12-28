@@ -1,3 +1,5 @@
+// dethrace-wide: the rules of our own game types (gametype.h): scores, the line under the credits, who wins, and what a car may do
+
 #include "gametype.h"
 #include "constants.h"
 #include "displays.h"

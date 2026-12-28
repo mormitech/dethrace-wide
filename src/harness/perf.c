@@ -1,3 +1,5 @@
+// dethrace-wide: the recorder of frame times (perf.h) and its report
+
 #include "harness/perf.h"
 
 #include <math.h>

@@ -1,9 +1,9 @@
+// Text never leaves its place: what is behind it stays, however long the text is
+
 #include "harness/text.h"
 #include "test.h"
 
 #include <string.h>
-
-// Text never leaves its place: what is behind it stays, however long the text is
 
 void Test_Text(void) {
     char room[12];

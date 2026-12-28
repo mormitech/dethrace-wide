@@ -1,9 +1,9 @@
 #ifndef _WEATHER_H_
 #define _WEATHER_H_
 
-#include "dr_types.h"
-
 // Weather added by dethrace-wide. Particles live in the 3D world, in boxes that travel with the camera, see weather.c.
+
+#include "dr_types.h"
 
 enum { eWeather_none,
     eWeather_snow,

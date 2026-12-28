@@ -1,3 +1,5 @@
+// dethrace-wide: the camera on the right stick of the controller, and the zoom that is kept between two starts of the game
+
 #include "cameracontrols.h"
 #include "controls.h"
 #include "globvars.h"
@@ -8,8 +10,6 @@
 #include "harness/text.h"
 #include "input.h"
 #include "pd/sys.h"
-
-// dethrace-wide: the camera on the right stick of the controller, and the zoom that is kept between two starts of the game
 
 SEAT_VAR static float gPitch_idle_ms;
 

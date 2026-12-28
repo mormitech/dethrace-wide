@@ -1,7 +1,7 @@
+// Which versions count as final, and that the player's choice wins
+
 #include "harness/features.h"
 #include "test.h"
-
-// Which versions count as final, and that the player's choice wins
 
 void Test_Features(void) {
 

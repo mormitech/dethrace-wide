@@ -1,3 +1,5 @@
+// dethrace-wide: what goes on in the race, for the MCP tools, the recorded drives and the crash report (harness/gamestate.h)
+
 #include "gamestatus.h"
 #include "finteray.h"
 #include "globvars.h"
@@ -7,8 +9,6 @@
 #include "opponent.h"
 #include "pedestrn.h"
 #include <stdlib.h>
-
-// dethrace-wide: what goes on in the race, for the MCP tools, the recorded drives and the crash report (harness/gamestate.h)
 
 #ifdef DETHRACE_FIX_BUGS
 

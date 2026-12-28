@@ -1,3 +1,5 @@
+// dethrace-wide: before a network race: every player at this computer says that they are ready, and the host can throw somebody out
+
 #include "readyscreen.h"
 #include "controls.h"
 #include "displays.h"
@@ -17,8 +19,6 @@
 #include "seatinput.h"
 #include "session.h"
 #include "sound.h"
-
-// dethrace-wide: before a network race: every player at this computer says that they are ready, and the host can throw somebody out
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,3 +1,5 @@
+// dethrace-wide, MCP: the attributes of cars: car_get, car_set and car_compare
+
 #include "car.h"
 #include "crush.h"
 #include "globvrpb.h"
@@ -8,8 +10,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide, MCP: the attributes of cars: car_get, car_set and car_compare
 
 #define FILE_MPH (4.0 / 9.0) // mph to m/s the way ReadMechanicsData does it
 

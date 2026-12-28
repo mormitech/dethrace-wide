@@ -1,3 +1,5 @@
+// dethrace-wide: tells several keyboards apart on Windows, which SDL2 cannot
+
 #include "harness/keyboards.h"
 
 #ifdef _WIN32

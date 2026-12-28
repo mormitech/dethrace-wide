@@ -1,3 +1,5 @@
+// dethrace-wide: what all screens for several players are made of: the frame, words, and the buttons of every device
+
 #include "displays.h"
 #include "flicplay.h"
 #include "globvars.h"
@@ -7,8 +9,6 @@
 #include "pd/sys.h"
 #include "seatinput.h"
 #include <string.h>
-
-// dethrace-wide: what all screens for several players are made of: the frame, words, and the buttons of every device
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,10 +1,10 @@
 #ifndef HARNESS_CRASHREPORTS_H
 #define HARNESS_CRASHREPORTS_H
 
-#include <stddef.h>
-
 /* Added by dethrace-wide: the crash reports the game wrote (Windows: C:\ProgramData\dethrace\crashes\<time>-<version>-<pid>\), for the MCP tools.
  * Read-only. Reports and files are named by id and name from the listing; no free paths are accepted. */
+
+#include <stddef.h>
 
 typedef struct {
     char name[96];

@@ -1,3 +1,5 @@
+// dethrace-wide: the controller: its sticks, triggers and buttons become the keys and the steering of the game
+
 #include "gamepad.h"
 #include "devroster.h"
 #include "drivelog.h"
@@ -12,8 +14,6 @@
 #include "seatinput.h"
 #include <errno.h>
 #include <sys/stat.h>
-
-// dethrace-wide: the controller: its sticks, triggers and buttons become the keys and the steering of the game
 
 #ifdef DETHRACE_FIX_BUGS
 

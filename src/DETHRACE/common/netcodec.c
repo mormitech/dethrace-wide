@@ -1,3 +1,6 @@
+// dethrace-wide: writes and reads every kind of network message (netcodec.h). One function does both ways, so they cannot differ. A new message: a case in
+// Codec_Contents, and NET_PROTOCOL counts up
+
 #include "netcodec.h"
 #include "globvars.h"
 #include "globvrpb.h"

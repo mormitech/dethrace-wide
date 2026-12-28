@@ -1,3 +1,5 @@
+// dethrace-wide: where screenshots, recordings and telemetry go, and finding ffmpeg
+
 #include "capfiles.h"
 
 #include "harness/capture.h"

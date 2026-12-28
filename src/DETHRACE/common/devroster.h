@@ -1,10 +1,10 @@
 #ifndef _DEVROSTER_H_
 #define _DEVROSTER_H_
 
-#include "dr_types.h"
-
 // Developer roster: hold the controller's left bumper (LB) for half a second in a race to fade in a translucent wheel of developer
 // items (a shorter press does nothing here). Releasing LB fades it out again. The right stick moves a pointer (the hand) around the wheel; releasing LB with the pointer on an item runs it. RB changes an item's option.
+
+#include "dr_types.h"
 
 // 1 while the wheel is open (the pad poll uses it to keep LB, RB and the right stick away from the car and camera)
 extern int gDev_roster_seat; // the player whose it is

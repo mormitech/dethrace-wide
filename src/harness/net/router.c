@@ -1,3 +1,5 @@
+// dethrace-wide: asks the router to let other players in from the internet (UPnP), and to stop that at the end
+
 #include "harness/router.h"
 #include "harness/perf.h"
 #include "harness/text.h"

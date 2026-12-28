@@ -1,9 +1,9 @@
+// The list of keyboards and controllers. Who plays with which is tested in the game itself (seatinputtest.c)
+
 #include "harness/devices.h"
 #include "test.h"
 
 #include <string.h>
-
-// The list of keyboards and controllers. Who plays with which is tested in the game itself (seatinputtest.c)
 
 void Test_Devices(void) {
     static char handles[DEVICES_MAX + 2]; // only their addresses count

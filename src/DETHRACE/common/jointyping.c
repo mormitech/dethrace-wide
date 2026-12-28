@@ -1,3 +1,5 @@
+// dethrace-wide: a screen for typing. A keyboard types; a controller chooses from letters on the screen
+
 #include "flicplay.h"
 #include "globvars.h"
 #include "graphics.h"
@@ -8,8 +10,6 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: a screen for typing. A keyboard types; a controller chooses from letters on the screen
 
 #ifdef DETHRACE_FIX_BUGS
 

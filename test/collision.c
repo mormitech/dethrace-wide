@@ -1,9 +1,9 @@
+// Two cars touch. The error of 1.2.2: with 8 points already found, there was one more written behind the end of both lists
+
 #include "common/car.h"
 #include "test.h"
 
 #include <string.h>
-
-// Two cars touch. The error of 1.2.2: with 8 points already found, there was one more written behind the end of both lists
 
 #define ROOM 4 // pairs of points in the list
 #define UNTOUCHED 12345.0f

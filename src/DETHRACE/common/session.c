@@ -1,3 +1,5 @@
+// dethrace-wide: what belongs to a game with several players (session.h): who sits here, their names, and starting and ending it
+
 #include "session.h"
 #include "controls.h"
 #include "displays.h"

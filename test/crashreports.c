@@ -1,9 +1,9 @@
+// What a crash report may say about how the game was started
+
 #include "harness/crashreports.h"
 #include "test.h"
 
 #include <string.h>
-
-// What a crash report may say about how the game was started
 
 static int Becomes(const char* pCommand_line, const char* pWanted) {
     char text[256];

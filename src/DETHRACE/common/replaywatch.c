@@ -1,3 +1,5 @@
+// dethrace-wide: whose car the replay shows, when several players race at this computer
+
 #include "replaywatch.h"
 #include "car.h"
 #include "controls.h"
@@ -12,8 +14,6 @@
 #include "session.h"
 #include "structur.h"
 #include "sys.h"
-
-// dethrace-wide: whose car the replay shows, when several players race at this computer
 
 #ifdef DETHRACE_FIX_BUGS
 

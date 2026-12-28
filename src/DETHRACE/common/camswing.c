@@ -1,3 +1,6 @@
+// dethrace-wide: how the camera behind the car swings when a controller drives: it does not chase a car that spins, waits before it goes to the
+// other side of a car that reverses, and never takes the view from the player. SwingCamera (car.c) calls these in this order.
+
 #include "camswing.h"
 #include "car.h"
 #include "carcamera.h"
@@ -8,9 +11,6 @@
 #include "input.h"
 #include "seat.h"
 #include <math.h>
-
-// dethrace-wide: how the camera behind the car swings when a controller drives: it does not chase a car that spins, waits before it goes to the
-// other side of a car that reverses, and never takes the view from the player. SwingCamera (car.c) calls these in this order.
 
 #ifdef DETHRACE_FIX_BUGS
 

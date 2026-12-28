@@ -1,3 +1,5 @@
+// dethrace-wide: where the mirror is in the cockpit pictures of a wide screen, from COCKPIT.TXT in the game's folder
+
 #include "harness/cockpit.h"
 
 #include "harness/hooks.h"

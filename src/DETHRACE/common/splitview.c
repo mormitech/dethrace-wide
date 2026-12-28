@@ -1,3 +1,5 @@
+// dethrace-wide: one picture per player, and the cockpit on a wide screen
+
 #include "splitview.h"
 #include "displays.h"
 #include "globvars.h"
@@ -15,8 +17,6 @@
 #include "view.h"
 #include "weather.h"
 #include <limits.h>
-
-// dethrace-wide: one picture per player, and the cockpit on a wide screen
 
 // Added by dethrace (widescreen, after TRPB's dethrace-slop-pack)
 //

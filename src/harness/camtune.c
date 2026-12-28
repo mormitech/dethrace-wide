@@ -1,3 +1,6 @@
+// dethrace-wide: the settings of the camera by name, with their limits (camtune.h), and the recording of what the camera did.
+// The values they start with are in wide_tuning.h
+
 #include "harness/camtune.h"
 
 #include "harness/hooks.h"

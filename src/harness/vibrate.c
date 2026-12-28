@@ -1,3 +1,5 @@
+// dethrace-wide: the controller vibrates when the car hits a pedestrian or something hard; a weak one does not cut off a strong one
+
 #include "harness/vibrate.h"
 
 #include "harness/camtune.h"

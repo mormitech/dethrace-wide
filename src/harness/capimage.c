@@ -1,3 +1,5 @@
+// dethrace-wide: pictures for the screenshots and recordings: from the game's screen to PNG and GIF, with our own compression, so no library is needed
+
 #include "capimage.h"
 
 #include <stdlib.h>

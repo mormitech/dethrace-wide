@@ -1,3 +1,5 @@
+// dethrace-wide: what we added to the menus for a network game: the list of game types that scrolls, and the line for a game on the internet
+
 #include "netmenu.h"
 #include "displays.h"
 #include "flicplay.h"
@@ -15,8 +17,6 @@
 #include "sound.h"
 #include "split.h"
 #include <string.h>
-
-// dethrace-wide: what we added to the menus for a network game: the list of game types that scrolls, and the line for a game on the internet
 
 #define TYPES_SHOWN 7
 

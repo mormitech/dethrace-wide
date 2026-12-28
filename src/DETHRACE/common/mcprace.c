@@ -1,3 +1,5 @@
+// dethrace-wide, MCP: what goes on: race_info, opponents_info, network_info, players_info and map_info
+
 #include "controls.h"
 #include "globvrpb.h"
 #include "mcpparts.h"
@@ -10,8 +12,6 @@
 #include "structur.h"
 #include "utility.h"
 #include "weather.h"
-
-// dethrace-wide, MCP: what goes on: race_info, opponents_info, network_info, players_info and map_info
 
 int McpToolRaceInfo(tText* t, const tGame_tool_args* a) {
     static const char* skills[3] = { "easy", "normal", "hard" };

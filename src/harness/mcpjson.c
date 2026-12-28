@@ -1,3 +1,5 @@
+// dethrace-wide: writing JSON into a text that grows, and reading it
+
 #include "mcpjson.h"
 
 #include <ctype.h>

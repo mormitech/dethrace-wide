@@ -1,3 +1,5 @@
+// dethrace-wide: the menu in a race with several players
+
 #include "flicplay.h"
 #include "globvars.h"
 #include "globvrpb.h"
@@ -16,8 +18,6 @@
 #include "structur.h"
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: the menu in a race with several players
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,10 +1,10 @@
 #ifndef SESSION_H
 #define SESSION_H
 
-#include "dr_types.h"
-
 // dethrace-wide: a session is one game with several players and the rules of the original network game (docs/MULTIPLAYER.md). Some of its players
 // sit at this computer (seats, see seat.h), others elsewhere. The network is an optional part of it, see netlink.h.
+
+#include "dr_types.h"
 
 int Session_IsMultiplayer(void);    // the rules for several players are on
 int Session_IsHost(void);           // and this computer decides: scores, who won, the next race

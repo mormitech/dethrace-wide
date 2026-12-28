@@ -1,8 +1,8 @@
+// From the right stick to degrees. The settings are set here, so that a new default does not break the test
+
 #include "harness/camstick.h"
 #include "harness/camtune.h"
 #include "test.h"
-
-// From the right stick to degrees. The settings are set here, so that a new default does not break the test
 
 static double Turn(double pInput, double pMs, double pFrame_ms) {
     double moved = 0.0;

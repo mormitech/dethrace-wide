@@ -1,12 +1,12 @@
+// dethrace-wide: six ends in one program, one of them the host, over a bad connection: DETHRACE_NET_TEST=1, also in CI. Everything guaranteed has to
+// arrive once and in order, also when it goes from one client through the host to all others; nothing fast may arrive twice.
+
 #include "harness/perf.h"
 #include "harness/udp.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-// dethrace-wide: six ends in one program, one of them the host, over a bad connection: DETHRACE_NET_TEST=1, also in CI. Everything guaranteed has to
-// arrive once and in order, also when it goes from one client through the host to all others; nothing fast may arrive twice.
 
 #define CLIENTS 5
 #define MESSAGES 100

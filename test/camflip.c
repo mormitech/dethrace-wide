@@ -1,10 +1,10 @@
+// The camera's way to the other side of the car: it arrives, softly, and in the same way at every frame rate
+
 #include "harness/camflip.h"
 #include "harness/camtune.h"
 #include "test.h"
 
 #include <math.h>
-
-// The camera's way to the other side of the car: it arrives, softly, and in the same way at every frame rate
 
 // Where the camera is after so many ms, 180 degrees to go, the car drives. pDone_at: when it arrived
 static double Flip(double pFrame_ms, double pLength_ms, double* pDone_at) {

@@ -1,3 +1,5 @@
+/* dethrace-wide: the telemetry_get tool of the MCP server, which reads the drives that the player saved */
+
 #include "mcptools.h"
 
 #include "harness/capture.h"
@@ -6,8 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-/* dethrace-wide: the telemetry_get tool of the MCP server, which reads the drives that the player saved */
 
 #ifndef __EMSCRIPTEN__
 

@@ -1,3 +1,5 @@
+// dethrace-wide: several players at this computer without a network, as far as that works without the game's files (part of DETHRACE_SEAT_TEST=1)
+
 #include "globvars.h"
 #include "globvrpb.h"
 #include "harness/hooks.h"
@@ -8,8 +10,6 @@
 #include "split.h"
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: several players at this computer without a network, as far as that works without the game's files (part of DETHRACE_SEAT_TEST=1)
 
 #ifdef DETHRACE_FIX_BUGS
 

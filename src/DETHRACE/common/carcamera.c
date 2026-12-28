@@ -1,3 +1,5 @@
+// dethrace-wide: angles and speeds for the camera behind the car, and which cars each picture of a split screen shows
+
 #include "carcamera.h"
 #include "car.h"
 #include "globvars.h"
@@ -12,8 +14,6 @@
 #include "view.h"
 #include "world.h"
 #include <math.h>
-
-// dethrace-wide: angles and speeds for the camera behind the car, and which cars each picture of a split screen shows
 
 #ifdef DETHRACE_FIX_BUGS
 

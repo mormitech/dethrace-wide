@@ -1,11 +1,11 @@
+// dethrace-wide: pedestrians for each picture of a split screen, and in a network game
+
 #include "globvars.h"
 #include "graphics.h"
 #include "pedestrn.h"
 #include "shortcut.h"
 #include "trig.h"
 #include "view.h"
-
-// dethrace-wide: pedestrians for each picture of a split screen, and in a network game
 
 #ifdef DETHRACE_FIX_BUGS
 

@@ -1,9 +1,9 @@
+// The camera's settings, by name
+
 #include "harness/camtune.h"
 #include "test.h"
 
 #include <stddef.h>
-
-// The camera's settings, by name
 
 void Test_CamTune(void) {
     const tCam_param* p;

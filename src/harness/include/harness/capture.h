@@ -1,8 +1,6 @@
 #ifndef HARNESS_CAPTURE_H
 #define HARNESS_CAPTURE_H
 
-#include <stddef.h>
-
 /*
  * dethrace-wide: screenshots and screen recordings of the running game (developer tools, used by the MCP server and the roster).
  *
@@ -10,6 +8,8 @@
  * next frame; a recording (GIF, or a video through ffmpeg when it is installed) adds frames at a steady rate until it is stopped,
  * its length is up, or the game ends. A video also has the sound of the game, a GIF has none. Files go to a "dethrace-captures" folder in the temp directory. Not in the web build.
  */
+
+#include <stddef.h>
 
 /* One finished frame: 8 bit pixels with a palette of 256 x 0x00RRGGBB entries, or 16 bit RGB 5-6-5 pixels (palette NULL) */
 void Capture_Frame(const unsigned char* pPixels, int pWidth, int pHeight, int pRow_bytes, int pIs_565, const unsigned int* pPalette);

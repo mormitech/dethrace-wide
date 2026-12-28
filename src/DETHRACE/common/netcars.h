@@ -1,10 +1,10 @@
 #ifndef NETCARS_H
 #define NETCARS_H
 
-#include "dr_types.h"
-
 // dethrace-wide: cars and things that somebody else's computer decides about. What it says is old when it arrives: this puts it right for now.
 // docs/MULTIPLAYER.md, "Late news"
+
+#include "dr_types.h"
 
 void NetCars_Reset(void); // a race begins
 // Before every step of the physics, for everything that can move: remembers where it is, and works in what has arrived about it

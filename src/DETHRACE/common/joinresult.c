@@ -1,3 +1,5 @@
+// dethrace-wide: the screen after a race with several players: the points, and what comes next
+
 #include "displays.h"
 #include "gametype.h"
 #include "globvars.h"
@@ -12,8 +14,6 @@
 #include "structur.h"
 #include <stdio.h>
 #include <string.h>
-
-// dethrace-wide: the screen after a race with several players: the points, and what comes next
 
 #ifdef DETHRACE_FIX_BUGS
 

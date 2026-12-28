@@ -1,3 +1,5 @@
+// dethrace-wide: the questions before a game with several players (joinscreen.h), in their order: together or over the network, who plays, which game, which cars
+
 #include "joinscreen.h"
 #include "cutscene.h"
 #include "errors.h"

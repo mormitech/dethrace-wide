@@ -1,14 +1,14 @@
 #ifndef NETONLINE_H
 #define NETONLINE_H
 
-#include "dr_types.h"
-#include "harness/udp.h"
-
 // dethrace-wide: gLink_network (netlink.h) over UDP. The host is the centre: every computer is connected to the host only, and what a player says to all goes
 // through the host, which also checks that they may say it. docs/MULTIPLAYER.md, "Network".
 //
 // In pd_net_info a player has the number of their computer (the host is 0) with port 0. A game that was found has a number in the list of found games and
 // a port that is not 0; until one joins it, there is no connection.
+
+#include "dr_types.h"
+#include "harness/udp.h"
 
 #define NET_COMPUTERS UDP_MAX_PEERS
 #define NET_DEFAULT_PORT 12286

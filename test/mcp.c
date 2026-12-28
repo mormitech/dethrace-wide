@@ -1,20 +1,20 @@
-#include "harness/camtune.h"
-#include "harness/gamestate.h"
+// The remote control server, without its connection
+
 #include "harness/mcp.h"
 #include "../src/harness/mcpjson.h"
+#include "harness/camtune.h"
+#include "harness/gamestate.h"
 #include "test.h"
 
 #include <stdlib.h>
 #include <string.h>
-
-// The remote control server, without its connection
 
 static int Answers(const char* pRequest, const char* pPart) {
     char request[256];
     char* answer;
     int ok;
 
-    strcpy(request, pRequest);
+    Text_Copy(request, sizeof(request), pRequest);
     answer = Harness_McpAnswer(request);
     ok = answer != NULL && strstr(answer, pPart) != NULL;
     free(answer);
@@ -25,7 +25,7 @@ static tJson* Read(const char* pText, int* pRoot) {
     static char text[1024];
     static tJson json;
 
-    strcpy(text, pText);
+    Text_Copy(text, sizeof(text), pText);
     memset(&json, 0, sizeof(json));
     json.p = text;
     *pRoot = JValue(&json, 0);
@@ -125,9 +125,9 @@ static void Names(void) {
     gGame_state.valid = 1;
     gGame_state.racing = 1;
     gGame_state.updated_ms = CamTune_Now();
-    strcpy(gGame_state.track, "A \"B\" \\ C");
+    Text_Copy(gGame_state.track, sizeof(gGame_state.track), "A \"B\" \\ C");
     gGame_state.ncars = 1;
-    strcpy(gGame_state.cars[0].name, "\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\""); // 31 of them, all there is room for
+    Text_Copy(gGame_state.cars[0].name, sizeof(gGame_state.cars[0].name), "\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\"\""); // 31 of them, all there is room for
     json = GameState_Json();
     CHECK(json != NULL && strstr(json, "\"track\":\"A \\\"B\\\" \\\\ C\"") != NULL);
     CHECK(json != NULL && strstr(json, "\\\"\\\"\",\"dist\"") != NULL);

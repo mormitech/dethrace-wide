@@ -1,10 +1,10 @@
 #ifndef SPLIT_H
 #define SPLIT_H
 
-#include "dr_types.h"
-
 // dethrace-wide: several players at one screen (docs/MULTIPLAYER.md, "Split screen"). Every player has a view: a part of the picture that is a
 // whole small screen for all code that draws. Between Split_Begin and Split_End gBack_screen and gRender_screen are the view of that player.
+
+#include "dr_types.h"
 
 enum {
     eSplit_auto = 0, // two players: side by side on a very wide screen, else one above the other

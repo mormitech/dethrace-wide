@@ -1,3 +1,7 @@
+// dethrace-wide: the game's side of the MCP tools for cheats, cars, race, opponents and map. The MCP server runs inside the
+// game loop, so everything here is on the game thread. Changes are only made from ServiceGameInRace, the place where the
+// game handles its own cheat keys (CheckKevKeys).
+
 #include "mcpgame.h"
 #include "displays.h"
 #include "globvrpb.h"
@@ -5,10 +9,6 @@
 #include "netgame.h"
 #include "session.h"
 #include <string.h>
-
-// dethrace-wide: the game's side of the MCP tools for cheats, cars, race, opponents and map. The MCP server runs inside the
-// game loop, so everything here is on the game thread. Changes are only made from ServiceGameInRace, the place where the
-// game handles its own cheat keys (CheckKevKeys).
 
 static int gMcp_in_race;
 

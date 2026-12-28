@@ -1,14 +1,14 @@
 #ifndef HARNESS_GAMESTATE_H
 #define HARNESS_GAMESTATE_H
 
-#include <stddef.h>
-
 /*
  * dethrace-wide: a snapshot of the race for the MCP tools game_get_state and game_get_map. The game fills it once per frame
  * (PollCarControls); the MCP server only formats it. Distances are in game units; speeds in mph. Heading convention: forward is
  * (-sin h, -cos h) in x/z, so turning left raises h and turning right lowers it. Bearings are relative to the car: 0 = ahead,
  * positive = to the right, negative = to the left.
  */
+
+#include <stddef.h>
 
 #define GS_MAX_CARS 3
 #define GS_DAMAGE_UNITS 12

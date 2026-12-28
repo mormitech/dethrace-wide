@@ -1,3 +1,5 @@
+// dethrace-wide: remembers the size and the place of the window in window.ini
+
 #include "harness/winstate.h"
 #include "harness/os.h"
 #include "harness/text.h"
