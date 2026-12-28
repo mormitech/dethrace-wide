@@ -1,7 +1,22 @@
 ## Dethrace Wide
 
-### Next version
+### New in 1.2.4: camera distance in split screen, and many fixes
+1.2.3 and 1.2.4 can play together in a network game, but only the computers with 1.2.4 have the fixes.
 - **Split screen: the camera distance is remembered for what you play with**: controller, second controller, keyboard, or half of a keyboard. It does not matter which player you are. Playing alone has its own distance.
+
+**Fixed in network games**
+- **The computer's opponents and the police** count at every computer: their dents, their oil and the pedestrians they run over, and messages say the driver's name instead of COP.
+- Coming back after a lost connection, wrong passwords, two players leaving at once, and the list of games when many are found.
+- Names and messages that are too long are cut off and can no longer overwrite memory.
+
+**Also fixed**
+- **Windows**: crash reports no longer contain the password of `--password=`, and videos are recorded also when the user name has accents.
+- Several mistakes with damaged or unusual settings files.
+- Sounds are no longer cut off at the end, and films keep their right colours.
+- The memory guard takes less time in every frame, and the drive log 10 instead of 68 MB.
+- Remote control server (MCP): a wrong request could end the game, and some web pages were let in.
+
+The code was reviewed and tidied up, and has more automatic tests. Driving is the same, compared frame by frame.
 
 ### New in 1.2.3: three memory errors fixed
 Nothing else has changed. 1.2.2 and 1.2.3 can play together in a network game, but only the computers with 1.2.3 have the fixes.
