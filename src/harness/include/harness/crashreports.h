@@ -21,6 +21,8 @@ const char* CrashReports_Dir(void); /* the folder the reports are in, "" when th
 int CrashReports_List(tCrash_report* pOut, int pMax); /* newest first; returns the count */
 /* Fills in what the text log says: version, exception, top stack frame, and whether the report was written to its end. */
 void CrashReports_Summary(const tCrash_report* pReport, char* pVersion, size_t pVersion_size, char* pError, size_t pError_size, char* pTop, size_t pTop_size, int* pComplete);
+/* The command line for a report, with stars in place of a password: players send their reports on */
+void CrashReports_HidePassword(const char* pCommand_line, char* pOut, size_t pOut_size);
 /* Full path of a file of a report (for a client on the same PC); 0 if there is no such file */
 int CrashReports_Path(const char* pId, const char* pName, char* pPath, size_t pPath_size);
 /* A piece of a file; 0 with a message when the report or file does not exist */

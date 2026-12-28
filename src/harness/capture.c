@@ -1008,7 +1008,7 @@ static int MfOpen(tMfVideo* v, const char* path, int w, int h, int fps, int soun
     v->w = w & ~1;
     v->h = h & ~1;
     v->fps = fps;
-    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1024) == 0) {
+    if (MultiByteToWideChar(CP_ACP /* as TEMP has it: a user name can have accents */, 0, path, -1, wpath, 1024) == 0) {
         return 0;
     }
     /* a hardware encoder first, then the software one; rather without sound than no video at all */

@@ -1387,7 +1387,7 @@ void DrawMapBlip(tCar_spec* pCar, tU32 pTime, br_matrix34* pTrans, br_vector3* p
 #else
     colour = colours[pTime & period];
 #endif
-    if (gNet_mode != eNet_mode_none && gCurrent_net_game->type == eNet_game_type_foxy && gNet_players[gIt_or_fox].car == pCar) {
+    if (gNet_mode != eNet_mode_none && gCurrent_net_game->type == eNet_game_type_foxy && gIt_or_fox >= 0 && gNet_players[gIt_or_fox].car == pCar) {
         BrPixelmapLine(gBack_screen, map_pos.v[0] - 8.f, map_pos.v[1] - 8.f, map_pos.v[0] + 8.f, map_pos.v[1] - 8.f, colour);
         BrPixelmapLine(gBack_screen, map_pos.v[0] - 8.f, map_pos.v[1] + 8.f, map_pos.v[0] + 8.f, map_pos.v[1] + 8.f, colour);
         BrPixelmapLine(gBack_screen, map_pos.v[0] - 8.f, map_pos.v[1] - 8.f, map_pos.v[0] - 8.f, map_pos.v[1] + 8.f, colour);

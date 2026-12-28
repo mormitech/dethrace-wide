@@ -1775,7 +1775,7 @@ void SendPlayerScores(void) {
         break;
     case eNet_game_type_tag:
     case eNet_game_type_foxy:
-        the_contents->data.scores.general_score = gNet_players[gIt_or_fox].ID;
+        the_contents->data.scores.general_score = gIt_or_fox >= 0 ? (int)gNet_players[gIt_or_fox].ID : 0; // 0: nobody yet
         break;
 
     case eNet_game_type_clean_streets:
@@ -1946,7 +1946,7 @@ void UseGeneralScore(int pScore) {
         break;
     case eNet_game_type_tag:
     case eNet_game_type_foxy:
-        if (gNet_players[gIt_or_fox].ID != pScore) {
+        if (gIt_or_fox < 0 || gNet_players[gIt_or_fox].ID != pScore) {
             for (i = 0; i < gNumber_of_net_players; i++) {
                 StopCarBeingIt(gNet_players[i].car);
             }

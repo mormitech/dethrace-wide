@@ -3787,7 +3787,7 @@ void CrushAndDamageCar(tCar_spec* c, br_vector3* pPosition, br_vector3* pForce_c
     } else {
         BrVector3Scale(&force_for_bodywork, &force, 1.5f);
     }
-    if (gNet_mode == eNet_mode_host && (gCurrent_net_game->type == eNet_game_type_tag || gCurrent_net_game->type == eNet_game_type_foxy) && car2 != NULL
+    if (gNet_mode == eNet_mode_host && (gCurrent_net_game->type == eNet_game_type_tag || gCurrent_net_game->type == eNet_game_type_foxy) && car2 != NULL && gIt_or_fox >= 0
         && c->driver >= eDriver_net_human && car2->driver >= eDriver_net_human) {
         if (gNet_players[gIt_or_fox].car == c && !car2->knackered) {
             CarInContactWithItOrFox(NetPlayerFromCar(car2));

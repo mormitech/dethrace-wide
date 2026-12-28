@@ -638,6 +638,9 @@ void NetPlayersChanged(int pNew_count, tNet_game_player_info* pNew_players) {
     int switched_res;
     int new_player;
     int player_still_there;
+#ifdef DETHRACE_FIX_BUGS
+    int anybody_left = 0;
+#endif
     tPlayer_ID old_fox_it;
 
 #ifdef DETHRACE_FIX_BUGS
@@ -724,13 +727,23 @@ void NetPlayersChanged(int pNew_count, tNet_game_player_info* pNew_players) {
             }
             PlayerHasLeft(i);
             DisposeCarN(i);
+#ifdef DETHRACE_FIX_BUGS
+            anybody_left = 1;
+#else
             if (gInitialised_grid) {
                 for (i = 0; i < pNew_count; i++) {
                     gCurrent_race.opponent_list[pNew_players[i].opponent_list_index].net_player_index = i;
                 }
             }
+#endif
         }
     }
+#ifdef DETHRACE_FIX_BUGS
+    // The original does this for each one who has left, with the i of the loop, and so misses a second one
+    for (i = 0; anybody_left && gInitialised_grid && i < pNew_count; i++) {
+        gCurrent_race.opponent_list[pNew_players[i].opponent_list_index].net_player_index = i;
+    }
+#endif
     gNumber_of_net_players = pNew_count;
     memcpy(gNet_players, pNew_players, gNumber_of_net_players * sizeof(tNet_game_player_info));
     for (i = 0; i < gNumber_of_net_players; i++) {
@@ -1450,7 +1463,7 @@ void ReceivedJoin(tNet_contents* pContents, void* pSender_address) {
                 return;
             }
         }
-        if (group[i].ID == 0 || group[i].ID >= (tPlayer_ID)-2 || group[i].car_index >= gNumber_of_racers) {
+        if ((int)group[i].ID <= 0 /* nobody, or one of the computer's cars */ || group[i].car_index >= gNumber_of_racers) {
             DenyJoin(0, pSender_address);
             return;
         }

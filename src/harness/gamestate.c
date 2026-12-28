@@ -43,6 +43,20 @@ static void Put(tBuf* b, const char* fmt, ...) {
     b->d[b->n] = 0;
 }
 
+/* A name from the game's files, for between quotes in JSON */
+static const char* Escaped(const char* pName, char* pOut, size_t pSize) {
+    size_t n = 0;
+
+    for (; *pName != '\0' && n + 3 < pSize; pName++) {
+        if (*pName == '"' || *pName == '\\') {
+            pOut[n++] = '\\';
+        }
+        pOut[n++] = (unsigned char)*pName < 0x20 ? ' ' : *pName;
+    }
+    pOut[n] = '\0';
+    return pOut;
+}
+
 static int Fresh(tGame_phase* pPhase) {
 
     memset(pPhase, 0, sizeof(*pPhase));
@@ -209,6 +223,7 @@ char* GameState_Json(void) {
     tBuf b = { NULL, 0, 0 };
     int i;
     char* players;
+    char name[72];
     tGame_phase phase;
 
     if (!Fresh(&phase)) {
@@ -224,7 +239,7 @@ char* GameState_Json(void) {
         }
     }
     Put(&b, "\"t\":%u,\"race\":{\"id\":%d,\"track\":\"%s\",\"finished\":%s,\"lap\":%d,\"laps\":%d,\"cp\":%d,\"cps\":%d,\"cp_dist\":%.1f,\"cp_bearing\":%.1f,\"time_left_s\":%.1f,\"credits\":%d,\"kills\":%d},",
-        s->updated_ms, s->race_id, s->track, s->finished ? "true" : "false", s->lap, s->laps, s->checkpoint, s->checkpoints, s->cp_dist, s->cp_bearing, s->time_left_s, s->credits,
+        s->updated_ms, s->race_id, Escaped(s->track, name, sizeof(name)), s->finished ? "true" : "false", s->lap, s->laps, s->checkpoint, s->checkpoints, s->cp_dist, s->cp_bearing, s->time_left_s, s->credits,
         s->peds_killed);
     Put(&b, "\"me\":{\"pos\":[%.2f,%.2f,%.2f],\"heading\":%.1f,\"mph\":%.1f,\"gear\":%d,\"yaw_rate\":%.2f,\"upside_down\":%s,\"wrecked\":%s,\"damage\":[", s->x, s->y, s->z, s->heading_deg,
         s->speed_mph, s->gear, s->yaw_rate, s->upside_down ? "true" : "false", s->wrecked ? "true" : "false");
@@ -240,7 +255,7 @@ char* GameState_Json(void) {
     }
     Put(&b, "\"cars\":[");
     for (i = 0; i < s->ncars; i++) {
-        Put(&b, "%s{\"name\":\"%s\",\"dist\":%.1f,\"bearing\":%.1f,\"mph\":%.1f,\"pos\":[%.1f,%.1f],\"wasted\":%s}", i ? "," : "", s->cars[i].name, s->cars[i].dist, s->cars[i].bearing,
+        Put(&b, "%s{\"name\":\"%s\",\"dist\":%.1f,\"bearing\":%.1f,\"mph\":%.1f,\"pos\":[%.1f,%.1f],\"wasted\":%s}", i ? "," : "", Escaped(s->cars[i].name, name, sizeof(name)), s->cars[i].dist, s->cars[i].bearing,
             s->cars[i].speed_mph, s->cars[i].x, s->cars[i].z, s->cars[i].wasted ? "true" : "false");
     }
     Put(&b, "],");
@@ -274,6 +289,7 @@ char* GameState_MapJson(int pFirst_node, int pMax_nodes) {
     tBuf b = { NULL, 0, 0 };
     int i;
     int end;
+    char name[72];
     tGame_phase phase;
 
     if (!m->valid || !Fresh(&phase)) {
@@ -286,7 +302,7 @@ char* GameState_MapJson(int pFirst_node, int pMax_nodes) {
         pMax_nodes = 400;
     }
     end = pFirst_node + pMax_nodes < m->nnodes ? pFirst_node + pMax_nodes : m->nnodes;
-    Put(&b, "{\"race_id\":%d,\"track\":\"%s\",\"nodes_total\":%d,\"sections_total\":%d,\"node_columns\":[\"i\",\"x\",\"y\",\"z\"],\"nodes_first\":%d,\"nodes\":[", m->race_id, m->track, m->nnodes,
+    Put(&b, "{\"race_id\":%d,\"track\":\"%s\",\"nodes_total\":%d,\"sections_total\":%d,\"node_columns\":[\"i\",\"x\",\"y\",\"z\"],\"nodes_first\":%d,\"nodes\":[", m->race_id, Escaped(m->track, name, sizeof(name)), m->nnodes,
         m->nsections, pFirst_node);
     for (i = pFirst_node; i < end; i++) {
         Put(&b, "%s[%d,%.1f,%.1f,%.1f]", i > pFirst_node ? "," : "", i, m->nodes[i][0], m->nodes[i][1], m->nodes[i][2]);

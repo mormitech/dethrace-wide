@@ -404,3 +404,39 @@ int CrashReports_Sha256(const char* pId, const char* pName, char* pHex65) {
     cache_size = size;
     return 1;
 }
+
+void CrashReports_HidePassword(const char* pCommand_line, char* pOut, size_t pOut_size) {
+    static const char option[] = "--password=";
+    const char* p = pCommand_line;
+    size_t n = 0;
+    int in_quotes = 0;
+    int hiding = 0;
+    int backslashes = 0;
+
+    if (pOut_size == 0) {
+        return;
+    }
+    for (; *p != '\0' && n + 1 < pOut_size; p++) {
+        if (!hiding && strncmp(p, option, sizeof(option) - 1) == 0) {
+            n += (size_t)snprintf(pOut + n, pOut_size - n, "%s***", option);
+            if (n >= pOut_size) {
+                n = pOut_size - 1;
+            }
+            p += sizeof(option) - 2; // the loop goes one further
+            hiding = 1;
+            backslashes = 0;
+            continue;
+        }
+        if (*p == '"' && backslashes % 2 == 0) { // Windows: a quote after an odd number of backslashes is part of the text
+            in_quotes = !in_quotes;
+        }
+        backslashes = *p == '\\' ? backslashes + 1 : 0;
+        if (hiding && !in_quotes && (*p == ' ' || *p == '\t')) {
+            hiding = 0;
+        }
+        if (!hiding) {
+            pOut[n++] = *p;
+        }
+    }
+    pOut[n] = '\0';
+}

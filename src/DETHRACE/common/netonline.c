@@ -49,6 +49,7 @@ enum {
 #define SEARCH_EVERY 1000.0
 #define SEARCH_SIZE 200 // a question is as long as its answer, so that nobody can use a host to flood somebody else
 #define HELLO_TIME 5000.0
+#define JOIN_TIME 30000.0 // ms that a computer may be connected without a player in the game
 #define SILENT 5000      // ms, then the players see that a computer is not heard from. harness/udp.h gives up after 15 seconds
 #define TRY_AGAIN 3000   // ms, then a client knocks again: its address may have changed
 #define MOST_CONTENTS 200
@@ -161,6 +162,7 @@ static int gWaiting_count;
 
 static char gFound[32][UDP_ADDRESS_TEXT]; // addresses of games
 static int gFound_locked[32];
+static double gFound_heard[32];
 static int gFound_count;
 static int gSearching;
 static double gLast_search;
@@ -192,6 +194,12 @@ static void Version(char* pText, int pSize) {
     snprintf(pText, pSize, "%s", Harness_CrashVersion());
 }
 
+static void Gone(tNet_game_details* pGame, tNet_message* pMessage) {
+
+    pMessage->guarantee_number = 0;
+    NetDisposeMessage(pGame, pMessage);
+}
+
 static void Forget(void) {
 
     memset(gComputers, 0, sizeof(gComputers));
@@ -206,6 +214,9 @@ static void Forget(void) {
     gOther_version[0] = '\0';
     while (gWaiting_count > 0) {
         free(gWaiting[--gWaiting_count].data);
+    }
+    while (gArrived_at < gArrived_count) {
+        Gone(gCurrent_net_game, gArrived[gArrived_at++]); // nobody will read it; not freed, it would keep all later ones in memory too
     }
     gArrived_count = 0;
     gArrived_at = 0;
@@ -327,33 +338,41 @@ static int Join(tNet_game_details* pGame, char* pPlayer_name) {
 /* ---- Searching ---- */
 
 static int FoundNumber(const char* pAddress) {
+    int oldest = 0;
     int i;
 
     for (i = 0; i < gFound_count; i++) {
         if (strcmp(gFound[i], pAddress) == 0) {
+            gFound_heard[i] = Perf_NowMs();
             return i;
         }
+        if (gFound_heard[i] < gFound_heard[oldest]) {
+            oldest = i;
+        }
     }
-    if (gFound_count == COUNT_OF(gFound)) {
-        return -1;
-    }
-    snprintf(gFound[gFound_count], sizeof(gFound[0]), "%s", pAddress);
-    return gFound_count++;
+    // Full: the one that has not been heard of for the longest time makes room. The games in the list answer all the time
+    i = gFound_count < COUNT_OF(gFound) ? gFound_count++ : oldest;
+    snprintf(gFound[i], sizeof(gFound[0]), "%s", pAddress);
+    gFound_locked[i] = 0;
+    gFound_heard[i] = Perf_NowMs();
+    return i;
 }
 
-static int SetFound(tNet_game_details* pGame, const char* pAddress) {
-    int number = FoundNumber(pAddress);
+static void SetFound(tNet_game_details* pGame, const char* pAddress) {
 
     memset(&pGame->pd_net_info, 0, sizeof(pGame->pd_net_info));
-    pGame->pd_net_info.addr_in.address = number;
+    pGame->pd_net_info.addr_in.address = FoundNumber(pAddress);
     pGame->pd_net_info.addr_in.port = 1;
-    return number >= 0;
 }
 
 int NetOnline_GameAt(const char* pAddress, tNet_game_details* pGame) {
 
     memset(pGame, 0, sizeof(*pGame));
-    return pAddress[0] != '\0' && strlen(pAddress) < UDP_ADDRESS_TEXT && SetFound(pGame, pAddress);
+    if (pAddress[0] == '\0' || strlen(pAddress) >= UDP_ADDRESS_TEXT) {
+        return 0;
+    }
+    SetFound(pGame, pAddress);
+    return 1;
 }
 
 void NetOnline_AlsoSearch(const char* pAddress) {
@@ -488,10 +507,9 @@ static int Found(tNet_game_details* pGame) {
         Codec_U8(&c, &locked);
         if (Codec_Done(&c) && contents.header.type == NETMSGID_DETAILS) {
             *pGame = contents.data.details.details;
-            if (SetFound(pGame, e.address)) {
-                gFound_locked[pGame->pd_net_info.addr_in.address] = locked != 0;
-                return 1;
-            }
+            SetFound(pGame, e.address);
+            gFound_locked[pGame->pd_net_info.addr_in.address] = locked != 0;
+            return 1;
         }
     }
     return 0;
@@ -600,12 +618,6 @@ static void SendContents(tNet_message* pMessage, int pTo, int pGuaranteed) {
         }
     }
     Udp_Flush(gEnd);
-}
-
-static void Gone(tNet_game_details* pGame, tNet_message* pMessage) {
-
-    pMessage->guarantee_number = 0;
-    NetDisposeMessage(pGame, pMessage);
 }
 
 static void SayHello(int pPeer, int pAgain) {
@@ -728,6 +740,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
     tPlayer_ID who;
     tUdp_stats stats;
     tCodec c;
+    int groups = 0;
     int i;
 
     Codec_StartReading(&c, e->data, e->size);
@@ -772,7 +785,7 @@ static void ReadGame(int pComputer, const tUdp_event* e) {
             if ((contents[i].header.type == NETMSGID_HEADUP || contents[i].header.type == NETMSGID_WEATHER) && !Within(&from->headups, 1.0, HEADUPS_PER_SECOND, HEADUPS_AT_ONCE)) {
                 return;
             }
-            if (contents[i].header.type == NETMSGID_JOIN && HasPlayer(pComputer)) {
+            if (contents[i].header.type == NETMSGID_JOIN && (HasPlayer(pComputer) || (contents[i].data.join.group_index == 0 && groups++ > 0))) {
                 return; // all of a computer come at once; one computer must not take all places
             }
         }
@@ -879,9 +892,10 @@ static void LetIn(int pComputer, int pAgain) {
     tCodec c;
 
     p->known = 1;
-    // Only to tell computers apart that come back, not a protection pAgainst somebody who reads the packets
-    if (!pAgain)
+    // Only to tell computers apart that come back, not a protection against somebody who reads the packets
+    if (!pAgain && !Secret_Random(&p->secret, sizeof(p->secret))) {
         p->secret = (tU32)(Perf_NowMs() * 1000.0) * 2654435761u ^ Session_IDOfSeat(0);
+    }
     number = (tU8)pComputer;
     kind = ePacket_welcome;
     Version(version, sizeof(version));
@@ -973,6 +987,7 @@ static void ReadProof(int pComputer, const tUdp_event* e) {
     tComputer* p = &gComputers[pComputer];
     tU8 proof[SECRET_SIZE];
     char address[UDP_ADDRESS_TEXT];
+    int fewest = 0;
     int i;
 
     if (!p->asked || p->known || e->size != 1 + SECRET_SIZE) {
@@ -987,9 +1002,16 @@ static void ReadProof(int pComputer, const tUdp_event* e) {
     }
     Note("computer %d has another password", pComputer);
     AddressOnly(p->peer, address);
-    for (i = 0; i < COUNT_OF(gWrong) - 1 && gWrong[i].count > 0 && strcmp(gWrong[i].address, address) != 0; i++) {
+    for (i = 0; i < COUNT_OF(gWrong) && strcmp(gWrong[i].address, address) != 0; i++) {
+        if (gWrong[i].count < gWrong[fewest].count) {
+            fewest = i;
+        }
     }
-    strcpy(gWrong[i].address, address);
+    if (i == COUNT_OF(gWrong)) { // a new one, in a free place or instead of the one that was wrong the fewest times
+        i = fewest;
+        gWrong[i].count = 0;
+        strcpy(gWrong[i].address, address);
+    }
     gWrong[i].count++;
     Refuse(p, eNet_reason_password);
 }
@@ -1229,6 +1251,12 @@ static tNet_message* Receive(tNet_game_details* pGame, void** pSender_address) {
     for (i = 1; gHosting && gEnd != NULL && i < NET_COMPUTERS; i++) {
         if (gComputers[i].connected && !gComputers[i].known && Perf_NowMs() - gComputers[i].since > HELLO_TIME) {
             ThrowOut(&gComputers[i], eNet_reason_nonsense);
+        }
+        if (HasPlayer(i)) {
+            gComputers[i].since = Perf_NowMs();
+        } else if (gComputers[i].connected && gComputers[i].known && gComputers[i].out == 0.0 && Perf_NowMs() - gComputers[i].since > JOIN_TIME) {
+            Note("computer %d is connected but does not play", i);
+            ThrowOut(&gComputers[i], eNet_reason_lost); // its place is for others
         }
         if (gComputers[i].connected && gComputers[i].out != 0.0 && Perf_NowMs() - gComputers[i].out > OUT_TIME) {
             Udp_Drop(gEnd, gComputers[i].peer); // it need not agree
@@ -1509,7 +1537,7 @@ const char* NetOnline_WhyNot(void) {
         snprintf(text, sizeof(text), "THE HOST HAS ANOTHER VERSION%s%s", gOther_version[0] != '\0' ? ": " : "", gOther_version);
         return text;
     case eNet_reason_data:
-        return "THE HOST HAS OTHER CARS OR TRACKS";
+        return "THE HOST HAS OTHER CARS";
     case eNet_reason_kicked:
         return "THE HOST DOES NOT LET YOU IN AGAIN";
     case eNet_reason_password:

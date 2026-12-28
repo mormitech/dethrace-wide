@@ -1160,6 +1160,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
         if (lim < 1 || lim > 2000) {
             lim = lim < 1 ? 1 : 2000;
         }
+        off = off < 0 ? 0 : off > total ? total : off;
         SbPrintf(&text, "rows %d, from %d, recording %s\nseq,t_ms,view,target,base,travel,view_to_travel,d_follow,d_swing,d_flip_swing,d_crash,d_collision,d_external,d_stick,d_correction,offset,swing_dpf,stick_x,stick_y,mode,side,spin,crash_hold,flying,capped,travel_ok,swinging,cockpit,spin_reason,d_follow_auto,d_follow_stick,d_follow_corr,d_unattributed,d_follow_jump,pitch,stick_yaw_deg_s,stick_pitch_deg_s,flip_stage,rt,lt,gas,push_ms2,speed_mph,revs,gear\n",
             total, off, CamTune_RecordActive() ? "ACTIVE" : "stopped");
         for (k = off; k < total && k < off + lim; k++) {
@@ -1545,7 +1546,7 @@ static void CallTool(tJson* j, int args, const char* name, tSb* out) {
 
 /* Returns a malloc'd reply body, or NULL when the message needs none (a notification). */
 static char kDeferredReply[1];
-static char* HandleRpc(char* body) {
+char* Harness_McpAnswer(char* body) {
     tJson* j = (tJson*)calloc(1, sizeof(tJson));
     tSb out = { 0, 0, 0 };
     int root;
@@ -1657,15 +1658,20 @@ static int gPort;
 
 static void SendAll(mcp_socket fd, const char* data, size_t n) {
     size_t sent = 0;
-    int spins = 0;
+    unsigned moved = CamTune_Now();
 
-    while (sent < n && spins < 5000) {
+    while (sent < n) {
         int r = (int)send(fd, data + sent, (int)(n - sent), MCP_SEND_FLAGS);
 
         if (r > 0) {
             sent += (size_t)r;
+            moved = CamTune_Now();
         } else if (r < 0 && MCP_WOULD_BLOCK) {
-            spins++; /* the buffer is full (a screenshot is big): wait a moment for the reader */
+            /* the buffer is full (a screenshot is big): wait a moment for the reader, but the game stands still meanwhile */
+            if (CamTune_Now() - moved > 500) {
+                shutdown(fd, 2); /* half an answer is of no use: the connection ends */
+                return;
+            }
 #ifdef _WIN32
             Sleep(1);
 #else
@@ -1736,6 +1742,21 @@ static int StartsWithNoCase(const char* s, const char* prefix) {
     return 1;
 }
 
+/* A page of this computer, on any port. The whole name counts: "http://localhost.somewhere.com" is another computer */
+int Harness_McpOriginAllowed(const char* pOrigin) {
+    static const char* const ours[] = { "http://127.0.0.1", "http://localhost", "http://[::1]" };
+    int i;
+
+    for (i = 0; i < (int)(sizeof(ours) / sizeof(ours[0])); i++) {
+        if (StartsWithNoCase(pOrigin, ours[i])) {
+            const char* rest = pOrigin + strlen(ours[i]);
+
+            return *rest == '\0' || (*rest == ':' && rest[1] != '\0' && strspn(rest + 1, "0123456789") == strlen(rest + 1));
+        }
+    }
+    return 0;
+}
+
 /* Only requests meant for this very server: a web page in the player's browser must not be able to reach it (DNS rebinding, cross-site posts) */
 static int RequestAllowed(const char* headers) {
     char host[128];
@@ -1755,9 +1776,7 @@ static int RequestAllowed(const char* headers) {
         return 0;
     }
     if (HeaderValue(headers, "Origin", origin, sizeof(origin))) {
-        if (!StartsWithNoCase(origin, "http://127.0.0.1") && !StartsWithNoCase(origin, "http://localhost") && !StartsWithNoCase(origin, "http://[::1]")) {
-            return 0;
-        }
+        return Harness_McpOriginAllowed(origin);
     }
     return 1;
 }
@@ -1936,7 +1955,7 @@ static int ServeClient(tClient* c) {
 
             memcpy(body, c->buf + header_len, content_len);
             body[content_len] = 0;
-            reply = HandleRpc(body);
+            reply = Harness_McpAnswer(body);
             free(body);
             if (reply == kDeferredReply) {
                 c->pending = gDefer_wait ? 2 : 1;

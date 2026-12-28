@@ -17,6 +17,7 @@
 #include <tlhelp32.h>
 
 #include "harness/config.h"
+#include "harness/crashreports.h"
 #include "harness/os.h"
 #include "harness/trace.h"
 
@@ -117,6 +118,16 @@ static void crash_printf(const char* fmt, ...) {
         n = (int)sizeof(line) - 1;
     }
     crash_write(line, (size_t)n);
+}
+
+// Without the game password. Made when the game starts, as a crashed program must do as little as possible
+static const char* command_line(void) {
+    static char text[1024];
+
+    if (text[0] == '\0') {
+        CrashReports_HidePassword(GetCommandLineA(), text, sizeof(text));
+    }
+    return text;
 }
 
 HANDLE directory_handle = NULL;
@@ -966,7 +977,7 @@ static void write_report_text(void) {
     crash_printf("dethrace crash report\n");
     crash_printf("Version: %s\n", Harness_CrashVersion());
     crash_printf("Process %lu, crashing thread %lu\n", (unsigned long)GetCurrentProcessId(), (unsigned long)s_crash_tid);
-    crash_printf("Command line: %s\n", GetCommandLineA());
+    crash_printf("Command line: %s\n", command_line());
     crash_printf("Exception code 0x%08lx at 0x%llx\n", (unsigned long)rec->ExceptionCode, (unsigned long long)(ULONG_PTR)rec->ExceptionAddress);
     crash_printf("Error: %s\n", exception_name(rec->ExceptionCode));
     if (rec->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && rec->NumberParameters >= 2) {
@@ -1340,7 +1351,7 @@ static void session_write(void) {
     s_beat_len = 0;
     s_beat_text[0] = '\0';
     beat_printf("Version: %s\nProcess: %lu\nStarted filetime: %08lx%08lx\nCommand line: %s\n", Harness_CrashVersion(), (unsigned long)GetCurrentProcessId(),
-        (unsigned long)s_session_start_time.dwHighDateTime, (unsigned long)s_session_start_time.dwLowDateTime, GetCommandLineA());
+        (unsigned long)s_session_start_time.dwHighDateTime, (unsigned long)s_session_start_time.dwLowDateTime, command_line());
     beat_printf("--- Last sign of life ---\nTime: %04d-%02d-%02d %02d:%02d:%02d, %lu s after the start\n", st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond,
         (unsigned long)((GetTickCount() - s_session_start_tick) / 1000));
     if (OS_crash_context_hook != NULL) {
@@ -1662,6 +1673,7 @@ void OS_InstallSignalHandler(char* program_name) {
         return;
     }
     installed = 1;
+    command_line();
 
     path_addr2line[0] = '\0';
     env_addr2line = getenv("ADDR2LINE");
@@ -1748,7 +1760,7 @@ void OS_ReportNote(const char* title, const char* text) {
         return;
     }
     n = snprintf(head, sizeof(head), "dethrace heap guard report (the game goes on; this is not a crash)\nVersion: %s\nError: %s\nProcess %lu\nCommand line: %s\n", Harness_CrashVersion(), title,
-        (unsigned long)GetCurrentProcessId(), GetCommandLineA());
+        (unsigned long)GetCurrentProcessId(), command_line());
     if (n > 0) {
         WriteFile(h, head, (DWORD)((size_t)n < sizeof(head) ? n : sizeof(head) - 1), &written, NULL);
     }
@@ -1803,7 +1815,7 @@ static void asan_report(const char* text) {
         strcpy(s_report_dir, keep);
         s_asan_h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         asan_printf("dethrace AddressSanitizer report (bad memory accesses, each written when it happened; the game goes on)\nVersion: %s\nError: AddressSanitizer found a bad memory access\nProcess %lu\nCommand line: %s\n",
-            Harness_CrashVersion(), (unsigned long)GetCurrentProcessId(), GetCommandLineA());
+            Harness_CrashVersion(), (unsigned long)GetCurrentProcessId(), command_line());
     }
     if (s_asan_h == INVALID_HANDLE_VALUE) {
         return;

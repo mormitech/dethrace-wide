@@ -1433,6 +1433,8 @@ int JoinScreen_JoinGame(const char* pAddress, int pCount, char (*pNames)[32]) {
     InitNetStorageSpace();
     if (!Session_SeatPlayers(pCount, any_car)) {
         DisposeNetStorageSpace();
+        NetDisposeGameDetails(game);
+        gNet_link->close();
         return 0;
     }
     if (pNames != NULL) {

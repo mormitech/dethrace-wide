@@ -15,10 +15,13 @@ static const struct {
     { "camstick", Test_CamStick },
     { "camtune", Test_CamTune },
     { "collision", Test_Collision },
+    { "crashreports", Test_CrashReports },
     { "devices", Test_Devices },
     { "features", Test_Features },
     { "gametype", Test_GameType },
+    { "mcp", Test_Mcp },
     { "memory", Test_Memory },
+    { "netopponents", Test_NetOpponents },
 };
 
 #define GROUPS ((int)(sizeof(gGroups) / sizeof(gGroups[0])))

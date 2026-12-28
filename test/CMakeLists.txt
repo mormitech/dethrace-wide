@@ -9,10 +9,13 @@ add_executable(dethrace_tests
     camstick.c
     camtune.c
     collision.c
+    crashreports.c
     devices.c
     features.c
     gametype.c
+    mcp.c
     memory.c
+    netopponents.c
     "$<FILTER:$<TARGET_OBJECTS:dethrace>,EXCLUDE,dethrace[.]dir/([.]/)?main[.]c>"
 )
 target_include_directories(dethrace_tests PRIVATE "$<TARGET_PROPERTY:dethrace,INCLUDE_DIRECTORIES>")
@@ -23,7 +26,7 @@ if(MSVC)
     target_link_libraries(dethrace_tests PRIVATE dbghelp)
 endif()
 
-foreach(group camflip camstick camtune collision devices features gametype memory)
+foreach(group camflip camstick camtune collision crashreports devices features gametype mcp memory netopponents)
     add_test(NAME unit_${group} COMMAND dethrace_tests ${group})
 endforeach()
 

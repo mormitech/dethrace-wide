@@ -278,11 +278,12 @@ tPlayer_ID NetOpponents_IDOfCar(tCar_spec* pCar) {
 }
 
 tCar_spec* NetOpponents_CarFromID(tPlayer_ID pID) {
+    int id = (int)pID; // a tPlayer_ID has no sign, and the computer's cars are the negative ones
 
-    if (pID >= 0 || pID < -0xffff || !Known(-pID)) {
+    if (id >= 0 || id < -0xffff || !Known(-id)) {
         return NULL;
     }
-    return GetCarSpec(-pID >> 8, -pID & 0xff);
+    return GetCarSpec(-id >> 8, -id & 0xff);
 }
 
 const char* NetOpponents_Name(tPlayer_ID pID) {

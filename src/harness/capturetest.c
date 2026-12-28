@@ -4,6 +4,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #ifdef _WIN32
@@ -37,6 +38,25 @@ static void TestSleep(int pMs) {
 #endif
 }
 
+// The folder of the videos gets an accent, as with a user name like that
+static void UseAccentedFolder(void) {
+#ifdef _WIN32
+    WCHAR wide[MAX_PATH + 32];
+    char dir[2 * MAX_PATH];
+    DWORD n = GetTempPathW(MAX_PATH, wide);
+
+    if (n == 0 || n > MAX_PATH) {
+        return;
+    }
+    wcscat(wide, L"dethrace-test-\u00e9");
+    CreateDirectoryW(wide, NULL);
+    if (WideCharToMultiByte(CP_ACP, 0, wide, -1, dir, sizeof(dir), NULL, NULL) > 0) {
+        _putenv_s("TMPDIR", "");
+        _putenv_s("TEMP", dir);
+    }
+#endif
+}
+
 int Capture_Test(void) {
     static unsigned char pixels[TEST_WIDTH * TEST_HEIGHT];
     static unsigned int palette[256];
@@ -51,6 +71,7 @@ int Capture_Test(void) {
     for (i = 0; i < 256; i++) {
         palette[i] = i * 0x010101u;
     }
+    UseAccentedFolder();
     Capture_SoundReady(1);
     if (!Capture_Start("video", 0.0, 1, text, sizeof(text))) {
         printf("capture test: %s\n", text); // no ffmpeg and no Media Foundation: nothing to test here

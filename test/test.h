@@ -18,9 +18,12 @@ void Test_CamFlip(void);
 void Test_CamStick(void);
 void Test_CamTune(void);
 void Test_Collision(void);
+void Test_CrashReports(void);
 void Test_Devices(void);
 void Test_Features(void);
 void Test_GameType(void);
+void Test_Mcp(void);
 void Test_Memory(void);
+void Test_NetOpponents(void);
 
 #endif

@@ -491,7 +491,11 @@ void DrawPowerups(tU32 pTime) {
     int y;
     int timer;
     tPowerup* the_powerup;
+#ifdef DETHRACE_FIX_BUGS
+    char s[16]; // the time comes from the host in a network game, whatever it is
+#else
     char s[8];
+#endif
     tHeadup_icon* the_icon;
     br_pixelmap* fizzle_pix;
 

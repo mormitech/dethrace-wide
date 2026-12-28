@@ -14,4 +14,8 @@
 
 void Harness_McpPoll(void);
 
+/* The parts that need no connection, for the tests. The answer is malloc'd, NULL when there is none */
+char* Harness_McpAnswer(char* pRequest);
+int Harness_McpOriginAllowed(const char* pOrigin);
+
 #endif

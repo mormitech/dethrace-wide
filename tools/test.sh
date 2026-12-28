@@ -10,7 +10,7 @@ L=/Library/Developer/CommandLineTools # on a Mac: AddressSanitizer of Xcode 26 h
 all() { # folder, what for, options: build and test. Each with a home folder of its own, or both would make the same video at the same time
     mkdir -p "$T/$1"
     { cmake -B "$1" "${C[@]}" $3 && cmake --build "$1"; } > "$T/$1.log" 2>&1 || { tail -30 "$T/$1.log"; echo "FAIL: $2: does not build"; return 1; }
-    HOME="$T/$1" ASAN_OPTIONS=detect_leaks=0 ctest --test-dir "$1" -j 4 --output-on-failure --no-tests=error > "$T/$1.log" 2>&1 || { cat "$T/$1.log"; echo "FAIL: $2"; return 1; }
+    HOME="$T/$1" TMPDIR="$T/$1" ASAN_OPTIONS=detect_leaks=0 ctest --test-dir "$1" -j 4 --output-on-failure --no-tests=error > "$T/$1.log" 2>&1 || { cat "$T/$1.log"; echo "FAIL: $2"; return 1; }
     echo "ok: $2: $(grep 'tests passed' "$T/$1.log")"
 }
 all build-test "normal build" & a=$!
