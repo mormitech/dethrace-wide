@@ -276,7 +276,7 @@ static int Known(int pCar_ID) {
 tPlayer_ID NetOpponents_IDOfCar(tCar_spec* pCar) {
     tNet_game_player_info* player = NetPlayerFromCar(pCar);
 
-    return player != NULL ? player->ID : -(tPlayer_ID)pCar->car_ID;
+    return player != NULL ? player->ID : 0 - (tPlayer_ID)pCar->car_ID;
 }
 
 tCar_spec* NetOpponents_CarFromID(tPlayer_ID pID) {

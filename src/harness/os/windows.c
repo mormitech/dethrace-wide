@@ -96,7 +96,6 @@ char* OS_GetWorkingDirectory(char* argv0) {
 
 int OS_GetPrefPath(char* dest, char* app) {
     const char* base = NULL;
-    char path[1024];
     char full[1024];
 
     static char appdata[MAX_PATH];
