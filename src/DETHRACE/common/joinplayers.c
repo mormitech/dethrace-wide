@@ -211,7 +211,7 @@ int Join_CountPlayers(int* pReady) {
 }
 
 static const char* NameChoice(int pIndex) {
-    static char name[16];
+    static char name[24];
 
     if (pIndex < MAX_SEATS) {
         snprintf(name, sizeof(name), "PLAYER %d", pIndex + 1);

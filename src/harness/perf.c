@@ -12,8 +12,9 @@
 #ifndef PSAPI_VERSION
 #define PSAPI_VERSION 2
 #endif
+#include <windows.h> // first, the other one needs it
+
 #include <psapi.h>
-#include <windows.h>
 #else
 #include <sys/resource.h>
 #endif
