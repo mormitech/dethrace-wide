@@ -1913,16 +1913,19 @@ int DoMultiPlayerStart(void) {
     tNet_game_options new_game_options;
     int start_rank;
     int car_index;
-    int race_index; // added by dethrace
+    int joined; // dethrace-wide: dethrace uses "result", but that type has no numbers below 0 here, and a failed join would count as joined
 #ifdef DETHRACE_FIX_BUGS
     int i;
 #endif
 
+#if defined(DETHRACE_FIX_BUGS)
     if (harness_game_info.mode == eGame_carmageddon_demo || harness_game_info.mode == eGame_splatpack_demo || harness_game_info.mode == eGame_splatpack_xmas_demo) {
         SuspendPendingFlic();
         DoFeatureUnavailableInDemo();
         return 0;
     }
+
+#endif
 
     if (gAusterity_mode) {
         NetFullScreenMessage(kMiscString_NOT_ENOUGH_MEMORY, 0);
@@ -1935,161 +1938,161 @@ int DoMultiPlayerStart(void) {
         return i;
     }
 #endif
-    if (NetInitialise()) {
+    gNetwork_available = NetInitialise() == 0;
+    if (gNetwork_available) {
+        gSynch_race_start = 0;
+        gPending_race = -1;
+        gCurrent_race.number_of_racers = 0;
+        gLast_host_query = 0;
+        AboutToLoadFirstCar();
+#ifdef DETHRACE_FIX_BUGS
+        if (JoinScreen_Shared()) {
+            snprintf(gNet_player_name, sizeof(gNet_player_name), "%.10s", JoinScreen_FirstName());
+        }
+#endif
+        result = JoinOrHostGame(&game_to_join);
+#ifdef DETHRACE_FIX_BUGS
+        if (JoinScreen_Shared() && gNet_player_name[0] != '\0') {
+            strcpy(JoinScreen_FirstName(), gNet_player_name);
+        }
+        if (result == eJoin_or_host_cancel) {
+            SeatInput_MenuDevice(0);
+        }
+#endif
+        switch (result) {
+        case eJoin_or_host_cancel:
+            return 0;
+        case eJoin_or_host_join:
+#if defined(DETHRACE_FIX_BUGS)
+            if (gCar_details == NULL) {
+                gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+            }
+#endif
+            gProgram_state.frank_or_anniness = eFrankie;
+            if (!CarmaCDinDriveOrFullGameInstalled()) {
+                DoErrorInterface(kMiscString_PLEASE_INSERT_THE_CARMAGEDDON_CD);
+                return 0;
+            }
+            car_index = -1;
+            do {
+                joined = 0;
+#ifdef DETHRACE_FIX_BUGS
+                if (NetOnline_NeedsPassword(game_to_join) && harness_game_config.net_password[0] == '\0' && !JoinScreen_AskPassword(NULL)) {
+                    continue;
+                }
+#endif
+                if (!ChooseNetCar(game_to_join, &game_to_join->options, &car_index, 0)) {
+#ifdef DETHRACE_FIX_BUGS
+                    if (NetOnline_Failed() && AnotherPassword()) {
+                        joined = -4;
+                    }
+#endif
+                    continue;
+                }
+                StartLoadingScreen();
+                InitNetStorageSpace();
+#ifdef DETHRACE_FIX_BUGS
+                if (JoinScreen_Shared() && !JoinScreen_SeatAll()) {
+                    DisposeNetStorageSpace();
+                    joined = 0;
+                    continue;
+                }
+#endif
+                joined = NetJoinGame(game_to_join, gProgram_state.player_name[0], car_index);
+                if (joined == 0) {
+#ifdef DETHRACE_FIX_BUGS
+                    if (JoinScreen_Shared()) {
+                        JoinScreen_AllSeated();
+                    }
+#endif
+                    LoadRaces(gRace_list, &gNumber_of_races, gCurrent_net_game->type);
+                    SetUpOtherNetThings(game_to_join);
+                    ReenableNetService();
+                    s2 = GetMiscString(kMiscString_HasJoinedTheGame);
+                    strcpy(s, gProgram_state.player_name[0]);
+                    strcat(s, " ");
+                    strcat(s, s2);
+                    NetSendHeadupToAllPlayers(s);
+#ifdef DETHRACE_FIX_BUGS
+                    for (i = 1; i < gSeat_count; i++) {
+                        snprintf(s, sizeof(s), "%s %s", gNet_players[Session_PlayerOfSeat(i)].player_name, GetMiscString(kMiscString_HasJoinedTheGame));
+                        NetSendHeadupToAllPlayers(s);
+                    }
+#endif
+                    joined = 1;
+                } else {
+#ifdef DETHRACE_FIX_BUGS
+                    if (joined != -4 && AnotherPassword()) { // -4: the car is taken, choose another one
+                        joined = -4;
+                    }
+                    Session_Ended();
+#endif
+                    DisposeNetStorageSpace();
+                }
+            } while (joined == -4);
+            if (joined <= 0) {
+                NetDisposeGameDetails(game_to_join);
+                return 0;
+            } else {
+                return 1;
+            }
+        case eJoin_or_host_host:
+#if defined(DETHRACE_FIX_BUGS)
+            if (gCar_details == NULL) {
+                gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
+            }
+#endif
+#if defined(DETHRACE_FIX_BUGS)
+            /* Don't allow hosting a game when the game is launched with --no-bind */
+            if (harness_game_config.no_bind) {
+                DoErrorInterface(76);
+                return 0;
+            }
+#endif
+            gProgram_state.frank_or_anniness = eFrankie;
+            if (!OriginalCarmaCDinDrive()) {
+                DoErrorInterface(kMiscString_PLEASE_INSERT_THE_CARMAGEDDON_CD);
+                return 0;
+            }
+            car_index = -1;
+            ReadNetGameChoices(&new_game_type, &new_game_options, &start_rank);
+            LoadRaces(gRace_list, &gNumber_of_races, new_game_type);
+            start_rank = PickNetRace(-1, new_game_options.race_sequence_type);
+            if (NetGameChoices(&new_game_type, &new_game_options, &start_rank) != 0
+                && ChooseNetCar(gCurrent_net_game, &new_game_options, &car_index, 1) != 0) {
+                StartLoadingScreen();
+                InitNetStorageSpace();
+#ifdef DETHRACE_FIX_BUGS
+                if (JoinScreen_Shared() && !JoinScreen_SeatAll()) {
+                    DisposeNetStorageSpace();
+                    ReenableNetService();
+                    return 0;
+                }
+#endif
+                if (NetHostGame(new_game_type, &new_game_options, start_rank, gProgram_state.player_name[0], car_index) != NULL) {
+#ifdef DETHRACE_FIX_BUGS
+                    if (JoinScreen_Shared()) {
+                        JoinScreen_AllSeated();
+                    }
+#endif
+                    SetUpOtherNetThings(gCurrent_net_game);
+                    ReenableNetService();
+                    return 1;
+                } else {
+#ifdef DETHRACE_FIX_BUGS
+                    Session_Ended();
+#endif
+                    DisposeNetStorageSpace();
+                    ReenableNetService();
+                    NetLeaveGame(gCurrent_net_game);
+                }
+            }
+            return 0;
+        }
+    } else {
         SuspendPendingFlic();
         DoErrorInterface(kMiscString_NetworkPlayIsNotAvailable);
         return 0;
     }
-    gSynch_race_start = 0;
-    gPending_race = -1;
-    gCurrent_race.number_of_racers = 0;
-    gAsk_time = 0;
-    AboutToLoadFirstCar();
-#ifdef DETHRACE_FIX_BUGS
-    if (JoinScreen_Shared()) {
-        snprintf(gNet_player_name, sizeof(gNet_player_name), "%.10s", JoinScreen_FirstName());
-    }
-#endif
-    result = JoinOrHostGame(&game_to_join);
-#ifdef DETHRACE_FIX_BUGS
-    if (JoinScreen_Shared() && gNet_player_name[0] != '\0') {
-        strcpy(JoinScreen_FirstName(), gNet_player_name);
-    }
-    if (result == eJoin_or_host_cancel) {
-        SeatInput_MenuDevice(0);
-    }
-#endif
-    switch (result) {
-    case eJoin_or_host_cancel:
-        return 0;
-    case eJoin_or_host_join:
-#if defined(DETHRACE_FIX_BUGS)
-        if (gCar_details == NULL) {
-            gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
-        }
-#endif
-        gProgram_state.frank_or_anniness = eFrankie;
-        if (!CarmaCDinDriveOrFullGameInstalled()) {
-            DoErrorInterface(kMiscString_PLEASE_INSERT_THE_CARMAGEDDON_CD);
-            return 0;
-        }
-        car_index = -1;
-        // Abusing 'start_rank' here, it's probably better to introduce a new variable name (e.g. join_result)
-        start_rank = -4;
-        while (start_rank == -4) {
-            start_rank = 0;
-#ifdef DETHRACE_FIX_BUGS
-            if (NetOnline_NeedsPassword(game_to_join) && harness_game_config.net_password[0] == '\0' && !JoinScreen_AskPassword(NULL)) {
-                continue;
-            }
-#endif
-            if (!ChooseNetCar(game_to_join, &game_to_join->options, &car_index, 0)) {
-#ifdef DETHRACE_FIX_BUGS
-                if (NetOnline_Failed() && AnotherPassword()) {
-                    start_rank = -4;
-                }
-#endif
-                continue;
-            }
-            StartLoadingScreen();
-            InitNetStorageSpace();
-#ifdef DETHRACE_FIX_BUGS
-            if (JoinScreen_Shared() && !JoinScreen_SeatAll()) {
-                DisposeNetStorageSpace();
-                start_rank = 0;
-                continue;
-            }
-#endif
-            start_rank = NetJoinGame(game_to_join, gProgram_state.player_name[0], car_index);
-            if (start_rank == 0) {
-#ifdef DETHRACE_FIX_BUGS
-                if (JoinScreen_Shared()) {
-                    JoinScreen_AllSeated();
-                }
-#endif
-                LoadRaces(gRace_list, &gNumber_of_races, gCurrent_net_game->type);
-                SetUpOtherNetThings(game_to_join);
-                ReenableNetService();
-                strcpy(s, gProgram_state.player_name[0]);
-                strcat(s, " ");
-                strcat(s, GetMiscString(kMiscString_HasJoinedTheGame));
-                NetSendHeadupToAllPlayers(s);
-#ifdef DETHRACE_FIX_BUGS
-                for (i = 1; i < gSeat_count; i++) {
-                    snprintf(s, sizeof(s), "%s %s", gNet_players[Session_PlayerOfSeat(i)].player_name, GetMiscString(kMiscString_HasJoinedTheGame));
-                    NetSendHeadupToAllPlayers(s);
-                }
-#endif
-                start_rank = 1;
-            } else {
-#ifdef DETHRACE_FIX_BUGS
-                if (start_rank != -4 && AnotherPassword()) { // -4: the car is taken, choose another one
-                    start_rank = -4;
-                }
-                Session_Ended();
-#endif
-                DisposeNetStorageSpace();
-            }
-        }
-        if (start_rank <= 0) {
-            NetDisposeGameDetails(game_to_join);
-            return 0;
-        } else {
-            return 1;
-        }
-    case eJoin_or_host_host:
-#if defined(DETHRACE_FIX_BUGS)
-        if (gCar_details == NULL) {
-            gCar_details = BrMemCalloc(gNumber_of_racers, sizeof(tCar_detail_info), kMem_net_car_spec);
-        }
-#endif
-#if defined(DETHRACE_FIX_BUGS)
-        /* Don't allow hosting a game when the game is launched with --no-bind */
-        if (harness_game_config.no_bind) {
-            DoErrorInterface(76);
-            return 0;
-        }
-#endif
-        gProgram_state.frank_or_anniness = eFrankie;
-        if (!OriginalCarmaCDinDrive()) {
-            DoErrorInterface(kMiscString_PLEASE_INSERT_THE_CARMAGEDDON_CD);
-            return 0;
-        }
-        car_index = -1;
-        ReadNetGameChoices(&new_game_type, &new_game_options, &start_rank);
-        LoadRaces(gRace_list, &gNumber_of_races, new_game_type);
-        start_rank = PickNetRace(-1, new_game_options.race_sequence_type);
-        if (NetGameChoices(&new_game_type, &new_game_options, &start_rank) != 0
-            && ChooseNetCar(gCurrent_net_game, &new_game_options, &car_index, 1) != 0) {
-            StartLoadingScreen();
-            InitNetStorageSpace();
-#ifdef DETHRACE_FIX_BUGS
-            if (JoinScreen_Shared() && !JoinScreen_SeatAll()) {
-                DisposeNetStorageSpace();
-                ReenableNetService();
-                return 0;
-            }
-#endif
-            if (NetHostGame(new_game_type, &new_game_options, start_rank, gProgram_state.player_name[0], car_index) != NULL) {
-#ifdef DETHRACE_FIX_BUGS
-                if (JoinScreen_Shared()) {
-                    JoinScreen_AllSeated();
-                }
-#endif
-                SetUpOtherNetThings(gCurrent_net_game);
-                ReenableNetService();
-                return 1;
-            } else {
-#ifdef DETHRACE_FIX_BUGS
-                Session_Ended();
-#endif
-                DisposeNetStorageSpace();
-                ReenableNetService();
-                NetLeaveGame(gCurrent_net_game);
-                return 0;
-            }
-        }
-    default:
-        return 0;
-    }
+    return 0;
 }

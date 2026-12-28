@@ -53,6 +53,7 @@ tNet_game_options* gNet_options;
 // GLOBAL: CARM95 0x00550ac0
 SEAT_VAR br_vector3 gCamera_direction;
 
+// GLOBAL: CARM95 0x00551420
 int gNetwork_available;
 
 int gPedestrian_image;

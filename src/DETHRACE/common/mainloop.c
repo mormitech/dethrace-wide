@@ -631,42 +631,43 @@ void CheckTimer(void) {
 // FUNCTION: CARM95 0x00471607
 int MungeRaceFinished(void) {
 
-    if (!gRace_finished || gAction_replay_mode || (gNet_mode != eNet_mode_none && gRace_over_reason == eRace_not_over_yet)) {
-        return 0;
-    }
-    if (gRace_finished > gFrame_period) {
-        gRace_finished -= gFrame_period;
-    } else {
-        if (!gTimer || gNet_mode != eNet_mode_none) {
-            gRace_finished = 0;
-            return 1;
-        }
-        gRace_finished = 15 * gTimer + 4500;
-        gRace_bonus_headup = NewTextHeadupSlot(eHeadupSlot_race_bonus, 0, 0, -kFont_MEDIUMHD, "");
-        gTime_bonus_headup = NewTextHeadupSlot(eHeadupSlot_time_bonus, 0, 0, -kFont_MEDIUMHD, "");
-        gTime_bonus = 0;
-        gTime_bonus_start = GetTotalTime();
-        gTime_bonus_state = eTime_bonus_initial_pause;
-    }
-#ifdef DETHRACE_FIX_BUGS
-    if (gSeat_count > 1) {
-        int i;
-
-        // Everybody shall see who won, and Enter can be somebody's recovery key. After two seconds each player can go on
-        if (gRace_finished > 6000) {
-            return 0;
-        }
-        for (i = 0; i < gSeat_count; i++) {
-            if (!Seat_IsGone(i) && SEAT_VALUE(int, i, gGamepad_go_ahead)) {
+    if (gRace_finished && !gAction_replay_mode && (!gNet_mode || gRace_over_reason != eRace_not_over_yet)) {
+        if (gRace_finished <= gFrame_period) {
+            if (gTimer && !gNet_mode) {
+                gRace_finished = 15 * gTimer + 4500;
+                gRace_bonus_headup = NewTextHeadupSlot(eHeadupSlot_race_bonus, 0, 0, -kFont_MEDIUMHD, "");
+                gTime_bonus_headup = NewTextHeadupSlot(eHeadupSlot_time_bonus, 0, 0, -kFont_MEDIUMHD, "");
+                gTime_bonus = 0;
+                gTime_bonus_start = GetTotalTime();
+                gTime_bonus_state = eTime_bonus_initial_pause;
+            } else {
+                gRace_finished = 0;
                 return 1;
             }
+        } else {
+            gRace_finished -= gFrame_period;
         }
-    }
-    if (gGamepad_go_ahead) {
-        return 1; // the controller's A does the same as Return
-    }
+#ifdef DETHRACE_FIX_BUGS
+        if (gSeat_count > 1) {
+            int i;
+
+            // Everybody shall see who won, and Enter can be somebody's recovery key. After two seconds each player can go on
+            if (gRace_finished > 6000) {
+                return 0;
+            }
+            for (i = 0; i < gSeat_count; i++) {
+                if (!Seat_IsGone(i) && SEAT_VALUE(int, i, gGamepad_go_ahead)) {
+                    return 1;
+                }
+            }
+        }
+        if (gGamepad_go_ahead) {
+            return 1; // the controller's A does the same as Return
+        }
 #endif
-    return PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER);
+        return PDKeyDown(KEY_RETURN) || PDKeyDown(KEY_KP_ENTER);
+    }
+    return 0;
 }
 
 // The active player's camera follows their car
