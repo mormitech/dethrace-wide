@@ -18,7 +18,7 @@ jobs:
       fail-fast: false # a failure on one system says nothing about the others
       matrix:
         platform:
-          - { name: "Linux", arch: "x64", os: ubuntu-latest, werror: true }
+          - { name: "Linux", arch: "x64", os: ubuntu-latest, werror: true, asan-test: true }
           - { name: "Linux", arch: "arm64", os: ubuntu-24.04-arm, werror: true }
           # macOS: built on a developer Mac from the tag, and attached to the release by hand
           - {
@@ -97,18 +97,23 @@ jobs:
       - name: "Build (CMake)"
         run: |
           cmake --build build -- -k 0 # all errors at once
-      # Several players: the exchange of their variables hangs on the compiler and the linker (src/DETHRACE/common/seattest.c)
-      - name: "Seat test"
+      # All tests that need no files of the game: docs/TESTING.md
+      - name: "Test"
+        if: ${{ !matrix.platform.cross }}
         run: |
-          exe=$(find build \( -name dethrace -o -name dethrace.exe -o -name "Deth Race" \) -type f | head -1)
-          echo "program: $exe"
-          DETHRACE_SEAT_TEST=1 "$exe"
-          DETHRACE_NET_TEST=1 "$exe"
-      # A video with sound from made-up pictures: Media Foundation on Windows; on Linux only where there is an ffmpeg (src/harness/capturetest.c)
-      - name: "Recording test"
+          ctest --test-dir build --verbose --no-tests=error
+      # Linux: the same tests with AddressSanitizer. This build is not published
+      - name: "Test with AddressSanitizer (Linux)"
+        if: ${{ matrix.platform.asan-test }}
         run: |
-          exe=$(find build \( -name dethrace -o -name dethrace.exe -o -name "Deth Race" \) -type f | head -1)
-          DETHRACE_CAPTURE_TEST=1 "$exe"
+          cmake -B build-asan -GNinja \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DDETHRACE_ASAN=ON \
+            -DBUILD_TESTS=ON \
+            -DCMAKE_POLICY_DEFAULT_CMP0074=NEW \
+            -DDETHRACE_PLATFORM_SDL3=ON
+          cmake --build build-asan
+          ASAN_OPTIONS=detect_leaks=0 ctest --test-dir build-asan --output-on-failure --no-tests=error
       # The same code once more with AddressSanitizer; it goes into the same zip as dethrace-asan.exe
       - name: "Build with AddressSanitizer"
         if: ${{ matrix.platform.asan }}
@@ -117,6 +122,7 @@ jobs:
           cmake -B build-asan -GNinja \
             -DCMAKE_C_COMPILER=clang-cl \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DBUILD_TESTS=ON \
             -DDETHRACE_ASAN=ON \
             -DCMAKE_POLICY_DEFAULT_CMP0074=NEW \
             -DDETHRACE_PLATFORM_SDL1=ON \
@@ -129,12 +135,7 @@ jobs:
         if: ${{ matrix.platform.asan }}
         run: |
           fail=0
-          DETHRACE_SEAT_TEST=1 timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/seat.txt" 2>&1 || { echo "FAIL: seat test"; fail=1; }
-          cat "$RUNNER_TEMP/seat.txt"
-          DETHRACE_NET_TEST=1 timeout 200 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/net.txt" 2>&1 || { echo "FAIL: net test"; fail=1; }
-          cat "$RUNNER_TEMP/net.txt"
-          grep -q "AddressSanitizer" "$RUNNER_TEMP/net.txt" && { echo "FAIL: a bad access in the net test"; fail=1; }
-          grep -q "AddressSanitizer" "$RUNNER_TEMP/seat.txt" && { echo "FAIL: a bad access in the seat test"; fail=1; }
+          ctest --test-dir build-asan --output-on-failure --no-tests=error || { echo "FAIL: tests"; fail=1; }
           for kind in asan asan asan asan asan asan asan asan newmemory newmemory exit; do
             rm -rf "$RUNNER_TEMP/pd" && mkdir -p "$RUNNER_TEMP/pd"
             ProgramData="$(cygpath -w "$RUNNER_TEMP/pd")" DETHRACE_CRASH_TEST=$kind timeout 60 build-asan/dethrace-asan.exe > "$RUNNER_TEMP/out-asan-$kind.txt" 2>&1 && code=0 || code=$?
@@ -231,10 +232,6 @@ jobs:
           left=$(ls "$RUNNER_TEMP/pd/dethrace/sessions" 2>/dev/null | wc -l)
           if [ "$left" != "0" ]; then echo "FAIL: markers left after a normal exit and recovery: $left"; fail=1; fi
           exit $fail
-      - name: "Test (CTest)"
-        if: ${{ !matrix.platform.cross }}
-        run: |
-          ctest --test-dir build --verbose
       - name: "Package (CPack)"
         run: |
           cd build

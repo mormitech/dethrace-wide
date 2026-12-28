@@ -32,3 +32,7 @@ Implements the [RAD Smacker lib](https://wiki.multimedia.cx/index.php/RAD_Game_T
 
 - Provides functions that the original game logic calls to implement modern cross-platform support. 
 - SDL2, OpenGL, miniaudio
+
+### test
+
+The unit tests. How to run all tests: [TESTING.md](TESTING.md).
