@@ -65,6 +65,11 @@ target_sources(harness PRIVATE
     features.c
     gamestate.c
     mcp.c
+    mcpjson.c
+    mcpjson.h
+    mcptelemetry.c
+    mcptools.c
+    mcptools.h
     net/router.c
     include/harness/router.h
     net/udp.c
