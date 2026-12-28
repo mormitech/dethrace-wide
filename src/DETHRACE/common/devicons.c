@@ -2,32 +2,15 @@
 #include "depth.h"
 #include "displays.h"
 #include "globvars.h"
+#include "split.h"
 #include "graphics.h"
 #include <math.h>
 
 // dethrace-wide: drawing for the controller's wheel (devroster.c): lines, words and the pictures on it
 
-// The palette is 256 entries of 0x00RRGGBB
 int Dev_NearestColour(int pR, int pG, int pB) {
-    const tU32* palette = (const tU32*)gCurrent_palette_pixels;
-    int best = 0;
-    int best_dist = 0x7fffffff;
-    int i;
 
-    if (palette == NULL) {
-        return 0;
-    }
-    for (i = 0; i < 256; i++) {
-        int r = (palette[i] >> 16) & 0xff;
-        int g = (palette[i] >> 8) & 0xff;
-        int b = palette[i] & 0xff;
-        int dist = (r - pR) * (r - pR) + (g - pG) * (g - pG) + (b - pB) * (b - pB);
-        if (dist < best_dist) {
-            best_dist = dist;
-            best = i;
-        }
-    }
-    return best;
+    return Split_NearestColour(pR, pG, pB, gCurrent_palette);
 }
 
 void Dev_PutPixel(int pX, int pY, int pColour) {

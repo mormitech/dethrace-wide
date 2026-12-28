@@ -255,40 +255,58 @@ void DevRosterInput(int pLB, int pRB, float pStick_x, float pStick_y) {
 // ---------------------------------------------------------------------------------------------------------------------
 // the pointer: the game's own severed hand (HANDX.PIX / HANDPX.PIX), rotated so the finger points outwards
 // ---------------------------------------------------------------------------------------------------------------------
-// The wheel: eight slots on a ring around a centre disc. The slots and the disc are translucent (the scene shows through,
-// darkened); the item badges on the slots are solid so they stay readable.
-static void DrawRoster(void) {
+// The wheel as it is drawn now: it grows a little while it fades in
+typedef struct {
+    int cx; // the middle
+    int cy;
+    int s; // screen pixels per pixel of a 480 line display
+    int radius;
+    int rin;  // where the slots begin
+    int edge; // of the thin circle around all
+    int bright; // colours
+    int dark;
+    int fill;
+    int tint;
+    int navy;
+} tWheel;
+
+static void MeasureWheel(tWheel* w) {
+    int height = gBack_screen->height;
+
+    w->s = height / 480; // a 480 line display is the design size
+    w->cx = gBack_screen->width / 2;
+    w->cy = height / 2 + 12 * w->s;
+    if (w->s < 1) {
+        w->s = 1;
+    }
+    w->radius = height * 38 / 100 * (int)(60 + gRoster_alpha * 40.0f) / 100;
+    w->rin = w->radius * 58 / 100;
+    w->edge = w->radius + 6 * w->s + (w->s > 1 ? 1 : 0);
+    w->bright = Dev_NearestColour(255, 170, 40);
+    w->dark = Dev_NearestColour(150, 30, 20);
+    w->fill = Dev_NearestColour(16, 16, 40);
+    w->tint = Dev_NearestColour(110, 38, 12);
+    w->navy = Dev_NearestColour(24, 28, 70);
+}
+
+// The slots and the disc in the middle are translucent: the scene shows through, darkened
+static void DrawRing(const tWheel* w) {
     static float bound_sin[ROSTER_SLOTS];
     static float bound_cos[ROSTER_SLOTS];
     static int tables_ready = 0;
     int width = gBack_screen->width;
     int height = gBack_screen->height;
-    int s = height / 480; // a 480 line display is the design size
-    int cx = width / 2;
-    int cy = height / 2 + 12 * s;
-    int full_radius = height * 38 / 100;
-    int radius = full_radius;
-    int rin;
-    int rcentre;
-    int rin2;
-    int rout2;
-    int rc2;
-    int rdeco_in;
-    int rdeco_out;
-    int gap_half;
-    int c_bright;
-    int c_dark;
-    int c_fill;
-    int c_tint;
-    int c_navy;
-    const tU8* table;
+    int rcentre = w->rin - 6 * w->s;
+    int gap_half = 2 * w->s;
+    int rin2 = w->rin * w->rin;
+    int rout2 = w->radius * w->radius;
+    int rc2 = rcentre * rcentre;
+    int rdeco_in = w->radius + 5 * w->s;
+    const tU8* table = (const tU8*)gDepth_shade_table->pixels + gDepth_shade_table->row_bytes * gDim_amount;
     int x;
     int y;
     int i;
 
-    if (s < 1) {
-        s = 1;
-    }
     if (!tables_ready) {
         for (i = 0; i < ROSTER_SLOTS; i++) {
             // boundary i lies between slot i and slot i + 1
@@ -299,39 +317,16 @@ static void DrawRoster(void) {
         }
         tables_ready = 1;
     }
-    // grows a little while it fades in
-    radius = full_radius * (int)(60 + gRoster_alpha * 40.0f) / 100;
-    rin = radius * 58 / 100;
-    rcentre = rin - 6 * s;
-    gap_half = 2 * s;
-    rin2 = rin * rin;
-    rout2 = radius * radius;
-    rc2 = rcentre * rcentre;
-    rdeco_in = radius + 5 * s;
-    rdeco_out = radius + 6 * s + (s > 1 ? 1 : 0);
-
-    c_bright = Dev_NearestColour(255, 170, 40);
-    c_dark = Dev_NearestColour(150, 30, 20);
-    c_fill = Dev_NearestColour(16, 16, 40);
-    c_tint = Dev_NearestColour(110, 38, 12);
-    c_navy = Dev_NearestColour(24, 28, 70);
-    table = (const tU8*)gDepth_shade_table->pixels + gDepth_shade_table->row_bytes * gDim_amount;
-
-    // the whole scene goes a little darker, like the pause of a GTA wheel
-    for (y = 0; y < height; y++) {
-        Dev_DimSpan(0, width, y, 1);
-    }
-
-    for (y = cy - rdeco_out; y <= cy + rdeco_out; y++) {
+    for (y = w->cy - w->edge; y <= w->cy + w->edge; y++) {
         tU8* row;
 
         if (y < 0 || y >= height) {
             continue;
         }
         row = (tU8*)gBack_screen->pixels + y * gBack_screen->row_bytes;
-        for (x = cx - rdeco_out; x <= cx + rdeco_out; x++) {
-            int dx = x - cx;
-            int dy = y - cy;
+        for (x = w->cx - w->edge; x <= w->cx + w->edge; x++) {
+            int dx = x - w->cx;
+            int dy = y - w->cy;
             int d2 = dx * dx + dy * dy;
 
             if (x < 0 || x >= width) {
@@ -340,8 +335,8 @@ static void DrawRoster(void) {
             if (d2 <= rc2) {
                 // centre disc
                 row[x] = table[table[row[x]]];
-                if (d2 > (rcentre - s) * (rcentre - s)) {
-                    row[x] = (tU8)c_dark;
+                if (d2 > (rcentre - w->s) * (rcentre - w->s)) {
+                    row[x] = (tU8)w->dark;
                 }
             } else if (d2 >= rin2 && d2 <= rout2) {
                 int ax = dx < 0 ? -dx : dx;
@@ -372,40 +367,42 @@ static void DrawRoster(void) {
                 selected = slot == gRoster_selected;
                 row[x] = table[table[row[x]]];
                 if (selected && ((x + y) & 1) == 0) {
-                    row[x] = (tU8)c_tint; // a dithered glow behind the chosen slot
+                    row[x] = (tU8)w->tint; // a dithered glow behind the chosen slot
                 }
-                if (dist < gap_half + s || d2 > (radius - s) * (radius - s) || d2 < (rin + s) * (rin + s)) {
-                    row[x] = (tU8)(selected ? c_bright : c_dark);
+                if (dist < gap_half + w->s || d2 > (w->radius - w->s) * (w->radius - w->s) || d2 < (w->rin + w->s) * (w->rin + w->s)) {
+                    row[x] = (tU8)(selected ? w->bright : w->dark);
                 }
-            } else if (d2 >= rdeco_in * rdeco_in && d2 <= rdeco_out * rdeco_out) {
-                row[x] = (tU8)c_dark;
+            } else if (d2 >= rdeco_in * rdeco_in && d2 <= w->edge * w->edge) {
+                row[x] = (tU8)w->dark;
             }
         }
     }
+}
 
-    // title plate above the wheel
-    {
-        const char* title = harness_game_config.developer ? "DEVELOPER" : "DETHRACE WIDE";
-        int w = Dev_TextWidth(kFont_ORANGHED, title);
-        int h = Dev_FontHeight(kFont_ORANGHED) + 6 * s;
-        int py = cy - rdeco_out - h - 6 * s;
+// The label above the wheel, and the version of the build
+static void DrawTitle(const tWheel* w) {
+    const char* title = harness_game_config.developer ? "DEVELOPER" : "DETHRACE WIDE";
+    int width = Dev_TextWidth(kFont_ORANGHED, title);
+    int h = Dev_FontHeight(kFont_ORANGHED) + 6 * w->s;
+    int py = w->cy - w->edge - h - 6 * w->s;
+    char version[48];
+    const char* v = Harness_CrashVersion();
+    int vw;
 
-        if (py < 2) {
-            py = 2;
-        }
-        char version[48];
-        const char* v = Harness_CrashVersion();
-        int vw;
-
-        // the version of the build, small and grey, next to the label ("v1.0.19"; a build between releases shows its git description)
-        snprintf(version, sizeof(version), "%s%s", (v[0] == 'v' || v[0] == 'V') ? "" : "v", v);
-        vw = Dev_TextWidth(kFont_GRYDK, version);
-        w += 0; /* the label's own width */
-        Dev_DrawPlate(cx, py, w + vw + 36 * s, h, c_fill, c_bright, s);
-        Dev_DrawText(kFont_ORANGHED, cx - (w + vw + 8 * s) / 2, py + 3 * s, title);
-        Dev_DrawText(kFont_GRYDK, cx - (w + vw + 8 * s) / 2 + w + 8 * s, py + 3 * s + (Dev_FontHeight(kFont_ORANGHED) - Dev_FontHeight(kFont_GRYDK)) / 2 + s, version);
+    if (py < 2) {
+        py = 2;
     }
-    // the chosen item's name and group in the middle of the wheel
+
+    // the version of the build, small and grey, next to the label ("v1.0.19"; a build between releases shows its git description)
+    snprintf(version, sizeof(version), "%s%s", (v[0] == 'v' || v[0] == 'V') ? "" : "v", v);
+    vw = Dev_TextWidth(kFont_GRYDK, version);
+    Dev_DrawPlate(w->cx, py, width + vw + 36 * w->s, h, w->fill, w->bright, w->s);
+    Dev_DrawText(kFont_ORANGHED, w->cx - (width + vw + 8 * w->s) / 2, py + 3 * w->s, title);
+    Dev_DrawText(kFont_GRYDK, w->cx - (width + vw + 8 * w->s) / 2 + width + 8 * w->s, py + 3 * w->s + (Dev_FontHeight(kFont_ORANGHED) - Dev_FontHeight(kFont_GRYDK)) / 2 + w->s, version);
+}
+
+// The chosen item's name and group in the middle of the wheel
+static void DrawChosen(const tWheel* w) {
     if (Dev_ItemIsThere(gRoster_selected)) {
         const char* name = gRoster_names[gRoster_selected];
         const char* group = gRoster_groups[gRoster_selected];
@@ -450,8 +447,8 @@ static void DrawRoster(void) {
         nw = Dev_TextWidth(kFont_ORANGHED, name);
         gw = Dev_TextWidth(kFont_BLUEHEAD, group);
         lines = hint != NULL ? 3 : 2;
-        top = cy - (nh + gh * (lines - 1) + 4 * s * (lines - 1)) / 2;
-        if (nw > 2 * rin - 12 * s && strchr(name, ' ') != NULL) {
+        top = w->cy - (nh + gh * (lines - 1) + 4 * w->s * (lines - 1)) / 2;
+        if (nw > 2 * w->rin - 12 * w->s && strchr(name, ' ') != NULL) {
             // too long for the middle of the wheel: the first word on a line of its own
             char word[24];
 
@@ -459,40 +456,45 @@ static void DrawRoster(void) {
             name = strchr(name, ' ') + 1;
             nw = Dev_TextWidth(kFont_ORANGHED, name);
             top -= nh / 2;
-            Dev_DrawText(kFont_ORANGHED, cx - Dev_TextWidth(kFont_ORANGHED, word) / 2, top, word);
+            Dev_DrawText(kFont_ORANGHED, w->cx - Dev_TextWidth(kFont_ORANGHED, word) / 2, top, word);
             top += nh;
         }
-        Dev_DrawText(kFont_ORANGHED, cx - nw / 2, top, name);
-        Dev_DrawText(kFont_BLUEHEAD, cx - gw / 2, top + nh + 4 * s, group);
+        Dev_DrawText(kFont_ORANGHED, w->cx - nw / 2, top, name);
+        Dev_DrawText(kFont_BLUEHEAD, w->cx - gw / 2, top + nh + 4 * w->s, group);
         if (hint != NULL) {
             int hw = Dev_TextWidth(kFont_BLUEHEAD, hint);
 
-            Dev_DrawText(kFont_BLUEHEAD, cx - hw / 2, top + nh + gh + 8 * s, hint);
+            Dev_DrawText(kFont_BLUEHEAD, w->cx - hw / 2, top + nh + gh + 8 * w->s, hint);
         }
     } else if (gRoster_selected >= 0) {
         const char* empty = "EMPTY";
         int ew = Dev_TextWidth(kFont_BLUEHEAD, empty);
 
-        Dev_DrawText(kFont_BLUEHEAD, cx - ew / 2, cy - Dev_FontHeight(kFont_BLUEHEAD) / 2, empty);
+        Dev_DrawText(kFont_BLUEHEAD, w->cx - ew / 2, w->cy - Dev_FontHeight(kFont_BLUEHEAD) / 2, empty);
     }
-    // the solid item badges, one per occupied slot
+}
+
+// One per slot with something in it. They are solid, so that they stay readable
+static void DrawBadges(const tWheel* w) {
+    int i;
+
     for (i = 0; i < ROSTER_ITEM_COUNT; i++) {
         float a = i * 2.0f * ROSTER_PI / ROSTER_SLOTS;
-        int rmid = (rin + radius) / 2;
-        int bx = cx + (int)floorf(sinf(a) * rmid + 0.5f);
-        int by = cy - (int)floorf(cosf(a) * rmid + 0.5f);
-        int br = (radius - rin) * 38 / 100;
+        int rmid = (w->rin + w->radius) / 2;
+        int bx = w->cx + (int)floorf(sinf(a) * rmid + 0.5f);
+        int by = w->cy - (int)floorf(cosf(a) * rmid + 0.5f);
+        int br = (w->radius - w->rin) * 38 / 100;
         int sel = i == gRoster_selected;
 
         if (!Dev_ItemIsThere(i)) {
             continue;
         }
-        Dev_DrawBadge(bx, by, br, (sel ? 2 : 1) * s, c_navy, sel ? c_bright : c_dark);
+        Dev_DrawBadge(bx, by, br, (sel ? 2 : 1) * w->s, w->navy, sel ? w->bright : w->dark);
         if (i == ROSTER_ITEM_WEATHER) {
             if (gRoster_weather_option == 1) {
-                Dev_DrawRainIcon(bx, by, br * 68 / 100, s + 1, Dev_NearestColour(150, 190, 255));
+                Dev_DrawRainIcon(bx, by, br * 68 / 100, w->s + 1, Dev_NearestColour(150, 190, 255));
             } else {
-                Dev_DrawSnowflakeIcon(bx, by, br * 68 / 100, s + 1, Dev_NearestColour(255, 255, 255));
+                Dev_DrawSnowflakeIcon(bx, by, br * 68 / 100, w->s + 1, Dev_NearestColour(255, 255, 255));
             }
         } else if (i == ROSTER_ITEM_FPS) {
             Dev_DrawFpsIcon(bx, by, br * 134 / 100, gFps_shown);
@@ -509,12 +511,28 @@ static void DrawRoster(void) {
             if (Capture_Active()) {
                 Dev_FillBox(bx - br * 40 / 100, by - br * 40 / 100, br * 80 / 100, br * 80 / 100, red);
             } else {
-                Dev_DrawBadge(bx, by, br * 48 / 100, s, red, Dev_NearestColour(255, 255, 255));
+                Dev_DrawBadge(bx, by, br * 48 / 100, w->s, red, Dev_NearestColour(255, 255, 255));
             }
         }
     }
+}
+
+// The wheel: eight slots on a ring around a disc
+static void DrawRoster(void) {
+    tWheel wheel;
+    int y;
+
+    MeasureWheel(&wheel);
+    // the whole scene goes a little darker, like the pause of a GTA wheel
+    for (y = 0; y < gBack_screen->height; y++) {
+        Dev_DimSpan(0, gBack_screen->width, y, 1);
+    }
+    DrawRing(&wheel);
+    DrawTitle(&wheel);
+    DrawChosen(&wheel);
+    DrawBadges(&wheel);
     if (gRoster_selected >= 0) {
-        Dev_DrawPointer(cx, cy, radius * 80 / 100, s);
+        Dev_DrawPointer(wheel.cx, wheel.cy, wheel.radius * 80 / 100, wheel.s);
     }
 }
 

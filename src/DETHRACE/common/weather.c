@@ -4,6 +4,7 @@
 #include "brucetrk.h"
 #include "finteray.h"
 #include "globvars.h"
+#include "split.h"
 #include "globvrpb.h"
 #include "graphics.h"
 #include "network.h"
@@ -309,27 +310,9 @@ static int IsCovered(float pX, float pY, float pZ) {
     return c->known && c->x == x && c->z == z && pY < c->top - 0.25f;
 }
 
-static int NearestColour(int pR, int pG, int pB) {
-    const tU32* palette = (const tU32*)gCurrent_palette_pixels;
-    int best = 0;
-    int best_dist = 0x7fffffff;
-    int i;
+static tU8 NearestColour(int pR, int pG, int pB) {
 
-    if (palette == NULL) {
-        return 0;
-    }
-    for (i = 0; i < 256; i++) {
-        int r = (int)((palette[i] >> 16) & 0xff) - pR;
-        int g = (int)((palette[i] >> 8) & 0xff) - pG;
-        int b = (int)(palette[i] & 0xff) - pB;
-        int dist = r * r + g * g + b * b;
-
-        if (dist < best_dist) {
-            best_dist = dist;
-            best = i;
-        }
-    }
-    return best;
+    return (tU8)Split_NearestColour(pR, pG, pB, gCurrent_palette);
 }
 
 typedef struct {
@@ -476,17 +459,121 @@ void WeatherSeatMoved(br_matrix34* pCamera_to_world) {
     gSnow_have_camera = 1;
 }
 
+// What the flakes and drops of one picture have in common
+typedef struct {
+    tView view;
+    const br_scalar (*m)[3]; // the camera
+    float focal_x;
+    float focal_y;
+    int half_w;
+    int half_h;
+    int unit; // screen pixels per pixel of the original 640x480 mode
+} tScene;
+
+// One flake or drop that is in the picture
+typedef struct {
+    float x; // seen from the camera
+    float y;
+    float dist;
+    int sx; // on the screen
+    int sy;
+    int size;
+    tU16 depth;
+    tU8 colour;
+    tU8 edge;
+} tSeen;
+
+// Palette colours only, like everything else in the game: the further away, the darker
+static void WeatherColours(int pRain, tU8* pColours) {
+
+    if (pRain) { // grey water, not white: it must not look like snow
+        pColours[0] = NearestColour(178, 186, 200);
+        pColours[1] = NearestColour(136, 144, 158);
+        pColours[2] = NearestColour(104, 111, 124);
+    } else {
+        pColours[0] = NearestColour(255, 255, 255);
+        pColours[1] = NearestColour(205, 210, 222);
+        pColours[2] = NearestColour(150, 156, 170);
+    }
+}
+
+static tU16 DepthAt(float pDist) {
+    float ndc = (gCameraToScreen.m[3][2] - gCameraToScreen.m[2][2] * pDist) / pDist;
+
+    ndc = (1.0f - ndc) * 32768.0f;
+    return ndc <= 0.0f ? 0 : (ndc >= 65535.0f ? 65535 : (tU16)ndc);
+}
+
+// A line from where the drop is to where it was
+static void DrawDrop(const tScene* pScene, const tSeen* p, float pFall) {
+    const br_scalar(*m)[3] = pScene->m;
+    float v[3]; // the drop's own speed minus the camera's
+    float was;
+    int tx;
+    int ty;
+
+    v[0] = (gSnow_wind[0] - gSnow_camera_speed[0]) * RAIN_SHUTTER;
+    v[1] = (-pFall - gSnow_camera_speed[1]) * RAIN_SHUTTER;
+    v[2] = (gSnow_wind[1] - gSnow_camera_speed[2]) * RAIN_SHUTTER;
+    was = p->dist + (v[0] * m[2][0] + v[1] * m[2][1] + v[2] * m[2][2]);
+    if (was < SNOW_NEAREST) {
+        return; // it came from beside the camera: it would be a line across the whole view
+    }
+    tx = pScene->half_w + (int)floorf(pScene->focal_x * (p->x - (v[0] * m[0][0] + v[1] * m[0][1] + v[2] * m[0][2])) / was);
+    ty = pScene->half_h - (int)floorf(pScene->focal_y * (p->y - (v[0] * m[1][0] + v[1] * m[1][1] + v[2] * m[1][2])) / was);
+    DrawStreak(&pScene->view, p->sx, p->sy, tx, ty, p->size > 3 * pScene->unit ? 3 * pScene->unit : p->size, pScene->view.height / 5, p->depth, p->colour, p->edge);
+}
+
+// Round, or at speed a streak from where the flake was when the "shutter" opened
+static void DrawSnowflake(const tScene* pScene, const tSeen* p, int pStreaks) {
+    const br_scalar(*m)[3] = pScene->m;
+    int tx = p->sx;
+    int ty = p->sy;
+    int stamps = 1;
+    int s;
+
+    if (pStreaks) {
+        float v[3];
+        float vx;
+        float vy;
+        float vz;
+
+        // only the camera's own movement: standing still, the flakes are round
+        v[0] = gSnow_camera_speed[0] * SNOW_SHUTTER;
+        v[1] = gSnow_camera_speed[1] * SNOW_SHUTTER;
+        v[2] = gSnow_camera_speed[2] * SNOW_SHUTTER;
+        vz = p->dist - (v[0] * m[2][0] + v[1] * m[2][1] + v[2] * m[2][2]);
+        if (vz > SNOW_NEAREST) {
+            int most = SNOW_STREAK_LENGTH * p->size;
+            int length;
+
+            vx = p->x + v[0] * m[0][0] + v[1] * m[0][1] + v[2] * m[0][2];
+            vy = p->y + v[0] * m[1][0] + v[1] * m[1][1] + v[2] * m[1][2];
+            tx = pScene->half_w + (int)floorf(pScene->focal_x * vx / vz);
+            ty = pScene->half_h - (int)floorf(pScene->focal_y * vy / vz);
+            length = abs(tx - p->sx) > abs(ty - p->sy) ? abs(tx - p->sx) : abs(ty - p->sy);
+            if (length > most) {
+                tx = p->sx + (int)((float)(tx - p->sx) * most / length);
+                ty = p->sy + (int)((float)(ty - p->sy) * most / length);
+                length = most;
+            }
+            stamps = length * 2 < p->size ? 1 : 1 + (3 * length + p->size - 1) / p->size;
+        }
+    }
+    for (s = stamps - 1; s >= 0; s--) {
+        int x = stamps > 1 ? p->sx + (tx - p->sx) * s / (stamps - 1) : p->sx;
+        int y = stamps > 1 ? p->sy + (ty - p->sy) * s / (stamps - 1) : p->sy;
+
+        DrawFlake(&pScene->view, x, y, p->size, p->depth, s == 0 ? p->colour : p->edge, p->edge);
+    }
+}
+
 void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world) {
     const br_scalar(*m)[3] = (const br_scalar(*)[3])pCamera_to_world->m;
     const br_camera* camera = pCamera->type_data;
-    tView view;
-    float focal_x = gCameraToScreen.m[0][0]; // SetWorldToScreen has put the size of the view in
-    float focal_y = gCameraToScreen.m[1][1];
+    tScene scene;
     float yon = camera->yon_z * 0.98f;
     float time;
-    int unit = (gBack_screen->height + 240) / 480; // screen pixels per pixel of the original 640x480 mode
-    int half_w = pRender_screen->width / 2;
-    int half_h = pRender_screen->height / 2;
     tU8 colours[3];
     int rain = gWeather == eWeather_rain;
     const tSnow_box* boxes = rain ? gRain_boxes : gSnow_boxes;
@@ -499,26 +586,23 @@ void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_a
     if (!gFlakes_ready) {
         InitFlakes();
     }
-    if (unit < 1) {
-        unit = 1;
-    }
     time = (float)(gSnow_last_time % 6283185u) / 1000.0f;
-    view.pixels = (tU8*)pRender_screen->pixels + pRender_screen->base_x + pRender_screen->base_y * pRender_screen->row_bytes;
-    view.row = pRender_screen->row_bytes;
-    view.depth = (tU16*)pDepth_buffer->pixels;
-    view.depth_row = pDepth_buffer->row_bytes / 2;
-    view.width = pRender_screen->width;
-    view.height = pRender_screen->height;
-    // palette colours only, like everything else in the game: the further away, the darker
-    colours[0] = (tU8)NearestColour(255, 255, 255);
-    colours[1] = (tU8)NearestColour(205, 210, 222);
-    colours[2] = (tU8)NearestColour(150, 156, 170);
-    if (rain) {
-        // grey water, not white: it must not look like snow
-        colours[0] = (tU8)NearestColour(178, 186, 200);
-        colours[1] = (tU8)NearestColour(136, 144, 158);
-        colours[2] = (tU8)NearestColour(104, 111, 124);
+    scene.m = m;
+    scene.focal_x = gCameraToScreen.m[0][0]; // SetWorldToScreen has put the size of the view in
+    scene.focal_y = gCameraToScreen.m[1][1];
+    scene.half_w = pRender_screen->width / 2;
+    scene.half_h = pRender_screen->height / 2;
+    scene.unit = (gBack_screen->height + 240) / 480;
+    if (scene.unit < 1) {
+        scene.unit = 1;
     }
+    scene.view.pixels = (tU8*)pRender_screen->pixels + pRender_screen->base_x + pRender_screen->base_y * pRender_screen->row_bytes;
+    scene.view.row = pRender_screen->row_bytes;
+    scene.view.depth = (tU16*)pDepth_buffer->pixels;
+    scene.view.depth_row = pDepth_buffer->row_bytes / 2;
+    scene.view.width = pRender_screen->width;
+    scene.view.height = pRender_screen->height;
+    WeatherColours(rain, colours);
 
     // the far box first, so that near flakes lie over far ones
     for (b = SNOW_BOXES - 1; b >= 0; b--) {
@@ -538,20 +622,7 @@ void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_a
             float sway = rain ? 0.0f : 0.035f;
             float world[3];
             float rel[3];
-            float cam[3];
-            float dist;
-            float ndc;
-            float pixels;
-            int px;
-            int sx;
-            int sy;
-            int tx;
-            int ty;
-            int stamps;
-            int s;
-            tU16 depth;
-            tU8 colour;
-            tU8 edge;
+            tSeen seen;
 
             world[0] = f->x * size + drift[0] + sway * sinf(time * 1.3f + f->phase);
             world[1] = f->y * size + drift[1];
@@ -561,88 +632,34 @@ void WeatherRender(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_a
                 world[a] = centre[a] + WrapFloat(world[a] - centre[a] + size * 0.5f, size) - size * 0.5f;
                 rel[a] = world[a] - m[3][a];
             }
-            dist = -(rel[0] * m[2][0] + rel[1] * m[2][1] + rel[2] * m[2][2]);
-            if (dist < SNOW_NEAREST || dist < camera->hither_z || dist > yon || dist > size * (0.5f + box->ahead) * f->reach) {
+            seen.dist = -(rel[0] * m[2][0] + rel[1] * m[2][1] + rel[2] * m[2][2]);
+            if (seen.dist < SNOW_NEAREST || seen.dist < camera->hither_z || seen.dist > yon || seen.dist > size * (0.5f + box->ahead) * f->reach) {
                 continue;
             }
-            cam[0] = rel[0] * m[0][0] + rel[1] * m[0][1] + rel[2] * m[0][2];
-            cam[1] = rel[0] * m[1][0] + rel[1] * m[1][1] + rel[2] * m[1][2];
-            sx = half_w + (int)floorf(focal_x * cam[0] / dist);
-            sy = half_h - (int)floorf(focal_y * cam[1] / dist);
-            if (sx < -margin || sy < -margin || sx >= view.width + margin || sy >= view.height + margin) {
+            seen.x = rel[0] * m[0][0] + rel[1] * m[0][1] + rel[2] * m[0][2];
+            seen.y = rel[0] * m[1][0] + rel[1] * m[1][1] + rel[2] * m[1][2];
+            seen.sx = scene.half_w + (int)floorf(scene.focal_x * seen.x / seen.dist);
+            seen.sy = scene.half_h - (int)floorf(scene.focal_y * seen.y / seen.dist);
+            if (seen.sx < -margin || seen.sy < -margin || seen.sx >= scene.view.width + margin || seen.sy >= scene.view.height + margin) {
                 continue;
             }
             if (IsCovered(world[0], world[1], world[2])) {
                 continue;
             }
-            ndc = (gCameraToScreen.m[3][2] - gCameraToScreen.m[2][2] * dist) / dist;
-            ndc = (1.0f - ndc) * 32768.0f;
-            depth = ndc <= 0.0f ? 0 : (ndc >= 65535.0f ? 65535 : (tU16)ndc);
-            pixels = focal_y * box->flake * f->scale / dist;
-            px = (int)(pixels + 0.5f);
-            if (px < unit) {
-                px = unit;
-            } else if (px > SNOW_MAX_PIXELS) {
-                px = SNOW_MAX_PIXELS;
+            seen.depth = DepthAt(seen.dist);
+            seen.size = (int)(scene.focal_y * box->flake * f->scale / seen.dist + 0.5f);
+            if (seen.size < scene.unit) {
+                seen.size = scene.unit;
+            } else if (seen.size > SNOW_MAX_PIXELS) {
+                seen.size = SNOW_MAX_PIXELS;
             }
-            a = dist < 2.2f ? 0 : (dist < 6.5f ? 1 : 2);
-            colour = colours[a];
-            edge = colours[a < 2 ? a + 1 : 2];
-
+            a = seen.dist < 2.2f ? 0 : (seen.dist < 6.5f ? 1 : 2);
+            seen.colour = colours[a];
+            seen.edge = colours[a < 2 ? a + 1 : 2];
             if (rain) {
-                // the drop's own speed minus the camera's
-                float fall = box->fall * (0.8f + 0.13f * (i & (SNOW_FALL_CLASSES - 1)));
-                float v[3];
-                float was;
-
-                v[0] = (gSnow_wind[0] - gSnow_camera_speed[0]) * RAIN_SHUTTER;
-                v[1] = (-fall - gSnow_camera_speed[1]) * RAIN_SHUTTER;
-                v[2] = (gSnow_wind[1] - gSnow_camera_speed[2]) * RAIN_SHUTTER;
-                was = dist + (v[0] * m[2][0] + v[1] * m[2][1] + v[2] * m[2][2]);
-                if (was < SNOW_NEAREST) {
-                    continue; // it came from beside the camera: it would be a line across the whole view
-                }
-                tx = half_w + (int)floorf(focal_x * (cam[0] - (v[0] * m[0][0] + v[1] * m[0][1] + v[2] * m[0][2])) / was);
-                ty = half_h - (int)floorf(focal_y * (cam[1] - (v[0] * m[1][0] + v[1] * m[1][1] + v[2] * m[1][2])) / was);
-                DrawStreak(&view, sx, sy, tx, ty, px > 3 * unit ? 3 * unit : px, view.height / 5, depth, colour, edge);
-                continue;
-            }
-            // where it was when the "shutter" opened: at speed the near flakes become streaks
-            tx = sx;
-            ty = sy;
-            stamps = 1;
-            if (b < 2) {
-                float v[3];
-                float vx;
-                float vy;
-                float vz;
-
-                // only the camera's own movement: standing still, the flakes are round
-                v[0] = gSnow_camera_speed[0] * SNOW_SHUTTER;
-                v[1] = gSnow_camera_speed[1] * SNOW_SHUTTER;
-                v[2] = gSnow_camera_speed[2] * SNOW_SHUTTER;
-                vz = dist - (v[0] * m[2][0] + v[1] * m[2][1] + v[2] * m[2][2]);
-                if (vz > SNOW_NEAREST) {
-                    int length;
-
-                    vx = cam[0] + v[0] * m[0][0] + v[1] * m[0][1] + v[2] * m[0][2];
-                    vy = cam[1] + v[0] * m[1][0] + v[1] * m[1][1] + v[2] * m[1][2];
-                    tx = half_w + (int)floorf(focal_x * vx / vz);
-                    ty = half_h - (int)floorf(focal_y * vy / vz);
-                    length = abs(tx - sx) > abs(ty - sy) ? abs(tx - sx) : abs(ty - sy);
-                    if (length > SNOW_STREAK_LENGTH * px) {
-                        tx = sx + (int)((float)(tx - sx) * (SNOW_STREAK_LENGTH * px) / length);
-                        ty = sy + (int)((float)(ty - sy) * (SNOW_STREAK_LENGTH * px) / length);
-                        length = SNOW_STREAK_LENGTH * px;
-                    }
-                    stamps = length * 2 < px ? 1 : 1 + (3 * length + px - 1) / px;
-                }
-            }
-            for (s = stamps - 1; s >= 0; s--) {
-                int x = stamps > 1 ? sx + (tx - sx) * s / (stamps - 1) : sx;
-                int y = stamps > 1 ? sy + (ty - sy) * s / (stamps - 1) : sy;
-
-                DrawFlake(&view, x, y, px, depth, s == 0 ? colour : edge, edge);
+                DrawDrop(&scene, &seen, box->fall * (0.8f + 0.13f * (i & (SNOW_FALL_CLASSES - 1))));
+            } else {
+                DrawSnowflake(&scene, &seen, b < 2);
             }
         }
     }
