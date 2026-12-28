@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""check.py [--fix]: do our own source files follow our rules? The files that came from dethrace (original-files.txt) are not looked at.
+"""rules.py [--fix]: do our own source files follow our rules? The files that came from dethrace (original-files.txt) are not looked at.
 
 1. No strcpy, strcat, sprintf and the like: they write past the end of a place that is too small. Text_Copy, Text_Add (harness/text.h), snprintf.
 2. A comment at the top that says what the file is for.
@@ -64,7 +64,7 @@ def main():
     else:
         done = subprocess.run([tool, "--dry-run", *files], capture_output=True, text=True)
         wrong = sorted({line.split(":")[0] for line in done.stderr.splitlines() if "[-Wclang-format-violations]" in line})
-        problems += [f"{Path(p).relative_to(ROOT)}: format; tools/check.py --fix puts it right" for p in wrong]
+        problems += [f"{Path(p).relative_to(ROOT)}: format; tools/rules.py --fix puts it right" for p in wrong]
 
     print("\n".join(problems) if problems else f"ok: {len(files)} files")
     return 1 if problems else 0

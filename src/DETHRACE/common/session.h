@@ -47,6 +47,7 @@ int Session_Delivering(void);
 // From another computer: news for one player goes to the seat of that player, news for all to every seat
 void Session_Arrived(tNet_message* pMessage, void* pSender_address, tU32 pReceive_time);
 
+// Part of DETHRACE_SEAT_TEST=1. 1 = everything is right
 int Session_Test(void);
 
 #endif

@@ -17,10 +17,15 @@ typedef struct {
     unsigned start_ms;
 } tSound;
 
+/* Ms, the same clock for picture and sound */
 unsigned Capture_Now(void);
+/* With the first picture: from now on the sound is kept */
 void CapSound_Begin(unsigned now);
+/* No more sound for s. What it has can still be taken */
 void CapSound_End(const tSound* s);
+/* After CapSound_End: the audio thread must not know it any more */
 void CapSound_Free(tSound* s);
+/* Moves what has come since the last call into out, with silence up to sample number least */
 void CapSound_Take(tSound* s, tBytes* out, unsigned long long least);
 tSound* CapSound_New(void); /* NULL when the game has no sound device */
 

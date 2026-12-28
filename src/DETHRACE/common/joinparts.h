@@ -69,16 +69,27 @@ typedef struct {
 // joinmenu.c
 extern tSource gSources[2 * DEVICES_MAX];
 extern int gJoin_frame; // of this screen: in the first one everything that is down was down before
+// Draws into gBack_screen, in a black box. All places are in the 320 x 200 of the original's screen
 void Join_Text(int pX, int pY, int pColour, const char* pText);
+// In pixels
 int Join_TextWidth(const char* pText);
+// In the middle between pLeft and pRight
 void Join_Centred(int pLeft, int pRight, int pY, int pColour, const char* pText);
+// A line around the box. pRight and pBottom are just outside
 void Join_Frame(int pLeft, int pTop, int pRight, int pBottom, int pColour);
+// First in every frame: the original's frame with our title, everything else empty
 void Join_DrawBackground(const char* pTitle);
+// The two lines at the bottom
 void Join_DrawHelp(const char* pFirst, const char* pSecond);
+// Before the first frame. Join_CloseScreen has to follow, also after "back"
 void Join_OpenScreen(void);
+// The screen has its usual size again
 void Join_CloseScreen(void);
+// Last in every frame
 void Join_ShowFrame(void);
+// Once per frame, before Join_Pressed: which buttons of all devices are down
 void Join_ReadSources(void);
+// The buttons (eMenu_...) of gSources[pSource] that went down in this frame
 unsigned Join_Pressed(int pSource);
 
 // jointyping.c
@@ -88,17 +99,29 @@ int Join_TypingScreen(const char* pTitle, tLine* pLines, int pCount, const char*
 // joinplayers.c
 extern tJoin_player gJoin[MAX_SEATS];
 extern char gJoin_address[UDP_ADDRESS_TEXT]; // of a game on the internet, as it was typed
+// Names and the direction of the screen from splitscreen.ini. Only the first call reads
 void Join_LoadPlayers(void);
+// And into it. Devices and cars are not saved
 void Join_SavePlayers(void);
+// Index in gJoin, or -1 when nobody has this device, or this half of the keyboard
 int Join_PlayerOf(int pDevice, int pHalf);
+// The name of the button that says yes for this player
 const char* Join_OKKey(const tJoin_player* pPlayer);
+// The player's box flashes and the controller shakes: "that was you"
 void Join_Signal(tJoin_player* pPlayer);
+// Gives the device away. The name stays with the box
 void Join_Leave(int pIndex);
+// 1 = a device was pulled out, and its player has left
 int Join_CheckDevices(void);
+// How many are here, and in pReady how many of them are ready
 int Join_CountPlayers(int* pReady);
+// Moves the players into the first boxes, because a box is a place in the race
 void Join_CloseGaps(void);
+// The upper left corner of a player's box
 void Join_BoxPlace(int pIndex, int* pX, int* pY);
+// With the player in it, or how to join
 void Join_DrawBox(int pIndex);
+// "Who plays?" 1 = go on, 0 = back
 int Join_PlayersScreen(void);
 
 // joincars.c

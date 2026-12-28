@@ -11,14 +11,14 @@ on:
   workflow_dispatch:
 
 jobs:
-  # What the compiler does not see: tools/check.py
+  # What the compiler does not see: tools/rules.py
   rules:
     runs-on: ubuntu-latest
     name: "Rules for our own files"
     steps:
       - uses: actions/checkout@v7
       - run: pipx install clang-format==18.1.8
-      - run: tools/check.py --format
+      - run: tools/rules.py --format
 
   ci:
     strategy:

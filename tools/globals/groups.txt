@@ -1,17 +1,17 @@
 # Which variables belong to a player (seat), a game (session), the program (machine), are scratch (temp) or never change (fixed).
 # One line: <group> <file> [names...]; no names = the rest of that file; name* = a prefix. A line with names wins over the file's rest.
-# tools/globals/check.py compares this with the compiled program and writes the tables of docs/MULTIPLAYER.md.
+# tools/globals/check.py compares this with the compiled program and writes the tables of docs/VARIABLES.md.
 
 # ---- seat: one per local player
 seat car AmIGettingBored* ApplyPhysicsToCars.steering_locked ControlOurCar.steering_locked CheckCameraHither.old_hither CrashNoise.* ScrapeNoise.* SkidNoise.* FlyCar.vel IncidentCam.*
-seat car NormalPositionExternalCamera.* PanningExternalCamera.* PositionExternalCamera.* RememberSafePosition.* SetAmbientPratCam.* SwingCamera.* ViewOpponent.n MoveWithWheels.*
+seat car PanningExternalCamera.* PositionExternalCamera.* RememberSafePosition.* SetAmbientPratCam.* SwingCamera.* ViewOpponent.n MoveWithWheels.*
 seat car gCamera_* gOld_yaw__car gOld_zoom gOur_yaw__car gGas_gentle gGas_pull gReverse_pull gLast_cunning_stunt gOn_me_wheels_start gQuite_wild_* gWild_start gWoz_upside_down_at_all
 seat car gInTheSea gOpponent_viewing_mode gNet_player_to_view_index gPanning_camera_* gSave_camera gSwitch_time gSkid_tag gLast_car_to_skid gDouble_pling_water gPed_actor
 seat camflip
 seat camstick gAxis gCamStick
 seat camtune gCamFrame gCamPending_* gCamTelemetry gAccum gSh_sign gSh_yaw gUnattr_pending gCamTune_idle_why gCamTune_why
-seat controls CheckForBeingOutOfThisWorld.* CheckMapRenderMove.rest CheckOtherRacingKeys.* LookBackFromCockpit.borrowed PollCameraControls.* PollCameraControlsOriginal.* PollStickPitch.* PollStickYaw.* SortOutRecover.old_time ToggleArrow.old_actor ToggleMap.*
-seat controls gAuto_repair gHad_auto_recover gInstant_handbrake gLast_repair_time gPalette_fade_time gPitch_idle_ms gYaw_idle_ms gRecover_timer gRecovery_voucher_count gRepair_last_time gToo_late
+seat controls CheckForBeingOutOfThisWorld.* CheckMapRenderMove.rest CheckOtherRacingKeys.* PollCameraControls.* PollCameraControlsOriginal.* SortOutRecover.old_time ToggleArrow.old_actor ToggleMap.*
+seat controls gAuto_repair gHad_auto_recover gInstant_handbrake gLast_repair_time gPalette_fade_time gYaw_idle_ms gRecover_timer gRecovery_voucher_count gRepair_last_time gToo_late
 seat controls EnterUserMessage.* gEntering_message gString
 seat crush DoCrashEarnings.last_earn_time DoWheelDamage.kev_index gWobble_spam_y gWobble_spam_z
 seat depth gLast_depth_change gOld_fov gOld_yon gSwap_depth_effect_* gSwap_sky_texture
@@ -27,8 +27,8 @@ seat globvrpb gCamera_direction gRoot_to_camera gThis_net_player_index
 seat graphics MungePalette.* gCamera_to_horiz_angle gConcussion gCosine_array gMap_render_* gScreen_wobble_* gMirror_on__graphics gX_offset gY_offset gWidth gHeight gYon_squared gSheer_mat gWobble_array gAR_fudge_headups gCurrent_ambience
 seat depth DoDrugWobbleCamera.* DoWobbleCamera.*
 seat input SetJoystickArrays.* gGamepad_* gJoy_array gKey_mapping gKey_array gLast_roll
-seat mainloop CameraPeriod.rest CheckTimer.* MungeHeadups.* gLast_credit_headup__mainloop gLast_time_headup gLast_wasted_massage_start gMr_odo gNasty_kludgey_cockpit_variable gOld_camera_time gQueued_* gRace_bonus_headup gTime_bonus* gWasted_*
-seat allsys PollGamepad.* gJoystick_* gRaw_joystick*
+seat mainloop CheckTimer.* MungeHeadups.* gLast_credit_headup__mainloop gLast_time_headup gLast_wasted_massage_start gMr_odo gNasty_kludgey_cockpit_variable gOld_camera_time gQueued_* gRace_bonus_headup gTime_bonus* gWasted_*
+seat allsys gJoystick_* gRaw_joystick*
 seat pedestrn gCurrent_ped_multiplier gLast_ped_splat_time gPed_pos_camera gPedestrian_harvest
 seat pratcam gCurrent_* gLast_pratcam_frame_time gPending_ambient_prat gPrat_buffer gPrat_flic gWhirr_noise
 seat racestrt gChallenge_time gCurrent_car_index gDead_car gJust_bought_part gOur_starting_position gPart_category gPart_index
@@ -54,7 +54,7 @@ seat racestrt gOriginal_position
 # ---- session: one per game or race; the world and its rules
 session camtune gCamTune gParams
 session car PrepareCars.* ResetOldmat.* CalcForce.* gActive_non_car_list gAverage_grid_position gCar_car_collisions gCollision_count gCollision_detection_on__car gDoing_physics gFreeze_mechanics gGravity__car gLast_mechanics_time gMechanics_time_sync gMin_world_y gNon_car_spec_list gNum_active_non_cars gNum_cars_and_non_cars gStop_opponents_moving gOver_shoot
-session controls GameStateUpdate.* gAllow_car_flying
+session controls gAllow_car_flying
 session depth gFog_* gDepth_* gAcid_* gWater_* gDistance_depth_effects gForward_sky_* gRearview_sky_* gHorizon_material gSky_*
 session gamestate
 session globvars gAbandon_game gAction_replay_mode gAustere_override gAusterity_mode gCheck_point_cash gCheckpoint_count gCountdown gCredit_period gCurrent_race gDisallow_abandon_race gFrame_period gFrame_rate gFrame_start_time gFreeze_timer gGravity_multiplier gHost_abandon_game gLast_replay_frame_time gNet_cars_storage_space gNo_races_yet gNon_track_actor gNumber_of_racers gPedestrians_storage_space gPipe_reg_* gPre_race_saved_game gRace_start gTag_start_time gTheir_cars_storage_space gTimer gTrack_actor gTrack_storage_space gUniverse_actor gWait_for_it gKnobbled_frame_period gArrow_actor
@@ -62,8 +62,8 @@ session globvrkm gActive_car_list gNum_active_cars
 session globvrme
 session globvrpb
 session init gNet_mode_of_last_game gAustere_time gDefault_track_material gRender_indent
-session mainloop UpdateFramePeriod.* UpdateTick.* CalculateFrameRate.* gAverage_frame_period gLast_tick_count gTick_period
-session mcpgame gMcp_in_race gOriginals
+session mainloop UpdateFramePeriod.* CalculateFrameRate.* gAverage_frame_period gLast_tick_count gTick_period
+session mcpgame gMcp_in_race
 session netgame
 session network
 session netlink
@@ -78,7 +78,7 @@ machine split
 machine joinscreen
 machine seatinput gMenu_device
 session session gSession_own_name
-temp mainloop gMenu_wanted CheckPlayersDevices.last_shown
+temp mainloop gMenu_wanted
 machine sessiontest
 session allnet
 session newgame gCurrent_* gGames_to_join gLast_game_type gLast_net_choose_box gNet_* gOptions gRace_index gShifted_default_yet
@@ -112,7 +112,6 @@ temp car AddCollPoint.d CollCheck.oldk CollideTwoCars.* RotateCarFirstOrder.max_
 temp crashreports CrashReports_Sha256.* CrashReports_List.* CrashReports_Path.*
 temp finteray
 temp graphics gShadow_* gScratch_* gSaved_shade_tables gSaved_table_count gLollipops gNumber_of_lollipops gIdentity34
-temp mcp CallTool.* TelemetryGet.*
 temp oppocar
 temp raycast
 temp spark gLollipop_model gSmoke_dep_* gSmoke_last_* gSmoke_scr_* gSmoke_rejected gSmoke_shade_max_offset
@@ -145,7 +144,7 @@ fixed graphics gArrows gColourValues gColours gRGB_colours gCursor* gFont_names 
 fixed harness carmageddon_* demo_* xmas_* platform_bootstraps
 fixed input gGo_ahead_keys gLetter_*
 fixed loading gDamage_names gDecode_* gDef_def_water_screen_name gDemo_* gDrivable_car_names gFloorpan_names gHeadup_image_info gRaces_file_names gYour_car_names gFunk_groove_flags gDestn_screen_mat gSource_screen_mat gGroove_funk_offset
-fixed mcp kDeferredReply kToolsJson IsGameTool.names StickJson.names
+fixed mcp kDeferredReply
 fixed mcpgame
 fixed netgame gPowerup_cost
 fixed network gMax_messages gMid_messages gMin_messages gMess_* gRace_only_flags gMessage_header_size
@@ -213,3 +212,50 @@ machine spark
 machine utility
 machine world
 machine seatinputtest
+
+# ---- the files that were made out of bigger ones
+seat cameracontrols
+seat camswing
+seat carcamera
+seat gamepad
+seat playerloop CameraPeriod.rest
+temp playerloop
+seat controls Shortcuts.down
+seat gametype GameType_Headups.last_lap
+session gametype
+seat loading gFile_keys
+seat netchat gList_*
+session netchat
+temp netchat Chat_DrawLobby.before PhraseFor.text
+seat split gSplit_inside
+session gamestatus
+session netjoin
+session netmessages
+temp netmessages NetOn_ReadGame.contents
+session netopponents
+session netplayers
+session netsearch
+session mcpcars gOriginals
+temp mcpcars
+session mcprace gRepairs
+fixed mcprace
+temp mcptelemetry
+temp mcptools
+fixed mcptools GameWait.flags IsGameTool.names StickJson.names kToolsJson
+temp replaywatch
+temp splithud
+machine capfiles
+machine capimage
+machine capsound
+machine capturetest
+machine devhand
+machine heapguard
+machine joincars
+machine joinmenu
+machine joinplayers
+machine jointyping
+machine keyboards
+machine netmenu
+machine quickstart
+machine readyscreen
+machine router

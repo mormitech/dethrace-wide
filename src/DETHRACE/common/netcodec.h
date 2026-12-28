@@ -17,7 +17,9 @@ typedef struct tCodec {
     int bad; // there was no room, not enough data, or a value that cannot be
 } tCodec;
 
+// Into pData. What does not fit sets c->bad, nothing is written past pSize
 void Codec_StartWriting(tCodec* c, void* pData, int pSize);
+// The same calls then read. pData is not changed
 void Codec_StartReading(tCodec* c, const void* pData, int pSize);
 int Codec_Done(const tCodec* c); // reading: everything was read and nothing was wrong
 
@@ -37,6 +39,7 @@ int Codec_ClientMaySay(const tNet_contents* pContents, tPlayer_ID* pWho);
 // Must arrive; otherwise the next one of its kind says it anew
 int Codec_NeedsGuarantee(tNet_message_type pType);
 
+// Part of DETHRACE_NET_TEST=1. 1 = everything is right
 int NetCodec_Test(void);
 tU32 NetCodec_RandomContents(tNet_contents* pContents); // for the attack test in netonline.c
 

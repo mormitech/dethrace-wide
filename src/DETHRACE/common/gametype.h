@@ -2,7 +2,7 @@
 #define GAMETYPE_H
 
 // dethrace-wide: game types the original does not have. The original's seven are looked up by their number in many tables (texts, race lists, costs);
-// a new one takes from there what belongs to the type it is most like, and the rest is here. docs/MULTIPLAYER.md, "Game types"
+// a new one takes from there what belongs to the type it is most like, and the rest is here. docs/MULTIPLAYER.md, "New game types"
 
 #include "dr_types.h"
 
@@ -23,6 +23,7 @@ int GameType_ScoreForWrecks(void);
 
 // The police king
 #define KINGS_FORCE 1.5f // the damage it does, times that of another cop
+// Is this the police king's truck?
 int GameType_IsKing(const tCar_spec* pCar);
 int GameType_KingsArmour(int pUnit, float pDamage); // what is left of it, or 0 and it is kept for the next time
 int GameType_KingsStrength(void);                   // 0 to 100
@@ -42,6 +43,7 @@ int GameType_TeamStatus(void); // both in one number, for the other computers
 void GameType_SetTeamStatus(int pStatus);
 float GameType_FriendlyFire(void); // what is left of the damage the players do to each other
 
+// Forgets everything about the race before
 void GameType_RaceBegins(void);
 void GameType_Rules(void);                                     // at the computer that decides, every frame
 int GameType_NewCar(void);                                     // a player is wrecked: 1 if they get another one

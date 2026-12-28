@@ -99,7 +99,7 @@ Up to 6 players at several computers, in the same local network or over the inte
   - *The port goes to another computer*: start with another one, `--port=12300`.
   - *The provider shares your address*: several customers have the same address, so nobody can reach you. Let somebody else host, or ask the provider for a public address.
   - Windows: allow the game in the firewall, for public networks too if yours is one.
-- Not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
+- Not together with the original game. How it works: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md) and [docs/NETWORK.md](docs/NETWORK.md).
 
 ### Quick start
 `--keys=arrows` or `--keys=wasd` chooses the keys for driving. Without it, or with `--keys=numpad`, the original's keys count: the number pad. With the arrow keys, W A S D move the camera (W and S zoom); with both, the sound key is N and *look forward* is G. The game's own key files are not changed.

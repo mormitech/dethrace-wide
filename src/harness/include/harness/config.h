@@ -78,7 +78,7 @@ typedef struct tHarness_game_config {
 
     int install_signalhandler;
     int no_bind;
-    // Network game: --host and --connect=address go there without the menus. docs/MULTIPLAYER.md, "Network"
+    // Network game: --host and --connect=address go there without the menus. docs/NETWORK.md
     int net_host;
     char net_connect[64];
     int net_wait; // --wait-for=N: the host starts the first race by itself once N players are there

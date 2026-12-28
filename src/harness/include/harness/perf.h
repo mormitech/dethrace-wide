@@ -28,6 +28,7 @@ typedef enum tPerf_part {
     ePerf_part_count
 } tPerf_part;
 
+// From here on the time counts for this part of the frame. Returns the part before, to go back to it
 tPerf_part Perf_Part(tPerf_part part);
 
 // Around the platform's buffer swap, once per frame

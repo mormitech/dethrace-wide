@@ -2,7 +2,7 @@
 #define NETCARS_H
 
 // dethrace-wide: cars and things that somebody else's computer decides about. What it says is old when it arrives: this puts it right for now.
-// docs/MULTIPLAYER.md, "Late news"
+// docs/NETWORK.md, "Late news"
 
 #include "dr_types.h"
 
@@ -23,6 +23,7 @@ typedef struct tNet_car_stats {
     float offset;    // metres between the picture and the car
 } tNet_car_stats;
 
+// How far the news about this car was off, for the tests and the developer's display. All 0 for a car driven here
 void NetCars_Stats(const tCollision_info* pCar, tNet_car_stats* pStats);
 
 #endif

@@ -65,6 +65,7 @@ void Udp_Disconnect(tUdp* pUdp, int pPeer, unsigned pReason);
 // Waits until everything guaranteed has arrived and all disconnects are answered, or until the time is over
 void Udp_Finish(tUdp* pUdp, int pMs);
 
+// 0 = not sent: no connection, or bigger than UDP_MAX_PACKET. 1 does not mean that it has arrived
 int Udp_Send(tUdp* pUdp, int pPeer, const void* pData, int pSize, int pGuaranteed);
 void Udp_Flush(tUdp* pUdp); // sends now instead of with the next Udp_Next
 // The next thing that happened; 0 if nothing did. Never waits.
@@ -77,6 +78,7 @@ int Udp_SendLoose(tUdp* pUdp, const char* pAddress, int pDefault_port, const voi
 // "1.2.3.4:port" for an address or a name. May wait for the name server. 0 if it means nothing
 int Udp_Resolve(const char* pAddress, int pDefault_port, char* pText); // UDP_ADDRESS_TEXT
 
+// 1 when the connection stands, 0 while it is still being made
 int Udp_Connected(tUdp* pUdp, int pPeer);
 void Udp_Address(tUdp* pUdp, int pPeer, char* pText); // UDP_ADDRESS_TEXT
 void Udp_Stats(tUdp* pUdp, int pPeer, tUdp_stats* pStats);

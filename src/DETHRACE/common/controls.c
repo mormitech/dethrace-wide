@@ -22,7 +22,6 @@
 #include "harness/camtune.h"
 #include "harness/drive.h"
 #include "harness/gamestate.h"
-#include "finteray.h"
 #include "harness/os.h"
 #include "harness/wide_tuning.h"
 #include "init.h"
@@ -2315,7 +2314,7 @@ void PollCarControls(tU32 pTime_difference) {
             gDrive_telemetry.race_finished = gRace_finished != 0;
             gDrive_telemetry.wrecked = c->knackered != 0;
             gDrive_telemetry.waiting_for_start = gWait_for_it != 0;
-            gDrive_telemetry.speed_mph = c->speedo_speed * 15525.0;
+            gDrive_telemetry.speed_mph = c->speedo_speed * (double)WIDE_MPH_PER_SPEEDO;
             gDrive_telemetry.gear = c->gear;
             if (c->car_master_actor != NULL) {
                 const br_matrix34* m = &c->car_master_actor->t.t.mat;

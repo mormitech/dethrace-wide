@@ -5,7 +5,9 @@
 
 #include "mcpjson.h"
 
+/* Adds the list of all tools, as JSON */
 void Mcp_ListTools(tSb* out);
+/* Runs a tool and adds its answer. Nothing is added when the answer comes in a later frame (gMcp_later) */
 void Mcp_CallTool(tJson* j, int args, const char* name, tSb* out);
 
 int Mcp_Telemetry(tSb* text, tJson* j, int args); /* 0 when text says what went wrong */

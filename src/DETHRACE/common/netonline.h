@@ -2,7 +2,7 @@
 #define NETONLINE_H
 
 // dethrace-wide: gLink_network (netlink.h) over UDP. The host is the centre: every computer is connected to the host only, and what a player says to all goes
-// through the host, which also checks that they may say it. docs/MULTIPLAYER.md, "Network".
+// through the host, which also checks that they may say it. docs/NETWORK.md
 //
 // In pd_net_info a player has the number of their computer (the host is 0) with port 0. A game that was found has a number in the list of found games and
 // a port that is not 0; until one joins it, there is no connection.
@@ -51,12 +51,14 @@ typedef enum tNet_search {
     eNet_search_found,
     eNet_search_version // there is a game, of another version
 } tNet_search;
+// Has the address of NetOnline_SearchAt answered?
 tNet_search NetOnline_SearchState(void);
 // Client: after a refusal. Forgets the connection, not the games that were found
 void NetOnline_TryAgain(void);
 // Only there; "" = everywhere again
 void NetOnline_SearchOnly(const char* pAddress);
 
+// A copy of everything about the connection, for the screens, the MCP server and crash reports. Without addresses
 void NetOnline_State(tNet_online_state* pState);
 const char* NetOnline_Note(int pIndex, int* pSeconds_ago); // what happened, oldest first; NULL after the last one. No addresses, no names
 void NetOnline_CrashContext(void (*print)(const char* fmt, ...));

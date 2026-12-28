@@ -1983,7 +1983,7 @@ void ControlCar4(tCar_spec* c, br_scalar dt) {
         // dethrace-wide, analog steering (game controller): the original sets the wheel straight to the stick's position,
         // which at speed turns the car far too hard for even a light touch. Now the stick's range is spread over a
         // smaller turn at speed (about 50% at 50 mph, 20% at 100 mph), and the wheel moves towards the target at a limited rate, like the keys do.
-        double mph = fabs(c->speedo_speed) * 15525.0;
+        double mph = fabs(c->speedo_speed) * WIDE_MPH_PER_SPEEDO;
         double speed_factor = c->keys.brake ? 1.0 : 1.0 / (1.0 + (mph / WIDE_STEER_HALF_MPH) * (mph / WIDE_STEER_HALF_MPH));
         double amount = c->joystick.left > 0 ? (double)c->joystick.left : (c->joystick.right > 0 ? -(double)c->joystick.right : 0.0);
         double target = (amount < 0 ? -1.0 : 1.0) * (amount / 65536.0) * (amount / 65536.0) * c->maxcurve * speed_factor;

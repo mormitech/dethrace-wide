@@ -40,6 +40,7 @@ enum {
     eMenu_escape = 128, // on any keyboard
     eMenu_start = 256   // on a controller; it is eMenu_ok too
 };
+// The eMenu_... that are down on a device now. pKeys: which half of a keyboard
 unsigned SeatInput_MenuButtons(int pDevice, int pKeys);
 // The original's menus follow this controller, and all keyboards. 0 = the first one, as usual
 void SeatInput_MenuDevice(int pDevice);

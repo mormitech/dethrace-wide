@@ -6,6 +6,7 @@
 #include "globvrkm.h"
 #include "harness/camtune.h"
 #include "harness/gamestate.h"
+#include "harness/wide_tuning.h"
 #include "opponent.h"
 #include "pedestrn.h"
 #include <stdlib.h>
@@ -76,7 +77,7 @@ void GameStateUpdate(tCar_spec* c) {
         g->heading_deg = heading;
         g->upside_down = m->m[1][1] < 0.0f;
     }
-    g->speed_mph = c->speedo_speed * 15525.0;
+    g->speed_mph = c->speedo_speed * (double)WIDE_MPH_PER_SPEEDO;
     g->gear = c->gear;
     g->yaw_rate = BrVector3Length(&c->omega);
     g->wrecked = c->knackered != 0;
@@ -300,7 +301,7 @@ void GameStateUpdate(tCar_spec* c) {
         snprintf(e.name, sizeof(e.name), "%s", o->driver_name[0] ? o->driver_name : "car");
         e.dist = dist;
         e.bearing = GsBearing(dx, dz, heading);
-        e.speed_mph = o->speedo_speed * 15525.0;
+        e.speed_mph = o->speedo_speed * (double)WIDE_MPH_PER_SPEEDO;
         e.x = o->car_master_actor->t.t.mat.m[3][0];
         e.z = o->car_master_actor->t.t.mat.m[3][2];
         e.wasted = o->knackered != 0;

@@ -20,7 +20,9 @@ tPlayer_ID NetOpponents_IDOfCar(tCar_spec* pCar);
 tCar_spec* NetOpponents_CarFromID(tPlayer_ID pID); // NULL: none of them
 const char* NetOpponents_Name(tPlayer_ID pID);
 
+// Host: tells the others about all opponents and cops, once per step of the physics
 void NetOpponents_Send(tU32 pTime);
+// Client: puts such a car where the host has it. Old news is thrown away
 void NetOpponents_Received(const tNet_message_cop_info* pInfo);
 void NetOpponents_RaceBegins(void);                                 // all of them are as new
 void NetOpponents_Renewed(tCar_spec* pCar);                         // a wreck has become another car

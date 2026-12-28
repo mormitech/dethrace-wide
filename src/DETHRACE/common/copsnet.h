@@ -16,6 +16,7 @@ void CopsOfGameType(void);
 extern tCar_spec* gPrey; // in a game of one always the car of the player
 extern tCar_spec* gOpponents_prey[COUNT_OF(gProgram_state.AI_vehicles.opponents)];
 extern tCar_spec* gCops_prey[COUNT_OF(gProgram_state.AI_vehicles.cops)];
+// Cop i begins anew, in the car it has: nothing done, nothing seen, asleep for the first ten seconds
 void InitCop(int i);
 
 #endif

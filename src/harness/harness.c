@@ -419,10 +419,8 @@ int Harness_ProcessCommandLine(int* argc, char* argv[]) {
             consumed = 1;
         } else if (strstr(argv[i], "--physics-step-time=") != NULL) {
             // backwards compat, see `physics-per-frame`
-            int val;
             char* s = strstr(argv[i], "=");
-            val = atoi(s + 1);
-            harness_game_config.physics_per_frame = val < PHYSICS_STEP_TIME;
+            harness_game_config.physics_per_frame = atoi(s + 1) < PHYSICS_STEP_TIME;
             if (harness_game_config.physics_per_frame) {
                 LOG_INFO("Physics per frame enabled");
             }

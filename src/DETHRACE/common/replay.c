@@ -17,17 +17,13 @@
 #include "racestrt.h"
 #include "brender.h"
 #include "brhton.h"
-#include "car.h"
-#include "controls.h"
 #include "displays.h"
 #include "globvars.h"
-#include "globvrpb.h"
 #include "grafdata.h"
 #include "graphics.h"
 #include "input.h"
 #include "loading.h"
 #include "main.h"
-#include "netgame.h"
 #include "oil.h"
 #include "opponent.h"
 #include "piping.h"
@@ -39,7 +35,6 @@
 #include "harness/config.h"
 #include "harness/os.h"
 #include "harness/trace.h"
-#include "split.h"
 
 #include <stdio.h>
 #include <stdlib.h>

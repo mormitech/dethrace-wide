@@ -3,9 +3,11 @@
 #include "car.h"
 #include "crush.h"
 #include "globvrpb.h"
+#include "harness/wide_tuning.h"
 #include "loading.h"
 #include "mcpparts.h"
 #include "utility.h"
+
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -522,7 +524,7 @@ void McpGame_PutCarState(tText* t, int pIndex) {
 
     CarPosition(c, &pos);
     FromMe(&pos, &dist, &bearing);
-    McpGame_Put(t, "\"speed_mph\":%.1f,\"pos\":[%.2f,%.2f,%.2f],\"heading\":%.1f,\"wasted\":%s", c->speedo_speed * MPH_FACTOR, pos.v[0], pos.v[1], pos.v[2],
+    McpGame_Put(t, "\"speed_mph\":%.1f,\"pos\":[%.2f,%.2f,%.2f],\"heading\":%.1f,\"wasted\":%s", c->speedo_speed * (double)WIDE_MPH_PER_SPEEDO, pos.v[0], pos.v[1], pos.v[2],
         Heading(&c->car_master_actor->t.t.mat), McpGame_Bool(c->knackered));
     if (pIndex > 0) {
         McpGame_Put(t, ",\"distance\":%.1f,\"bearing\":%.0f", dist, bearing);

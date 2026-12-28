@@ -12,6 +12,7 @@
 
 #define HARNESS_MCP_DEFAULT_PORT 7777
 
+/* Once per frame: answers what has been asked. Does not wait */
 void Harness_McpPoll(void);
 
 /* The parts that need no connection, for the tests. The answer is malloc'd, NULL when there is none */

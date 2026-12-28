@@ -80,8 +80,11 @@ extern char gFound[32][UDP_ADDRESS_TEXT]; // addresses of games
 extern int gFound_locked[32];
 extern int gFound_count;
 extern int gSearching;
+// 1 = ask for games from now on, 0 = stop
 void NetOn_Search(int pOn);
+// Host: somebody asked. Not answered when the game takes nobody, or too many ask
 void NetOn_Answer(const tUdp_event* e);
+// Every frame while searching. 1 = pGame is a game that answered; call again, there may be more
 int NetOn_Found(tNet_game_details* pGame);
 
 // netmessages.c
@@ -91,29 +94,48 @@ extern int gArrived_at;
 extern tComputer* gArrived_from;
 extern tWaiting gWaiting[MOST_WAITING]; // said before the host let us in
 extern int gWaiting_count;
+// Both those that wait to be sent and those nobody has read yet
 void NetOn_ForgetMessages(void);
+// Does a player of the game sit at this computer?
 int NetOn_HasPlayer(int pComputer);
+// A finished packet to computer pTo, or TO_ALL without pNot_to. A client's goes to the host, whatever pTo is
 void NetOn_SendRouted(int pTo, int pNot_to, const void* pData, int pSize, int pGuaranteed);
+// Writes the message and sends it. The caller still has to free it
 void NetOn_SendContents(tNet_message* pMessage, int pTo, int pGuaranteed);
+// Client: the first packet. pAgain: we were here before, and show our number and secret
 void NetOn_SayHello(int pPeer, int pAgain);
+// To pAddress; the first message to a host opens the connection. Frees the message. 0, or -1 when there is no way there
 int NetOn_Send(tNet_game_details* pGame, tNet_message* pMessage, void* pAddress, int pGuaranteed);
+// Frees the message too
 int NetOn_SendToAll(tNet_game_details* pGame, tNet_message* pMessage, int pGuaranteed);
+// It is not listened to from now on, but still hears why
 void NetOn_ThrowOut(tComputer* p, tNet_reason pReason);
+// Counts a senseless message. After MOST_BAD the host throws the computer out
 void NetOn_Bad(tComputer* p, const char* pWhat);
+// Puts something into the game's queue as if it had come over the network. pWhom: a player here, 0 = all. NULL when the queue is full
 tNet_message* NetOn_Arrive(const tNet_contents* pContents, tPlayer_ID pSender, tU32 pTime, tU32 pWhom);
+// A packet with messages of the game: checks who may say what, passes it on (host), and puts it into the queue
 void NetOn_ReadGame(int pComputer, const tUdp_event* e);
 
 // netjoin.c
 extern char gKicked[16][UDP_ADDRESS_TEXT]; // addresses without port
 extern int gKicked_count;
 extern int gHas_password;
+// A new game: nobody is thrown out any more, no wrong passwords, no password
 void NetOn_ForgetGuests(void);
+// Host, "" = none. 0 = no random numbers, so the game must not open
 int NetOn_SetPassword(const char* pPassword);
+// Without the port. pText has UDP_ADDRESS_TEXT characters
 void NetOn_AddressOnly(int pPeer, char* pText);
+// Host: lets the computer in, asks for the password, or refuses
 void NetOn_ReadHello(int pComputer, const tUdp_event* e);
+// Host: the answer to the question for the password
 void NetOn_ReadProof(int pComputer, const tUdp_event* e);
+// Client: the host has a password
 void NetOn_ReadQuestion(const tUdp_event* e);
+// Client: we are in, and this is our number
 void NetOn_ReadWelcome(const tUdp_event* e);
+// Client: we are not, and gReason says why
 void NetOn_ReadRefusal(const tUdp_event* e);
 
 // netonline.c
@@ -128,12 +150,19 @@ extern tNet_reason gReason;
 extern char gOther_version[32];
 extern int gRefused;
 extern unsigned long long gRefused_types;
+// Takes pCount from the limit. 0 = it is used up, and nothing was taken
 int NetOn_Within(tLimit* p, double pCount, double pPer_second, double pMost);
+// One of the last events, for the log and crash reports. No addresses and no names of players in it
 void NetOn_Note(const char* pFormat, ...);
+// 1 = the address of a game that was found, 0 = the number of a computer in this game
 int NetOn_HasPort(const tPD_net_player_info* p);
+// A number made of the cars and races. Two computers can only play when it is the same
 tU32 NetOn_DataFingerprint(void);
+// Of this program, as text
 void NetOn_Version(char* pText, int pSize);
+// Frees a message that nobody else needs
 void NetOn_Gone(tNet_game_details* pGame, tNet_message* pMessage);
+// Everything about the game before
 void NetOn_Forget(void);
 
 #endif

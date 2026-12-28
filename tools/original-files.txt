@@ -1,4 +1,4 @@
-# The .c and .h files that came from dethrace. All others in src and test are ours and must follow our rules: tools/check.py, docs/TESTING.md.
+# The .c and .h files that came from dethrace. All others in src and test are ours and must follow our rules: tools/rules.py, docs/TESTING.md.
 # Only a merge from dethrace adds something here.
 src/DETHRACE/common/brucetrk.c
 src/DETHRACE/common/brucetrk.h

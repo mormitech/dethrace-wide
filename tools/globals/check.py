@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Lists every changeable variable of the game and the group it belongs to (docs/MULTIPLAYER.md).
+"""Lists every changeable variable of the game and the group it belongs to (docs/VARIABLES.md).
 
   check.py <build folder>            says which variables no line of groups.txt sorts, and which lines fit nothing
-  check.py <build folder> --write    also writes the tables into docs/MULTIPLAYER.md
+  check.py <build folder> --write    also writes the tables into docs/VARIABLES.md
 
 The build must be without optimisation (cmake -DCMAKE_BUILD_TYPE=Debug), else the compiler merges and hides names. macOS and Linux.
 """
@@ -27,7 +27,7 @@ def variables(build):
                 out = subprocess.run(["nm", "-m" if mac else "-P", os.path.join(folder, name)], capture_output=True, text=True).stdout
                 for line in out.splitlines():
                     if mac:
-                        if not re.search(r"\(__DATA,__(data|bss|common|seat)\)", line):
+                        if not re.search(r"\(__DATA,__(data|bss|common|seat)\)|\(common\)", line):
                             continue
                         symbol = line.split()[-1]
                         if not symbol.startswith("_"):
@@ -81,7 +81,7 @@ def main():
             unsorted.append(u)
             print("has SEAT_VAR, but is not in the group seat:", u, s)
     if "--write" in sys.argv:
-        path = os.path.join(here, "../../docs/MULTIPLAYER.md")
+        path = os.path.join(here, "../../docs/VARIABLES.md")
         text = open(path).read()
         for g in GROUPS:
             rows = "| File | Variables |\n|---|---|\n" + "".join(

@@ -16,6 +16,8 @@ The game is built twice, once with AddressSanitizer, which stops at every bad me
 
 GitHub runs the first two on Windows and Linux, there also with AddressSanitizer.
 
+`tools/rules.py` checks the rules for our own files: a description at the top, no unsafe text functions, and with `--format` the format. GitHub runs it too.
+
 ## With CTest
 
 ```sh

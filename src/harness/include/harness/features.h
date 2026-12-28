@@ -8,11 +8,13 @@ typedef enum tFeature {
     eFeature_count
 } tFeature;
 
+// Is it on in this version, with the player's settings?
 int Feature_On(tFeature pFeature);
 
 // A final version is one built from a tag like v1.2.0; everything else (v1.2.0-beta.8, builds between two versions) counts as a beta
 int Feature_IsFinalVersion(const char* pVersion);
 
+// As it is called in dethrace.ini
 const char* Feature_Name(tFeature pFeature);
 
 // dethrace.ini ([Features] NetworkPlay = 1) and the command line (--feature=NetworkPlay, --no-feature=NetworkPlay). Returns 0 for an unknown name

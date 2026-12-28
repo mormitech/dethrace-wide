@@ -51,7 +51,9 @@ void Capture_SetNotice(const char* pText);
 /* The sound for the videos. The audio code says when there is a sound device (before it starts) and when it is gone (after it has stopped), and
  * hands over everything that is played: two channels of 16 bits, pCount samples each. Capture_Sound may be called from any thread. */
 #define CAPTURE_SOUND_RATE 48000
+/* The audio layer says whether there is sound at all */
 void Capture_SoundReady(int pReady);
+/* What is played now. Called by the audio thread */
 void Capture_Sound(const short* pFrames, unsigned pCount);
 /* capturetest.c: a video with made-up pictures and sound; 0 if it was saved with sound (or videos cannot be made here), as an exit code */
 int Capture_Test(void);

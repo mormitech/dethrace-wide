@@ -173,8 +173,11 @@ typedef struct tCam_param {
     double* value;
 } tCam_param;
 
+/* How many settings there are */
 int CamTune_Count(void);
+/* NULL when there is no such number */
 const tCam_param* CamTune_At(int pIndex);
+/* By name, NULL when there is none */
 const tCam_param* CamTune_Find(const char* pName);
 /* Sets a value, clamped to its range. Returns 0 if the name is unknown. *pApplied gets the value that was used. */
 int CamTune_Set(const char* pName, double pValue, double* pApplied);
@@ -255,6 +258,7 @@ extern const char* gCamTune_idle_why;
 extern tCam_frame gCamFrame;
 extern float gCamPending_stick; /* changes made by PollCameraControls since the last frame */
 extern float gCamPending_correction;
+/* Once per frame, after the camera is done: adds its movements up for the recording */
 void CamTune_EndFrame(void);
 /* why the view is about to jump outside the camera update; the next frame row names it and clears it */
 extern const char* gCamTune_why;

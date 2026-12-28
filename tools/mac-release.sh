@@ -60,6 +60,7 @@ DMG=$W/src/build/dist/dethrace-$V-macos-arm64-x64.dmg; [ -f "$DMG" ] || fail "no
 # What is in it
 M=$W/image; mkdir -p "$M"; hdiutil attach -nobrowse -readonly -mountpoint "$M" "$DMG" > /dev/null 2>&1 || fail "the image does not open"
 trap 'for i in 1 2 3 4 5; do hdiutil detach "$M" > /dev/null 2>&1 && break; sleep 2; done' EXIT
+has() { strings -a "$1" > "$W/strings"; grep -q "${@:2}" "$W/strings"; } # not with a pipe: grep -q ends early, and pipefail calls that a failure
 programs=0
 while IFS= read -r -d '' f; do
     case "$(file -b "$f")" in *Mach-O*) ;; *) continue ;; esac
@@ -67,12 +68,12 @@ while IFS= read -r -d '' f; do
     [ "$(lipo -archs "$f" | tr ' ' '\n' | sort | tr '\n' ' ')" = "arm64 x86_64 " ] || fail "$n: not for both processor types"
     [ "$(otool -l "$f" | awk '/minos/{print $2}' | sort -u)" = "$MACOSX_DEPLOYMENT_TARGET" ] || fail "$n: not for macOS $MACOSX_DEPLOYMENT_TARGET"
     codesign -v "$f" 2> /dev/null || fail "$n: signature"
-    if strings -a "$f" | grep -q "/Users/$(id -un)"; then fail "$n: contains the path of a home folder"; fi
+    if has "$f" -F "/Users/$(id -un)"; then fail "$n: contains the path of a home folder"; fi
 done < <(find "$M" -type f -print0)
 [ "$programs" = 3 ] || fail "$programs programs and libraries in the image, not 3"
 G=$(find "$M" -type f -path "*/Contents/MacOS/Deth Race"); [ -f "$G" ] || fail "no program in the image"
-strings -a "$G" | grep -qxF "$V" || fail "the program does not say $V"
-strings -a "$(dirname "$G")/libSDL3.0.dylib" | grep -qF "SDL-$(wanted version)-" || fail "another version of SDL in the image"
+has "$G" -xF "$V" || fail "the program does not say $V"
+has "$(dirname "$G")/libSDL3.0.dylib" -F "SDL-$(wanted version)-" || fail "another version of SDL in the image"
 echo "ok: contents of the image"
 shasum -a 256 "$DMG"
 [ $PUBLISH = 1 ] || exit 0

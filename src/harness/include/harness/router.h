@@ -14,6 +14,7 @@ typedef enum tRouter_state {
     eRouter_taken /* the port goes to another computer already */
 } tRouter_state;
 
+/* Starts to ask for the UDP port; Router_Service goes on with it. Closes by itself at the end of the program */
 void Router_Open(int pPort);
 void Router_Service(void); /* often */
 void Router_Close(void);

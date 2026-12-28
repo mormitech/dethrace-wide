@@ -15,6 +15,7 @@
 #define CAP_POPEN_READ "r"
 #endif
 
+/* The path of ffmpeg, NULL when there is none. Looks for it once */
 const char* CapFiles_Ffmpeg(void);
 
 int Capture_IsWriting(const char* pName); /* capture.c: is this file still being recorded or saved? */

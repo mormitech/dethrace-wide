@@ -44,6 +44,7 @@ typedef struct {
     int error;
 } tJson;
 
+/* Reads one value and all in it from j->p. Its node, -1 = it is no JSON */
 int JValue(tJson* j, int depth);
 int JGet(tJson* j, int obj, const char* key);                     /* the node with that key, -1 if there is none */
 double JNumberOr(tJson* j, int obj, const char* key, double def); /* def: there is none, or it is not a number */
