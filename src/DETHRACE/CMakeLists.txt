@@ -130,6 +130,11 @@ target_sources(dethrace PRIVATE
     common/drivelog.c
     common/drivelog.h
     common/mcpgame.c
+    common/mcpcars.c
+    common/mcpcheats.c
+    common/mcpparts.h
+    common/mcprace.c
+    common/mcptext.c
     common/view.c
     common/weather.c
     common/gametype.c
