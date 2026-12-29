@@ -76,10 +76,16 @@ static const char* gRoster_option_names[ROSTER_OPTION_COUNT] = { "VIDEO", "GIF",
 static const char* gRoster_names[ROSTER_ITEM_COUNT] = { "WEATHER", "RECORD", "TOGGLE FPS", "TOGGLE VSYNC", "SAVE TELEMETRY", "ARMOUR", "POWER", "OFFENCE" };
 static const char* gRoster_groups[ROSTER_ITEM_COUNT] = { "WEATHER", "CAPTURE", "FPS", "VSYNC", "LAST 60 S", "", "", "" };
 
-// The weather is for developers only (--developer); everybody has the rest
+// The weather is for developers only (--developer), and armour, power and offence can only be bought in a game with several players
 int Dev_ItemIsThere(int pIndex) {
 
-    return pIndex >= 0 && pIndex < ROSTER_ITEM_COUNT && (pIndex != ROSTER_ITEM_WEATHER || harness_game_config.developer);
+    if (pIndex == ROSTER_ITEM_WEATHER) {
+        return harness_game_config.developer;
+    }
+    if (pIndex >= ROSTER_ITEM_ARMOUR && pIndex <= ROSTER_ITEM_OFFENCE) {
+        return gNet_mode != eNet_mode_none;
+    }
+    return pIndex >= 0 && pIndex < ROSTER_ITEM_COUNT;
 }
 
 void Dev_ToggleFps(void) {
@@ -438,9 +444,7 @@ static void DrawChosen(const tWheel* w) {
             int level = gProgram_state.current_car.power_up_levels[gRoster_selected - ROSTER_ITEM_ARMOUR];
 
             // what the next level costs
-            if (gNet_mode == eNet_mode_none) {
-                group = "NET GAMES";
-            } else if (level >= 4) {
+            if (level >= 4) {
                 group = "MAXIMUM";
             } else {
                 snprintf(hint_text, sizeof(hint_text), "%d CR", gPowerup_cost[level]);

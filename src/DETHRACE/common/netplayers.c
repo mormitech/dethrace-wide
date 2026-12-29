@@ -28,6 +28,19 @@ int Level(unsigned int pBits) {
 #endif
 }
 
+// mormiRace: the score that says who is ahead. In a checkpoint game the lower 16 bits are which checkpoints are left; the original compared those too,
+// so of two players with as many left, the one with the later checkpoints was behind
+int NetScoreInOrder(int pIndex) {
+    int score = gNet_players[pIndex].score;
+
+#ifdef DETHRACE_FIX_BUGS
+    if (gCurrent_net_game->type == eNet_game_type_checkpoint && score >= 0 && score != 1000000) {
+        return score >> 16;
+    }
+#endif
+    return score;
+}
+
 // mormiRace: the score of this player in words. pFlash is 0 while something that flashes is not to be seen
 void NetScoreText(int pIndex, int pFlash, char* pText, size_t pSize) {
 

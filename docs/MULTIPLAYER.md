@@ -238,6 +238,9 @@ whoever has been "it" for the time limit. Changed, for network games too:
   lost it, and all points were given twice.
 - **Two wrecks in the same moment** in a fight to the death: whoever is left has won; if nobody is, nobody has, and both get the points of the second
   place. The original gave it to a wreck and counted the race twice. When nobody wins, the table is shown at once, not after 20 seconds of waiting.
+- **Checkpoint**: the list and the points compare how many checkpoints are left (`NetScoreInOrder`). The original also compared which ones.
+- **The list of the players** (`DoNetScores2`, `Split_DrawScores`) has the best first in every game type; of two who are level, whoever got there first. In
+  the race over laps it says the lap and the checkpoint a player drives to, the same numbers as in the line under the credits (`GameType_ScoreText`).
 - **Carnage** counts the pedestrians of all players at this computer for the target. If none is left and the best two are level, nobody wins;
   the original went on for ever.
 - **Fox**: a wrecked fox is never chosen as the next one. **Tag and sudden death**: who is out does not come back with a new car.

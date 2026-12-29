@@ -2,6 +2,11 @@
 
 The new name of Dethrace Wide. The program, its settings and its saved games keep their old names and places.
 
+### New in the next version
+- **The list of the players in a race over laps** shows the lap and the checkpoint of everybody (`L1 CP3`), not only the lap. So you can see who is ahead, and by how much.
+- **Checkpoint game**: two players with as many checkpoints left count as level, and who got there first is ahead. In the original it depended on which checkpoints they had left, also for the points at the end.
+- **The wheel** shows armour, power and offence only in games with several players. Alone they cannot be bought.
+
 ### New in 1.2.4: camera distance in split screen, and many fixes
 1.2.3 and 1.2.4 can play together in a network game, but only the computers with 1.2.4 have the fixes.
 - **Split screen: the camera distance is remembered for what you play with**: controller, second controller, keyboard, or half of a keyboard. It does not matter which player you are. Playing alone has its own distance.

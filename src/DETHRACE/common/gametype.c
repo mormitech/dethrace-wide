@@ -509,7 +509,12 @@ int GameType_ScoreText(int pIndex, char* pText, size_t pSize) {
     if (score < 0) {
         Text_Copy(pText, pSize, GetMiscString(kMiscString_OUT));
     } else if (gCurrent_net_game->type == eNet_game_type_race) {
-        snprintf(pText, pSize, "%s %d", GetMiscString(kMiscString_LAP), gCheckpoint_count > 0 && score / gCheckpoint_count < gTotal_laps ? score / gCheckpoint_count + 1 : gTotal_laps);
+        // the lap and the checkpoint they drive to, as in the line under the credits. In short: a network game has the car's picture next to it
+        if (gCheckpoint_count > 0 && score < gTotal_laps * gCheckpoint_count) {
+            snprintf(pText, pSize, "L%d %s%d", score / gCheckpoint_count + 1, GetMiscString(kMiscString_CP), score % gCheckpoint_count + 1);
+        } else {
+            snprintf(pText, pSize, "%s %d", GetMiscString(kMiscString_LAP), gTotal_laps); // through the finish
+        }
     } else {
         snprintf(pText, pSize, "%d", score);
     }

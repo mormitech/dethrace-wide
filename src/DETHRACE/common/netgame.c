@@ -898,7 +898,7 @@ void DoNetScores2(int pOnly_sort_scores) {
     for (i = 0; i < gNumber_of_net_players; i++) {
         if (gNet_players[i].player_status >= ePlayer_status_racing) {
             headup_pairs[i].player_index = i;
-            headup_pairs[i].score = gNet_players[i].score;
+            headup_pairs[i].score = NetScoreInOrder(i);
             if (abs(gNet_players[i].score) == 1000000 || (gNet_players[i].score < 0 && gCurrent_net_game->type != eNet_game_type_car_crusher)) {
                 headup_pairs[i].out_of_game = gNet_players[i].last_score_index + 1;
             } else {
@@ -1117,7 +1117,7 @@ void DeclareWinner(int pWinner_index) {
 #endif
             best_score_index = gNet_players[i].last_score_index;
             for (j = 0; j < DR_FF(gNumber_of_net_players); j++) {
-                if (gNet_players[i].score == gNet_players[j].score && gNet_players[j].last_score_index < best_score_index) {
+                if (NetScoreInOrder(i) == NetScoreInOrder(j) && gNet_players[j].last_score_index < best_score_index) {
                     best_score_index = gNet_players[j].last_score_index;
                 }
             }

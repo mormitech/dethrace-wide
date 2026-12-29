@@ -1,13 +1,18 @@
 // mormiRace: several players at this computer without a network, as far as that works without the game's files (part of DETHRACE_SEAT_TEST=1)
 
+#include "devparts.h"
 #include "globvars.h"
 #include "globvrpb.h"
+#include "grafdata.h"
+#include "harness/config.h"
 #include "harness/hooks.h"
+#include "netgame.h"
 #include "netlink.h"
 #include "network.h"
 #include "seat.h"
 #include "session.h"
 #include "split.h"
+#include "utility.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -60,6 +65,92 @@ static void TestLayout(void) {
     Expect(v[1].x > 0 && v[1].y == 0, "side by side when asked for");
 }
 
+// Is this the order of the players in the list, and what it says?
+static void ExpectList(tNet_game_type pType, const int* pScores, const int* pOrder, const char* const* pTexts, const char* pWhat) {
+    static tNet_game_details game;
+    char text[64];
+    int i;
+
+    game.type = pType;
+    gCurrent_net_game = &game;
+    for (i = 0; i < 3; i++) {
+        gNet_players[i].score = pScores[i];
+    }
+    DoNetScores2(1);
+    for (i = 0; i < 3; i++) {
+        Expect(gNet_players[pOrder[i]].last_score_index == i, pWhat);
+        if (pTexts != NULL) {
+            NetScoreText(i, 1, text, sizeof(text));
+            Expect(strcmp(text, pTexts[i]) == 0, text);
+        }
+    }
+}
+
+// The list of the players: who is ahead, and by how much
+static void TestList(void) {
+    static char lap[] = "LAP";
+    static char cp[] = "CP";
+    char* old_lap = gMisc_strings[kMiscString_LAP];
+    char* old_cp = gMisc_strings[kMiscString_CP];
+    tNet_game_details* old_game = gCurrent_net_game;
+    int old_checkpoints = gCheckpoint_count;
+    int old_laps = gTotal_laps;
+    tGraf_data* old_graf_data = gCurrent_graf_data;
+    int i;
+
+    gMisc_strings[kMiscString_LAP] = lap;
+    gMisc_strings[kMiscString_CP] = cp;
+    gCurrent_graf_data = &gGraf_data[0];
+    gCheckpoint_count = 8;
+    gTotal_laps = 2;
+    memset(gNet_players, 0, sizeof(gNet_players[0]) * 3);
+    for (i = 0; i < 3; i++) {
+        gNet_players[i].player_status = ePlayer_status_racing;
+        gNet_players[i].last_score_index = i;
+    }
+    gNumber_of_net_players = 3;
+    ExpectList(eNet_game_type_race, (const int[]){ 0, 2, 9 }, (const int[]){ 2, 1, 0 }, (const char* const[]){ "L1 CP1", "L1 CP3", "L2 CP2" }, "race: the most checkpoints first");
+    ExpectList(eNet_game_type_race, (const int[]){ 9, 2, 9 }, (const int[]){ 2, 0, 1 }, NULL, "race: who draws level stays behind");
+    ExpectList(eNet_game_type_race, (const int[]){ 16, 15, 9 }, (const int[]){ 0, 1, 2 }, (const char* const[]){ "LAP 2", "L2 CP8", "L2 CP2" }, "race: the finish");
+    // three left each for the first and the last, which are not the same ones; two for the other
+    ExpectList(eNet_game_type_checkpoint, (const int[]){ 3 << 16 | 0xe0, 2 << 16 | 0xc0, 3 << 16 | 0x07 }, (const int[]){ 1, 0, 2 }, (const char* const[]){ "3 left", "2 left", "3 left" }, "checkpoints: the fewest left first, whichever they are");
+    ExpectList(eNet_game_type_checkpoint, (const int[]){ 1 << 16 | 1, 2 << 16 | 3, 1000000 }, (const int[]){ 0, 1, 2 }, NULL, "checkpoints: a wreck last");
+    ExpectList(eNet_game_type_carnage, (const int[]){ 3, 12, 7 }, (const int[]){ 1, 2, 0 }, (const char* const[]){ "3", "12", "7" }, "carnage: the most first");
+    ExpectList(eNet_game_type_car_crusher, (const int[]){ -1, 2, 0 }, (const int[]){ 1, 2, 0 }, (const char* const[]){ "-1", "2", "0" }, "car crusher: less than nothing is last");
+    ExpectList(eNet_game_type_fight_to_death, (const int[]){ 40, -1000000, 90 }, (const int[]){ 2, 0, 1 }, NULL, "fight to the death: a wreck last");
+    ExpectList(eNet_game_type_tag, (const int[]){ 5000, 100, -1 }, (const int[]){ 1, 0, 2 }, NULL, "tag: the least time first, who is out last");
+    ExpectList(eNet_game_type_foxy, (const int[]){ 5000, 100, 9000 }, (const int[]){ 2, 0, 1 }, NULL, "fox: the most time first");
+    ExpectList(eNet_game_type_sudden_death, (const int[]){ 4, 6, -1 }, (const int[]){ 1, 0, 2 }, NULL, "sudden death: the most checkpoints first");
+    ExpectList(eNet_game_type_against_cops, (const int[]){ 1, 0, 5 }, (const int[]){ 2, 0, 1 }, (const char* const[]){ "1", "0", "5" }, "a team: the most wrecks first");
+
+    gMisc_strings[kMiscString_LAP] = old_lap;
+    gMisc_strings[kMiscString_CP] = old_cp;
+    gCurrent_net_game = old_game;
+    gCurrent_graf_data = old_graf_data;
+    gCheckpoint_count = old_checkpoints;
+    gTotal_laps = old_laps;
+    gNumber_of_net_players = 0;
+}
+
+// What the wheel shows: armour, power and offence (5 to 7) not to a player alone, the weather (0) only to a developer
+static void TestWheel(void) {
+    int developer = harness_game_config.developer;
+    tNet_mode mode = gNet_mode;
+    int i;
+
+    harness_game_config.developer = 0;
+    for (i = -1; i <= 8; i++) {
+        gNet_mode = eNet_mode_none;
+        Expect(Dev_ItemIsThere(i) == (i >= 1 && i <= 4), "the wheel of a player alone");
+        gNet_mode = eNet_mode_host;
+        Expect(Dev_ItemIsThere(i) == (i >= 1 && i <= 7), "the wheel with several players");
+    }
+    harness_game_config.developer = 1;
+    Expect(Dev_ItemIsThere(0), "a developer's weather");
+    harness_game_config.developer = developer;
+    gNet_mode = mode;
+}
+
 int Session_Test(void) {
     static tNet_message message;
     static tNet_game_details game;
@@ -71,6 +162,8 @@ int Session_Test(void) {
 
     gSession_failed = 0;
     TestLayout();
+    TestList();
+    TestWheel();
     gHarness_platform.GetTicks = NoTime;
     first = Session_IDOfSeat(0);
     Expect(first == Session_IDOfSeat(0), "an ID stays");
