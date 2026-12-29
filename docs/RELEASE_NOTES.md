@@ -2,7 +2,9 @@
 
 The new name of Dethrace Wide. The program, its settings and its saved games keep their old names and places.
 
-### New in the next version
+### New in 1.2.5: a new name, weather, and a better list of the players
+1.2.4 and 1.2.5 can play together in a network game. For the same list of the players everywhere, use 1.2.5 on all computers.
+- **The new name** is also on the wheel.
 - **Weather**: it always snows in Slalom Slayfest, and every second time in Fridge Racer and Chiller. On all other tracks it rains every fifth time. In a network game everybody has the same weather. It is only to be seen: the cars drive as before.
 - **The list of the players in a race over laps** shows the lap and the checkpoint of everybody (`L1 CP3`), not only the lap. So you can see who is ahead, and by how much.
 - **Checkpoint game**: two players with as many checkpoints left count as level, and who got there first is ahead. In the original it depended on which checkpoints they had left, also for the points at the end.
