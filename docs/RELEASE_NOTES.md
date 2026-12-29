@@ -3,6 +3,7 @@
 The new name of Dethrace Wide. The program, its settings and its saved games keep their old names and places.
 
 ### New in the next version
+- **Weather**: it always snows in Slalom Slayfest, and every second time in Fridge Racer and Chiller. On all other tracks it rains every fifth time. In a network game everybody has the same weather. It is only to be seen: the cars drive as before.
 - **The list of the players in a race over laps** shows the lap and the checkpoint of everybody (`L1 CP3`), not only the lap. So you can see who is ahead, and by how much.
 - **Checkpoint game**: two players with as many checkpoints left count as level, and who got there first is ahead. In the original it depended on which checkpoints they had left, also for the points at the end.
 - **The wheel** shows armour, power and offence only in games with several players. Alone they cannot be bought.

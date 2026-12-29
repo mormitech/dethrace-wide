@@ -8,6 +8,8 @@
 #include "globvars.h"
 #include "globvrpb.h"
 #include "graphics.h"
+#include "harness/config.h"
+#include "harness/os.h"
 #include "network.h"
 #include "pd/sys.h"
 #include "raycast.h"
@@ -18,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 // Snow in the 3D world.
 //
@@ -75,6 +78,7 @@ static const tSnow_box gRain_boxes[SNOW_BOXES] = {
 int gWeather = eWeather_none;
 static int gWeather_count; // changes with every WeatherSet: what a seat knows from before is out of date
 SEAT_VAR static int gWeather_count_seen;
+static int gWeather_chosen;  // by a developer: it stays for the next races
 static int gWeather_falling; // it has moved since WeatherSet
 static float gWeather_dt;    // seconds since the frame before
 
@@ -142,6 +146,56 @@ static void InitFlakes(void) {
     gFlakes_ready = 1;
 }
 
+// The winter tracks, and how likely snow is there, in percent. On all others it may rain
+static const struct {
+    const char* file;
+    int snow;
+} gWinter_tracks[] = {
+    { "ICE.TXT", 50 },    // Fridge Racer
+    { "NETICE.TXT", 50 }, // the same for several players
+    { "ICE2.TXT", 50 },   // Chiller
+    { "ICE3.TXT", 100 },  // Slalom Slayfest
+};
+#define RAIN_CHANCE 20
+
+int WeatherOfTrack(const char* pTrack_file, int pRoll) {
+    int i;
+
+    for (i = 0; i < COUNT_OF(gWinter_tracks); i++) {
+        if (strcasecmp(pTrack_file, gWinter_tracks[i].file) == 0) {
+            return pRoll < gWinter_tracks[i].snow ? eWeather_snow : eWeather_none;
+        }
+    }
+    return pRoll < RAIN_CHANCE ? eWeather_rain : eWeather_none;
+}
+
+// 0 to 99. Not with the game's rand(): the rest of the race would be another one
+static int Roll(void) {
+#ifdef DETHRACE_PLATFORM_LAB
+    const char* roll = getenv("LAB_WEATHER");
+
+    return roll != NULL ? atoi(roll) : 100; // dry, or two drives could not be compared
+#else
+    static tU32 seed;
+
+    if (seed == 0) {
+        seed = (tU32)time(NULL) * 2654435761u;
+    }
+    seed = seed * 1664525u + 1013904223u + PDGetTotalTime();
+    return (int)((seed >> 16) % 100);
+#endif
+}
+
+void WeatherRaceBegins(void) {
+
+    gWeather_count++; // another track: the roofs of the last one are gone
+    if (gNet_mode == eNet_mode_client || (gWeather_chosen && harness_game_config.developer)) {
+        return;
+    }
+    gWeather_chosen = 0;
+    WeatherIs(WeatherOfTrack(gProgram_state.track_file_name, Roll()));
+}
+
 void WeatherSet(int pWeather) {
     tNet_message* message;
 
@@ -153,6 +207,7 @@ void WeatherSet(int pWeather) {
         }
         return;
     }
+    gWeather_chosen = 1;
     WeatherIs(pWeather);
 }
 

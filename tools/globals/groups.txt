@@ -95,7 +95,8 @@ session replay
 session skidmark
 session spark gSparks gShrapnel gSmoke gSplash gSplash_* gNext_* gSmoke_flags gSmoke_num gSmoke_on gSpark_flags gColumn_flags gSmoke_column gBR_smoke_* gN_BR_smoke_structs gIt_type MungeSplash.* gFlame_map gDust_rotate gOffset gSmoke_shape
 session structur gOpponent_mix
-session weather gWeather gWeather_count gWeather_falling gWeather_dt gSnow_wind gSnow_last_time gSnow_drift
+session weather gWeather gWeather_chosen gWeather_count gWeather_falling gWeather_dt gSnow_wind gSnow_last_time gSnow_drift
+machine weather Roll.seed
 machine weather gFlakes gFlakes_ready
 temp view
 session world gActor_array gFunkotronics_array* gGroovidelics_array* gGroove_by_proxy_actor gKnown_actor gLast_actor gLight_array gNumber_of_* gPrevious_groove_times gRace_file_version gRendering_accessories gStandard_lamp

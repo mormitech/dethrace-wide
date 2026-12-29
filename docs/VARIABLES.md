@@ -105,7 +105,7 @@ are written by it (`--write`).
 | `skidmark.c` | `SkidSection.skid` `gSkids` |
 | `spark.c` | `MungeSplash.splash_ms` `MungeSplash.splash_time` `gBR_smoke_pointers` `gBR_smoke_structs` `gColumn_flags` `gDust_rotate` `gFlame_map` `gIt_type` `gN_BR_smoke_structs` `gNext_column` `gNext_shrapnel` `gNext_spark` `gNext_splash` `gOffset` `gShrapnel` `gShrapnel_flags` `gSmoke` `gSmoke_column` `gSmoke_flags` `gSmoke_num` `gSmoke_on` `gSmoke_shape` `gSpark_flags` `gSparks` `gSplash` `gSplash_car` `gSplash_flags` `gSplash_material` `gSplash_model` `gSplash_point` |
 | `structur.c` | `gOpponent_mix` |
-| `weather.c` | `gSnow_drift` `gSnow_last_time` `gSnow_wind` `gWeather` `gWeather_count` `gWeather_dt` `gWeather_falling` |
+| `weather.c` | `gSnow_drift` `gSnow_last_time` `gSnow_wind` `gWeather` `gWeather_chosen` `gWeather_count` `gWeather_dt` `gWeather_falling` |
 | `world.c` | `gActor_array` `gAdditional_actor_path` `gAdditional_actors` `gAdditional_model_path` `gAdditional_models` `gFunkotronics_array` `gFunkotronics_array_size` `gGroove_by_proxy_actor` `gGroovidelics_array` `gGroovidelics_array_size` `gKnown_actor` `gLast_actor` `gLight_array` `gNumber_of_actors` `gNumber_of_additional_models` `gNumber_of_lights` `gPrevious_groove_times` `gRace_file_version` `gRendering_accessories` `gSpec_vol_actors` `gStandard_lamp` |
 <!-- end -->
 

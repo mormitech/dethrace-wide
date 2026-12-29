@@ -13,6 +13,7 @@
 #include "session.h"
 #include "split.h"
 #include "utility.h"
+#include "weather.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -151,6 +152,25 @@ static void TestWheel(void) {
     gNet_mode = mode;
 }
 
+// How often of 100 this falls on the track
+static int HowOften(const char* pTrack_file, int pWeather) {
+    int count = 0;
+    int i;
+
+    for (i = 0; i < 100; i++) {
+        count += WeatherOfTrack(pTrack_file, i) == pWeather;
+    }
+    return count;
+}
+
+static void TestWeather(void) {
+
+    Expect(HowOften("ICE3.TXT", eWeather_snow) == 100, "Slalom Slayfest: always snow");
+    Expect(HowOften("ICE.TXT", eWeather_snow) == 50 && HowOften("ice2.txt", eWeather_snow) == 50 && HowOften("NETICE.TXT", eWeather_snow) == 50, "the other winter tracks: snow every second time");
+    Expect(HowOften("ICE.TXT", eWeather_rain) == 0 && HowOften("ICE2.TXT", eWeather_rain) == 0 && HowOften("NETICE.TXT", eWeather_rain) == 0, "no rain in the snow");
+    Expect(HowOften("CITYA1.TXT", eWeather_rain) == 20 && HowOften("CITYA1.TXT", eWeather_snow) == 0, "all others: rain every fifth time");
+}
+
 int Session_Test(void) {
     static tNet_message message;
     static tNet_game_details game;
@@ -164,6 +184,7 @@ int Session_Test(void) {
     TestLayout();
     TestList();
     TestWheel();
+    TestWeather();
     gHarness_platform.GetTicks = NoTime;
     first = Session_IDOfSeat(0);
     Expect(first == Session_IDOfSeat(0), "an ID stays");

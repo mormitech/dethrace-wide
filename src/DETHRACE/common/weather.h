@@ -11,6 +11,12 @@ enum { eWeather_none,
 
 extern int gWeather; // what falls now
 
+// What falls on this track. pRoll: 0 to 99, by chance
+int WeatherOfTrack(const char* pTrack_file, int pRoll);
+
+// A new race has its own weather, by chance. In a network game the host's counts
+void WeatherRaceBegins(void);
+
 // Changes the weather, for the whole race: every player sees the same.
 void WeatherSet(int pWeather);
 
